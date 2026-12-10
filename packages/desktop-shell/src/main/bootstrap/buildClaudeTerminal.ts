@@ -7,6 +7,7 @@ import { IdeMcpRuntime } from '../features/ide-mcp';
 import { GetToolsSettingsUseCase, UpdateToolsSettingsUseCase } from '@bento/core-domain';
 import { JsonFileToolsSettingsRepository, ToolsSettingsIpcController } from '../features/tools-settings';
 import {
+  ClaudeHibernation,
   ClaudeTerminalLauncher,
   type JsonFileTaskTabRepository,
   type LruWebContentsViewPool,
@@ -41,6 +42,8 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
   readonly toolsSettingsIpc: ToolsSettingsIpcController;
   /** Registro dos arquivos tocados pelo Claude (ordem da Revisão), um por pasta de aba. */
   readonly touchLog: FileTouchLogAdapter;
+  /** Encerra o Claude parado de abas hibernadas; a aba reabre com `--continue`. */
+  readonly claudeHibernation: ClaudeHibernation;
 } {
   const touchLog = new FileTouchLogAdapter(resolveEnvOrConfigFile('BENTO_REVIEW_TOUCH_DIR', 'review-touches'));
   const toolsSettings = new JsonFileToolsSettingsRepository(deps.toolsSettingsPath);
@@ -69,6 +72,12 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
     }
   });
   const probe = new TmuxAgentProbe(deps.tmuxSocketPath);
+  const claudeHibernation = new ClaudeHibernation({
+    listTabs: () => deps.taskTabRepo.findAll(),
+    probe,
+    killSession: (name) => deps.terminalGateway.killSession(name),
+    markFile: resolveEnvOrConfigFile('BENTO_CLAUDE_RESUME_PATH', 'claude-resume.json')
+  });
   const sharedMemory = new SharedProjectMemory({
     baseDir: deps.claudeMemoryDir,
     sources: () => claudeMemorySources(deps.claudeRepo)
@@ -76,6 +85,7 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
   const claudeTerminal = new ClaudeTerminalLauncher({
     prepareMemoryDirectory: (workspaceDirectory) => sharedMemory.prepare(workspaceDirectory),
     prepareHooks: (workspaceDirectory) => touchLog.hookSettings(workspaceDirectory),
+    takeResume: (tabSessionName) => claudeHibernation.takeResume(tabSessionName),
     terminalGateway: deps.terminalGateway,
     sessionExists: (name) => deps.terminalGateway.hasSession(name),
     socketPath: deps.tmuxSocketPath,
@@ -83,17 +93,22 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
     getActiveAccount: () => deps.claudeRepo.getActiveAccountSummary(),
     isClaudeRunning: async (name) => (await probe.probeAll([name])).get(name)?.claudeRunning === true,
     getToolsSettings: () => toolsSettings.readOrDefault(),
-    prepareMcpConfig: async (tabId, options) => {
-      if (!options.browser) {
-        await browser.stop(tabId).catch(() => undefined);
-        return ideMcp.writeConfigForTab(tabId, null);
-      }
-      // Sem Chromium ou porta ocupada: o Claude abre do mesmo jeito, só sem o navegador.
-      const endpoint = await browser.ensure(tabId).catch(() => null);
-      return ideMcp.writeConfigForTab(tabId, endpoint);
-    }
+    prepareMcpConfig: mcpConfigPreparer(browser, ideMcp)
   });
-  return { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog };
+  return { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, claudeHibernation };
+}
+
+/** Config MCP da aba. Navegador ligado: só reserva a porta (o Chromium sobe quando o MCP conectar). */
+function mcpConfigPreparer(browser: BrowserPreviewWiring['registry'], ideMcp: IdeMcpRuntime) {
+  return async (tabId: string, options: { readonly browser: boolean }): Promise<string> => {
+    if (!options.browser) {
+      await browser.stop(tabId).catch(() => undefined);
+      return ideMcp.writeConfigForTab(tabId, null);
+    }
+    // Porta ocupada: o Claude abre do mesmo jeito, só sem o navegador.
+    const endpoint = await browser.reserve(tabId).catch(() => null);
+    return ideMcp.writeConfigForTab(tabId, endpoint);
+  };
 }
 
 /** De onde vem a memória antiga: cada conta de login do Bento e a pasta padrão `~/.claude` (só leitura). */

@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { type AgentTarget } from '../../agents';
-import { type ProjectDto, type WorkspaceDto } from '@bento/core-domain';
 import { IconCloseButton, WindowNavbarControls } from '../../../shared/ui';
 import {
   BentoChatDrawer,
@@ -8,13 +6,10 @@ import {
   useDropClosedTabChats
 } from '../../chat-ux';
 import { useClaudeAccountsController } from '../../claude-accounts';
-import {
-  FilesChangedReviewCard,
-  useCodeReviewController
-} from '../../code-review';
+import { FilesChangedReviewCard, useCodeReviewController } from '../../code-review';
 import { useCommandPalette } from '../../command-palette';
 import { buildIdePaletteActions } from '../hooks/buildIdePaletteActions';
-import { type AgentFocusRequest, useAgentsCenter } from '../hooks/useAgentFocus';
+import { useAgentsCenter } from '../hooks/useAgentFocus';
 import { useShellOverlays, useUsageOverlay } from '../hooks/useShellOverlays';
 import { useClaudePanelLayout } from '../hooks/useClaudePanelLayout';
 import { useTaskTabsController } from '../hooks/useTaskTabsController';
@@ -24,17 +19,7 @@ import { ViewBackdrop } from './ViewBackdrop';
 import { ClaudePanelActions } from './ClaudePanelActions';
 import { RoundedTmuxTabBar } from './RoundedTmuxTabBar';
 import { WorkspaceTopChrome } from './WorkspaceTopChrome';
-
-export interface ProjectIdeShellPageProps {
-  readonly workspace: WorkspaceDto;
-  readonly project: ProjectDto;
-  readonly onSelectProject: (project: ProjectDto) => void;
-  readonly onBackToOverview: () => void;
-  /** Pedido vindo da Central de Agentes: abrir esta aba com o terminal do Claude. */
-  readonly focusRequest?: AgentFocusRequest | null;
-  readonly onFocusHandled?: () => void;
-  readonly onOpenAgent: (target: AgentTarget) => void;
-}
+import { type ProjectIdeShellPageProps } from './ProjectIdeShellPageProps';
 
 export function ProjectIdeShellPage({
   workspace,

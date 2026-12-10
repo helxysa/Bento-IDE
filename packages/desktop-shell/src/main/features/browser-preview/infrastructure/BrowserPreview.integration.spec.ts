@@ -10,6 +10,12 @@ import { HeadlessBrowserProcess } from './HeadlessBrowserProcess';
 const binary = await findChromiumBinary();
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-browser-'));
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+// Todo navegador criado aqui é morto no afterAll, mesmo se um expect falhar no meio do it.
+const created: Array<{ killAllNow(): void } | { killNow(): void }> = [];
+function track<T extends { killAllNow(): void } | { killNow(): void }>(item: T): T {
+  created.push(item);
+  return item;
+}
 
 // Chromium headless de verdade: não abre janela nem pega foco.
 describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
@@ -24,6 +30,7 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
 
   afterAll(async () => {
     await registry.stopAll();
+    created.forEach((item) => ('killAllNow' in item ? item.killAllNow() : item.killNow()));
     fs.rmSync(root, { recursive: true, force: true });
   });
 
@@ -36,7 +43,7 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
     const version = (await (await fetch(`${endpoint}/json/version`)).json()) as { webSocketDebuggerUrl: string };
     const other = await CdpConnection.open(version.webSocketDebuggerUrl);
     await other.send('Target.createTarget', { url: 'data:text/html,<h1 style="font-size:80px">oi</h1>' });
-    for (let i = 0; i < 40 && !frames.some((url) => url.startsWith('data:')); i++) {
+    for (let i = 0; i < 100 && !frames.some((url) => url.startsWith('data:')); i++) {
       await sleep(100);
     }
     other.close();
@@ -49,28 +56,28 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
 
   it('porta ocupada: erro claro, sem matar o outro processo', async () => {
     const port = 39300 + 1990;
-    const squatter = new HeadlessBrowserProcess({ binary: binary ?? '', port, profileDir: path.join(root, 'sq') });
+    const squatter = track(new HeadlessBrowserProcess({ binary: binary ?? '', port, profileDir: path.join(root, 'sq') }));
     await squatter.start(() => undefined);
-    const clash = new BrowserPreviewRegistry({
+    const clash = track(new BrowserPreviewRegistry({
       findBinary: async () => binary,
       profileRoot: root,
       resolvePortOffset: async () => 1990,
       emitState: () => undefined,
       emitFrame: () => undefined
-    });
-    await expect(clash.ensure('tab2')).rejects.toThrow('já está em uso');
+    }));
+    await expect(clash.reserve('tab2')).rejects.toThrow('já está em uso');
     expect(clash.state('tab2').status).toBe('error');
     await squatter.stop();
   }, 30_000);
 
   it('killAllNow (fechar o app) mata o navegador na hora e apaga o perfil', async () => {
-    const quick = new BrowserPreviewRegistry({
+    const quick = track(new BrowserPreviewRegistry({
       findBinary: async () => binary,
       profileRoot: root,
       resolvePortOffset: async () => 1970,
       emitState: () => undefined,
       emitFrame: () => undefined
-    });
+    }));
     const endpoint = await quick.ensure('tab3');
     quick.killAllNow();
     await sleep(500);
@@ -80,13 +87,13 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
 
   it('barra de endereço: navega a página atual e o painel recebe a nova URL', async () => {
     const seen: Array<string | null> = [];
-    const nav = new BrowserPreviewRegistry({
+    const nav = track(new BrowserPreviewRegistry({
       findBinary: async () => binary,
       profileRoot: root,
       resolvePortOffset: async () => 1950,
       emitState: () => undefined,
       emitFrame: (_tabId, frame) => seen.push(frame.url)
-    });
+    }));
     await nav.ensure('tab4');
     await nav.watch('tab4', { width: 640, height: 480 });
     await nav.navigate('tab4', 'data:text/html,<h1>endereco</h1>');
@@ -99,13 +106,13 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
   }, 30_000);
 
   it('aba do editor: o viewport da página acompanha o tamanho pedido (responsivo)', async () => {
-    const sized = new BrowserPreviewRegistry({
+    const sized = track(new BrowserPreviewRegistry({
       findBinary: async () => binary,
       profileRoot: root,
       resolvePortOffset: async () => 1940,
       emitState: () => undefined,
       emitFrame: () => undefined
-    });
+    }));
     const endpoint = await sized.ensure('tab5');
     const version = (await (await fetch(`${endpoint}/json/version`)).json()) as { webSocketDebuggerUrl: string };
     const probe = await CdpConnection.open(version.webSocketDebuggerUrl);
@@ -124,10 +131,19 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
       return evaluated.result.value;
     };
 
+    // setWindowBounds responde antes do renderer aplicar o tamanho: espera o viewport chegar.
+    const settled = async (expected: string): Promise<string> => {
+      let value = await viewport();
+      for (let i = 0; i < 20 && value !== expected; i++) {
+        await sleep(100);
+        value = await viewport();
+      }
+      return value;
+    };
     await sized.watch('tab5', { width: 700, height: 500 });
-    expect(await viewport()).toBe('700x500');
+    expect(await settled('700x500')).toBe('700x500');
     await sized.watch('tab5', { width: 1100, height: 640 });
-    expect(await viewport()).toBe('1100x640');
+    expect(await settled('1100x640')).toBe('1100x640');
 
     probe.close();
     await sized.stopAll();

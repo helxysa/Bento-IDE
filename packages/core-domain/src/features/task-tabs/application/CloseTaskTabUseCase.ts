@@ -1,5 +1,6 @@
 import { err, ok, type Result } from '../../../shared';
 import { type LruViewSlotPolicy } from '../domain/LruViewSlotPolicy';
+import { sessionsOfTab } from '../domain/TabSessions';
 import {
   DirtyWorktreeOnCloseError,
   TaskTabNotFoundError
@@ -50,7 +51,9 @@ export class CloseTaskTabUseCase {
       }
     }
 
-    await this.terminalGateway.killSession(targetTab.tmuxSessionName);
+    for (const session of sessionsOfTab(targetTab.tmuxSessionName)) {
+      await this.terminalGateway.killSession(session);
+    }
     if (!targetTab.isRootTab && targetTab.branchName !== null) {
       await this.worktreeGateway.remove(
         targetTab.workspaceDirectory,

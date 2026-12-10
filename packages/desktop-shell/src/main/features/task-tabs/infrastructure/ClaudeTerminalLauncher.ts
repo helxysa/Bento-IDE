@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import {
   buildIdeGuidance,
+  claudeSessionName,
   competingBrowserArgs,
   DEFAULT_TOOLS_SETTINGS,
   type TerminalSessionGateway,
@@ -9,7 +10,6 @@ import {
 import { shellQuote } from './TmuxCliSessionAdapter';
 
 const SESSION_NAME_PATTERN = /^bento_[A-Za-z0-9_.-]{1,120}$/;
-export const CLAUDE_SESSION_SUFFIX = '_claude';
 
 export interface ClaudeTerminalTab {
   readonly tabId: string;
@@ -50,6 +50,8 @@ export interface ClaudeTerminalLauncherDeps {
   readonly prepareMemoryDirectory?: (workspaceDirectory: string) => Promise<string | null>;
   /** Hooks oficiais da aba (registro dos arquivos tocados, para a ordem da Revisão); null = sem. */
   readonly prepareHooks?: (workspaceDirectory: string) => Promise<Record<string, unknown> | null>;
+  /** Diz (uma vez) se o Claude da aba foi encerrado por ociosidade: reabre com `--continue`. */
+  readonly takeResume?: (tabSessionName: string) => Promise<boolean>;
 }
 
 /**
@@ -66,13 +68,17 @@ export class ClaudeTerminalLauncher {
   public async prepare(tab: ClaudeTerminalTab, restart = false): Promise<ClaudeTerminalLaunch> {
     const claudeBin = await this.validate(tab);
     const account = await this.deps.getActiveAccount();
-    const sessionName = `${tab.tmuxSessionName}${CLAUDE_SESSION_SUFFIX}`;
+    const sessionName = claudeSessionName(tab.tmuxSessionName);
     // Se o Claude já saiu (sobrou só o shell), reabre com a config atual em vez de reanexar no shell.
     const relaunch = restart || (await this.claudeExited(tab.tmuxSessionName, sessionName));
     const existed = await this.sessionPreexisted(sessionName, relaunch);
     const settings = (await this.deps.getToolsSettings?.()) ?? DEFAULT_TOOLS_SETTINGS;
     const mcpConfig = (await this.deps.prepareMcpConfig?.(tab.tabId, { browser: settings.browserEnabled })) ?? null;
-    const claudeCommand = buildClaudeCommand(claudeBin, mcpConfig, settings, await this.cliSettings(tab.workspaceDirectory));
+    const resume = await this.shouldResume(tab.tmuxSessionName, sessionName);
+    const claudeCommand = buildClaudeCommand(claudeBin, mcpConfig, settings, {
+      cliSettings: await this.cliSettings(tab.workspaceDirectory),
+      resume
+    });
 
     await this.deps.terminalGateway.ensureSession({
       sessionName,
@@ -103,6 +109,14 @@ export class ClaudeTerminalLauncher {
     ]);
     const settings = { ...(memoryDir ? { autoMemoryDirectory: memoryDir } : {}), ...(hooks ? { hooks } : {}) };
     return Object.keys(settings).length > 0 ? settings : null;
+  }
+
+  /** Só quando a sessão vai nascer agora: retoma a conversa que a hibernação encerrou. */
+  private async shouldResume(tabSessionName: string, sessionName: string): Promise<boolean> {
+    if (!this.deps.takeResume || (await this.deps.sessionExists?.(sessionName)) === true) {
+      return false;
+    }
+    return this.deps.takeResume(tabSessionName);
   }
 
   private async claudeExited(tabSessionName: string, sessionName: string): Promise<boolean> {
@@ -147,7 +161,7 @@ export class ClaudeTerminalLauncher {
 }
 
 /**
- * Só flags oficiais do CLI (`--mcp-config`, `--disallowedTools`, `--no-chrome`,
+ * Só flags oficiais do CLI (`--continue`, `--mcp-config`, `--disallowedTools`, `--no-chrome`,
  * `--append-system-prompt`, `--settings`): o binário do Claude Code segue sem modificação, e nada muda fora do Bento.
  * `--disallowedTools` recebe vários valores; a flag seguinte encerra a lista.
  * `--settings` com `autoMemoryDirectory` (documentado em "Storage location" da memória) põe a
@@ -158,17 +172,20 @@ export function buildClaudeCommand(
   claudeBin: string,
   mcpConfig: string | null,
   settings: ToolsSettingsDto,
-  cliSettings: Record<string, unknown> | null = null
+  options: { readonly cliSettings?: Record<string, unknown> | null; readonly resume?: boolean } = {}
 ): string {
-  const args = [claudeBin];
+  const { cliSettings = null, resume = false } = options;
+  const flags: string[] = [];
   if (cliSettings) {
-    args.push('--settings', JSON.stringify(cliSettings));
+    flags.push('--settings', JSON.stringify(cliSettings));
   }
-  args.push(...competingBrowserArgs(settings));
+  flags.push(...competingBrowserArgs(settings));
   if (mcpConfig) {
-    args.push('--mcp-config', mcpConfig, '--append-system-prompt', buildIdeGuidance(settings));
+    flags.push('--mcp-config', mcpConfig, '--append-system-prompt', buildIdeGuidance(settings));
   }
-  return args.map(shellQuote).join(' ');
+  const fresh = [claudeBin, ...flags].map(shellQuote).join(' ');
+  // Sem conversa para continuar (pasta ou conta trocada), o CLI sai com erro: abre uma nova.
+  return resume ? `${[claudeBin, '--continue', ...flags].map(shellQuote).join(' ')} || ${fresh}` : fresh;
 }
 
 /** Só contas de login (OAuth) apontam CLAUDE_CONFIG_DIR; nenhuma credencial passa por aqui. */

@@ -8,9 +8,10 @@ import { BrowserPreviewRegistry } from './BrowserPreviewRegistry';
 import { findChromiumBinary } from './ChromiumLocator';
 
 const binary = await findChromiumBinary();
-// Baixa/roda o @playwright/mcp via npx: só com BENTO_MCP_FLOW=1 (fora do check:all).
+// Roda o @playwright/mcp de verdade (lento): só com BENTO_MCP_FLOW=1 (fora do check:all).
 const enabled = Boolean(binary) && process.env.BENTO_MCP_FLOW === '1';
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-flow-'));
+// Desligado, nada é criado em disco (o describe pulado não roda o afterAll que apagaria a pasta).
+const root = enabled ? fs.mkdtempSync(path.join(os.tmpdir(), 'bento-flow-')) : path.join(os.tmpdir(), 'bento-flow-desligado');
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 interface McpServerConfig {
@@ -68,12 +69,15 @@ describe.skipIf(!enabled)('fluxo Claude → bento-browser → painel', () => {
 
   afterAll(async () => {
     await registry.stopAll();
+    registry.killAllNow();
     await runtime.stop();
     fs.rmSync(root, { recursive: true, force: true });
   });
 
   it('o MCP da config da aba navega e clica; o painel recebe os quadros', async () => {
-    const endpoint = await registry.ensure('tab1');
+    // Como no Bento: o MCP recebe a porta fixa do proxy; o navegador já está de pé para a transmissão.
+    await registry.ensure('tab1');
+    const endpoint = await registry.reserve('tab1');
     const configFile = await runtime.writeConfigForTab('tab1', endpoint);
     const config = JSON.parse(fs.readFileSync(configFile, 'utf8')) as { mcpServers: Record<string, McpServerConfig> };
     const server = config.mcpServers['bento-browser'];

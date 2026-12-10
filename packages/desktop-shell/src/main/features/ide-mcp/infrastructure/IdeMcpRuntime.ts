@@ -14,9 +14,14 @@ export interface IdeMcpRuntimeDeps {
 export const MCP_SERVER_NAME = 'bento-ide';
 export const BROWSER_MCP_SERVER_NAME = 'bento-browser';
 
-/** MCP oficial do Playwright apontado para o navegador headless da aba (flag --cdp-endpoint). */
+/**
+ * MCP oficial do Playwright (versão fixa no package.json) apontado para o navegador da aba
+ * (flag --cdp-endpoint). Roda direto com `node`: sem npx, é um processo por aba em vez de três, e
+ * sem consulta à rede a cada Claude aberto.
+ */
 export function browserMcpServer(cdpEndpoint: string) {
-  return { type: 'stdio', command: 'npx', args: ['-y', '@playwright/mcp@latest', '--cdp-endpoint', cdpEndpoint] };
+  const cli = path.join(path.dirname(require.resolve('@playwright/mcp/package.json')), 'cli.js');
+  return { type: 'stdio', command: 'node', args: [cli, '--cdp-endpoint', cdpEndpoint] };
 }
 
 /** Sobe o servidor MCP sob demanda e gera o arquivo `--mcp-config` de cada aba. */

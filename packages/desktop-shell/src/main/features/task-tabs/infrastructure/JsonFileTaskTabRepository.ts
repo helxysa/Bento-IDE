@@ -15,6 +15,10 @@ import { writeJsonAtomically } from '../../../shared/jsonFile';
 export class JsonFileTaskTabRepository implements TaskTabRepository {
   public constructor(private readonly filePath: string) {}
 
+  public async findAll(): Promise<ReadonlyArray<TaskTab>> {
+    return (await this.readSnapshots()).map((snapshot) => this.rehydrateOrThrow(snapshot));
+  }
+
   public async findByProject(projectId: string): Promise<ReadonlyArray<TaskTab>> {
     const snapshots = await this.readSnapshots();
     return snapshots

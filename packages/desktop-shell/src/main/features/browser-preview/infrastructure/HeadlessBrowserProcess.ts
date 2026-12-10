@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { promises as fs, rmSync } from 'node:fs';
+import path from 'node:path';
 
 export interface BrowserEndpoint {
   /** Para o `--cdp-endpoint` do MCP. */
@@ -10,6 +11,7 @@ export interface BrowserEndpoint {
 
 export interface HeadlessBrowserOptions {
   readonly binary: string;
+  /** 0 = o Chromium escolhe uma porta livre (lida do `DevToolsActivePort` do perfil). */
   readonly port: number;
   readonly profileDir: string;
 }
@@ -41,6 +43,16 @@ async function readEndpoint(port: number): Promise<BrowserEndpoint | null> {
   }
 }
 
+/** Porta que o Chromium escolheu com `--remote-debugging-port=0` (1ª linha do arquivo). */
+async function readActivePort(profileDir: string): Promise<number | null> {
+  try {
+    const port = Number((await fs.readFile(path.join(profileDir, 'DevToolsActivePort'), 'utf-8')).split('\n')[0]);
+    return port > 0 ? port : null;
+  } catch {
+    return null;
+  }
+}
+
 function killGroup(child: ChildProcess, signal: NodeJS.Signals): void {
   try {
     if (child.pid) {
@@ -62,7 +74,7 @@ export class HeadlessBrowserProcess {
   }
 
   public async start(onExit: () => void): Promise<BrowserEndpoint> {
-    if (await readEndpoint(this.options.port)) {
+    if (this.options.port !== 0 && (await readEndpoint(this.options.port))) {
       throw new Error(`A porta ${this.options.port} já está em uso por outro processo.`);
     }
     await fs.rm(this.options.profileDir, { recursive: true, force: true });
@@ -114,7 +126,8 @@ export class HeadlessBrowserProcess {
       if (!this.child) {
         throw new Error('O navegador fechou ao iniciar.');
       }
-      const endpoint = await readEndpoint(this.options.port);
+      const port = this.options.port || (await readActivePort(this.options.profileDir));
+      const endpoint = port ? await readEndpoint(port) : null;
       if (endpoint) {
         return endpoint;
       }

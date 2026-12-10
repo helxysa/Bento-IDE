@@ -18,6 +18,9 @@ class MemoryTabRepo implements TaskTabRepository {
   public async findById(tabId: string): Promise<TaskTab | null> {
     return this.store.get(tabId) ?? null;
   }
+  public async findAll(): Promise<ReadonlyArray<TaskTab>> {
+    return Array.from(this.store.values());
+  }
   public async save(tab: TaskTab): Promise<void> {
     this.store.set(tab.id, tab);
   }
@@ -52,7 +55,8 @@ describe('FF-05: Teto de Memória do Pool LRU de Abas (Máx. 3 Views Quentes)', 
       ensureSession: async () => undefined,
       killSession: async (sessionName) => {
         killedSessions.push(sessionName);
-      }
+      },
+      listSessions: async () => []
     };
 
     const openUseCase = new OpenTaskTabUseCase(repo, { worktree: worktreeGateway, terminal: terminalGateway }, lruPolicy, {

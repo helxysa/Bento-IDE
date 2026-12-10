@@ -167,12 +167,11 @@ describe('IdeMcpRuntime.writeConfigForTab', () => {
     });
     const withFile = await runtime.writeConfigForTab('t1', 'http://127.0.0.1:39300');
     const withBrowser = JSON.parse(fs.readFileSync(withFile, 'utf8'));
-    expect(withBrowser.mcpServers['bento-browser'].args).toEqual([
-      '-y',
-      '@playwright/mcp@latest',
-      '--cdp-endpoint',
-      'http://127.0.0.1:39300'
-    ]);
+    const browser = withBrowser.mcpServers['bento-browser'];
+    // Versão fixa do package.json, direto no node: nada de npx nem @latest.
+    expect(browser.command).toBe('node');
+    expect(browser.args).toEqual([expect.stringMatching(/@playwright\/mcp\/cli\.js$/), '--cdp-endpoint', 'http://127.0.0.1:39300']);
+    expect(fs.existsSync(browser.args[0])).toBe(true);
     expect(fs.statSync(withFile).mode & 0o777).toBe(0o600);
     const without = JSON.parse(fs.readFileSync(await runtime.writeConfigForTab('t2'), 'utf8'));
     expect(without.mcpServers['bento-browser']).toBeUndefined();

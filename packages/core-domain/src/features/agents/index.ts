@@ -5,6 +5,7 @@ export {
   type AgentStatus
 } from './domain/AgentStatus';
 export type { AgentSessionProbe } from './domain/AgentSessionProbe';
+export { claudeSessionsToHibernate } from './domain/IdleClaudePolicy';
 export type {
   AgentNodeDto,
   AgentProjectDto,

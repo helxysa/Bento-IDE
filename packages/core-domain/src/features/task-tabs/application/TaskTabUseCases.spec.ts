@@ -18,12 +18,17 @@ import {
 import { CloseTaskTabUseCase } from './CloseTaskTabUseCase';
 import { ListProjectTabsUseCase } from './ListProjectTabsUseCase';
 import { OpenTaskTabUseCase } from './OpenTaskTabUseCase';
+import { ReapOrphanSessionsUseCase } from './ReapOrphanSessionsUseCase';
 import { ReleaseProjectTabsUseCase } from './ReleaseProjectTabsUseCase';
 import { RenameTaskTabUseCase } from './RenameTaskTabUseCase';
 import { SwitchActiveTabUseCase } from './SwitchActiveTabUseCase';
 
 class InMemoryTaskTabRepository implements TaskTabRepository {
   private readonly items = new Map<string, TaskTab>();
+
+  public async findAll(): Promise<ReadonlyArray<TaskTab>> {
+    return Array.from(this.items.values());
+  }
 
   public async findByProject(projectId: string): Promise<ReadonlyArray<TaskTab>> {
     return Array.from(this.items.values()).filter((tab) => tab.projectId === projectId);
@@ -85,6 +90,10 @@ class StubTerminalGateway implements TerminalSessionGateway {
 
   public async killSession(sessionName: string): Promise<void> {
     this.killedSessions.push(sessionName);
+  }
+
+  public async listSessions(): Promise<ReadonlyArray<string>> {
+    return this.ensuredSessions.filter((name) => !this.killedSessions.includes(name));
   }
 }
 
@@ -183,7 +192,7 @@ describe('TaskTab Use Cases', () => {
     const forced = await h.close.execute({ tabId: tab2.value.activeTab.id, force: true });
     expect(forced.ok).toBe(true);
     expect(h.worktree.removedDirs).toContain(tab2.value.activeTab.workspaceDirectory);
-    expect(h.terminal.killedSessions).toContain(tab2.value.activeTab.tmuxSessionName);
+    expect(h.terminal.killedSessions).toEqual([tab2.value.activeTab.tmuxSessionName, `${tab2.value.activeTab.tmuxSessionName}_claude`]);
 
     const missing = await h.close.execute({ tabId: 'nao-existe' });
     expect(missing.ok).toBe(false);
@@ -232,5 +241,19 @@ describe('TaskTab Use Cases', () => {
     expect(h.worktree.removedDirs).toEqual([]);
     expect(h.terminal.killedSessions).toEqual([]);
     expect(await h.repo.findByProject('proj-1')).toHaveLength(3);
+  });
+
+  it('na abertura, encerra só sessões bento_* sem aba; a _claude de aba existente fica', async () => {
+    const h = createHarness();
+    const tab = await h.open.execute({ workspaceId: 'ws-1', projectId: 'proj-1', projectName: 'Projeto X', projectRootPath: '/home/dev/projeto-x' });
+    if (!tab.ok) {
+      throw new Error('aba do teste não abriu');
+    }
+    const own = tab.value.activeTab.tmuxSessionName;
+    h.terminal.ensuredSessions.push(`${own}_claude`, 'bento_velha_1_abcd', 'bento_velha_1_abcd_claude', 'pessoal');
+
+    const reaped = await new ReapOrphanSessionsUseCase(h.repo, h.terminal).execute();
+    expect(reaped).toEqual(['bento_velha_1_abcd', 'bento_velha_1_abcd_claude']);
+    expect(await h.terminal.listSessions()).toEqual([own, `${own}_claude`, 'pessoal']);
   });
 });

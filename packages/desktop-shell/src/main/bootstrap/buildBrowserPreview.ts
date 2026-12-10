@@ -1,7 +1,12 @@
 import { type TaskTabRepository } from '@bento/core-domain';
 import { BROWSER_ACTIVITY_IPC_CHANNELS } from '../../shared/contracts/browser-activity-ipc';
 import { BROWSER_PREVIEW_IPC_CHANNELS } from '../../shared/contracts/browser-preview-ipc';
-import { BrowserPreviewIpcController, BrowserPreviewRegistry, findChromiumBinary } from '../features/browser-preview';
+import {
+  BrowserPreviewIpcController,
+  BrowserPreviewRegistry,
+  findChromiumBinary,
+  reapOrphanBrowsers
+} from '../features/browser-preview';
 
 /** Views do Theia por aba: a aba "Navegador" vive lá dentro. */
 export interface BrowserPreviewViews {
@@ -26,8 +31,13 @@ export interface BrowserPreviewWiring {
 /** Navegador headless por aba (Playwright do Claude age nele; a aba Navegador do Theia assiste ao vivo). */
 export function buildBrowserPreview(deps: BrowserPreviewWiringDeps): BrowserPreviewWiring {
   const { views } = deps;
+  // Sobras de um Bento que morreu à força: limpas antes do primeiro navegador desta sessão subir.
+  const reaped = reapOrphanBrowsers(deps.profileRoot).catch(() => 0);
   const registry = new BrowserPreviewRegistry({
-    findBinary: () => findChromiumBinary(),
+    findBinary: async () => {
+      await reaped;
+      return findChromiumBinary();
+    },
     profileRoot: deps.profileRoot,
     isEnabled: deps.isEnabled,
     resolvePortOffset: async (tabId) => (await deps.taskTabRepo.findById(tabId))?.portOffset ?? null,

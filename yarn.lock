@@ -1100,6 +1100,14 @@
   resolved "https://registry.yarnpkg.com/@pkgjs/parseargs/-/parseargs-0.11.0.tgz#a77ea742fab25775145434eb1d2328cf5013ac33"
   integrity sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg==
 
+"@playwright/mcp@0.0.86":
+  version "0.0.86"
+  resolved "https://registry.yarnpkg.com/@playwright/mcp/-/mcp-0.0.86.tgz#4e8403f75ce9355fde4661f60ecb6c0bd6edd4e9"
+  integrity sha512-4SL9OSINmik3+EObCYJIxH8BkhcqqGU6CM8XIgztW015iBVR9WR6Q0xF180Ery+xuEVyyK5r6nC2bOg3zjgCoA==
+  dependencies:
+    playwright "1.66.0-alpha-2026-11-18"
+    playwright-core "1.66.0-alpha-2026-11-18"
+
 "@playwright/test@^1.52.0":
   version "1.65.2"
   resolved "https://registry.yarnpkg.com/@playwright/test/-/test-1.65.2.tgz#7fc283a18f48fded9224827224af44c965aa0b41"
@@ -7278,12 +7286,24 @@ playwright-core@1.65.2:
   resolved "https://registry.yarnpkg.com/playwright-core/-/playwright-core-1.65.2.tgz#10b242db00a3cf9d01d2cc38cd91afb66664be6c"
   integrity sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==
 
+playwright-core@1.66.0-alpha-2026-11-18:
+  version "1.66.0-alpha-2026-11-18"
+  resolved "https://registry.yarnpkg.com/playwright-core/-/playwright-core-1.66.0-alpha-2026-11-18.tgz#10d3725d092c17fde9ae50944b47cfb406551dbd"
+  integrity sha512-VQ60tKPjqhf/3tHJGKuQ8Qn6e28Ziorhpmh4DGBZThgQp5geZeyKmuoJF2o/OwQBs5K7LNkhxNbOclBoAicqPg==
+
 playwright@1.65.2:
   version "1.65.2"
   resolved "https://registry.yarnpkg.com/playwright/-/playwright-1.65.2.tgz#0d52d659720f7bd5fe1bfd26602c442092e23487"
   integrity sha512-Bfg9lfUnqknFzjWrvz2GMckl656TWYwDHiR+T8MQK1V+Sp1D+ODuxpcsnMQ31BYH+LBiKs6kXRMInesqO8F41w==
   dependencies:
     playwright-core "1.65.2"
+
+playwright@1.66.0-alpha-2026-11-18:
+  version "1.66.0-alpha-2026-11-18"
+  resolved "https://registry.yarnpkg.com/playwright/-/playwright-1.66.0-alpha-2026-11-18.tgz#a6ddb661c804d39e1607237b4c9117ecaf31b5ed"
+  integrity sha512-otQ+PFujQwUSpcLjoZ1zocwpEEF/5WhsBKaOuZeRhJ3ifjyRJJskKeosaw55WYdJzwlmfugK7OMX/tey1ExhWQ==
+  dependencies:
+    playwright-core "1.66.0-alpha-2026-11-18"
 
 png-chunk-text@1.0.0:
   version "1.0.0"

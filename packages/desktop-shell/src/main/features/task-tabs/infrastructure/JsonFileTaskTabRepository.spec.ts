@@ -45,6 +45,7 @@ describe('JsonFileTaskTabRepository', () => {
     const repo = new JsonFileTaskTabRepository(filePath);
     expect(await repo.findByProject('proj-1')).toEqual([]);
     expect(await repo.findById('x')).toBeNull();
+    expect(await repo.findAll()).toEqual([]);
   });
 
   it('salva, relê por projeto e por id', async () => {
@@ -53,6 +54,7 @@ describe('JsonFileTaskTabRepository', () => {
     const doProjeto = await repo.findByProject('proj-1');
     expect(doProjeto.map((tab) => tab.id)).toEqual(['a', 'b']);
     expect((await repo.findById('c'))?.projectId).toBe('proj-2');
+    expect((await repo.findAll()).map((tab) => tab.id)).toEqual(['a', 'b', 'c']);
   });
 
   it('save com o mesmo id substitui em vez de duplicar', async () => {

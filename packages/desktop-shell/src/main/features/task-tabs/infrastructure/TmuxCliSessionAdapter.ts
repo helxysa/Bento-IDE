@@ -7,6 +7,7 @@ import {
   type EnsureTerminalSessionRequest,
   type TerminalSessionGateway
 } from '@bento/core-domain';
+import { descendantsOf, terminateProcesses } from './processTree';
 
 const execFileAsync = promisify(execFile);
 
@@ -88,6 +89,31 @@ export class TmuxCliSessionAdapter implements TerminalSessionGateway {
       return;
     }
 
+    // kill-session só manda SIGHUP: MCPs e filhos que o ignoram ficariam vivos sem a aba.
+    const tree = await this.processTreeOf(sessionName);
     await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'kill-session', '-t', sessionName]);
+    await terminateProcesses(tree);
+  }
+
+  /** Nomes de todas as sessões do socket do Bento; sem servidor tmux, lista vazia. */
+  public async listSessions(): Promise<string[]> {
+    try {
+      const { stdout } = await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'list-sessions', '-F', '#{session_name}']);
+      return stdout.split('\n').filter((name) => name.length > 0);
+    } catch {
+      return [];
+    }
+  }
+
+  /** Pids dos panes da sessão e de todos os descendentes deles. */
+  private async processTreeOf(sessionName: string): Promise<number[]> {
+    try {
+      const panes = await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'list-panes', '-s', '-t', sessionName, '-F', '#{pane_pid}']);
+      const roots = panes.stdout.split('\n').map(Number).filter((pid) => pid > 0);
+      const ps = await execFileAsync('/bin/ps', ['-eo', 'pid=,ppid=']);
+      return descendantsOf(ps.stdout, roots);
+    } catch {
+      return [];
+    }
   }
 }

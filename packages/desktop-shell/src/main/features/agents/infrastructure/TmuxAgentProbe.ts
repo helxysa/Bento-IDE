@@ -1,7 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { type AgentProbe, type AgentSessionProbe } from '@bento/core-domain';
-import { CLAUDE_SESSION_SUFFIX } from '../../task-tabs';
+import { type AgentProbe, type AgentSessionProbe, claudeSessionName } from '@bento/core-domain';
 
 const execFileAsync = promisify(execFile);
 const PANE_FORMAT = '#{session_name}\t#{pane_pid}\t#{session_activity}\t#{pane_title}';
@@ -50,7 +49,7 @@ export class TmuxAgentProbe implements AgentSessionProbe {
     const bySession = new Map(panes.map((row) => [row.session, row]));
     const result = new Map<string, AgentProbe>();
     for (const name of names) {
-      const row = bySession.get(`${name}${CLAUDE_SESSION_SUFFIX}`);
+      const row = bySession.get(claudeSessionName(name));
       if (row) {
         result.set(name, {
           sessionExists: true,

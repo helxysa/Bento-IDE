@@ -4,6 +4,7 @@ import { BrowserActivityObserver } from './BrowserActivityObserver';
 import { CdpConnection } from './CdpConnection';
 import { navigateNewestPage } from './navigateNewestPage';
 import { type BrowserEndpoint, HeadlessBrowserProcess } from './HeadlessBrowserProcess';
+import { LazyCdpProxy } from './LazyCdpProxy';
 import { type ScreencastFrame, ScreencastSession, type ScreencastSize } from './ScreencastSession';
 
 export interface BrowserPreviewRegistryDeps {
@@ -17,10 +18,17 @@ export interface BrowserPreviewRegistryDeps {
   readonly emitActivity?: (tabId: string, unseen: boolean) => void;
   /** Tela "Ferramentas": com o navegador desligado ele não sobe (nem pelo ▶ da aba Navegador). */
   readonly isEnabled?: () => Promise<boolean>;
+  /** Ociosidade do navegador sob demanda (padrão: 15 min sem tráfego, checado a cada 1 min). */
+  readonly idle?: { readonly idleMs: number; readonly checkEveryMs: number };
 }
 
 interface Entry {
   readonly process: HeadlessBrowserProcess;
+  /** Porta fixa da aba; o Chromium escuta numa porta interna e o proxy liga as duas. */
+  readonly port: number;
+  proxy: LazyCdpProxy | null;
+  /** Subida em andamento: chamadas simultâneas (proxy, ▶) esperam a mesma, sem 2º Chromium. */
+  starting: Promise<string> | null;
   endpoint: BrowserEndpoint | null;
   state: BrowserPreviewStateDto;
   watch: { readonly cdp: CdpConnection; readonly session: ScreencastSession } | null;
@@ -37,15 +45,44 @@ export class BrowserPreviewRegistry {
     return this.entries.get(tabId)?.state ?? stoppedState(tabId);
   }
 
-  /** Garante o navegador da aba e devolve o endpoint HTTP (para o `--cdp-endpoint` do MCP). */
-  public async ensure(tabId: string): Promise<string> {
-    if (this.deps.isEnabled && !(await this.deps.isEnabled())) {
-      throw new Error('Navegador da aba desligado em Configurações > Ferramentas.');
+  /**
+   * Endpoint fixo da aba para o `--cdp-endpoint` do MCP, sem subir o Chromium: ele sobe na primeira
+   * conexão e para depois de um tempo sem tráfego e sem a aba Navegador assistindo.
+   */
+  public async reserve(tabId: string): Promise<string> {
+    await this.assertEnabled();
+    const entry = await this.entryFor(tabId);
+    if (!entry.proxy) {
+      const proxy = new LazyCdpProxy({
+        port: entry.port,
+        ensureTarget: async () => Number(new URL(await this.ensure(tabId)).port),
+        onIdle: () => void this.stopIfIdle(tabId),
+        ...this.deps.idle
+      });
+      entry.proxy = proxy;
+      await proxy.listen().catch((error: unknown) => {
+        entry.proxy = null;
+        this.update(tabId, { status: 'error', error: error instanceof Error ? error.message : 'Porta indisponível.' });
+        throw error;
+      });
     }
+    return `http://127.0.0.1:${entry.port}`;
+  }
+
+  /** Garante o navegador da aba e devolve o endpoint HTTP interno dele. */
+  public async ensure(tabId: string): Promise<string> {
+    await this.assertEnabled();
     const entry = await this.entryFor(tabId);
     if (entry.endpoint && entry.process.isRunning()) {
       return entry.endpoint.httpUrl;
     }
+    entry.starting ??= this.start(tabId, entry).finally(() => {
+      entry.starting = null;
+    });
+    return entry.starting;
+  }
+
+  private async start(tabId: string, entry: Entry): Promise<string> {
     this.update(tabId, { status: 'starting', error: null });
     try {
       entry.endpoint = await entry.process.start(() => this.handleExit(tabId));
@@ -122,6 +159,7 @@ export class BrowserPreviewRegistry {
 
   public async remove(tabId: string): Promise<void> {
     await this.stop(tabId);
+    this.entries.get(tabId)?.proxy?.close();
     this.entries.delete(tabId);
   }
 
@@ -134,6 +172,7 @@ export class BrowserPreviewRegistry {
     this.entries.forEach((entry) => {
       entry.watch?.cdp.close();
       entry.observer?.close();
+      entry.proxy?.close();
       entry.process.killNow();
     });
     this.entries.clear();
@@ -152,10 +191,25 @@ export class BrowserPreviewRegistry {
       throw new Error('Aba não encontrada.');
     }
     const profileDir = path.join(this.deps.profileRoot, tabId.replace(/[^A-Za-z0-9_-]/g, '_'));
-    const browser = new HeadlessBrowserProcess({ binary, port: debugPortForTab(portOffset), profileDir });
-    const entry: Entry = { process: browser, endpoint: null, state: stoppedState(tabId), watch: null, observer: null };
+    const browser = new HeadlessBrowserProcess({ binary, port: 0, profileDir });
+    const port = debugPortForTab(portOffset);
+    const entry: Entry = { process: browser, port, proxy: null, starting: null, endpoint: null, state: stoppedState(tabId), watch: null, observer: null };
     this.entries.set(tabId, entry);
     return entry;
+  }
+
+  private async assertEnabled(): Promise<void> {
+    if (this.deps.isEnabled && !(await this.deps.isEnabled())) {
+      throw new Error('Navegador da aba desligado em Configurações > Ferramentas.');
+    }
+  }
+
+  /** Ninguém assistindo: para; o MCP reconecta pelo proxy (e o Chromium sobe de novo) na próxima chamada. */
+  private async stopIfIdle(tabId: string): Promise<void> {
+    const entry = this.entries.get(tabId);
+    if (entry && !entry.watch && entry.process.isRunning()) {
+      await this.stop(tabId);
+    }
   }
 
   /** Sem o observador o navegador funciona igual, só sem a bolinha. */

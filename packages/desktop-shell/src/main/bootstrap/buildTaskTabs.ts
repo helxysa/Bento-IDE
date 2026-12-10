@@ -4,6 +4,7 @@ import {
   ListProjectTabsUseCase,
   type LruViewSlotPolicy,
   OpenTaskTabUseCase,
+  ReapOrphanSessionsUseCase,
   ReleaseProjectTabsUseCase,
   RenameTaskTabUseCase,
   SwitchActiveTabUseCase,
@@ -52,6 +53,7 @@ export interface TaskTabsWiring {
 /** Abas de tarefa: casos de uso, pool de views, backend do Theia e terminal do Claude. */
 export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
   const { taskTabRepo, worktreeGateway, terminalGateway, lruPolicy } = deps;
+  reapOrphanSessions(deps);
   const closeTaskTab = new CloseTaskTabUseCase(taskTabRepo, worktreeGateway, terminalGateway, lruPolicy);
   const releaseUseCase = new ReleaseProjectTabsUseCase(taskTabRepo, worktreeGateway, closeTaskTab);
   const projectTabs: ProjectTabsReleaser = {
@@ -93,4 +95,18 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
     }
   };
   return { ipc, projectTabs };
+}
+
+/** Na abertura: encerra sessões tmux de abas que não existem mais (sem nomes de conversa no log). */
+function reapOrphanSessions(deps: TaskTabsWiringDeps): void {
+  new ReapOrphanSessionsUseCase(deps.taskTabRepo, deps.terminalGateway)
+    .execute()
+    .then((names) => {
+      if (names.length > 0) {
+        deps.logger.warn({ scope: 'task-tabs', event: 'tmux.orphans_reaped', message: `Sessões órfãs encerradas: ${names.length}` });
+      }
+    })
+    .catch((error: unknown) => {
+      deps.logger.error({ scope: 'task-tabs', event: 'tmux.orphans_reap_failed', message: 'Falha ao limpar sessões órfãs', error });
+    });
 }

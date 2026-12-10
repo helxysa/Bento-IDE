@@ -1,0 +1,114 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { type AgentProbe, type EnsureTerminalSessionRequest, type TaskTabStatus } from '@bento/core-domain';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ClaudeHibernation } from './ClaudeHibernation';
+import { buildClaudeCommand, ClaudeTerminalLauncher } from './ClaudeTerminalLauncher';
+
+const NOW = 2_000_000;
+let dir = '';
+let markFile = '';
+
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-hibernation-'));
+  markFile = path.join(dir, 'bento', 'claude-resume.json');
+});
+
+afterEach(() => {
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+function probeOf(lastActivityEpochSec: number, paneTitle = '✳ Revisar PR'): AgentProbe {
+  return { sessionExists: true, claudeRunning: true, paneTitle, lastActivityEpochSec };
+}
+
+function hibernationWith(tabs: Array<[string, TaskTabStatus, AgentProbe]>) {
+  const killed: string[] = [];
+  const asked: string[][] = [];
+  const hibernation = new ClaudeHibernation({
+    listTabs: async () => tabs.map(([tmuxSessionName, status]) => ({ tmuxSessionName, status })),
+    probe: {
+      probeAll: async (names) => {
+        asked.push([...names]);
+        return new Map(tabs.filter(([name]) => names.includes(name)).map(([name, , probe]) => [name, probe]));
+      }
+    },
+    killSession: async (name) => void killed.push(name),
+    markFile,
+    nowSec: () => NOW
+  });
+  return { hibernation, killed, asked };
+}
+
+describe('ClaudeHibernation', () => {
+  it('encerra só o Claude parado de aba hibernada e marca para retomar uma vez', async () => {
+    const { hibernation, killed, asked } = hibernationWith([
+      ['bento_parada', 'hibernated', probeOf(NOW - 3 * 3600)],
+      ['bento_trabalhando', 'hibernated', probeOf(NOW - 3 * 3600, '⠋ Rodando')],
+      ['bento_ativa', 'active', probeOf(NOW - 3 * 3600)]
+    ]);
+
+    expect(await hibernation.sweep()).toEqual(['bento_parada']);
+    expect(asked).toEqual([['bento_parada', 'bento_trabalhando']]);
+    expect(killed).toEqual(['bento_parada_claude']);
+    expect(fs.statSync(markFile).mode & 0o777).toBe(0o600);
+    expect(fs.statSync(path.dirname(markFile)).mode & 0o777).toBe(0o700);
+
+    expect(await hibernation.takeResume('bento_ativa')).toBe(false);
+    expect(await hibernation.takeResume('bento_parada')).toBe(true);
+    expect(await hibernation.takeResume('bento_parada')).toBe(false);
+  });
+
+  it('sem aba hibernada não sonda nada; arquivo de marcas ausente ou quebrado = sem marca', async () => {
+    const { hibernation, asked } = hibernationWith([['bento_ativa', 'active', probeOf(0)]]);
+    expect(await hibernation.sweep()).toEqual([]);
+    expect(asked).toEqual([]);
+    expect(await hibernation.takeResume('bento_ativa')).toBe(false);
+    fs.mkdirSync(path.dirname(markFile), { recursive: true });
+    fs.writeFileSync(markFile, '{quebrado');
+    expect(await hibernation.takeResume('bento_ativa')).toBe(false);
+  });
+
+  it('start/stop não deixam timer preso', () => {
+    const { hibernation } = hibernationWith([]);
+    hibernation.start(60_000);
+    hibernation.start(60_000);
+    hibernation.stop();
+    hibernation.stop();
+  });
+});
+
+describe('retomada com --continue', () => {
+  const ON = { browserEnabled: true, blockCompetingBrowsers: false };
+
+  it('buildClaudeCommand com resume tenta --continue e, sem conversa, abre uma nova', () => {
+    const command = buildClaudeCommand('/usr/bin/claude', null, ON, { resume: true });
+    expect(command).toBe(`'/usr/bin/claude' '--continue' || '/usr/bin/claude'`);
+    expect(buildClaudeCommand('/usr/bin/claude', null, ON)).not.toContain('--continue');
+  });
+
+  it('o launcher só retoma quando a sessão do Claude vai nascer e a marca existe', async () => {
+    const calls: EnsureTerminalSessionRequest[] = [];
+    const marks = new Set(['bento_proj_1_ab12']);
+    let exists = true;
+    const launcher = new ClaudeTerminalLauncher({
+      terminalGateway: { ensureSession: async (request) => void calls.push(request), killSession: async () => undefined },
+      sessionExists: async () => exists,
+      socketPath: '/run/bento.sock',
+      findClaudeBinary: async () => '/usr/bin/claude',
+      getActiveAccount: async () => null,
+      takeResume: async (name) => marks.delete(name)
+    });
+    const tab = { tabId: 'tab-1', tmuxSessionName: 'bento_proj_1_ab12', workspaceDirectory: '/tmp', index: 1, portOffset: 0 };
+
+    await launcher.prepare(tab);
+    expect(calls[0]?.command).not.toContain('--continue');
+    expect(marks.size).toBe(1);
+
+    exists = false;
+    await launcher.prepare(tab);
+    expect(calls[1]?.command).toContain(`'--continue'`);
+    expect(marks.size).toBe(0);
+  });
+});

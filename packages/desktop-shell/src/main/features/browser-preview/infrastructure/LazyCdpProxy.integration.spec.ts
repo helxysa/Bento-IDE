@@ -1,0 +1,80 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { BrowserPreviewRegistry } from './BrowserPreviewRegistry';
+import { CdpConnection } from './CdpConnection';
+import { findChromiumBinary } from './ChromiumLocator';
+
+const binary = await findChromiumBinary();
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-lazy-'));
+const PORT = 39300 + 1920;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Quantos Chromium (processo principal, sem `--type=` dos filhos) têm perfil nesta pasta de teste. */
+function chromiumCount(): number {
+  const out = execFileSync('/bin/ps', ['-eo', 'args='], { encoding: 'utf-8' });
+  return out.split('\n').filter((line) => line.includes(`--user-data-dir=${root}/`) && !line.includes('--type=')).length;
+}
+
+// Chromium headless de verdade (sem janela), porta fixa 39300+1920.
+describe.skipIf(!binary)('navegador sob demanda (proxy CDP)', () => {
+  const states: string[] = [];
+  const registry = new BrowserPreviewRegistry({
+    findBinary: async () => binary,
+    profileRoot: root,
+    resolvePortOffset: async () => 1920,
+    emitState: (state) => states.push(state.status),
+    emitFrame: () => undefined,
+    idle: { idleMs: 1500, checkEveryMs: 200 }
+  });
+
+  afterAll(() => {
+    registry.killAllNow();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it('reservar não sobe o Chromium; a 1ª conexão sobe; o CDP passa pelo proxy; ocioso, ele para', async () => {
+    expect(await registry.reserve('tab1')).toBe(`http://127.0.0.1:${PORT}`);
+    expect(await registry.reserve('tab1')).toBe(`http://127.0.0.1:${PORT}`);
+    expect(chromiumCount()).toBe(0);
+    expect(registry.state('tab1').status).toBe('stopped');
+
+    const version = (await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()) as { webSocketDebuggerUrl: string };
+    expect(registry.state('tab1').status).toBe('running');
+    expect(new URL(version.webSocketDebuggerUrl).port).toBe(String(PORT));
+
+    const cdp = await CdpConnection.open(version.webSocketDebuggerUrl);
+    const created = (await cdp.send('Target.createTarget', { url: 'about:blank' })) as { targetId: string };
+    expect(created.targetId).toBeTruthy();
+    cdp.close();
+
+    for (let i = 0; i < 40 && registry.state('tab1').status === 'running'; i++) {
+      await sleep(100);
+    }
+    expect(registry.state('tab1').status).toBe('stopped');
+    await sleep(300);
+    expect(chromiumCount()).toBe(0);
+
+    // O MCP reconecta: o Chromium sobe de novo pela mesma porta.
+    expect((await fetch(`http://127.0.0.1:${PORT}/json/version`)).ok).toBe(true);
+    expect(registry.state('tab1').status).toBe('running');
+
+    await registry.remove('tab1');
+    await expect(fetch(`http://127.0.0.1:${PORT}/json/version`)).rejects.toThrow();
+    expect(chromiumCount()).toBe(0);
+  }, 30_000);
+
+  it('conexões e ▶ ao mesmo tempo sobem um Chromium só', async () => {
+    await registry.reserve('tab2');
+    const [viaProxy, viaButton] = await Promise.all([fetch(`http://127.0.0.1:${PORT}/json/version`), registry.ensure('tab2'), registry.ensure('tab2')]);
+    expect(viaProxy.ok && viaButton.startsWith('http://127.0.0.1:')).toBe(true);
+    expect(chromiumCount()).toBe(1);
+    await sleep(500);
+    expect(registry.state('tab2').status).toBe('running');
+    expect((await fetch(`${viaButton}/json/version`)).ok).toBe(true);
+    await registry.remove('tab2');
+    expect(chromiumCount()).toBe(0);
+  }, 30_000);
+});

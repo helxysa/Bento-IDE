@@ -12,6 +12,7 @@ import { type CodeReviewIpcController } from '../features/code-review';
 import { BentoDiagnosticsLogger, DiagnosticsIpcController } from '../features/diagnostics';
 import { type IdeMcpRuntime } from '../features/ide-mcp';
 import {
+  type ClaudeHibernation,
   GitCliWorktreeAdapter,
   JsonFileTaskTabRepository,
   LruWebContentsViewPool,
@@ -48,6 +49,7 @@ export class MainContainer {
   private readonly toolsSettingsIpc: ToolsSettingsIpcController;
   private readonly theiaBackend: TheiaBackendProcessManager;
   private readonly viewPool: LruWebContentsViewPool;
+  private readonly claudeHibernation: ClaudeHibernation;
 
   public constructor() {
     const idGenerator = new CryptoIdGenerator();
@@ -60,17 +62,12 @@ export class MainContainer {
     const tmuxSocketPath = resolveDefaultTmuxSocketPath();
     const taskTabRepo = new JsonFileTaskTabRepository(paths.tabsPath);
     const terminalGateway = new TmuxCliSessionAdapter(tmuxSocketPath);
-    this.theiaBackend = new TheiaBackendProcessManager(
-      resolveTheiaAppDir(),
-      paths.tabsPath,
-      tmuxSocketPath,
-      paths.claudeAccountsPath
-    );
+    this.theiaBackend = new TheiaBackendProcessManager(resolveTheiaAppDir(), paths.tabsPath, tmuxSocketPath, paths.claudeAccountsPath);
     this.viewPool = new LruWebContentsViewPool(path.join(__dirname, '../preload/ideView.js'));
 
     const claudeRepo = new JsonFileClaudeAccountRepository(paths.claudeAccountsPath);
     const binaryResolver = new ClaudeBinaryResolver();
-    const { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog } = buildClaudeTerminal({
+    const { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, claudeHibernation } = buildClaudeTerminal({
       terminalGateway,
       tmuxSocketPath,
       binaryResolver,
@@ -85,6 +82,7 @@ export class MainContainer {
     this.browserPreview = browserPreview;
     this.toolsSettingsIpc = toolsSettingsIpc;
     this.ideMcp = ideMcp;
+    this.claudeHibernation = claudeHibernation;
 
     const taskTabs = buildTaskTabs({
       taskTabRepo,
@@ -129,9 +127,11 @@ export class MainContainer {
 
   public attachWindow(window: BrowserWindow): void {
     this.viewPool.attachToWindow(window);
+    this.claudeHibernation.start();
   }
 
   public shutdown(): void {
+    this.claudeHibernation.stop();
     this.viewPool.disposeAll();
     void this.ideMcp.stop();
     this.browserPreview.registry.killAllNow();

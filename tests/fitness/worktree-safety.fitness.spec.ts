@@ -18,6 +18,9 @@ class MemoryTabRepo implements TaskTabRepository {
   public async findById(tabId: string): Promise<TaskTab | null> {
     return this.store.get(tabId) ?? null;
   }
+  public async findAll(): Promise<ReadonlyArray<TaskTab>> {
+    return Array.from(this.store.values());
+  }
   public async save(tab: TaskTab): Promise<void> {
     this.store.set(tab.id, tab);
   }
@@ -55,7 +58,8 @@ describe('FF-06: Proteção Obrigatória contra Destruição de Worktree Sujo', 
       ensureSession: async () => undefined,
       killSession: async () => {
         killedCount += 1;
-      }
+      },
+      listSessions: async () => []
     };
 
     const openUseCase = new OpenTaskTabUseCase(repo, { worktree: worktreeGateway, terminal: terminalGateway }, lruPolicy, {
@@ -92,7 +96,8 @@ describe('FF-06: Proteção Obrigatória contra Destruição de Worktree Sujo', 
     const forced = await closeUseCase.execute({ tabId: second.value.activeTab.id, force: true });
     expect(forced.ok).toBe(true);
     expect(removedCount).toBe(1);
-    expect(killedCount).toBe(1);
+    // A aba tem duas sessões: o terminal e a do Claude.
+    expect(killedCount).toBe(2);
     expect(await repo.findById(second.value.activeTab.id)).toBeNull();
   });
 });
