@@ -1,0 +1,64 @@
+import { FrontendApplicationContribution, LabelProviderContribution, WidgetFactory } from '@theia/core/lib/browser';
+import { ColorContribution } from '@theia/core/lib/browser/color-application-contribution';
+import { LocalFileLinkProvider } from '@theia/terminal/lib/browser/terminal-file-link-provider';
+import { UrlLinkProvider } from '@theia/terminal/lib/browser/terminal-url-link-provider';
+import { ContainerModule } from '@theia/core/shared/inversify';
+import { BentoBrowserContribution } from './BentoBrowserContribution.js';
+import { BENTO_BROWSER_WIDGET_ID, BentoBrowserWidget } from './BentoBrowserWidget.js';
+import { BentoIdeBridgeContribution } from './BentoIdeBridgeContribution.js';
+import { BentoIdeDiagnostics } from './BentoIdeDiagnostics.js';
+import { BentoIdeEditProposal } from './BentoIdeEditProposal.js';
+import { BentoClaudeTerminalContribution } from './BentoClaudeTerminalContribution.js';
+import { BentoClaudeTerminalState } from './BentoClaudeTerminalState.js';
+import { BentoColorContribution } from './BentoColorContribution.js';
+import { BentoDraculaSyntaxContribution } from './BentoDraculaSyntaxContribution.js';
+import { BentoMaterialIconContribution } from './BentoMaterialIconContribution.js';
+import { BentoTerminalLinkProvider } from './BentoTerminalLinkProvider.js';
+import { BentoUrlLinkProvider } from './BentoUrlLinkProvider.js';
+import { BentoTerminalCommandRunner } from './BentoTerminalCommandRunner.js';
+import { BentoWorkbenchContribution } from './BentoWorkbenchContribution.js';
+import { bindBentoMarkdown } from './markdown/bindBentoMarkdown.js';
+import { bindBentoPdf } from './pdf/bindBentoPdf.js';
+import '../../src/browser/style/bento-soft-rounded.css';
+import '../../src/browser/style/bento-material-icons.css';
+import '../../src/browser/style/bento-proposal-bar.css';
+import '../../src/browser/style/bento-browser.css';
+
+export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
+  // Ctrl+click: abre arquivo (com :linha) ou revela pasta no explorador.
+  rebind(LocalFileLinkProvider).to(BentoTerminalLinkProvider).inSingletonScope();
+  // Ctrl+click em http/https: navegador do sistema (o main valida e chama shell.openExternal).
+  rebind(UrlLinkProvider).to(BentoUrlLinkProvider).inSingletonScope();
+
+  bind(BentoColorContribution).toSelf().inSingletonScope();
+  bind(ColorContribution).toService(BentoColorContribution);
+
+  bind(BentoDraculaSyntaxContribution).toSelf().inSingletonScope();
+  bind(FrontendApplicationContribution).toService(BentoDraculaSyntaxContribution);
+
+  bind(BentoMaterialIconContribution).toSelf().inSingletonScope();
+  bind(LabelProviderContribution).toService(BentoMaterialIconContribution);
+
+  bind(BentoIdeEditProposal).toSelf().inSingletonScope();
+  bind(BentoIdeDiagnostics).toSelf().inSingletonScope();
+  bind(BentoIdeBridgeContribution).toSelf().inSingletonScope();
+  bind(FrontendApplicationContribution).toService(BentoIdeBridgeContribution);
+
+  bind(BentoClaudeTerminalState).toSelf().inSingletonScope();
+  bind(BentoClaudeTerminalContribution).toSelf().inSingletonScope();
+  bind(FrontendApplicationContribution).toService(BentoClaudeTerminalContribution);
+
+  // Navegador da aba como aba do editor (o Bento manda abrir pelo botão do globo).
+  bind(WidgetFactory)
+    .toDynamicValue(() => ({ id: BENTO_BROWSER_WIDGET_ID, createWidget: () => new BentoBrowserWidget() }))
+    .inSingletonScope();
+  bind(BentoBrowserContribution).toSelf().inSingletonScope();
+  bind(FrontendApplicationContribution).toService(BentoBrowserContribution);
+
+  bind(BentoTerminalCommandRunner).toSelf().inSingletonScope();
+  bind(BentoWorkbenchContribution).toSelf().inSingletonScope();
+  bind(FrontendApplicationContribution).toService(BentoWorkbenchContribution);
+
+  bindBentoMarkdown(bind);
+  bindBentoPdf(bind);
+});

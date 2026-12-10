@@ -1,0 +1,162 @@
+/* Markdown renderizado (aba do editor). Segue docs/system-design.md: fonte do app, linhas finas, violeta só de destaque. */
+.bento-markdown {
+  height: 100%;
+  overflow: auto;
+  background: #181a1f;
+  outline: none;
+}
+
+.bento-markdown-body {
+  box-sizing: border-box;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 28px clamp(16px, 4vw, 48px) 64px;
+  font-family: 'Inter', 'Ubuntu', system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #d4d4d8;
+  overflow-wrap: anywhere;
+}
+
+.bento-markdown-body > :first-child {
+  margin-top: 0;
+}
+
+.bento-markdown-body h1,
+.bento-markdown-body h2,
+.bento-markdown-body h3,
+.bento-markdown-body h4,
+.bento-markdown-body h5,
+.bento-markdown-body h6 {
+  margin: 1.6em 0 0.6em;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #f4f4f5;
+}
+
+.bento-markdown-body h1 {
+  font-size: 22px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.bento-markdown-body h2 {
+  font-size: 17px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.bento-markdown-body h3 {
+  font-size: 14px;
+}
+
+.bento-markdown-body h4,
+.bento-markdown-body h5,
+.bento-markdown-body h6 {
+  font-size: 13px;
+  color: #e4e4e7;
+}
+
+.bento-markdown-body p,
+.bento-markdown-body ul,
+.bento-markdown-body ol,
+.bento-markdown-body blockquote,
+.bento-markdown-body pre,
+.bento-markdown-body table {
+  margin: 0 0 0.9em;
+}
+
+.bento-markdown-body ul,
+.bento-markdown-body ol {
+  padding-left: 1.5em;
+}
+
+.bento-markdown-body li + li {
+  margin-top: 0.2em;
+}
+
+.bento-markdown-body li::marker {
+  color: #71717a;
+}
+
+.bento-markdown-body strong {
+  font-weight: 500;
+  color: #f4f4f5;
+}
+
+.bento-markdown-body a {
+  color: #c4b5fd;
+  text-decoration: none;
+}
+
+.bento-markdown-body a:hover {
+  text-decoration: underline;
+}
+
+.bento-markdown-body code {
+  font-family: var(--theia-code-font-family, 'JetBrains Mono', monospace);
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e4e4e7;
+}
+
+.bento-markdown-body pre {
+  padding: 10px 12px;
+  overflow-x: auto;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  background: #1b1d23;
+}
+
+.bento-markdown-body pre code {
+  padding: 0;
+  background: none;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.bento-markdown-body blockquote {
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid rgba(196, 181, 253, 0.5);
+  color: #a1a1aa;
+}
+
+.bento-markdown-body hr {
+  height: 0;
+  margin: 1.6em 0;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.bento-markdown-body table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.bento-markdown-body th,
+.bento-markdown-body td {
+  padding: 5px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  text-align: left;
+}
+
+.bento-markdown-body th {
+  font-weight: 500;
+  color: #e4e4e7;
+  background: #1b1d23;
+}
+
+.bento-markdown-body img {
+  max-width: 100%;
+  border-radius: 6px;
+}
+
+.bento-markdown-body input[type='checkbox'] {
+  margin-right: 6px;
+  accent-color: #a78bfa;
+}

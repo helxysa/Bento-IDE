@@ -1,0 +1,100 @@
+import {
+  type CloseTaskTabOutput,
+  type TabActivationResult,
+  type TaskTabDto,
+  type UnlinkSharedPathsOutput
+} from '@bento/core-domain';
+import { type IpcResponse } from './ipc-response';
+
+export const TASK_TAB_IPC_CHANNELS = {
+  LIST: 'bento:task-tabs:list',
+  OPEN: 'bento:task-tabs:open',
+  SWITCH: 'bento:task-tabs:switch',
+  CLOSE: 'bento:task-tabs:close',
+  RENAME: 'bento:task-tabs:rename',
+  HIDE_VIEWS: 'bento:task-tabs:hide-views',
+  CAPTURE_VIEW: 'bento:task-tabs:capture-view',
+  SET_RIGHT_INSET: 'bento:task-tabs:set-right-inset',
+  ACTIVE_FILE_CHANGED: 'bento:task-tabs:active-file-changed',
+  TOGGLE_TERMINAL: 'bento:task-tabs:toggle-terminal',
+  OPEN_BROWSER: 'bento:task-tabs:open-browser',
+  OPEN_FILE_IN_EDITOR: 'bento:task-tabs:open-file-in-editor',
+  RUN_COMMAND_IN_TERMINAL: 'bento:task-tabs:run-command-in-terminal',
+  UNLINK_SHARED_PATHS: 'bento:task-tabs:unlink-shared-paths',
+  LIST_AUTOMATIC_SHARES: 'bento:task-tabs:list-automatic-shares',
+  SET_CLAUDE_TERMINAL: 'bento:task-tabs:set-claude-terminal',
+  /** Main → barra do Bento: largura real do painel do Claude CLI, com a aba dona (vinda do remetente). */
+  CLAUDE_PANEL_WIDTH_CHANGED: 'bento:task-tabs:claude-panel-width-changed'
+} as const;
+
+export interface AutomaticShare {
+  readonly path: string;
+  /** link = symlink para a raiz; copy = cópia independente por worktree. */
+  readonly mode: 'link' | 'copy';
+  readonly note: string;
+}
+
+export interface OpenTabRequest {
+  readonly workspaceId: string;
+  readonly projectId: string;
+  readonly projectName: string;
+  readonly projectRootPath: string;
+  readonly title?: string;
+  readonly baseBranch?: string;
+  readonly sharedPaths?: ReadonlyArray<string>;
+}
+
+/** Aba que hospeda o terminal do Claude Code (o main só aceita sessões `bento_*` existentes). */
+export interface ClaudeTerminalTabRef {
+  readonly tabId: string;
+  readonly tmuxSessionName: string;
+  readonly workspaceDirectory: string;
+  readonly index: number;
+  readonly portOffset: number;
+}
+
+export interface SetClaudeTerminalRequest {
+  readonly visible: boolean;
+  /** Largura do painel do terminal: a última real do projeto; antes do primeiro uso, a do chat. */
+  readonly widthPx: number;
+  readonly tab: ClaudeTerminalTabRef;
+  /** Recria a sessão do Claude (usa a conta ativa agora). Só por ação explícita da pessoa. */
+  readonly restart?: boolean;
+}
+
+export interface SetClaudeTerminalResult {
+  /** Conta com a qual a sessão do Claude foi iniciada; null se não houver conta ou se for desconhecida. */
+  readonly accountLabel: string | null;
+}
+
+export interface ClaudePanelWidthEvent {
+  readonly tabId: string;
+  readonly widthPx: number;
+}
+
+export interface TaskTabsBridgeApi {
+  list(projectId: string): Promise<IpcResponse<ReadonlyArray<TaskTabDto>>>;
+  open(input: OpenTabRequest): Promise<IpcResponse<TabActivationResult>>;
+  switch(tabId: string): Promise<IpcResponse<TabActivationResult>>;
+  close(tabId: string, force?: boolean): Promise<IpcResponse<CloseTaskTabOutput>>;
+  rename(tabId: string, title: string): Promise<IpcResponse<TaskTabDto>>;
+  hideViews(): Promise<IpcResponse<void>>;
+  /** Foto (data URL PNG) da view ativa do Theia, para servir de fundo enquanto ela está escondida. */
+  captureView(): Promise<IpcResponse<string | null>>;
+  setRightInset(widthPx: number): Promise<IpcResponse<void>>;
+  toggleTerminal(): Promise<IpcResponse<void>>;
+  /** Abre (ou traz para frente) a aba "Navegador" no editor do Theia da aba ativa. */
+  openBrowser(): Promise<IpcResponse<void>>;
+  openFileInEditor(workspaceDirectory: string, reference: string): Promise<IpcResponse<void>>;
+  /** Digita o comando no terminal da aba ativa. Só executa (Enter) quando `execute` for true. */
+  runCommandInTerminal(command: string, execute?: boolean): Promise<IpcResponse<void>>;
+  unlinkSharedPaths(
+    projectId: string,
+    projectRootPath: string,
+    paths: ReadonlyArray<string>
+  ): Promise<IpcResponse<UnlinkSharedPathsOutput>>;
+  listAutomaticShares(projectRootPath: string): Promise<IpcResponse<ReadonlyArray<AutomaticShare>>>;
+  setClaudeTerminal(request: SetClaudeTerminalRequest): Promise<IpcResponse<SetClaudeTerminalResult>>;
+  onActiveFileChanged(listener: (fileName: string | null) => void): () => void;
+  onClaudePanelWidth(listener: (event: ClaudePanelWidthEvent) => void): () => void;
+}

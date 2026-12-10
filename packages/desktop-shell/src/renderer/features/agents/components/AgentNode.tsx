@@ -1,0 +1,34 @@
+import { type AgentNodeDto } from '@bento/core-domain';
+import { agoLabel } from './agentTime';
+
+export interface AgentNodeProps {
+  readonly agent: AgentNodeDto;
+  readonly now: number;
+  readonly onSelect: () => void;
+}
+
+/** Um agente ativo (Claude CLI rodando na aba) como bloco do fluxo. */
+export function AgentNode({ agent, now, onSelect }: AgentNodeProps) {
+  const ago = agoLabel(agent.lastActivityAt, now);
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      data-testid={`agent-node-${agent.tabId}`}
+      title={agent.title}
+      className="flex w-52 shrink-0 cursor-pointer flex-col gap-0.5 rounded-md border border-white/[0.08] bg-[#1b1d23] px-2.5 py-1.5 text-left hover:bg-white/[0.06]"
+    >
+      <span className="flex items-center gap-1.5">
+        <span className={agent.status === 'active' ? 'text-emerald-400' : 'text-zinc-500'}>●</span>
+        <span className="truncate text-zinc-100">{agent.title}</span>
+      </span>
+      <span className="flex items-center gap-1.5 truncate text-zinc-500">
+        <span className="truncate">
+          aba {agent.tabIndex}
+          {agent.branchName ? ` · ${agent.branchName}` : agent.isRootTab ? ' · raiz' : ''}
+        </span>
+        {ago ? <span className="ml-auto shrink-0">{ago}</span> : null}
+      </span>
+    </button>
+  );
+}

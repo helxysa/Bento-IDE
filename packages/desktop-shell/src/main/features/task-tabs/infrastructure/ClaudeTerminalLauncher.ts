@@ -1,0 +1,186 @@
+import fs from 'node:fs';
+import {
+  buildIdeGuidance,
+  competingBrowserArgs,
+  DEFAULT_TOOLS_SETTINGS,
+  type TerminalSessionGateway,
+  type ToolsSettingsDto
+} from '@bento/core-domain';
+import { shellQuote } from './TmuxCliSessionAdapter';
+
+const SESSION_NAME_PATTERN = /^bento_[A-Za-z0-9_.-]{1,120}$/;
+export const CLAUDE_SESSION_SUFFIX = '_claude';
+
+export interface ClaudeTerminalTab {
+  readonly tabId: string;
+  readonly tmuxSessionName: string;
+  readonly workspaceDirectory: string;
+  readonly index: number;
+  readonly portOffset: number;
+}
+
+export interface ActiveClaudeAccount {
+  readonly label: string;
+  readonly authKind: 'oauth_cli' | 'api_token';
+  readonly configDir: string | null;
+}
+
+export interface ClaudeTerminalLaunch {
+  readonly socketPath: string;
+  readonly sessionName: string;
+  readonly workingDirectory: string;
+  /** Conta com que a sessão do Claude foi iniciada; null se não dá para saber. */
+  readonly accountLabel: string | null;
+}
+
+export interface ClaudeTerminalLauncherDeps {
+  readonly terminalGateway: Pick<TerminalSessionGateway, 'ensureSession' | 'killSession'>;
+  /** Diz se a sessão tmux já existe (para saber com qual conta ela nasceu). */
+  readonly sessionExists?: (sessionName: string) => Promise<boolean>;
+  readonly socketPath: string;
+  readonly findClaudeBinary: () => Promise<string | null>;
+  readonly getActiveAccount: () => Promise<ActiveClaudeAccount | null>;
+  /** Escreve o arquivo de config MCP da aba e devolve o caminho; null = sem MCP. */
+  readonly prepareMcpConfig?: (tabId: string, options: { readonly browser: boolean }) => Promise<string | null>;
+  /** Escolhas da tela "Ferramentas", lidas a cada abertura do Claude. */
+  readonly getToolsSettings?: () => Promise<ToolsSettingsDto>;
+  /** Diz se o processo `claude` ainda roda na sessão da aba (nome sem o sufixo _claude). */
+  readonly isClaudeRunning?: (tabSessionName: string) => Promise<boolean>;
+  /** Pasta de memória do Claude compartilhada pelo projeto (todas as abas e contas); null = a padrão. */
+  readonly prepareMemoryDirectory?: (workspaceDirectory: string) => Promise<string | null>;
+  /** Hooks oficiais da aba (registro dos arquivos tocados, para a ordem da Revisão); null = sem. */
+  readonly prepareHooks?: (workspaceDirectory: string) => Promise<Record<string, unknown> | null>;
+}
+
+/**
+ * Prepara a sessão tmux onde roda o Claude Code original (o terminal do Theia só anexa nela).
+ * A sessão é própria do Claude, separada do terminal comum da aba, e guarda o processo vivo
+ * mesmo que a view do Theia seja recarregada. O login continua sendo o do próprio CLI: só
+ * apontamos CLAUDE_CONFIG_DIR para a pasta da conta ativa, sem ler nem repassar credenciais.
+ */
+export class ClaudeTerminalLauncher {
+  private readonly sessionAccounts = new Map<string, string | null>();
+
+  public constructor(private readonly deps: ClaudeTerminalLauncherDeps) {}
+
+  public async prepare(tab: ClaudeTerminalTab, restart = false): Promise<ClaudeTerminalLaunch> {
+    const claudeBin = await this.validate(tab);
+    const account = await this.deps.getActiveAccount();
+    const sessionName = `${tab.tmuxSessionName}${CLAUDE_SESSION_SUFFIX}`;
+    // Se o Claude já saiu (sobrou só o shell), reabre com a config atual em vez de reanexar no shell.
+    const relaunch = restart || (await this.claudeExited(tab.tmuxSessionName, sessionName));
+    const existed = await this.sessionPreexisted(sessionName, relaunch);
+    const settings = (await this.deps.getToolsSettings?.()) ?? DEFAULT_TOOLS_SETTINGS;
+    const mcpConfig = (await this.deps.prepareMcpConfig?.(tab.tabId, { browser: settings.browserEnabled })) ?? null;
+    const claudeCommand = buildClaudeCommand(claudeBin, mcpConfig, settings, await this.cliSettings(tab.workspaceDirectory));
+
+    await this.deps.terminalGateway.ensureSession({
+      sessionName,
+      workingDirectory: tab.workspaceDirectory,
+      tabIndex: tab.index,
+      portOffset: tab.portOffset,
+      // Ao sair do claude, a sessão continua num shell em vez de fechar o terminal.
+      command: `${claudeCommand}; exec "\${SHELL:-sh}" -l`,
+      ...accountEnvironment(account)
+    });
+
+    return {
+      socketPath: this.deps.socketPath,
+      sessionName,
+      workingDirectory: tab.workspaceDirectory,
+      accountLabel: this.rememberAccount(sessionName, existed ? null : (account?.label ?? null))
+    };
+  }
+
+  /**
+   * Um só `--settings`: memória do projeto e hooks da aba. O que falhar fica de fora (sem a pasta
+   * compartilhada, memória padrão da conta; sem hook, a Revisão ordena pela data do arquivo).
+   */
+  private async cliSettings(workspaceDirectory: string): Promise<Record<string, unknown> | null> {
+    const [memoryDir, hooks] = await Promise.all([
+      this.deps.prepareMemoryDirectory?.(workspaceDirectory).catch(() => null) ?? null,
+      this.deps.prepareHooks?.(workspaceDirectory).catch(() => null) ?? null
+    ]);
+    const settings = { ...(memoryDir ? { autoMemoryDirectory: memoryDir } : {}), ...(hooks ? { hooks } : {}) };
+    return Object.keys(settings).length > 0 ? settings : null;
+  }
+
+  private async claudeExited(tabSessionName: string, sessionName: string): Promise<boolean> {
+    if (!this.deps.isClaudeRunning || (await this.deps.sessionExists?.(sessionName)) !== true) {
+      return false;
+    }
+    return !(await this.deps.isClaudeRunning(tabSessionName));
+  }
+
+  /** Reinicia a sessão se pedido; devolve se ela já existia antes (conta de origem desconhecida). */
+  private async sessionPreexisted(sessionName: string, restart: boolean): Promise<boolean> {
+    if (restart) {
+      // Pedido explícito da pessoa: recria a sessão para usar a conta ativa agora.
+      await this.deps.terminalGateway.killSession(sessionName);
+      this.sessionAccounts.delete(sessionName);
+      return false;
+    }
+    return !this.sessionAccounts.has(sessionName) && (await this.deps.sessionExists?.(sessionName)) === true;
+  }
+
+  /** Guarda a conta de cada sessão; sessão que já existia antes do app abrir fica "desconhecida". */
+  private rememberAccount(sessionName: string, label: string | null): string | null {
+    if (!this.sessionAccounts.has(sessionName)) {
+      this.sessionAccounts.set(sessionName, label);
+    }
+    return this.sessionAccounts.get(sessionName) ?? null;
+  }
+
+  private async validate(tab: ClaudeTerminalTab): Promise<string> {
+    if (!SESSION_NAME_PATTERN.test(tab.tmuxSessionName)) {
+      throw new Error('Nome de sessão da aba inválido para o terminal do Claude.');
+    }
+    if (!fs.existsSync(tab.workspaceDirectory)) {
+      throw new Error(`Pasta da aba não encontrada: "${tab.workspaceDirectory}".`);
+    }
+    const claudeBin = await this.deps.findClaudeBinary();
+    if (!claudeBin) {
+      throw new Error('Claude Code CLI ("claude") não encontrado. Instale @anthropic-ai/claude-code.');
+    }
+    return claudeBin;
+  }
+}
+
+/**
+ * Só flags oficiais do CLI (`--mcp-config`, `--disallowedTools`, `--no-chrome`,
+ * `--append-system-prompt`, `--settings`): o binário do Claude Code segue sem modificação, e nada muda fora do Bento.
+ * `--disallowedTools` recebe vários valores; a flag seguinte encerra a lista.
+ * `--settings` com `autoMemoryDirectory` (documentado em "Storage location" da memória) põe a
+ * memória de todas as abas e contas do projeto numa pasta só; `hooks` (PostToolUse) registra os
+ * arquivos que o Claude tocou, para a ordem da Revisão.
+ */
+export function buildClaudeCommand(
+  claudeBin: string,
+  mcpConfig: string | null,
+  settings: ToolsSettingsDto,
+  cliSettings: Record<string, unknown> | null = null
+): string {
+  const args = [claudeBin];
+  if (cliSettings) {
+    args.push('--settings', JSON.stringify(cliSettings));
+  }
+  args.push(...competingBrowserArgs(settings));
+  if (mcpConfig) {
+    args.push('--mcp-config', mcpConfig, '--append-system-prompt', buildIdeGuidance(settings));
+  }
+  return args.map(shellQuote).join(' ');
+}
+
+/** Só contas de login (OAuth) apontam CLAUDE_CONFIG_DIR; nenhuma credencial passa por aqui. */
+function accountEnvironment(account: ActiveClaudeAccount | null): {
+  environment?: Record<string, string>;
+  unsetEnvironment?: string[];
+} {
+  if (account?.authKind !== 'oauth_cli' || account.configDir === null) {
+    return {};
+  }
+  return {
+    environment: { CLAUDE_CONFIG_DIR: account.configDir },
+    unsetEnvironment: ['ANTHROPIC_API_KEY']
+  };
+}

@@ -1,0 +1,64 @@
+export type BrowserPreviewStatus = 'stopped' | 'starting' | 'running' | 'error';
+
+export interface BrowserPreviewStateDto {
+  readonly tabId: string;
+  readonly status: BrowserPreviewStatus;
+  /** URL da página que está sendo transmitida; null sem página. */
+  readonly url: string | null;
+  readonly error: string | null;
+}
+
+export interface PageTargetInfo {
+  readonly targetId: string;
+  readonly type: string;
+  readonly url: string;
+}
+
+export const BROWSER_DEBUG_PORT_BASE = 39300;
+const MAX_PORT_OFFSET = 20000;
+
+/** Porta de depuração fixa por aba: "parar e iniciar" volta na mesma porta e o MCP reencontra o navegador. */
+export function debugPortForTab(portOffset: number): number {
+  if (!Number.isInteger(portOffset) || portOffset < 0 || portOffset > MAX_PORT_OFFSET) {
+    throw new Error('portOffset inválido para o navegador da aba.');
+  }
+  return BROWSER_DEBUG_PORT_BASE + portOffset;
+}
+
+/** Página a transmitir: a mais nova (é onde o Playwright está agindo). Ordem = ordem de criação. */
+export function pickScreencastTarget(targets: ReadonlyArray<PageTargetInfo>): PageTargetInfo | null {
+  const pages = targets.filter((target) => target.type === 'page' && !target.url.startsWith('devtools://'));
+  return pages.at(-1) ?? null;
+}
+
+export function stoppedState(tabId: string): BrowserPreviewStateDto {
+  return { tabId, status: 'stopped', url: null, error: null };
+}
+
+const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i;
+
+/** O que a pessoa digitou na barra de endereço vira URL: localhost ganha http, o resto https. */
+export function normalizeBrowserUrl(input: string): string | null {
+  const text = input.trim();
+  if (text.length === 0 || /\s/.test(text)) {
+    return null;
+  }
+  if (SCHEME.test(text) && !/^[^:/]+:\d+/.test(text)) {
+    return text;
+  }
+  return `${LOCAL_HOST.test(text) ? 'http' : 'https'}://${text}`;
+}
+
+const IDLE_URLS = new Set(['', 'about:blank']);
+
+/** URL que o Claude abriu ou navegou numa página; null se não é atividade (página em branco, devtools, mesma URL). */
+export function pageActivityUrl(target: PageTargetInfo, previousUrl: string | undefined): string | null {
+  if (target.type !== 'page' || target.url === previousUrl) {
+    return null;
+  }
+  if (IDLE_URLS.has(target.url) || target.url.startsWith('devtools://')) {
+    return null;
+  }
+  return target.url;
+}

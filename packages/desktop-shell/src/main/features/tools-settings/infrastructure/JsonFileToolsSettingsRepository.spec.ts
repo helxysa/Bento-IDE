@@ -1,0 +1,49 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { DEFAULT_TOOLS_SETTINGS } from '@bento/core-domain';
+import { JsonFileToolsSettingsRepository } from './JsonFileToolsSettingsRepository';
+
+const roots: string[] = [];
+
+function makeRepo() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-tools-'));
+  roots.push(root);
+  const file = path.join(root, 'bento', 'tools-settings.json');
+  return { repo: new JsonFileToolsSettingsRepository(file), file };
+}
+
+afterEach(() => {
+  roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true }));
+});
+
+describe('JsonFileToolsSettingsRepository', () => {
+  it('sem arquivo: devolve os padrões', async () => {
+    const { repo } = makeRepo();
+    expect(await repo.read()).toEqual(DEFAULT_TOOLS_SETTINGS);
+  });
+
+  it('grava só o campo pedido, em arquivo 0600, e a próxima leitura já vê', async () => {
+    const { repo, file } = makeRepo();
+    const saved = await repo.update({ browserEnabled: false });
+    expect(saved).toEqual({ browserEnabled: false, blockCompetingBrowsers: true });
+    expect(await repo.read()).toEqual(saved);
+    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+  });
+
+  it('campo ausente volta ao padrão', async () => {
+    const { repo, file } = makeRepo();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ version: 1, blockCompetingBrowsers: false }));
+    expect(await repo.read()).toEqual({ browserEnabled: true, blockCompetingBrowsers: false });
+  });
+
+  it('arquivo inválido: read avisa, readOrDefault usa o padrão', async () => {
+    const { repo, file } = makeRepo();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, '{ quebrado');
+    await expect(repo.read()).rejects.toThrow('tools-settings.json');
+    expect(await repo.readOrDefault()).toEqual(DEFAULT_TOOLS_SETTINGS);
+  });
+});

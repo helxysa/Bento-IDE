@@ -1,0 +1,23 @@
+/* Visualizador de PDF: o iframe ocupa a aba inteira; erro no estilo do app. */
+.bento-pdf {
+  display: flex;
+  height: 100%;
+  background: #181a1f;
+}
+.bento-pdf-host {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.bento-pdf-frame {
+  flex: 1;
+  border: 0;
+  width: 100%;
+  height: 100%;
+}
+.bento-pdf-error {
+  margin: 16px;
+  font-family: "Inter", "Ubuntu", system-ui, sans-serif;
+  font-size: 11px;
+  color: #fda4af;
+}

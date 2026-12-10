@@ -1,0 +1,52 @@
+import { type AgentNodeDto, type AgentWorkspaceDto } from '@bento/core-domain';
+import { type AgentTarget } from '../types';
+import { AgentNode } from './AgentNode';
+
+export interface AgentFlowLaneProps {
+  readonly workspace: AgentWorkspaceDto;
+  readonly now: number;
+  /** Mostra só os agentes que passam neste filtro. */
+  readonly visible: (agent: AgentNodeDto) => boolean;
+  readonly onSelect: (target: AgentTarget) => void;
+}
+
+/** Bloco de um workspace: cada projeto vira uma fileira de blocos ligados, na ordem das abas. */
+export function AgentFlowLane({ workspace, now, visible, onSelect }: AgentFlowLaneProps) {
+  return (
+    <section data-testid={`agent-lane-${workspace.workspaceId}`} className="overflow-hidden rounded-md border border-white/[0.08]">
+      <h3 className="border-b border-white/[0.08] bg-[#1b1d23] px-3 py-1 text-[12px] font-medium text-zinc-100">
+        <span className="text-violet-300">▸</span> {workspace.workspaceName}
+      </h3>
+      <div className="flex flex-col gap-3 p-3">
+        {workspace.projects.map((project) => {
+          const agents = project.agents.filter(visible);
+          return (
+            <div key={project.projectId}>
+              <p className="mb-1.5 text-zinc-500">{project.projectName}</p>
+              {agents.length === 0 ? (
+                <p className="text-zinc-600">—</p>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  {agents.map((agent) => (
+                      <AgentNode
+                        key={agent.tabId}
+                        agent={agent}
+                        now={now}
+                        onSelect={() =>
+                          onSelect({
+                            workspaceId: workspace.workspaceId,
+                            projectId: project.projectId,
+                            tabId: agent.tabId
+                          })
+                        }
+                      />
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

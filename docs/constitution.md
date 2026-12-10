@@ -1,0 +1,53 @@
+# Constitution do Bento IDE
+
+Fonte única das regras do projeto. Regra que dá para checar vira teste de fitness (`tests/fitness`) ou regra do ESLint; aqui fica a lista com quem garante cada uma. Mudou uma regra? Mude o teste junto.
+
+Rodar tudo: `yarn check:all` (typecheck + lint + unitários + fitness).
+
+## Arquitetura
+- R1 `core-domain` é puro: sem Electron, React, Theia, fs, path, child_process. → FF-01 + ESLint `no-restricted-imports`
+- R2 renderer nunca importa `electron`, `main/` ou `infrastructure/`. → FF-01
+- R3 componente `.tsx` não chama `window.bentoApi`; só hooks em `hooks/`. → FF-01
+- R4 uma feature só importa outra pelo `index.ts`. → FF-02
+- R5 camadas no main: regra em `core-domain` (domain/application), adaptador em `infrastructure/`, IPC em `ipc/`, montagem em `bootstrap/`. IPC chama use case, não repositório (lista legada só diminui). → FF-13
+- R6 helpers comuns do main (`respond`, `isFileNotFound`) vivem só em `main/shared/`. → FF-12
+- R7 os dois preloads (janela e view do Theia) não compartilham módulos: preload com sandbox não carrega chunk. → FF-14
+
+## Qualidade
+- R8 até 250 linhas úteis por arquivo e complexidade ≤ 10 por função. → ESLint `max-lines`/`complexity` + FF-03
+- R9 sem `any`; `exactOptionalPropertyTypes` ligado. → ESLint + FF-03 + tsconfig
+- R10 sem `console.log/debug/info`, `debugger`, `@ts-ignore`, `@ts-nocheck`; `eslint-disable` só `-next-line react-hooks/exhaustive-deps`. → FF-11
+- R11 feature nova vem com teste: unitário para regra e adaptador; integração real sem janela (Chromium `--headless=new`, tmux em socket temporário) para processo externo. → revisão
+- R12 testes de integração com porta fixa usam um `portOffset` exclusivo e param o que subiram. → revisão
+- R27 função com até 60 linhas (componente `.tsx` até 120), até 4 parâmetros e até 3 níveis de `if`/`for`; arquivo acima de 220 linhas não pode crescer. → FF-16
+- R28 sem bloco de 8 linhas copiado entre arquivos. → FF-17
+- R29 cores só da paleta do `docs/system-design.md`. → FF-18
+- R30 sem arquivo órfão, export sem uso, código comentado nem TODO sem dono. → FF-19
+- R31 infraestrutura só é criada no bootstrap (dependências chegam prontas). → FF-20
+- R32 camadas na direção certa e nenhum import circular. → FF-21
+- R33 nomes de use case, repositório e adaptador seguem o padrão. → FF-22
+- R34 todo use case, repositório e adaptador tem teste. → FF-23
+- R35 biblioteca pesada do renderer (Excalidraw) só entra por `import()` dinâmico, para não pesar a abertura do app; estático só `import type` e CSS. → FF-24
+- R36 janela e view do Electron: `contextIsolation`, `sandbox` e sem `nodeIntegration`; `plugins` só na view do Theia (visualizador de PDF do Chromium); `webviewTag` nunca. → FF-25
+- R37 botão pequeno da Revisão (`h-4`/`h-5`/`h-6`) tem área de clique de ~32 px (`HIT_AREA_*`, sem crescer o visual) e foco por teclado visível (`FOCUS_RING`). → FF-26
+- Listas que só diminuem (`tests/fitness/baselines`): violação nova falha, e item corrigido também falha até sair da lista (`ratchet.ts`).
+
+## Segurança e privacidade
+- R13 todo IPC recebe `payload: unknown` e valida com zod antes de usar; responde `IpcResponse<T>`. → FF-07
+- R14 nada escuta fora da máquina: `listen` e porta de depuração só em `127.0.0.1`. → FF-08
+- R15 config, cofre e identidade do MCP: arquivo 0600, pasta 0700. → FF-09
+- R16 sem segredo, token fixo ou e-mail pessoal no código. → FF-10
+- R17 contas: OAuth isola `CLAUDE_CONFIG_DIR` e remove `ANTHROPIC_API_KEY`; snapshot nunca leva segredo. → FF-04
+- R18 credencial, conteúdo de conversa e URL visitada não trafegam pelo IPC nem vão para log. → revisão
+- R19 Claude Code só com flags oficiais do CLI; binário nunca modificado; nada fora do Bento muda (`~/.claude*` intocado). → revisão
+- R20 worktree sujo nunca é destruído sem `force`. → FF-06; pool de views quentes limitado. → FF-05
+
+## Interface
+- R21 visual segue `docs/system-design.md`: estilo tmux, fonte do app em cabeçalhos e títulos, mono só para código. → FF-15 (cabeçalhos e modais) + revisão
+- R22 textos em português, primeira letra maiúscula nos rótulos. → revisão
+
+## Forma de trabalhar
+- R23 nunca abrir janela (Electron, e2e, Playwright com tela) sem o ok da Heloysa.
+- R24 não commitar sem pedido; nunca colocar atribuição ao Claude em commit/MR.
+- R25 feature ou correção segue o fluxo `/dev-workflow`; antes de dizer pronto: `yarn check:all`, `yarn build` (e `yarn build:ide` se tocar no Theia) e nenhum Chromium de teste órfão.
+- R26 outra sessão mexendo nos mesmos arquivos: parar e perguntar; nunca desfazer mudança alheia.

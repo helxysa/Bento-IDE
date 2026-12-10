@@ -1,0 +1,38 @@
+import {
+  AttachProjectFolderUseCase,
+  CreateWorkspaceUseCase,
+  DeleteWorkspaceUseCase,
+  type IdGenerator,
+  ListProjectBranchesUseCase,
+  ListWorkspacesUseCase,
+  RemoveProjectFromWorkspaceUseCase,
+  SetProjectMainBranchesUseCase,
+  SetProjectSharedPathsUseCase,
+  type WorkspaceRepository
+} from '@bento/core-domain';
+import {
+  ElectronFolderPickerGateway,
+  GitCliBranchAdapter,
+  WorkspaceIpcController
+} from '../features/workspaces';
+import { type ProjectTabsReleaser } from './buildTaskTabs';
+
+/** Workspaces e projetos: casos de uso ligados ao repositório e ao seletor de pastas. */
+export function buildWorkspaces(
+  workspaceRepo: WorkspaceRepository,
+  idGenerator: IdGenerator,
+  projectTabs: ProjectTabsReleaser
+): WorkspaceIpcController {
+  return new WorkspaceIpcController({
+    listWorkspaces: new ListWorkspacesUseCase(workspaceRepo),
+    createWorkspace: new CreateWorkspaceUseCase(workspaceRepo, idGenerator),
+    attachProjectFolder: new AttachProjectFolderUseCase(workspaceRepo, idGenerator),
+    removeProject: new RemoveProjectFromWorkspaceUseCase(workspaceRepo),
+    deleteWorkspace: new DeleteWorkspaceUseCase(workspaceRepo),
+    folderPicker: new ElectronFolderPickerGateway(),
+    listProjectBranches: new ListProjectBranchesUseCase(workspaceRepo, new GitCliBranchAdapter()),
+    setProjectMainBranches: new SetProjectMainBranchesUseCase(workspaceRepo),
+    setProjectSharedPaths: new SetProjectSharedPathsUseCase(workspaceRepo),
+    projectTabs
+  });
+}

@@ -1,0 +1,96 @@
+import {
+  CloseTaskTabUseCase,
+  type IdGenerator,
+  ListProjectTabsUseCase,
+  type LruViewSlotPolicy,
+  OpenTaskTabUseCase,
+  ReleaseProjectTabsUseCase,
+  RenameTaskTabUseCase,
+  SwitchActiveTabUseCase,
+  type TaskTabRepository,
+  type TerminalSessionGateway,
+  UnlinkSharedPathsUseCase,
+  type WorktreeGateway
+} from '@bento/core-domain';
+import { type BentoDiagnosticsLogger } from '../features/diagnostics';
+import {
+  ClaudePanelWidthIpcController,
+  type ClaudeTerminalLauncher,
+  type LruWebContentsViewPool,
+  TaskTabIpcController,
+  type TheiaBackendProcessManager
+} from '../features/task-tabs';
+
+export interface TaskTabsWiringDeps {
+  readonly taskTabRepo: TaskTabRepository;
+  readonly worktreeGateway: WorktreeGateway;
+  readonly terminalGateway: TerminalSessionGateway;
+  readonly lruPolicy: LruViewSlotPolicy;
+  readonly idGenerator: IdGenerator;
+  readonly theiaBackend: TheiaBackendProcessManager;
+  readonly viewPool: LruWebContentsViewPool;
+  readonly claudeTerminal: ClaudeTerminalLauncher;
+  readonly releaseTab: (tabId: string) => Promise<void>;
+  readonly logger: BentoDiagnosticsLogger;
+}
+
+/** Fecha as abas de projetos que vão sair do workspace (worktree, branch, tmux e view). */
+export interface ProjectTabsReleaser {
+  release(projectIds: ReadonlyArray<string>): ReturnType<ReleaseProjectTabsUseCase['execute']>;
+}
+
+/** Handlers de IPC das abas (inclui o aviso de largura do painel do Claude vindo das views). */
+export interface TaskTabsIpc {
+  register(): void;
+}
+
+export interface TaskTabsWiring {
+  readonly ipc: TaskTabsIpc;
+  readonly projectTabs: ProjectTabsReleaser;
+}
+
+/** Abas de tarefa: casos de uso, pool de views, backend do Theia e terminal do Claude. */
+export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
+  const { taskTabRepo, worktreeGateway, terminalGateway, lruPolicy } = deps;
+  const closeTaskTab = new CloseTaskTabUseCase(taskTabRepo, worktreeGateway, terminalGateway, lruPolicy);
+  const releaseUseCase = new ReleaseProjectTabsUseCase(taskTabRepo, worktreeGateway, closeTaskTab);
+  const projectTabs: ProjectTabsReleaser = {
+    release: async (projectIds) => {
+      const result = await releaseUseCase.execute(projectIds);
+      for (const tabId of result.ok ? result.value : []) {
+        deps.viewPool.remove(tabId);
+        void deps.releaseTab(tabId);
+      }
+      return result;
+    }
+  };
+  const tabsIpc = new TaskTabIpcController({
+    listProjectTabs: new ListProjectTabsUseCase(taskTabRepo),
+    openTaskTab: new OpenTaskTabUseCase(
+      taskTabRepo,
+      { worktree: worktreeGateway, terminal: terminalGateway },
+      lruPolicy,
+      deps.idGenerator
+    ),
+    switchActiveTab: new SwitchActiveTabUseCase(taskTabRepo, terminalGateway, lruPolicy),
+    closeTaskTab,
+    renameTaskTab: new RenameTaskTabUseCase(taskTabRepo),
+    unlinkSharedPaths: new UnlinkSharedPathsUseCase(taskTabRepo, worktreeGateway),
+    theiaBackend: deps.theiaBackend,
+    viewPool: deps.viewPool,
+    claudeTerminal: deps.claudeTerminal,
+    releaseTab: deps.releaseTab,
+    logger: deps.logger
+  });
+  const panelWidth = new ClaudePanelWidthIpcController({
+    tabIdForWebContents: (id) => deps.viewPool.tabIdForWebContents(id),
+    sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload)
+  });
+  const ipc: TaskTabsIpc = {
+    register: () => {
+      tabsIpc.register();
+      panelWidth.register();
+    }
+  };
+  return { ipc, projectTabs };
+}

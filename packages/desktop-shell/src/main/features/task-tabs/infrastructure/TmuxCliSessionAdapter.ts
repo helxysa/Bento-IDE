@@ -1,0 +1,93 @@
+import { execFile } from 'node:child_process';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import {
+  type EnsureTerminalSessionRequest,
+  type TerminalSessionGateway
+} from '@bento/core-domain';
+
+const execFileAsync = promisify(execFile);
+
+export function resolveDefaultTmuxSocketPath(): string {
+  const overrideSocket = process.env['BENTO_TMUX_SOCKET']?.trim();
+  if (overrideSocket && overrideSocket.length > 0) {
+    return overrideSocket;
+  }
+  const runtimeDir = process.env['XDG_RUNTIME_DIR']?.trim();
+  const baseDir =
+    runtimeDir && runtimeDir.length > 0
+      ? path.join(runtimeDir, 'bento-tmux')
+      : path.join(os.tmpdir(), `bento-tmux-${process.getuid?.() ?? 'user'}`);
+  return path.join(baseDir, 'bento.sock');
+}
+
+function shellQuote(value: string): string {
+  return `'${value.replace(/'/g, `'\\''`)}'`;
+}
+
+/**
+ * Argumentos do `tmux new-session`. O comando vai como argv (`sh -c <script>`), sem passar pelo
+ * `default-shell` do tmux: com fish como shell padrão, `unset` e `${VAR:-x}` quebram e a sessão morre.
+ */
+export function buildNewSessionArgs(
+  socketPath: string,
+  request: EnsureTerminalSessionRequest
+): string[] {
+  const args = ['-S', socketPath, 'new-session', '-d', '-s', request.sessionName, '-c', request.workingDirectory];
+  for (const [key, value] of Object.entries(request.environment ?? {})) {
+    args.push('-e', `${key}=${value}`);
+  }
+  if (request.command) {
+    const unsets = (request.unsetEnvironment ?? []).map((key) => `unset ${key}`);
+    args.push('sh', '-c', [...unsets, request.command].join('; '));
+  }
+  return args;
+}
+
+export { shellQuote };
+
+export class TmuxCliSessionAdapter implements TerminalSessionGateway {
+  public constructor(
+    private readonly socketPath: string = resolveDefaultTmuxSocketPath(),
+    private readonly tmuxBinary: string = '/usr/bin/tmux'
+  ) {}
+
+  public getSocketPath(): string {
+    return this.socketPath;
+  }
+
+  public async hasSession(sessionName: string): Promise<boolean> {
+    try {
+      await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'has-session', '-t', sessionName]);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  public async ensureSession(request: EnsureTerminalSessionRequest): Promise<void> {
+    if (await this.hasSession(request.sessionName)) {
+      return;
+    }
+
+    await fs.mkdir(path.dirname(this.socketPath), { recursive: true, mode: 0o700 });
+
+    await execFileAsync(this.tmuxBinary, buildNewSessionArgs(this.socketPath, request), {
+      env: {
+        ...process.env,
+        BENTO_TAB_INDEX: String(request.tabIndex),
+        BENTO_PORT_OFFSET: String(request.portOffset)
+      }
+    });
+  }
+
+  public async killSession(sessionName: string): Promise<void> {
+    if (!(await this.hasSession(sessionName))) {
+      return;
+    }
+
+    await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'kill-session', '-t', sessionName]);
+  }
+}

@@ -1,0 +1,18 @@
+[
+  "packages/desktop-shell/src/renderer/features/chat-ux/components/BentoChatDrawer.tsx max-lines-per-function BentoChatDrawer",
+  "packages/desktop-shell/src/renderer/features/chat-ux/components/ChatModelPickerPopover.tsx max-lines-per-function ChatModelPickerPopover",
+  "packages/desktop-shell/src/renderer/features/chat-ux/components/MultimodalContextComposer.tsx max-lines-per-function MultimodalContextComposer",
+  "packages/desktop-shell/src/renderer/features/chat-ux/hooks/useBentoChatController.ts max-lines-per-function useBentoChatController",
+  "packages/desktop-shell/src/renderer/features/claude-accounts/hooks/useClaudeAccountsController.ts max-lines-per-function useClaudeAccountsController",
+  "packages/desktop-shell/src/renderer/features/code-review/hooks/useCodeReviewController.ts max-lines-per-function useCodeReviewController",
+  "packages/desktop-shell/src/renderer/features/code-review/hooks/useInlineDiscussions.ts max-lines-per-function useInlineDiscussions",
+  "packages/desktop-shell/src/renderer/features/command-palette/hooks/useCommandPalette.ts max-lines-per-function useCommandPalette",
+  "packages/desktop-shell/src/renderer/features/task-tabs/components/ProjectIdeShellPage.tsx max-lines-per-function ProjectIdeShellPage",
+  "packages/desktop-shell/src/renderer/features/task-tabs/hooks/buildIdePaletteActions.ts max-lines-per-function buildIdePaletteActions",
+  "packages/desktop-shell/src/renderer/features/task-tabs/hooks/useShellOverlays.ts max-lines-per-function useShellOverlays",
+  "packages/desktop-shell/src/renderer/features/task-tabs/hooks/useTaskTabsController.ts max-lines-per-function useTaskTabsController",
+  "packages/desktop-shell/src/renderer/features/workspaces/components/WorkspacesOverviewPage.tsx max-lines-per-function WorkspacesOverviewPage",
+  "packages/desktop-shell/src/renderer/features/workspaces/hooks/useMainBranchesController.ts max-lines-per-function useMainBranchesController",
+  "packages/desktop-shell/src/renderer/features/workspaces/hooks/useWorkspacesController.ts max-lines-per-function useWorkspacesController",
+  "packages/desktop-shell/src/renderer/shared/ui/SettingsMenuPopover.tsx max-lines-per-function SettingsMenuPopover"
+]

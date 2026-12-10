@@ -1,0 +1,47 @@
+import { err, ok, type Result } from '../../../shared';
+import { type TaskTab } from '../domain/TaskTab';
+import { DirtyTabsBlockRemovalError } from '../domain/TaskTabErrors';
+import { type TaskTabRepository } from '../domain/TaskTabRepository';
+import { type WorktreeGateway } from '../domain/WorktreeGateway';
+import { type CloseTaskTabError, type CloseTaskTabUseCase } from './CloseTaskTabUseCase';
+
+export type ReleaseProjectTabsError = DirtyTabsBlockRemovalError | CloseTaskTabError;
+
+/**
+ * Antes de remover um workspace ou projeto, fecha as abas dele pelo mesmo caminho do "fechar aba"
+ * (tmux, `git worktree remove` e branch `bento/...`), para não sobrar worktree órfã. Se alguma
+ * worktree tiver trabalho não commitado, não fecha nenhuma (R20).
+ */
+export class ReleaseProjectTabsUseCase {
+  public constructor(
+    private readonly repository: TaskTabRepository,
+    private readonly worktrees: WorktreeGateway,
+    private readonly closeTab: CloseTaskTabUseCase
+  ) {}
+
+  /** Devolve os ids das abas fechadas. */
+  public async execute(projectIds: ReadonlyArray<string>): Promise<Result<ReadonlyArray<string>, ReleaseProjectTabsError>> {
+    const tabs = (await Promise.all(projectIds.map((id) => this.repository.findByProject(id)))).flat();
+    const dirty = await this.dirtyTabs(tabs);
+    if (dirty.length > 0) {
+      return err(new DirtyTabsBlockRemovalError(dirty.map((tab) => tab.title.value)));
+    }
+    const closed: string[] = [];
+    for (const tab of tabs) {
+      // A aba raiz é a pasta do próprio projeto: só o tmux sai, a pasta nunca é removida.
+      const result = await this.closeTab.execute({ tabId: tab.id, force: tab.isRootTab });
+      if (!result.ok) {
+        return err(result.error);
+      }
+      closed.push(tab.id);
+    }
+    return ok(closed);
+  }
+
+  private async dirtyTabs(tabs: ReadonlyArray<TaskTab>): Promise<TaskTab[]> {
+    const flags = await Promise.all(
+      tabs.map((tab) => (tab.isRootTab ? false : this.worktrees.hasUncommittedChanges(tab.workspaceDirectory)))
+    );
+    return tabs.filter((_, index) => flags[index]);
+  }
+}

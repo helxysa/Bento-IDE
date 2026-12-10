@@ -1,0 +1,14 @@
+import { COMMAND_TOOLS } from './tools/CommandTools';
+import { EDIT_TOOLS } from './tools/EditTools';
+import { OPEN_TOOLS } from './tools/OpenTools';
+import { READ_TOOLS } from './tools/ReadTools';
+import { type McpTool } from './ToolTypes';
+
+export type { IdeBridge, McpTool, ToolContext } from './ToolTypes';
+
+export const IDE_MCP_TOOLS: ReadonlyArray<McpTool> = [
+  ...OPEN_TOOLS,
+  ...READ_TOOLS,
+  ...EDIT_TOOLS,
+  ...COMMAND_TOOLS
+];

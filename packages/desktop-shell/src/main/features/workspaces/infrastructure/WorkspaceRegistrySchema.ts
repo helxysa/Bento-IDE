@@ -1,0 +1,24 @@
+import { z } from 'zod';
+
+export const projectSnapshotSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  path: z.string().min(1),
+  createdAt: z.string().min(1),
+  mainBranches: z.array(z.string().min(1)).readonly().default([]),
+  sharedPaths: z.array(z.string().min(1)).readonly().default([])
+});
+
+export const workspaceSnapshotSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  projects: z.array(projectSnapshotSchema).readonly(),
+  createdAt: z.string().min(1)
+});
+
+export const workspaceRegistryFileSchema = z.object({
+  version: z.literal(1),
+  workspaces: z.array(workspaceSnapshotSchema).readonly()
+});
+
+export type WorkspaceRegistryFile = z.infer<typeof workspaceRegistryFileSchema>;

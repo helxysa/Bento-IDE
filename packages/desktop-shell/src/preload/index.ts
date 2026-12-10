@@ -1,0 +1,206 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import { type ClaudeModelId } from '@bento/core-domain';
+import {
+  CHAT_IPC_CHANNELS,
+  type ChatActivityEvent,
+  type SendChatMessageRequest
+} from '../shared/contracts/chat-ipc';
+import {
+  type ActiveClaudeSessionSelection,
+  CLAUDE_ACCOUNT_IPC_CHANNELS
+} from '../shared/contracts/claude-accounts-ipc';
+import { AGENTS_IPC_CHANNELS } from '../shared/contracts/agents-ipc';
+import { BROWSER_ACTIVITY_IPC_CHANNELS, type BrowserActivityDto } from '../shared/contracts/browser-activity-ipc';
+import { TOOLS_SETTINGS_IPC_CHANNELS } from '../shared/contracts/tools-settings-ipc';
+import { CODE_REVIEW_IPC_CHANNELS } from '../shared/contracts/code-review-ipc';
+import {
+  DIAGNOSTICS_IPC_CHANNELS,
+  type RendererErrorReport
+} from '../shared/contracts/diagnostics-ipc';
+import {
+  type OpenTabRequest,
+  type ClaudePanelWidthEvent,
+  type SetClaudeTerminalRequest,
+  TASK_TAB_IPC_CHANNELS
+} from '../shared/contracts/task-tabs-ipc';
+import {
+  type BentoApi,
+  WORKSPACE_IPC_CHANNELS
+} from '../shared/contracts/workspaces-ipc';
+import { WINDOW_CONTROLS_IPC_CHANNELS } from '../shared/contracts/window-controls-ipc';
+
+const bentoApi: BentoApi = {
+  workspaces: {
+    list: () => ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.LIST),
+    create: (name: string) =>
+      ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.CREATE, { name }),
+    pickAndAttachProject: (workspaceId: string) =>
+      ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.PICK_AND_ATTACH_PROJECT, {
+        workspaceId
+      }),
+    removeProject: (workspaceId: string, projectId: string) =>
+      ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.REMOVE_PROJECT, {
+        workspaceId,
+        projectId
+      }),
+    delete: (workspaceId: string) =>
+      ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.DELETE, { workspaceId }),
+    listProjectBranches: (workspaceId: string, projectId: string) =>
+      ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.LIST_PROJECT_BRANCHES, { workspaceId, projectId }),
+    setMainBranches: (workspaceId: string, projectId: string, branches: ReadonlyArray<string>) =>
+      ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.SET_MAIN_BRANCHES, {
+        workspaceId,
+        projectId,
+        branches
+      }),
+    setSharedPaths: (workspaceId: string, projectId: string, paths: ReadonlyArray<string>) =>
+      ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.SET_SHARED_PATHS, { workspaceId, projectId, paths }),
+    pickSharedPath: (projectPath: string) =>
+      ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.PICK_SHARED_PATH, { projectPath })
+  },
+  taskTabs: {
+    list: (projectId: string) =>
+      ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.LIST, { projectId }),
+    open: (input: OpenTabRequest) =>
+      ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.OPEN, input),
+    unlinkSharedPaths: (projectId: string, projectRootPath: string, paths: ReadonlyArray<string>) =>
+      ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.UNLINK_SHARED_PATHS, { projectId, projectRootPath, paths }),
+    listAutomaticShares: (projectRootPath: string) =>
+      ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.LIST_AUTOMATIC_SHARES, { projectRootPath }),
+    switch: (tabId: string) =>
+      ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SWITCH, { tabId }),
+    close: (tabId: string, force?: boolean) =>
+      ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.CLOSE, { tabId, force }),
+    rename: (tabId: string, title: string) =>
+      ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.RENAME, { tabId, title }),
+    hideViews: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.HIDE_VIEWS),
+    captureView: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.CAPTURE_VIEW),
+    setRightInset: (widthPx: number) =>
+      ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SET_RIGHT_INSET, { widthPx }),
+    toggleTerminal: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.TOGGLE_TERMINAL),
+    openBrowser: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.OPEN_BROWSER),
+    openFileInEditor: (workspaceDirectory: string, reference: string) =>
+      ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.OPEN_FILE_IN_EDITOR, {
+        workspaceDirectory,
+        reference
+      }),
+    runCommandInTerminal: (command: string, execute = false) =>
+      ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.RUN_COMMAND_IN_TERMINAL, { command, execute }),
+    setClaudeTerminal: (request: SetClaudeTerminalRequest) =>
+      ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SET_CLAUDE_TERMINAL, request),
+    onActiveFileChanged: (listener: (fileName: string | null) => void) => {
+      const handler = (_event: unknown, fileName: string | null) => listener(fileName);
+      ipcRenderer.on(TASK_TAB_IPC_CHANNELS.ACTIVE_FILE_CHANGED, handler);
+      return () => {
+        ipcRenderer.removeListener(TASK_TAB_IPC_CHANNELS.ACTIVE_FILE_CHANGED, handler);
+      };
+    },
+    onClaudePanelWidth: (listener: (event: ClaudePanelWidthEvent) => void) => {
+      const handler = (_event: unknown, payload: ClaudePanelWidthEvent) => listener(payload);
+      ipcRenderer.on(TASK_TAB_IPC_CHANNELS.CLAUDE_PANEL_WIDTH_CHANGED, handler);
+      return () => {
+        ipcRenderer.removeListener(TASK_TAB_IPC_CHANNELS.CLAUDE_PANEL_WIDTH_CHANGED, handler);
+      };
+    }
+  },
+  claudeAccounts: {
+    list: () => ipcRenderer.invoke(CLAUDE_ACCOUNT_IPC_CHANNELS.LIST),
+    registerOAuth: (label: string, defaultModel?: ClaudeModelId) =>
+      ipcRenderer.invoke(CLAUDE_ACCOUNT_IPC_CHANNELS.REGISTER_OAUTH, {
+        label,
+        defaultModel
+      }),
+    registerToken: (label: string, apiToken: string, defaultModel?: ClaudeModelId) =>
+      ipcRenderer.invoke(CLAUDE_ACCOUNT_IPC_CHANNELS.REGISTER_TOKEN, {
+        label,
+        apiToken,
+        defaultModel
+      }),
+    setWorkspaceDefault: (workspaceId: string, accountId: string | null) =>
+      ipcRenderer.invoke(CLAUDE_ACCOUNT_IPC_CHANNELS.SET_WORKSPACE_DEFAULT, {
+        workspaceId,
+        accountId
+      }),
+    setActiveSession: (selection: ActiveClaudeSessionSelection) =>
+      ipcRenderer.invoke(CLAUDE_ACCOUNT_IPC_CHANNELS.SET_ACTIVE_SESSION, selection),
+    launchLogin: (accountId: string) =>
+      ipcRenderer.invoke(CLAUDE_ACCOUNT_IPC_CHANNELS.LAUNCH_LOGIN, { accountId }),
+    remove: (accountId: string) =>
+      ipcRenderer.invoke(CLAUDE_ACCOUNT_IPC_CHANNELS.REMOVE, { accountId }),
+    listModels: (accountId: string | null) =>
+      ipcRenderer.invoke(CLAUDE_ACCOUNT_IPC_CHANNELS.LIST_MODELS, { accountId }),
+    getUsage: (accountId: string | null, workspaceDirectory: string) =>
+      ipcRenderer.invoke(CLAUDE_ACCOUNT_IPC_CHANNELS.GET_USAGE, { accountId, workspaceDirectory })
+  },
+  windowControls: {
+    minimize: () => ipcRenderer.invoke(WINDOW_CONTROLS_IPC_CHANNELS.MINIMIZE),
+    toggleMaximize: () => ipcRenderer.invoke(WINDOW_CONTROLS_IPC_CHANNELS.TOGGLE_MAXIMIZE),
+    close: () => ipcRenderer.invoke(WINDOW_CONTROLS_IPC_CHANNELS.CLOSE)
+  },
+  codeReview: {
+    getSummary: (workspaceDirectory: string) =>
+      ipcRenderer.invoke(CODE_REVIEW_IPC_CHANNELS.GET_SUMMARY, { workspaceDirectory }),
+    getFileDiff: (workspaceDirectory: string, relativePath: string) =>
+      ipcRenderer.invoke(CODE_REVIEW_IPC_CHANNELS.GET_FILE_DIFF, {
+        workspaceDirectory,
+        relativePath
+      }),
+    acceptFile: (workspaceDirectory: string, relativePath: string) =>
+      ipcRenderer.invoke(CODE_REVIEW_IPC_CHANNELS.ACCEPT_FILE, {
+        workspaceDirectory,
+        relativePath
+      }),
+    rejectFile: (workspaceDirectory: string, relativePath: string) =>
+      ipcRenderer.invoke(CODE_REVIEW_IPC_CHANNELS.REJECT_FILE, {
+        workspaceDirectory,
+        relativePath
+      }),
+    acceptAll: (workspaceDirectory: string) =>
+      ipcRenderer.invoke(CODE_REVIEW_IPC_CHANNELS.ACCEPT_ALL, { workspaceDirectory })
+  },
+  chat: {
+    onActivity: (listener) => {
+      const handler = (_event: unknown, payload: ChatActivityEvent) => listener(payload);
+      ipcRenderer.on(CHAT_IPC_CHANNELS.ACTIVITY, handler);
+      return () => {
+        ipcRenderer.removeListener(CHAT_IPC_CHANNELS.ACTIVITY, handler);
+      };
+    },
+    sendMessage: (request: SendChatMessageRequest) =>
+      ipcRenderer.invoke(CHAT_IPC_CHANNELS.SEND_MESSAGE, request),
+    listWorkspaceEntries: (workspaceDirectory: string, query: string) =>
+      ipcRenderer.invoke(CHAT_IPC_CHANNELS.LIST_WORKSPACE_ENTRIES, {
+        workspaceDirectory,
+        query
+      }),
+    listSlashItems: (workspaceDirectory: string) =>
+      ipcRenderer.invoke(CHAT_IPC_CHANNELS.LIST_SLASH_ITEMS, { workspaceDirectory })
+  },
+  diagnostics: {
+    listLogs: () => ipcRenderer.invoke(DIAGNOSTICS_IPC_CHANNELS.LIST_LOGS),
+    clearLogs: () => ipcRenderer.invoke(DIAGNOSTICS_IPC_CHANNELS.CLEAR_LOGS),
+    reportRendererError: (report: RendererErrorReport) =>
+      ipcRenderer.invoke(DIAGNOSTICS_IPC_CHANNELS.REPORT_RENDERER_ERROR, report)
+  },
+  agents: {
+    list: () => ipcRenderer.invoke(AGENTS_IPC_CHANNELS.LIST),
+    loadBoard: (workspaceId) => ipcRenderer.invoke(AGENTS_IPC_CHANNELS.LOAD_BOARD, { workspaceId }),
+    saveBoard: (workspaceId, scene) =>
+      ipcRenderer.invoke(AGENTS_IPC_CHANNELS.SAVE_BOARD, { workspaceId, scene })
+  },
+  toolsSettings: {
+    get: () => ipcRenderer.invoke(TOOLS_SETTINGS_IPC_CHANNELS.GET),
+    set: (patch) => ipcRenderer.invoke(TOOLS_SETTINGS_IPC_CHANNELS.SET, patch)
+  },
+  browserActivity: {
+    onActivity: (listener) => {
+      const handler = (_event: unknown, payload: BrowserActivityDto) => listener(payload);
+      ipcRenderer.on(BROWSER_ACTIVITY_IPC_CHANNELS.EVENT, handler);
+      return () => {
+        ipcRenderer.removeListener(BROWSER_ACTIVITY_IPC_CHANNELS.EVENT, handler);
+      };
+    }
+  }
+};
+
+contextBridge.exposeInMainWorld('bentoApi', bentoApi);

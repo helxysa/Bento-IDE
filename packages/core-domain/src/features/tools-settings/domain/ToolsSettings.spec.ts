@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { buildIdeGuidance } from './IdeGuidance';
+import { competingBrowserArgs, DEFAULT_TOOLS_SETTINGS } from './ToolsSettings';
+
+describe('competingBrowserArgs', () => {
+  it('bloqueio ligado: nega os servidores inteiros e desliga o Claude in Chrome', () => {
+    expect(competingBrowserArgs(DEFAULT_TOOLS_SETTINGS)).toEqual([
+      '--disallowedTools',
+      'mcp__playwright',
+      'mcp__claude-in-chrome',
+      '--no-chrome'
+    ]);
+  });
+
+  it('bloqueio desligado: nenhum argumento', () => {
+    expect(competingBrowserArgs({ ...DEFAULT_TOOLS_SETTINGS, blockCompetingBrowsers: false })).toEqual([]);
+  });
+
+  it('nunca nega o próprio bento-browser', () => {
+    expect(competingBrowserArgs(DEFAULT_TOOLS_SETTINGS).some((arg) => arg.includes('bento'))).toBe(false);
+  });
+});
+
+describe('buildIdeGuidance', () => {
+  it('com o navegador: orienta bento-ide, eficiência, bento-browser e o curl antes do localhost', () => {
+    const text = buildIdeGuidance(DEFAULT_TOOLS_SETTINGS);
+    expect(text).toContain('bento-ide');
+    expect(text).toContain('de uma vez');
+    expect(text).toContain('bento-browser');
+    expect(text).toContain('curl -sI');
+  });
+
+  it('sem o navegador: não menciona bento-browser', () => {
+    const text = buildIdeGuidance({ ...DEFAULT_TOOLS_SETTINGS, browserEnabled: false });
+    expect(text).toContain('bento-ide');
+    expect(text).not.toContain('bento-browser');
+  });
+});

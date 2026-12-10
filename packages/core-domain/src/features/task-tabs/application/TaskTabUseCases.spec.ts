@@ -1,0 +1,236 @@
+import { describe, expect, it } from 'vitest';
+import { type IdGenerator } from '../../../shared';
+import { LruViewSlotPolicy } from '../domain/LruViewSlotPolicy';
+import { type TaskTab } from '../domain/TaskTab';
+import {
+  DirtyTabsBlockRemovalError,
+  DirtyWorktreeOnCloseError,
+  InvalidTaskTabTitleError,
+  TaskTabNotFoundError
+} from '../domain/TaskTabErrors';
+import { type TaskTabRepository } from '../domain/TaskTabRepository';
+import { type TerminalSessionGateway } from '../domain/TerminalSessionGateway';
+import {
+  type ProvisionWorktreeRequest,
+  type ProvisionWorktreeResult,
+  type WorktreeGateway
+} from '../domain/WorktreeGateway';
+import { CloseTaskTabUseCase } from './CloseTaskTabUseCase';
+import { ListProjectTabsUseCase } from './ListProjectTabsUseCase';
+import { OpenTaskTabUseCase } from './OpenTaskTabUseCase';
+import { ReleaseProjectTabsUseCase } from './ReleaseProjectTabsUseCase';
+import { RenameTaskTabUseCase } from './RenameTaskTabUseCase';
+import { SwitchActiveTabUseCase } from './SwitchActiveTabUseCase';
+
+class InMemoryTaskTabRepository implements TaskTabRepository {
+  private readonly items = new Map<string, TaskTab>();
+
+  public async findByProject(projectId: string): Promise<ReadonlyArray<TaskTab>> {
+    return Array.from(this.items.values()).filter((tab) => tab.projectId === projectId);
+  }
+
+  public async findById(tabId: string): Promise<TaskTab | null> {
+    return this.items.get(tabId) ?? null;
+  }
+
+  public async save(tab: TaskTab): Promise<void> {
+    this.items.set(tab.id, tab);
+  }
+
+  public async saveMany(tabs: ReadonlyArray<TaskTab>): Promise<void> {
+    for (const tab of tabs) {
+      this.items.set(tab.id, tab);
+    }
+  }
+
+  public async delete(tabId: string): Promise<void> {
+    this.items.delete(tabId);
+  }
+}
+
+class StubWorktreeGateway implements WorktreeGateway {
+  public readonly removedDirs: string[] = [];
+  public dirtyDirs = new Set<string>();
+
+  public async provision(req: ProvisionWorktreeRequest): Promise<ProvisionWorktreeResult> {
+    if (req.isRootTab) {
+      return { workspaceDirectory: req.projectRootPath, branchName: null };
+    }
+    return {
+      workspaceDirectory: `/tmp/wt/${req.projectSlug}/${req.tabSlug}`,
+      branchName: `bento/${req.tabSlug}`
+    };
+  }
+
+  public async unlinkSharedPaths(): Promise<number> {
+    return 0;
+  }
+
+  public async hasUncommittedChanges(workspaceDirectory: string): Promise<boolean> {
+    return this.dirtyDirs.has(workspaceDirectory);
+  }
+
+  public async remove(workspaceDirectory: string): Promise<void> {
+    this.removedDirs.push(workspaceDirectory);
+  }
+}
+
+class StubTerminalGateway implements TerminalSessionGateway {
+  public readonly ensuredSessions: string[] = [];
+  public readonly killedSessions: string[] = [];
+
+  public async ensureSession(req: { readonly sessionName: string }): Promise<void> {
+    this.ensuredSessions.push(req.sessionName);
+  }
+
+  public async killSession(sessionName: string): Promise<void> {
+    this.killedSessions.push(sessionName);
+  }
+}
+
+class SeqId implements IdGenerator {
+  private count = 0;
+  public next(): string {
+    this.count += 1;
+    return `tab-${this.count}-abcdef`;
+  }
+}
+
+function createHarness() {
+  const repo = new InMemoryTaskTabRepository();
+  const worktree = new StubWorktreeGateway();
+  const terminal = new StubTerminalGateway();
+  const lru = new LruViewSlotPolicy(3);
+  const ids = new SeqId();
+  const close = new CloseTaskTabUseCase(repo, worktree, terminal, lru);
+
+  return {
+    repo,
+    worktree,
+    terminal,
+    open: new OpenTaskTabUseCase(repo, { worktree, terminal }, lru, ids),
+    list: new ListProjectTabsUseCase(repo),
+    switchTab: new SwitchActiveTabUseCase(repo, terminal, lru),
+    close,
+    release: new ReleaseProjectTabsUseCase(repo, worktree, close),
+    rename: new RenameTaskTabUseCase(repo)
+  };
+}
+
+describe('TaskTab Use Cases', () => {
+  it('abre Aba 1 na raiz, Abas 2+ em worktree e renomeia validando título', async () => {
+    const h = createHarness();
+    const base = {
+      workspaceId: 'ws-1',
+      projectId: 'proj-1',
+      projectName: 'Projeto X',
+      projectRootPath: '/home/dev/projeto-x'
+    };
+
+    const tab1 = await h.open.execute(base);
+    const tab2 = await h.open.execute(base);
+    expect(tab1.ok && tab2.ok).toBe(true);
+    if (!tab1.ok || !tab2.ok) {
+      return;
+    }
+
+    expect(tab1.value.activeTab.isRootTab).toBe(true);
+    expect(tab1.value.activeTab.workspaceDirectory).toBe('/home/dev/projeto-x');
+    expect(tab2.value.activeTab.isRootTab).toBe(false);
+    expect(tab2.value.activeTab.branchName).toContain('bento/');
+
+    const badRename = await h.rename.execute({ tabId: tab1.value.activeTab.id, title: '   ' });
+    expect(badRename.ok).toBe(false);
+    if (!badRename.ok) {
+      expect(badRename.error).toBeInstanceOf(InvalidTaskTabTitleError);
+    }
+
+    const okRename = await h.rename.execute({
+      tabId: tab1.value.activeTab.id,
+      title: 'Feature Auth'
+    });
+    expect(okRename.ok).toBe(true);
+    if (okRename.ok) {
+      expect(okRename.value.title).toBe('Feature Auth');
+    }
+  });
+
+  it('alterna abas, bloqueia fechamento de worktree sujo e remove com force=true', async () => {
+    const h = createHarness();
+    const base = {
+      workspaceId: 'ws-1',
+      projectId: 'proj-1',
+      projectName: 'Projeto X',
+      projectRootPath: '/home/dev/projeto-x'
+    };
+
+    const tab1 = await h.open.execute(base);
+    const tab2 = await h.open.execute(base);
+    if (!tab1.ok || !tab2.ok) {
+      return;
+    }
+
+    const switched = await h.switchTab.execute({ tabId: tab1.value.activeTab.id });
+    expect(switched.ok).toBe(true);
+
+    h.worktree.dirtyDirs.add(tab2.value.activeTab.workspaceDirectory);
+    const blocked = await h.close.execute({ tabId: tab2.value.activeTab.id });
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) {
+      expect(blocked.error).toBeInstanceOf(DirtyWorktreeOnCloseError);
+    }
+
+    const forced = await h.close.execute({ tabId: tab2.value.activeTab.id, force: true });
+    expect(forced.ok).toBe(true);
+    expect(h.worktree.removedDirs).toContain(tab2.value.activeTab.workspaceDirectory);
+    expect(h.terminal.killedSessions).toContain(tab2.value.activeTab.tmuxSessionName);
+
+    const missing = await h.close.execute({ tabId: 'nao-existe' });
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) {
+      expect(missing.error).toBeInstanceOf(TaskTabNotFoundError);
+    }
+  });
+
+  it('remover workspace/projeto fecha as abas dele: worktree, branch e tmux saem; raiz fica', async () => {
+    const h = createHarness();
+    const base = { workspaceId: 'ws-1', projectId: 'proj-1', projectName: 'Projeto X', projectRootPath: '/home/dev/projeto-x' };
+    const other = { ...base, projectId: 'proj-2', projectRootPath: '/home/dev/outro' };
+    const root = await h.open.execute(base);
+    const tab2 = await h.open.execute(base);
+    const kept = await h.open.execute(other);
+    if (!root.ok || !tab2.ok || !kept.ok) {
+      throw new Error('abas do teste não abriram');
+    }
+    h.worktree.dirtyDirs.add('/home/dev/projeto-x');
+
+    const released = await h.release.execute(['proj-1']);
+    expect(released.ok && [...released.value].sort()).toEqual([root.value.activeTab.id, tab2.value.activeTab.id].sort());
+    expect(h.worktree.removedDirs).toEqual([tab2.value.activeTab.workspaceDirectory]);
+    expect(h.terminal.killedSessions).toEqual(expect.arrayContaining([root.value.activeTab.tmuxSessionName, tab2.value.activeTab.tmuxSessionName]));
+    expect(await h.repo.findByProject('proj-1')).toEqual([]);
+    expect(await h.repo.findByProject('proj-2')).toHaveLength(1);
+  });
+
+  it('worktree suja bloqueia a remoção inteira: nenhuma aba é fechada nem apagada', async () => {
+    const h = createHarness();
+    const base = { workspaceId: 'ws-1', projectId: 'proj-1', projectName: 'Projeto X', projectRootPath: '/home/dev/projeto-x' };
+    await h.open.execute(base);
+    const tab2 = await h.open.execute(base);
+    const tab3 = await h.open.execute(base);
+    if (!tab2.ok || !tab3.ok) {
+      throw new Error('abas do teste não abriram');
+    }
+    h.worktree.dirtyDirs.add(tab3.value.activeTab.workspaceDirectory);
+
+    const blocked = await h.release.execute(['proj-1']);
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) {
+      expect(blocked.error).toBeInstanceOf(DirtyTabsBlockRemovalError);
+      expect(blocked.error.message).toContain(tab3.value.activeTab.title);
+    }
+    expect(h.worktree.removedDirs).toEqual([]);
+    expect(h.terminal.killedSessions).toEqual([]);
+    expect(await h.repo.findByProject('proj-1')).toHaveLength(3);
+  });
+});

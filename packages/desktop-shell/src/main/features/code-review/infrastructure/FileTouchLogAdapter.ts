@@ -1,0 +1,87 @@
+import { createHash } from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { type FileTouch, type FileTouchLog } from '@bento/core-domain';
+
+/** Ferramentas do Claude que gravam arquivo (hook oficial `PostToolUse`). */
+const TOUCH_TOOLS = 'Write|Edit|MultiEdit|NotebookEdit';
+
+function singleQuote(value: string): string {
+  return `'${value.replace(/'/g, `'\\''`)}'`;
+}
+
+/**
+ * Comando do hook: tira só o caminho do arquivo do JSON que o Claude manda no stdin e grava
+ * "<ms>\t<caminho>" no registro da aba (0600). Conteúdo do arquivo e da conversa nunca é gravado.
+ * Sai sempre com 0 e sem saída: nunca atrapalha o Claude.
+ */
+export function buildTouchHookCommand(logPath: string): string {
+  const extract = `grep -o -E '"(file_path|notebook_path)" *: *"[^"]*"' | head -n 1 | sed -E 's/^[^:]*: *"//; s/"$//'`;
+  return [
+    'umask 077',
+    `p=$(${extract})`,
+    `[ -n "$p" ] && printf '%s\\t%s\\n' "$(date +%s%3N)" "$p" >> ${singleQuote(logPath)}`,
+    'exit 0'
+  ].join('; ');
+}
+
+/** Lê o registro: primeira vez e quantas vezes cada arquivo (relativo à pasta da aba) foi tocado. */
+export function parseTouchLog(content: string, toRelative: (absolutePath: string) => string | null): Map<string, FileTouch> {
+  const touches = new Map<string, FileTouch>();
+  for (const line of content.split('\n')) {
+    const [rawTime, absolutePath] = line.split('\t');
+    const time = Number(rawTime);
+    const relative = absolutePath ? toRelative(absolutePath) : null;
+    if (!relative || !Number.isFinite(time)) {
+      continue;
+    }
+    const previous = touches.get(relative);
+    touches.set(relative, {
+      firstTouchedAtMs: previous ? Math.min(previous.firstTouchedAtMs, time) : time,
+      count: (previous?.count ?? 0) + 1
+    });
+  }
+  return touches;
+}
+
+/** Caminho relativo à pasta da aba; fora dela (ou a própria pasta), null. */
+export function relativeInside(roots: ReadonlyArray<string>, absolutePath: string): string | null {
+  for (const root of roots) {
+    const relative = path.relative(root, absolutePath);
+    if (relative && !relative.startsWith('..') && !path.isAbsolute(relative)) {
+      return relative.split(path.sep).join('/');
+    }
+  }
+  return null;
+}
+
+/** Registro de arquivos tocados pelo Claude, um arquivo por pasta de aba, dentro da config do Bento. */
+export class FileTouchLogAdapter implements FileTouchLog {
+  public constructor(private readonly baseDir: string) {}
+
+  public logPath(workspaceDirectory: string): string {
+    const key = createHash('sha256').update(path.resolve(workspaceDirectory)).digest('hex').slice(0, 32);
+    return path.join(this.baseDir, `${key}.log`);
+  }
+
+  /** Configuração do hook para o `--settings` do Claude da aba (cria a pasta 0700). */
+  public async hookSettings(workspaceDirectory: string): Promise<Record<string, unknown>> {
+    await fs.mkdir(this.baseDir, { recursive: true, mode: 0o700 });
+    const command = buildTouchHookCommand(this.logPath(workspaceDirectory));
+    return { PostToolUse: [{ matcher: TOUCH_TOOLS, hooks: [{ type: 'command', command, timeout: 5 }] }] };
+  }
+
+  public async read(workspaceDirectory: string): Promise<ReadonlyMap<string, FileTouch>> {
+    const content = await fs.readFile(this.logPath(workspaceDirectory), 'utf-8').catch(() => '');
+    if (!content) {
+      return new Map();
+    }
+    const real = await fs.realpath(workspaceDirectory).catch(() => workspaceDirectory);
+    const roots = [path.resolve(workspaceDirectory), real];
+    return parseTouchLog(content, (absolutePath) => relativeInside(roots, absolutePath));
+  }
+
+  public async clear(workspaceDirectory: string): Promise<void> {
+    await fs.rm(this.logPath(workspaceDirectory), { force: true });
+  }
+}

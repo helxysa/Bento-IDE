@@ -1,0 +1,23 @@
+.bento-proposal-bar {
+  position: absolute; right: 36px; top: 1px; z-index: 5; pointer-events: auto;
+  display: inline-flex; align-items: center;
+}
+.bento-proposal-actions { display: flex; gap: 6px; }
+.bento-proposal-btn {
+  pointer-events: auto; width: 20px; height: 18px; padding: 0; border: none; border-radius: 4px;
+  cursor: pointer; font-size: 12px; font-weight: 700; line-height: 1;
+  background: #2b2d33; color: #c9ccd3;
+}
+.bento-proposal-btn:hover { background: #3a3d45; color: #fff; }
+.bento-proposal-btn-primary { background: #e6e8ec; color: #15171c; }
+.bento-proposal-btn-primary:hover { background: #fff; color: #000; }
+.bento-proposal-removed-line { background: rgba(255, 85, 85, 0.18); }
+.bento-proposal-added-zone {
+  container-type: inline-size; display: flex; align-items: flex-start; gap: 14px; position: relative; overflow: hidden; box-sizing: border-box;
+  padding-left: 64px; padding-right: 90px; border-left: 3px solid #50fa7b;
+  background: rgba(80, 250, 123, 0.14);
+  font-family: var(--theia-code-font-family, monospace);
+  font-size: var(--theia-code-font-size, 13px);
+}
+.bento-proposal-host { position: relative; }
+.bento-proposal-added-text { white-space: pre; }

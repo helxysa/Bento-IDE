@@ -1,0 +1,55 @@
+export { TaskTab, type TaskTabSnapshot, type TaskTabStatus } from './domain/TaskTab';
+export { TaskTabTitle } from './domain/TaskTabTitle';
+export {
+  LruViewSlotPolicy,
+  DEFAULT_MAX_ACTIVE_VIEWS,
+  type LruTouchDecision
+} from './domain/LruViewSlotPolicy';
+export {
+  InvalidTaskTabTitleError,
+  TaskTabNotFoundError,
+  DirtyWorktreeOnCloseError,
+  DirtyTabsBlockRemovalError
+} from './domain/TaskTabErrors';
+export type {
+  WorktreeGateway,
+  ProvisionWorktreeRequest,
+  ProvisionWorktreeResult
+} from './domain/WorktreeGateway';
+export type {
+  TerminalSessionGateway,
+  EnsureTerminalSessionRequest
+} from './domain/TerminalSessionGateway';
+export type { TaskTabRepository } from './domain/TaskTabRepository';
+
+export { ListProjectTabsUseCase } from './application/ListProjectTabsUseCase';
+export {
+  UnlinkSharedPathsUseCase,
+  type UnlinkSharedPathsInput,
+  type UnlinkSharedPathsOutput
+} from './application/UnlinkSharedPathsUseCase';
+export { OpenTaskTabUseCase, type OpenTaskTabInput } from './application/OpenTaskTabUseCase';
+export {
+  SwitchActiveTabUseCase,
+  type SwitchActiveTabInput
+} from './application/SwitchActiveTabUseCase';
+export {
+  CloseTaskTabUseCase,
+  type CloseTaskTabInput,
+  type CloseTaskTabOutput,
+  type CloseTaskTabError
+} from './application/CloseTaskTabUseCase';
+export {
+  RenameTaskTabUseCase,
+  type RenameTaskTabInput,
+  type RenameTaskTabError
+} from './application/RenameTaskTabUseCase';
+export {
+  toTaskTabDto,
+  type TaskTabDto,
+  type TabActivationResult
+} from './application/TaskTabDto';
+export {
+  ReleaseProjectTabsUseCase,
+  type ReleaseProjectTabsError
+} from './application/ReleaseProjectTabsUseCase';

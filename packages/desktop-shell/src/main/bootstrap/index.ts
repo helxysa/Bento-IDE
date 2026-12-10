@@ -1,0 +1,110 @@
+import path from 'node:path';
+import { app, BrowserWindow, ipcMain, nativeTheme } from 'electron';
+import { WINDOW_CONTROLS_IPC_CHANNELS } from '../../shared/contracts/window-controls-ipc';
+import { MainContainer } from './MainContainer';
+
+let activeMainWindow: BrowserWindow | null = null;
+
+function registerWindowControlsIpc(): void {
+  ipcMain.handle(WINDOW_CONTROLS_IPC_CHANNELS.MINIMIZE, () => {
+    const win = BrowserWindow.getFocusedWindow() ?? activeMainWindow;
+    win?.minimize();
+  });
+
+  ipcMain.handle(WINDOW_CONTROLS_IPC_CHANNELS.TOGGLE_MAXIMIZE, () => {
+    const win = BrowserWindow.getFocusedWindow() ?? activeMainWindow;
+    if (!win) {
+      return;
+    }
+    if (win.isMaximized()) {
+      win.unmaximize();
+    } else {
+      win.maximize();
+    }
+  });
+
+  ipcMain.handle(WINDOW_CONTROLS_IPC_CHANNELS.CLOSE, () => {
+    const win = BrowserWindow.getFocusedWindow() ?? activeMainWindow;
+    win?.close();
+  });
+}
+
+function createMainWindow(container: MainContainer): BrowserWindow {
+  const mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 820,
+    minWidth: 920,
+    minHeight: 620,
+    title: 'Bento IDE',
+    frame: false,
+    backgroundColor: '#181a1f',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+
+  activeMainWindow = mainWindow;
+  container.attachWindow(mainWindow);
+  mainWindow.on('close', () => {
+    container.shutdown();
+  });
+
+  const devServerUrl = process.env['ELECTRON_RENDERER_URL'];
+  if (devServerUrl) {
+    void mainWindow.loadURL(devServerUrl);
+  } else {
+    void mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'));
+  }
+
+  return mainWindow;
+}
+
+const container = new MainContainer();
+
+process.on('uncaughtException', (error) => {
+  container.logger.error({
+    scope: 'main-process',
+    event: 'process.uncaught_exception',
+    message: error.message,
+    error
+  });
+});
+
+process.on('unhandledRejection', (reason) => {
+  const message = reason instanceof Error ? reason.message : String(reason);
+  container.logger.error({
+    scope: 'main-process',
+    event: 'process.unhandled_rejection',
+    message,
+    error: reason
+  });
+});
+
+void app.whenReady().then(() => {
+  nativeTheme.themeSource = 'dark';
+  container.registerIpcHandlers();
+  registerWindowControlsIpc();
+  createMainWindow(container);
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createMainWindow(container);
+    }
+  });
+});
+
+app.on('before-quit', () => {
+  container.shutdown();
+  app.exit(0);
+});
+
+app.on('window-all-closed', () => {
+  container.shutdown();
+  if (process.platform !== 'darwin') {
+    app.exit(0);
+  }
+});

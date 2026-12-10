@@ -1,0 +1,17 @@
+export interface EnsureTerminalSessionRequest {
+  readonly sessionName: string;
+  readonly workingDirectory: string;
+  readonly tabIndex: number;
+  readonly portOffset: number;
+  /** Variáveis definidas só nesta sessão (ex.: CLAUDE_CONFIG_DIR). */
+  readonly environment?: Readonly<Record<string, string>>;
+  /** Variáveis removidas do ambiente do comando inicial. */
+  readonly unsetEnvironment?: ReadonlyArray<string>;
+  /** Comando inicial da sessão; ausente = shell padrão do tmux. */
+  readonly command?: string;
+}
+
+export interface TerminalSessionGateway {
+  ensureSession(request: EnsureTerminalSessionRequest): Promise<void>;
+  killSession(sessionName: string): Promise<void>;
+}

@@ -1,0 +1,45 @@
+:root {
+  --bento-radius-sm: 6px;
+  --bento-radius-md: 10px;
+  --bento-surface-base: #181a1f;
+  --bento-border-hairline: rgba(255, 255, 255, 0.07);
+}
+
+html,
+body,
+#theia-app-shell {
+  background-color: var(--bento-surface-base);
+}
+
+.theia-button,
+.theia-input,
+.theia-select {
+  border-radius: var(--bento-radius-sm) !important;
+  border-color: var(--bento-border-hairline) !important;
+}
+
+.p-TabBar-tab,
+.lm-TabBar-tab {
+  border-radius: var(--bento-radius-sm) var(--bento-radius-sm) 0 0 !important;
+  border-color: var(--bento-border-hairline) !important;
+  margin-right: 1px;
+}
+
+.theia-TreeNode {
+  border-radius: var(--bento-radius-sm);
+  margin: 1px 4px;
+}
+
+.monaco-editor .suggest-widget,
+.monaco-hover,
+.theia-dialog-shell {
+  border-radius: var(--bento-radius-md) !important;
+  border: 1px solid var(--bento-border-hairline) !important;
+  overflow: hidden;
+}
+
+#theia-top-panel,
+.p-SplitPanel-handle,
+.lm-SplitPanel-handle {
+  border-color: var(--bento-border-hairline) !important;
+}

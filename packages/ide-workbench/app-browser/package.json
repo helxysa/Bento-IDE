@@ -1,0 +1,44 @@
+{
+  "name": "@bento/ide-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@bento/theia-extension": "0.1.0",
+    "@theia/ai-anthropic": "1.77.1",
+    "@theia/ai-chat": "1.77.1",
+    "@theia/ai-chat-ui": "1.77.1",
+    "@theia/ai-claude-code": "1.77.1",
+    "@theia/ai-core": "1.77.1",
+    "@theia/core": "1.77.1",
+    "@theia/editor": "1.77.1",
+    "@theia/filesystem": "1.77.1",
+    "@theia/markers": "1.77.1",
+    "@theia/monaco": "1.77.1",
+    "@theia/navigator": "1.77.1",
+    "@theia/output": "1.77.1",
+    "@theia/preferences": "1.77.1",
+    "@theia/process": "1.77.1",
+    "@theia/scm": "1.77.1",
+    "@theia/search-in-workspace": "1.77.1",
+    "@theia/terminal": "1.77.1",
+    "@theia/workspace": "1.77.1"
+  },
+  "devDependencies": {
+    "@theia/cli": "1.77.1"
+  },
+  "scripts": {
+    "build": "theia build --mode production",
+    "start": "theia start --hostname 127.0.0.1",
+    "typecheck": "echo 'Theia app-browser typechecked via extensions'"
+  },
+  "theia": {
+    "frontend": {
+      "config": {
+        "applicationName": "Bento IDE",
+        "defaultTheme": "dark",
+        "defaultIconTheme": "theia-file-icons"
+      }
+    }
+  }
+}

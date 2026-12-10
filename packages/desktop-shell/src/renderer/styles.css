@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  body {
+    font-family: "Inter", "Ubuntu", system-ui, -apple-system, sans-serif;
+    background-color: #181a1f;
+    color: #e4e6eb;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+  }
+}
+
+.bento-drag {
+  -webkit-app-region: drag;
+}
+
+.bento-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* Cartão de agente dentro do quadro: o Excalidraw troca a fonte; volta a do app (system design). */
+.bento-agent-card {
+  font-family: "Inter", "Ubuntu", system-ui, -apple-system, sans-serif;
+  font-size: 11px;
+}
+
+/* Indicador de atividade do chat: ponto que respira + texto com brilho suave (sem spinner). */
+@keyframes bento-shimmer {
+  from {
+    background-position: 160% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+
+@keyframes bento-breathe {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.bento-shimmer {
+  color: transparent;
+  background-image: linear-gradient(100deg, #71717a 35%, #e4e4e7 50%, #71717a 65%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: bento-shimmer 2.4s linear infinite;
+}
+
+.bento-breathe {
+  animation: bento-breathe 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bento-shimmer {
+    background: none;
+    color: #a1a1aa;
+    animation: none;
+  }
+
+  .bento-breathe {
+    animation: none;
+    opacity: 0.8;
+  }
+}

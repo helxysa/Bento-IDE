@@ -1,0 +1,26 @@
+{
+  "name": "@bento/theia-extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@theia/core": "1.77.1",
+    "@theia/editor": "1.77.1",
+    "@theia/filesystem": "1.77.1",
+    "@theia/markers": "1.77.1",
+    "@theia/monaco": "1.77.1",
+    "@theia/monaco-editor-core": "1.108.201",
+    "@theia/navigator": "1.77.1",
+    "@theia/terminal": "1.77.1"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "theiaExtensions": [
+    {
+      "frontend": "lib/browser/bento-frontend-module.js",
+      "backend": "lib/node/bento-backend-module.js"
+    }
+  ]
+}

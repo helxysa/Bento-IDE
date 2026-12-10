@@ -1,0 +1,126 @@
+import { type ChildProcess, spawn } from 'node:child_process';
+import { promises as fs, rmSync } from 'node:fs';
+
+export interface BrowserEndpoint {
+  /** Para o `--cdp-endpoint` do MCP. */
+  readonly httpUrl: string;
+  /** Para a conexão CDP do screencast. */
+  readonly wsUrl: string;
+}
+
+export interface HeadlessBrowserOptions {
+  readonly binary: string;
+  readonly port: number;
+  readonly profileDir: string;
+}
+
+// Sem janela no sistema: nada recebe foco. O desenho da página continua igual ao de um Chromium com janela.
+const BASE_ARGS = [
+  '--headless=new',
+  '--no-first-run',
+  '--no-default-browser-check',
+  '--disable-background-networking',
+  '--window-size=1280,800',
+  '--remote-debugging-address=127.0.0.1'
+];
+const START_TIMEOUT_MS = 10_000;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function readEndpoint(port: number): Promise<BrowserEndpoint | null> {
+  const httpUrl = `http://127.0.0.1:${port}`;
+  try {
+    const response = await fetch(`${httpUrl}/json/version`);
+    if (!response.ok) {
+      return null;
+    }
+    const body = (await response.json()) as { webSocketDebuggerUrl?: string };
+    return body.webSocketDebuggerUrl ? { httpUrl, wsUrl: body.webSocketDebuggerUrl } : null;
+  } catch {
+    return null;
+  }
+}
+
+function killGroup(child: ChildProcess, signal: NodeJS.Signals): void {
+  try {
+    if (child.pid) {
+      process.kill(-child.pid, signal);
+    }
+  } catch {
+    // grupo já saiu
+  }
+}
+
+/** Um Chromium headless com perfil próprio (0700), apagado ao parar. */
+export class HeadlessBrowserProcess {
+  private child: ChildProcess | null = null;
+
+  public constructor(private readonly options: HeadlessBrowserOptions) {}
+
+  public isRunning(): boolean {
+    return this.child !== null;
+  }
+
+  public async start(onExit: () => void): Promise<BrowserEndpoint> {
+    if (await readEndpoint(this.options.port)) {
+      throw new Error(`A porta ${this.options.port} já está em uso por outro processo.`);
+    }
+    await fs.rm(this.options.profileDir, { recursive: true, force: true });
+    await fs.mkdir(this.options.profileDir, { recursive: true, mode: 0o700 });
+    const child = spawn(
+      this.options.binary,
+      [...BASE_ARGS, `--remote-debugging-port=${this.options.port}`, `--user-data-dir=${this.options.profileDir}`, 'about:blank'],
+      // detached: o Chromium vira líder de um grupo; parar mata o grupo todo (a T0 mostrou que
+      // matar só o processo principal deixa os renderers órfãos).
+      { stdio: 'ignore', detached: true }
+    );
+    this.child = child;
+    child.once('exit', () => {
+      if (this.child === child) {
+        this.child = null;
+        onExit();
+      }
+    });
+    return this.waitReady();
+  }
+
+  public async stop(): Promise<void> {
+    const child = this.child;
+    this.child = null;
+    if (child && child.exitCode === null) {
+      const exited = new Promise((resolve) => child.once('exit', resolve));
+      killGroup(child, 'SIGTERM');
+      await Promise.race([exited, sleep(3000)]);
+      if (child.exitCode === null) {
+        killGroup(child, 'SIGKILL');
+      }
+    }
+    await fs.rm(this.options.profileDir, { recursive: true, force: true });
+  }
+
+  /** Encerramento síncrono para o fechamento do app (o grupo do Chromium não morre junto com o Electron). */
+  public killNow(): void {
+    const child = this.child;
+    this.child = null;
+    if (child && child.exitCode === null) {
+      killGroup(child, 'SIGKILL');
+    }
+    rmSync(this.options.profileDir, { recursive: true, force: true });
+  }
+
+  private async waitReady(): Promise<BrowserEndpoint> {
+    const deadline = Date.now() + START_TIMEOUT_MS;
+    while (Date.now() < deadline) {
+      if (!this.child) {
+        throw new Error('O navegador fechou ao iniciar.');
+      }
+      const endpoint = await readEndpoint(this.options.port);
+      if (endpoint) {
+        return endpoint;
+      }
+      await sleep(150);
+    }
+    await this.stop();
+    throw new Error('O navegador não respondeu a tempo.');
+  }
+}

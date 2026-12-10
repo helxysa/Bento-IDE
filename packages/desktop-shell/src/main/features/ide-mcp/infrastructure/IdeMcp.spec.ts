@@ -1,0 +1,183 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type IdeBridge } from '../application/IdeMcpTools';
+import { buildIdeCallScript } from './IdeBridgeScript';
+import { IdeMcpHttpServer } from './IdeMcpHttpServer';
+import { IdeMcpRuntime } from './IdeMcpRuntime';
+import { McpIdentity } from './McpIdentity';
+import { resolveInsideWorkspace, toWorkspaceRelative } from '../application/WorkspacePathGuard';
+
+let root: string;
+let outside: string;
+
+beforeAll(() => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-mcp-'));
+  root = path.join(base, 'proj');
+  outside = path.join(base, 'fora');
+  fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+  fs.mkdirSync(outside);
+  fs.writeFileSync(path.join(root, 'src', 'a.ts'), 'export {};\n');
+  fs.writeFileSync(path.join(outside, 'segredo.txt'), 'x');
+  fs.symlinkSync(outside, path.join(root, 'atalho'));
+});
+
+afterAll(() => fs.rmSync(path.dirname(root), { recursive: true, force: true }));
+
+describe('resolveInsideWorkspace', () => {
+  it('aceita relativo e absoluto dentro da pasta', async () => {
+    const expected = fs.realpathSync(path.join(root, 'src', 'a.ts'));
+    expect(await resolveInsideWorkspace(root, 'src/a.ts')).toBe(expected);
+    expect(await resolveInsideWorkspace(root, path.join(root, 'src', 'a.ts'))).toBe(expected);
+  });
+
+  it('recusa ../, absoluto de fora, NUL e link simbólico que escapa', async () => {
+    await expect(resolveInsideWorkspace(root, '../fora/segredo.txt')).rejects.toThrow('fora');
+    await expect(resolveInsideWorkspace(root, '/etc/passwd')).rejects.toThrow('fora');
+    await expect(resolveInsideWorkspace(root, 'src/a.ts\0.png')).rejects.toThrow('fora');
+    await expect(resolveInsideWorkspace(root, 'atalho/segredo.txt')).rejects.toThrow('fora');
+    await expect(resolveInsideWorkspace(root, '')).rejects.toThrow('fora');
+  });
+
+  it('toWorkspaceRelative esconde o que está fora', () => {
+    expect(toWorkspaceRelative(root, path.join(root, 'src', 'a.ts'))).toBe(path.join('src', 'a.ts'));
+    expect(toWorkspaceRelative(root, '/etc/passwd')).toBeNull();
+  });
+});
+
+describe('McpIdentity', () => {
+  it('emite token que só vale para a aba e persiste o segredo', async () => {
+    const file = path.join(path.dirname(root), 'secret');
+    const identity = new McpIdentity(file);
+    const token = await identity.issueToken('tab-1');
+    expect(await identity.verify(token)).toBe('tab-1');
+    expect(await new McpIdentity(file).verify(token)).toBe('tab-1');
+    expect(await identity.verify(token.replace('tab-1', 'tab-2'))).toBeNull();
+    expect(await identity.verify('lixo')).toBeNull();
+    expect((fs.statSync(file).mode & 0o777).toString(8)).toBe('600');
+  });
+});
+
+describe('buildIdeCallScript', () => {
+  it('só aceita métodos da lista e embute parâmetros como JSON', () => {
+    expect(buildIdeCallScript('openFile', { absolutePath: '"); alert(1); ("' })).toContain(
+      JSON.stringify({ absolutePath: '"); alert(1); ("' })
+    );
+    expect(() => buildIdeCallScript('eval' as never, {})).toThrow();
+  });
+});
+
+describe('IdeMcpHttpServer', () => {
+  const calls: Array<{ method: string; params: unknown }> = [];
+  const bridge: IdeBridge = {
+    call: async (_tabId, method, params) => {
+      calls.push({ method, params });
+      return method === 'getActiveEditor'
+        ? { path: path.join(fs.realpathSync(root), 'src', 'a.ts'), languageId: 'typescript', line: 3, column: 1, selectionStart: { line: 3, column: 1 }, selectionEnd: { line: 3, column: 1 } }
+        : null;
+    }
+  };
+  let server: IdeMcpHttpServer;
+  let url: string;
+  let token: string;
+
+  beforeAll(async () => {
+    const identity = new McpIdentity(path.join(path.dirname(root), 'secret2'));
+    token = await identity.issueToken('tab-1');
+    server = new IdeMcpHttpServer({
+      identity,
+      bridge,
+      portFile: path.join(path.dirname(root), 'port'),
+      resolveTab: async (id) => (id === 'tab-1' ? { workspaceDirectory: root } : null)
+    });
+    url = await server.url();
+  });
+  afterAll(() => server.stop());
+
+  const rpc = (body: unknown, headers: Record<string, string> = { authorization: `Bearer ${token}` }) =>
+    fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+
+  it('exige token válido', async () => {
+    expect((await rpc({ jsonrpc: '2.0', id: 1, method: 'ping' }, {})).status).toBe(401);
+    expect((await rpc({ jsonrpc: '2.0', id: 1, method: 'ping' }, { authorization: 'Bearer x.y' })).status).toBe(401);
+  });
+
+  it('recusa requisições com Origin (páginas web)', async () => {
+    const response = await rpc({ jsonrpc: '2.0', id: 1, method: 'ping' }, { authorization: `Bearer ${token}`, origin: 'http://evil.test' });
+    expect(response.status).toBe(403);
+  });
+
+  it('initialize e tools/list', async () => {
+    const init = await (await rpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } })).json();
+    expect(init.result.protocolVersion).toBe('2025-06-18');
+    const list = await (await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' })).json();
+    expect(list.result.tools.map((t: { name: string }) => t.name)).toEqual([
+      'open_file',
+      'open_file_at_line',
+      'reveal_file',
+      'get_active_editor',
+      'get_open_files',
+      'get_editor_selection',
+      'get_cursor_position',
+      'get_active_file_content',
+      'get_workspace_context',
+      'get_diagnostics',
+      'show_diff',
+      'apply_edit',
+      'check_edit',
+      'execute_ide_command'
+    ]);
+    expect((await rpc({ jsonrpc: '2.0', method: 'notifications/initialized' })).status).toBe(202);
+  });
+
+  it('open_file_at_line valida o caminho e chama o IDE com caminho absoluto resolvido', async () => {
+    const ok = await (await rpc({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'open_file_at_line', arguments: { path: 'src/a.ts', line: 7 } } })).json();
+    expect(ok.result.isError).toBeUndefined();
+    expect(calls.at(-1)).toEqual({ method: 'openFile', params: { absolutePath: fs.realpathSync(path.join(root, 'src', 'a.ts')), line: 7, column: 1 } });
+
+    const before = calls.length;
+    for (const bad of ['../fora/segredo.txt', 'atalho/segredo.txt', '/etc/passwd']) {
+      const res = await (await rpc({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'open_file', arguments: { path: bad } } })).json();
+      expect(res.result.isError).toBe(true);
+    }
+    expect(calls.length).toBe(before);
+  });
+
+  it('get_active_editor devolve caminho relativo', async () => {
+    const res = await (await rpc({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'get_active_editor', arguments: {} } })).json();
+    expect(JSON.parse(res.result.content[0].text)).toMatchObject({ active: true, path: path.join('src', 'a.ts'), line: 3 });
+  });
+
+  it('ferramenta desconhecida e método inexistente dão erro', async () => {
+    const unknownTool = await (await rpc({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'delete_everything', arguments: {} } })).json();
+    expect(unknownTool.error).toBeDefined();
+    const unknownMethod = await (await rpc({ jsonrpc: '2.0', id: 7, method: 'resources/list' })).json();
+    expect(unknownMethod.error.code).toBe(-32601);
+  });
+});
+
+describe('IdeMcpRuntime.writeConfigForTab', () => {
+  it('inclui o bento-browser só quando há endpoint, com arquivo 0600', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-mcp-cfg-'));
+    const runtime = new IdeMcpRuntime({
+      directory: dir,
+      bridge: { call: async () => null },
+      resolveTab: async () => null
+    });
+    const withFile = await runtime.writeConfigForTab('t1', 'http://127.0.0.1:39300');
+    const withBrowser = JSON.parse(fs.readFileSync(withFile, 'utf8'));
+    expect(withBrowser.mcpServers['bento-browser'].args).toEqual([
+      '-y',
+      '@playwright/mcp@latest',
+      '--cdp-endpoint',
+      'http://127.0.0.1:39300'
+    ]);
+    expect(fs.statSync(withFile).mode & 0o777).toBe(0o600);
+    const without = JSON.parse(fs.readFileSync(await runtime.writeConfigForTab('t2'), 'utf8'));
+    expect(without.mcpServers['bento-browser']).toBeUndefined();
+    expect(without.mcpServers['bento-ide']).toBeDefined();
+    await runtime.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});

@@ -1,0 +1,52 @@
+import { type WorkspaceDto } from '@bento/core-domain';
+import { UsageModal, type useBentoChatController } from '../../chat-ux';
+import { ClaudeAccountsSettingsModal, type useClaudeAccountsController } from '../../claude-accounts';
+import { DiffReviewModal, type useCodeReviewController } from '../../code-review';
+import { SearchEverywhereModal, type useCommandPalette } from '../../command-palette';
+import { DiagnosticsLogsModal } from '../../diagnostics';
+import { AgentsCenterModal, type AgentTarget } from '../../agents';
+import { ToolsSettingsModal } from '../../tools-settings';
+import { type useShellOverlays } from '../hooks/useShellOverlays';
+import { type useTaskTabsController } from '../hooks/useTaskTabsController';
+import { DirtyWorktreeConfirmModal } from './DirtyWorktreeConfirmModal';
+
+export interface ShellModalsProps {
+  readonly workspace: WorkspaceDto;
+  readonly controller: ReturnType<typeof useTaskTabsController>;
+  readonly overlays: ReturnType<typeof useShellOverlays>;
+  readonly claudeAccounts: ReturnType<typeof useClaudeAccountsController>;
+  readonly palette: ReturnType<typeof useCommandPalette>;
+  readonly codeReview: ReturnType<typeof useCodeReviewController>;
+  readonly bentoChat: ReturnType<typeof useBentoChatController>;
+  readonly onSelectAgent: (target: AgentTarget) => void;
+}
+
+/** Todos os modais que ficam por cima da IDE. */
+export function ShellModals(props: ShellModalsProps) {
+  const { workspace, controller, overlays, claudeAccounts, palette, codeReview, bentoChat } = props;
+  return (
+    <>
+      <DirtyWorktreeConfirmModal
+        tab={controller.dirtyTabPendingClose}
+        onConfirm={() => void controller.confirmForceClose()}
+        onCancel={controller.cancelForceClose}
+      />
+      <ClaudeAccountsSettingsModal
+        open={overlays.accountsModalOpen}
+        workspaceId={workspace.id}
+        workspaceName={workspace.name}
+        controller={claudeAccounts}
+        onClose={overlays.closeAccounts}
+      />
+      <SearchEverywhereModal palette={palette} />
+      <DiffReviewModal
+        controller={codeReview}
+        onDispatchPromptToChat={(prompt) => bentoChat.dispatchPrompt(prompt)}
+      />
+      <AgentsCenterModal open={overlays.agentsOpen} onClose={overlays.closeAgents} onSelect={props.onSelectAgent} />
+      <ToolsSettingsModal open={overlays.toolsOpen} onClose={overlays.closeTools} />
+      <DiagnosticsLogsModal open={overlays.diagnosticsOpen} onClose={overlays.closeDiagnostics} />
+      <UsageModal state={bentoChat.usageModal} onClose={bentoChat.closeUsageModal} />
+    </>
+  );
+}
