@@ -4,6 +4,7 @@ import { inject, injectable } from '@theia/core/shared/inversify';
 import { TerminalService } from '@theia/terminal/lib/browser/base/terminal-service';
 import { type TerminalWidget } from '@theia/terminal/lib/browser/base/terminal-widget';
 import { BentoClaudeTerminalState, CLAUDE_TERMINAL_ID } from './BentoClaudeTerminalState.js';
+import { CLAUDE_IMAGE_PASTE_KEY, shouldForwardImagePaste } from './claudeImagePaste.js';
 import { resolveClaudePanelWidth, widthWorthReporting } from './claudePanelWidth.js';
 
 const TMUX_BINARY = '/usr/bin/tmux';
@@ -114,6 +115,7 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
       isTransient: true
     });
     await terminal.start();
+    forwardImagePaste(terminal);
     // Marca como ativo antes de adicionar: o layout do Bento não pode mover ou fechar o widget.
     this.state.active = true;
     this.shell.addWidget(terminal, { area: 'right' });
@@ -180,4 +182,22 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
   private rightPanel(): PanelHandlerLike | undefined {
     return (this.shell as unknown as { rightPanelHandler?: PanelHandlerLike }).rightPanelHandler;
   }
+}
+
+/**
+ * Print colado com Ctrl+V (ou Ctrl+Shift+V) chega ao Claude: sem texto na área de transferência, a
+ * colagem nativa vira ^V e o próprio Claude Code lê a imagem. Captura: roda antes do xterm.
+ */
+function forwardImagePaste(terminal: TerminalWidget): void {
+  terminal.node.addEventListener(
+    'paste',
+    (event: ClipboardEvent) => {
+      if (shouldForwardImagePaste(Array.from(event.clipboardData?.items ?? []))) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        terminal.sendText(CLAUDE_IMAGE_PASTE_KEY);
+      }
+    },
+    true
+  );
 }

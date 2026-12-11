@@ -11,6 +11,9 @@
 - O terminal não é interceptado: nada do que se digita ou imprime é lido.
 - Voltar para a primeira página e entrar de novo não fecha o CLI: a view do Theia só é escondida, e o modo (CLI ou chat) fica guardado por workspace + projeto (`model/claudePanelMemory.ts`). Largura do painel do CLI: fonte única no Bento, a última largura real por workspace + projeto (vale para todas as abas do projeto). O Theia de cada aba mede em todo resize e avisa (`window.bentoClaudePanel`, canal `claude-panel-ipc`, aba vinda do remetente); ao mostrar ou trocar de aba só aplica se a real for diferente, e foco nunca redimensiona. Primeiro uso: largura do chat. O tmux é reanexado (`has-session` antes de criar), nunca duplicado.
 
+## Colar print no Claude
+- Ctrl+V (ou Ctrl+Shift+V) com imagem e sem texto na área de transferência vira ^V para o Claude Code, que lê a imagem sozinho (`wl-paste`/`xclip`). Com texto, a colagem é a normal do terminal. Sem isso o Theia entregava o Ctrl+V à colagem do navegador, que só cola texto (`claudeImagePaste.ts`, ligado em `BentoClaudeTerminalContribution`).
+
 ## Ordem dos arquivos na Revisão (hook)
 - No mesmo `--settings` vai um hook oficial `PostToolUse` (Write|Edit|MultiEdit|NotebookEdit) que grava só "<ms>\t<caminho>" em `<config do Bento>/review-touches/<hash da pasta da aba>.log` (0600, ou `BENTO_REVIEW_TOUCH_DIR`). Conteúdo do arquivo e da conversa nunca é gravado; o hook sai sempre com 0.
 - A Revisão numera os arquivos pela primeira vez que o Claude os tocou (×N quando mais de uma); sem registro, vão para o fim sem número. O registro é zerado quando a aba fica sem mudanças.
