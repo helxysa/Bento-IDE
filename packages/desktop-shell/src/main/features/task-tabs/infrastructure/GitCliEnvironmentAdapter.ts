@@ -11,7 +11,9 @@ import {
 import {
   createEnvironmentDirectory,
   environmentDirectoryOf,
+  ENVIRONMENT_MARKER,
   isInsideEnvironmentsFolder,
+  listEnvironmentCheckouts,
   removeEnvironmentIfEmpty
 } from '../../../shared/environmentDirectory';
 import { AUTOMATIC_CLAUDE_PATHS, linkProjectSharedPaths } from './SharedPathsLinker';
@@ -57,6 +59,39 @@ export class GitCliEnvironmentAdapter implements EnvironmentGateway {
       }
     }
     return flagged;
+  }
+
+  public async listEnvironments(projectRootPath: string): Promise<ReadonlyArray<string>> {
+    // Mesmo caminho real da criação: é com ele que a aba registra a pasta do ambiente.
+    const root = await fs.realpath(projectRootPath).catch(() => null);
+    if (!root) {
+      return [];
+    }
+    const folder = path.dirname(environmentDirectoryOf(root, 'x'));
+    const entries = await fs.readdir(folder, { withFileTypes: true }).catch(() => []);
+    const marked = await Promise.all(
+      entries
+        .filter((entry) => entry.isDirectory())
+        .map(async (entry) => {
+          const dir = path.join(folder, entry.name);
+          return (await fs.lstat(path.join(dir, ENVIRONMENT_MARKER)).catch(() => null))?.isFile() ? dir : null;
+        })
+    );
+    return marked.filter((dir): dir is string => dir !== null);
+  }
+
+  public async discard(environmentDirectory: string): Promise<boolean> {
+    for (const checkout of await listEnvironmentCheckouts(environmentDirectory)) {
+      const directory = path.join(environmentDirectory, checkout);
+      if (!(await this.worktrees.hasUncommittedChanges(directory))) {
+        const branch = await runGit(this.gitBinary, directory, ['branch', '--show-current']).then((out) => out.trim(), () => '');
+        // Só a branch interna do Bento sai junto; qualquer outra fica.
+        await this.worktrees.remove(directory, branch.startsWith('bento/') ? branch : null);
+      }
+    }
+    // A remoção da última worktree já apaga a pasta do ambiente quando ela fica vazia.
+    const stillThere = await fs.lstat(environmentDirectory).then(() => true, () => false);
+    return !stillThere || removeEnvironmentIfEmpty(environmentDirectory);
   }
 
   private async provisionCheckout(

@@ -26,4 +26,11 @@ export interface EnvironmentGateway {
   provision(request: ProvisionEnvironmentRequest): Promise<ProvisionEnvironmentResult>;
   /** Repositórios cuja `bento/...` tem commits que não estão em nenhuma outra branch. */
   unsharedCommits(checkouts: ReadonlyArray<TaskTabCheckout>): Promise<ReadonlyArray<string>>;
+  /** Pastas de ambiente (com a marca) dentro da pasta vinculada. */
+  listEnvironments(projectRootPath: string): Promise<ReadonlyArray<string>>;
+  /**
+   * Apaga um ambiente que nenhuma aba usa (o app caiu no meio da criação): worktrees limpas e as
+   * `bento/...` delas saem; worktree suja fica. Devolve true se a pasta do ambiente sumiu.
+   */
+  discard(environmentDirectory: string): Promise<boolean>;
 }

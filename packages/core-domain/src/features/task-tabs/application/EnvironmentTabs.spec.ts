@@ -8,6 +8,7 @@ import { type TerminalSessionGateway } from '../domain/TerminalSessionGateway';
 import { type WorktreeGateway } from '../domain/WorktreeGateway';
 import { CloseTaskTabUseCase } from './CloseTaskTabUseCase';
 import { OpenTaskTabUseCase } from './OpenTaskTabUseCase';
+import { ReapOrphanEnvironmentsUseCase } from './ReapOrphanEnvironmentsUseCase';
 import { ReleaseProjectTabsUseCase } from './ReleaseProjectTabsUseCase';
 
 function memoryRepo(): TaskTabRepository {
@@ -60,7 +61,12 @@ function harness() {
         })
       )
     }),
-    unsharedCommits: async () => unshared
+    unsharedCommits: async () => unshared,
+    listEnvironments: async (root) => [`${root}/worktrees/aba-2-tab-2-`, `${root}/worktrees/caiu-no-meio`],
+    discard: async (dir) => {
+      removed.push(dir);
+      return true;
+    }
   };
   const terminal: TerminalSessionGateway = {
     ensureSession: async () => undefined,
@@ -75,7 +81,8 @@ function harness() {
   const gateways = { worktree, terminal, environment };
   const open = new OpenTaskTabUseCase(repo, gateways, lru, { next: () => `tab-${++seq}-abcdef` });
   const close = new CloseTaskTabUseCase(repo, gateways, lru);
-  return { repo, open, close, removed, killed, dirty, unshared, failRemoval, release: new ReleaseProjectTabsUseCase(repo, worktree, close) };
+  const reap = new ReapOrphanEnvironmentsUseCase(repo, environment);
+  return { repo, open, close, reap, removed, killed, dirty, unshared, failRemoval, release: new ReleaseProjectTabsUseCase(repo, worktree, close) };
 }
 
 const base = { workspaceId: 'w', projectId: 'p', projectName: 'Flake', projectRootPath: '/flake' };
@@ -146,5 +153,12 @@ describe('Ambiente da pasta mãe', () => {
     expect(await h.repo.findById(tab.id)).not.toBeNull();
     h.failRemoval.clear();
     expect((await h.close.execute({ tabId: tab.id })).ok).toBe(true);
+  });
+
+  it('na abertura apaga só o ambiente que nenhuma aba usa', async () => {
+    const h = harness();
+    await openEnvironment(h);
+    expect(await h.reap.execute()).toEqual(['/flake/worktrees/caiu-no-meio']);
+    expect(h.removed).toEqual(['/flake/worktrees/caiu-no-meio']);
   });
 });

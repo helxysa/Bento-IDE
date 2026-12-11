@@ -37,6 +37,7 @@ export { claudeSessionName } from './domain/TabSessions';
 
 export { ListProjectTabsUseCase } from './application/ListProjectTabsUseCase';
 export { ReapOrphanSessionsUseCase } from './application/ReapOrphanSessionsUseCase';
+export { ReapOrphanEnvironmentsUseCase } from './application/ReapOrphanEnvironmentsUseCase';
 export {
   UnlinkSharedPathsUseCase,
   type UnlinkSharedPathsInput,

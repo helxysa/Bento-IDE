@@ -4,6 +4,7 @@ import {
   ListProjectTabsUseCase,
   type LruViewSlotPolicy,
   OpenTaskTabUseCase,
+  ReapOrphanEnvironmentsUseCase,
   ReapOrphanSessionsUseCase,
   ReleaseProjectTabsUseCase,
   RenameTaskTabUseCase,
@@ -56,6 +57,7 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
   const { taskTabRepo, worktreeGateway, terminalGateway, lruPolicy } = deps;
   reapOrphanSessions(deps);
   const environment = new GitCliEnvironmentAdapter(worktreeGateway);
+  reapOrphanEnvironments(deps, environment);
   const gateways = { worktree: worktreeGateway, terminal: terminalGateway, environment };
   const closeTaskTab = new CloseTaskTabUseCase(taskTabRepo, gateways, lruPolicy);
   const releaseUseCase = new ReleaseProjectTabsUseCase(taskTabRepo, worktreeGateway, closeTaskTab);
@@ -93,6 +95,20 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
     }
   };
   return { ipc, projectTabs };
+}
+
+/** Na abertura: apaga ambientes da pasta mãe que ficaram sem aba (o app caiu no meio da criação). */
+function reapOrphanEnvironments(deps: TaskTabsWiringDeps, environment: GitCliEnvironmentAdapter): void {
+  new ReapOrphanEnvironmentsUseCase(deps.taskTabRepo, environment)
+    .execute()
+    .then((dirs) => {
+      if (dirs.length > 0) {
+        deps.logger.warn({ scope: 'task-tabs', event: 'environment.orphans_reaped', message: `Ambientes órfãos apagados: ${dirs.length}` });
+      }
+    })
+    .catch((error: unknown) => {
+      deps.logger.error({ scope: 'task-tabs', event: 'environment.orphans_reap_failed', message: 'Falha ao limpar ambientes órfãos', error });
+    });
 }
 
 /** Na abertura: encerra sessões tmux de abas que não existem mais (sem nomes de conversa no log). */

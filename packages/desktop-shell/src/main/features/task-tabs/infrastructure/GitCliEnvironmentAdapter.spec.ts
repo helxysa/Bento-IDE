@@ -105,4 +105,20 @@ describe('GitCliEnvironmentAdapter', () => {
     expect(await exists(path.join(parent, 'wt-manual', 'README.md'))).toBe(true);
     expect(await git(path.join(parent, 'backend'), 'branch', '--list', 'manual')).toContain('manual');
   });
+
+  it('ambiente órfão: worktree limpa sai com a bento/...; com uma suja, a pasta fica', async () => {
+    const { parent, environment } = await buildParent();
+    const repositories = [{ repositoryPath: 'backend' }, { repositoryPath: 'projetos/frontend' }];
+    const clean = await environment.provision({ projectRootPath: parent, environmentSlug: 'limpo', repositories });
+    const dirty = await environment.provision({ projectRootPath: parent, environmentSlug: 'sujo', repositories });
+    await fs.writeFile(path.join(dirty.checkouts[0]?.directory ?? '', 'rascunho.txt'), 'x');
+    expect([...(await environment.listEnvironments(parent))].sort()).toEqual([clean.environmentDirectory, dirty.environmentDirectory]);
+
+    expect(await environment.discard(clean.environmentDirectory)).toBe(true);
+    expect(await exists(clean.environmentDirectory)).toBe(false);
+    expect(await environment.discard(dirty.environmentDirectory)).toBe(false);
+    expect(await exists(path.join(dirty.environmentDirectory, 'backend', 'rascunho.txt'))).toBe(true);
+    expect(await exists(path.join(dirty.environmentDirectory, 'projetos', 'frontend'))).toBe(false);
+    expect(await git(path.join(parent, 'backend'), 'branch', '--list', 'bento/limpo')).toBe('');
+  });
 });

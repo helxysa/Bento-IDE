@@ -1,6 +1,11 @@
 # Vários repositórios Git numa mesma pasta vinculada
 
-Estado: Fases 0 e 1 feitas (base do adaptador de worktree, descoberta e exibição no modal "Branches principais"); Fases 2 a 5 pendentes. Plano de execução: `PLANO-multi-repo.md` (fora do git).
+Estado (10/12/2026): Fases 0 a 5 feitas. O que ficou diferente do plano original:
+
+- Criação do ambiente é tudo ou nada: se um repositório falha, o Bento desfaz o que criou. Não há "tentar de novo" nem "seguir só com os que deram certo"; basta criar de novo.
+- App que cai no meio da criação: na abertura, o Bento apaga ambientes com a marca `.bento-ambiente` que nenhuma aba usa. Worktree suja fica.
+- O aviso de commits que não estão em outra branch vale só para o ambiente da pasta mãe; a aba de repositório único ficou como era.
+- Sem `status` por checkout (`pending`/`failed`): a aba só é registrada com o ambiente completo.
 
 Investigação de 10/12/2026.
 
