@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { linkedFolderOfEnvironment } from './environmentDirectory';
+import { linkedFolderOfEnvironment } from '../../../shared/environmentDirectory';
 
 /** Pasta de config do Claude de onde a memória antiga é copiada (só leitura). */
 export interface MemorySource {

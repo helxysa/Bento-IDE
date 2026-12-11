@@ -13,7 +13,7 @@ import {
   environmentDirectoryOf,
   isInsideEnvironmentsFolder,
   removeEnvironmentIfEmpty
-} from './environmentDirectory';
+} from '../../../shared/environmentDirectory';
 import { AUTOMATIC_CLAUDE_PATHS, linkProjectSharedPaths } from './SharedPathsLinker';
 import { runGit } from './gitRepoQueries';
 

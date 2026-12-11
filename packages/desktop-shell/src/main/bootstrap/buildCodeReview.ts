@@ -1,6 +1,7 @@
 import { ApplyFileReviewDecisionUseCase, BuildTurnDiffSummaryUseCase } from '@bento/core-domain';
 import {
   CodeReviewIpcController,
+  EnvironmentDiffAdapter,
   type FileTouchLogAdapter,
   GitWorktreeDiffAdapter,
   JsDiffLineCalculatorAdapter
@@ -8,7 +9,7 @@ import {
 
 /** Revisão de código: resumo do diff do turno e decisão por arquivo. */
 export function buildCodeReview(touchLog: FileTouchLogAdapter): CodeReviewIpcController {
-  const worktreeDiffGateway = new GitWorktreeDiffAdapter();
+  const worktreeDiffGateway = new EnvironmentDiffAdapter(new GitWorktreeDiffAdapter());
   const buildSummary = new BuildTurnDiffSummaryUseCase(
     worktreeDiffGateway,
     new JsDiffLineCalculatorAdapter(),

@@ -74,3 +74,26 @@ export async function removeEnvironmentIfEmpty(environmentDirectory: string): Pr
   await fs.rm(environmentDirectory, { recursive: true, force: true });
   return true;
 }
+
+/** Worktrees dentro da pasta do ambiente (caminhos relativos, com `/`); vazio se não for ambiente. */
+export async function listEnvironmentCheckouts(environmentDirectory: string): Promise<ReadonlyArray<string>> {
+  if (!(await isFile(path.join(environmentDirectory, ENVIRONMENT_MARKER)))) {
+    return [];
+  }
+  const found: string[] = [];
+  let pending: string[] = [''];
+  for (let level = 0; level < MAX_LEVELS && pending.length > 0; level += 1) {
+    const next: string[] = [];
+    for (const relative of pending) {
+      const entries = await fs.readdir(path.join(environmentDirectory, relative), { withFileTypes: true }).catch(() => []);
+      const isCheckout = entries.some((entry) => entry.name === '.git' && entry.isFile());
+      if (isCheckout && relative) {
+        found.push(relative.split(path.sep).join('/'));
+      } else {
+        next.push(...entries.filter((entry) => entry.isDirectory()).map((entry) => path.join(relative, entry.name)));
+      }
+    }
+    pending = next;
+  }
+  return found.sort();
+}

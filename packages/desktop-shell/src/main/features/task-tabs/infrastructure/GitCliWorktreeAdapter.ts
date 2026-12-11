@@ -6,7 +6,7 @@ import {
   type ProvisionWorktreeResult,
   type WorktreeGateway
 } from '@bento/core-domain';
-import { findEnvironmentRoot, removeEnvironmentIfEmpty } from './environmentDirectory';
+import { findEnvironmentRoot, removeEnvironmentIfEmpty } from '../../../shared/environmentDirectory';
 import { linkSharedDependencies } from './SharedDependencyLinker';
 import { addExcludeEntries, removeExcludeEntries } from './GitInfoExclude';
 import {
