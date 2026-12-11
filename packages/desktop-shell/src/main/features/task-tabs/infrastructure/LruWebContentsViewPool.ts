@@ -46,7 +46,7 @@ export class LruWebContentsViewPool {
 
     let view = this.views.get(tabId);
     if (!view) {
-      view = createIdeWebContentsView(this.ideViewPreload);
+      view = createIdeWebContentsView(this.ideViewPreload, this.hostWindow.webContents);
       view.webContents.on('page-title-updated', (_event, title) => {
         if (this.activeTabId === tabId) {
           this.emitActiveFileName(extractFileNameFromTheiaTitle(title));

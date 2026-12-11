@@ -1,3 +1,4 @@
+import { type TabShortcut } from '../keyboard/tabShortcuts';
 import {
   type OpenTaskTabInput,
   type CloseTaskTabOutput,
@@ -17,6 +18,7 @@ export const TASK_TAB_IPC_CHANNELS = {
   CAPTURE_VIEW: 'bento:task-tabs:capture-view',
   SET_RIGHT_INSET: 'bento:task-tabs:set-right-inset',
   ACTIVE_FILE_CHANGED: 'bento:task-tabs:active-file-changed',
+  TAB_SHORTCUT: 'bento:task-tabs:tab-shortcut',
   TOGGLE_TERMINAL: 'bento:task-tabs:toggle-terminal',
   OPEN_BROWSER: 'bento:task-tabs:open-browser',
   OPEN_FILE_IN_EDITOR: 'bento:task-tabs:open-file-in-editor',
@@ -93,5 +95,7 @@ export interface TaskTabsBridgeApi {
   listAutomaticShares(projectRootPath: string): Promise<IpcResponse<ReadonlyArray<AutomaticShare>>>;
   setClaudeTerminal(request: SetClaudeTerminalRequest): Promise<IpcResponse<SetClaudeTerminalResult>>;
   onActiveFileChanged(listener: (fileName: string | null) => void): () => void;
+  /** Alt+número ou Alt+T digitado dentro do editor/terminal da aba (a view do Theia não chega ao shell). */
+  onTabShortcut(listener: (shortcut: TabShortcut) => void): () => void;
   onClaudePanelWidth(listener: (event: ClaudePanelWidthEvent) => void): () => void;
 }

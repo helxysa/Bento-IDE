@@ -31,7 +31,7 @@ function buildMenuGroups(actions: IdeMenuActions): ReadonlyArray<MenuGroup> {
       id: 'file',
       label: 'File',
       items: [
-        { label: 'Nova Aba (Worktree)', shortcut: 'Ctrl+B C', onClick: actions.onNewTab },
+        { label: 'Nova Aba (Worktree)', shortcut: 'Alt+T', onClick: actions.onNewTab },
         { label: 'Workspaces Overview', onClick: actions.onBackToOverview, opensOverlay: true }
       ]
     },
@@ -70,7 +70,7 @@ function buildMenuGroups(actions: IdeMenuActions): ReadonlyArray<MenuGroup> {
       id: 'run',
       label: 'Run',
       items: [
-        { label: 'Nova Aba de Execução', shortcut: 'Ctrl+B C', onClick: actions.onNewTab }
+        { label: 'Nova Aba de Execução', shortcut: 'Alt+T', onClick: actions.onNewTab }
       ]
     },
     {
@@ -78,7 +78,7 @@ function buildMenuGroups(actions: IdeMenuActions): ReadonlyArray<MenuGroup> {
       label: 'Terminal',
       items: [
         { label: 'Alternar Terminal Integrado', shortcut: 'Ctrl+J', onClick: actions.onToggleTerminal },
-        { label: 'Nova Aba Isolada (Worktree)', shortcut: 'Ctrl+B C', onClick: actions.onNewTab }
+        { label: 'Nova Aba Isolada (Worktree)', shortcut: 'Alt+T', onClick: actions.onNewTab }
       ]
     },
     {

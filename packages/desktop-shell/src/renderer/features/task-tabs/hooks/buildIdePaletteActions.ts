@@ -41,7 +41,7 @@ export function buildIdePaletteActions(
       subtitle: `Abrir nova aba isolada em ${handlers.projectName}`,
       category: 'Ações',
       keywords: ['aba', 'tab', 'nova', 'tmux', 'worktree'],
-      shortcut: 'Ctrl+B C',
+      shortcut: 'Alt+T',
       onExecute: handlers.onOpenNewTab
     },
     {

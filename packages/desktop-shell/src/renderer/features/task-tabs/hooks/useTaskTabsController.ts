@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { type ProjectDto, type TaskTabDto, type WorkspaceDto } from '@bento/core-domain';
 import { type NewTabChoice } from '../../../../shared/contracts/task-tabs-ipc';
-import { CONFIRM_CLOSE_CODES, findTabByDigitKey, isTerminalToggleKey } from '../model/tabShortcuts';
+import { CONFIRM_CLOSE_CODES } from '../model/tabShortcuts';
+import { useTabShortcuts } from './useTabShortcuts';
 
 
 export interface TaskTabsControllerState {
@@ -37,7 +38,6 @@ export function useTaskTabsController(
   const [dirtyTabPendingClose, setDirtyTabPendingClose] = useState<TaskTabDto | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const tmuxPrefixActive = useRef<boolean>(false);
 
   const openNewTab = useCallback(async (choice?: NewTabChoice) => {
     setError(null);
@@ -121,43 +121,7 @@ export function useTaskTabsController(
     await window.bentoApi.taskTabs.openBrowser();
   }, []);
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (isTerminalToggleKey(event)) {
-        event.preventDefault();
-        void toggleTerminal();
-        return;
-      }
-      if (event.ctrlKey && event.key.toLowerCase() === 'b') {
-        event.preventDefault();
-        tmuxPrefixActive.current = true;
-        return;
-      }
-      if (tmuxPrefixActive.current) {
-        tmuxPrefixActive.current = false;
-        if (event.key.toLowerCase() === 'c') {
-          void openNewTab();
-          return;
-        }
-        const target = findTabByDigitKey(event.key, tabs);
-        if (target) {
-          void switchTab(target.id);
-        }
-        return;
-      }
-      if (!event.altKey) {
-        return;
-      }
-      const target = findTabByDigitKey(event.key, tabs);
-      if (target) {
-        event.preventDefault();
-        void switchTab(target.id);
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [tabs, openNewTab, switchTab, toggleTerminal]);
+  useTabShortcuts(tabs, switchTab, openNewTab, toggleTerminal);
 
   const executeClose = useCallback(async (tab: TaskTabDto, force: boolean) => {
     setError(null);

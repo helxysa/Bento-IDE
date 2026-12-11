@@ -1,3 +1,4 @@
+import { type TabShortcut } from '../shared/keyboard/tabShortcuts';
 import { contextBridge, ipcRenderer } from 'electron';
 import { type ClaudeModelId, type RepositorySettingsMap } from '@bento/core-domain';
 import {
@@ -28,6 +29,15 @@ import {
   WORKSPACE_IPC_CHANNELS
 } from '../shared/contracts/workspaces-ipc';
 import { WINDOW_CONTROLS_IPC_CHANNELS } from '../shared/contracts/window-controls-ipc';
+
+/** Evento main → renderer: devolve a função que para de ouvir. */
+function subscribe<T>(channel: string, listener: (payload: T) => void): () => void {
+  const handler = (_event: unknown, payload: T) => listener(payload);
+  ipcRenderer.on(channel, handler);
+  return () => {
+    ipcRenderer.removeListener(channel, handler);
+  };
+}
 
 const bentoApi: BentoApi = {
   workspaces: {
@@ -100,20 +110,9 @@ const bentoApi: BentoApi = {
       ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.RUN_COMMAND_IN_TERMINAL, { command, execute }),
     setClaudeTerminal: (request: SetClaudeTerminalRequest) =>
       ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SET_CLAUDE_TERMINAL, request),
-    onActiveFileChanged: (listener: (fileName: string | null) => void) => {
-      const handler = (_event: unknown, fileName: string | null) => listener(fileName);
-      ipcRenderer.on(TASK_TAB_IPC_CHANNELS.ACTIVE_FILE_CHANGED, handler);
-      return () => {
-        ipcRenderer.removeListener(TASK_TAB_IPC_CHANNELS.ACTIVE_FILE_CHANGED, handler);
-      };
-    },
-    onClaudePanelWidth: (listener: (event: ClaudePanelWidthEvent) => void) => {
-      const handler = (_event: unknown, payload: ClaudePanelWidthEvent) => listener(payload);
-      ipcRenderer.on(TASK_TAB_IPC_CHANNELS.CLAUDE_PANEL_WIDTH_CHANGED, handler);
-      return () => {
-        ipcRenderer.removeListener(TASK_TAB_IPC_CHANNELS.CLAUDE_PANEL_WIDTH_CHANGED, handler);
-      };
-    }
+    onActiveFileChanged: (listener: (fileName: string | null) => void) => subscribe<string | null>(TASK_TAB_IPC_CHANNELS.ACTIVE_FILE_CHANGED, listener),
+    onTabShortcut: (listener: (shortcut: TabShortcut) => void) => subscribe<TabShortcut>(TASK_TAB_IPC_CHANNELS.TAB_SHORTCUT, listener),
+    onClaudePanelWidth: (listener: (event: ClaudePanelWidthEvent) => void) => subscribe<ClaudePanelWidthEvent>(TASK_TAB_IPC_CHANNELS.CLAUDE_PANEL_WIDTH_CHANGED, listener)
   },
   claudeAccounts: {
     list: () => ipcRenderer.invoke(CLAUDE_ACCOUNT_IPC_CHANNELS.LIST),
@@ -171,13 +170,7 @@ const bentoApi: BentoApi = {
       ipcRenderer.invoke(CODE_REVIEW_IPC_CHANNELS.ACCEPT_ALL, { workspaceDirectory })
   },
   chat: {
-    onActivity: (listener) => {
-      const handler = (_event: unknown, payload: ChatActivityEvent) => listener(payload);
-      ipcRenderer.on(CHAT_IPC_CHANNELS.ACTIVITY, handler);
-      return () => {
-        ipcRenderer.removeListener(CHAT_IPC_CHANNELS.ACTIVITY, handler);
-      };
-    },
+    onActivity: (listener) => subscribe<ChatActivityEvent>(CHAT_IPC_CHANNELS.ACTIVITY, listener),
     sendMessage: (request: SendChatMessageRequest) =>
       ipcRenderer.invoke(CHAT_IPC_CHANNELS.SEND_MESSAGE, request),
     listWorkspaceEntries: (workspaceDirectory: string, query: string) =>
@@ -205,13 +198,7 @@ const bentoApi: BentoApi = {
     set: (patch) => ipcRenderer.invoke(TOOLS_SETTINGS_IPC_CHANNELS.SET, patch)
   },
   browserActivity: {
-    onActivity: (listener) => {
-      const handler = (_event: unknown, payload: BrowserActivityDto) => listener(payload);
-      ipcRenderer.on(BROWSER_ACTIVITY_IPC_CHANNELS.EVENT, handler);
-      return () => {
-        ipcRenderer.removeListener(BROWSER_ACTIVITY_IPC_CHANNELS.EVENT, handler);
-      };
-    }
+    onActivity: (listener) => subscribe<BrowserActivityDto>(BROWSER_ACTIVITY_IPC_CHANNELS.EVENT, listener)
   }
 };
 

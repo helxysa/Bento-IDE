@@ -36,7 +36,7 @@ function TabTitleInput({ tab, onDone }: { readonly tab: TaskTabDto; readonly onD
       onBlur={() => done(renamedTitle(draft, tab.title))}
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
-        // Sem isto Enter/Espaço selecionariam a aba e Ctrl+B, Alt+número e Ctrl+J trocariam de aba.
+        // Sem isto Enter/Espaço selecionariam a aba e Alt+número, Alt+T e Ctrl+J agiriam nas abas.
         event.stopPropagation();
         if (event.key === 'Enter') {
           done(renamedTitle(draft, tab.title));
