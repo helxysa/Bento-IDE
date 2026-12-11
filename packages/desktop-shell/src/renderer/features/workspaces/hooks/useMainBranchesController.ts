@@ -62,18 +62,14 @@ export function useMainBranchesController(
           setError(response.error.message);
           return;
         }
-        // Pasta sem git (ou sem commits): nada para escolher, mantém o fluxo antigo.
-        if (response.data.branches.length === 0) {
-          onClose();
-          return;
-        }
+        // Sem branches, o modal decide: fecha (fluxo antigo) ou mostra os repositórios da pasta.
         setData(response.data);
         setChecked(response.data.selected);
       });
     return () => {
       cancelled = true;
     };
-  }, [target, onClose]);
+  }, [target]);
 
   const toggle = useCallback((name: string) => {
     setChecked((prev) =>

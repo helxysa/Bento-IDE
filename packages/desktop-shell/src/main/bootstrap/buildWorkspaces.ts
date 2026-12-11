@@ -4,6 +4,7 @@ import {
   DeleteWorkspaceUseCase,
   type IdGenerator,
   ListProjectBranchesUseCase,
+  ListProjectRepositoriesUseCase,
   ListWorkspacesUseCase,
   RemoveProjectFromWorkspaceUseCase,
   SetProjectMainBranchesUseCase,
@@ -12,6 +13,7 @@ import {
 } from '@bento/core-domain';
 import {
   ElectronFolderPickerGateway,
+  FsRepositoryDiscoveryAdapter,
   GitCliBranchAdapter,
   WorkspaceIpcController
 } from '../features/workspaces';
@@ -31,6 +33,10 @@ export function buildWorkspaces(
     deleteWorkspace: new DeleteWorkspaceUseCase(workspaceRepo),
     folderPicker: new ElectronFolderPickerGateway(),
     listProjectBranches: new ListProjectBranchesUseCase(workspaceRepo, new GitCliBranchAdapter()),
+    listProjectRepositories: new ListProjectRepositoriesUseCase(
+      workspaceRepo,
+      new FsRepositoryDiscoveryAdapter()
+    ),
     setProjectMainBranches: new SetProjectMainBranchesUseCase(workspaceRepo),
     setProjectSharedPaths: new SetProjectSharedPathsUseCase(workspaceRepo),
     projectTabs

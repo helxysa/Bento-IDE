@@ -1,8 +1,6 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import {
   type ProvisionWorktreeRequest,
   type ProvisionWorktreeResult,
@@ -15,8 +13,14 @@ import {
   linkProjectSharedPaths,
   unlinkProjectSharedPaths
 } from './SharedPathsLinker';
-
-const execFileAsync = promisify(execFile);
+import {
+  currentBranchName,
+  hasValidGitHead,
+  resolveCommonGitDir,
+  resolveDependencySource,
+  resolveStartPoint,
+  runGit
+} from './gitRepoQueries';
 
 export function resolveDefaultWorktreesRoot(): string {
   const overrideDir = process.env['BENTO_WORKTREES_DIR']?.trim();
@@ -53,7 +57,7 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
       return { workspaceDirectory: request.projectRootPath, branchName: null };
     }
 
-    const hasGitHead = await this.hasValidGitHead(request.projectRootPath);
+    const hasGitHead = await hasValidGitHead(this.gitBinary, request.projectRootPath);
     if (!hasGitHead) {
       return { workspaceDirectory: request.projectRootPath, branchName: null };
     }
@@ -65,10 +69,10 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     const branchName = `bento/${request.tabSlug}`;
 
     const startPoint = request.baseBranch
-      ? await this.resolveStartPoint(request.projectRootPath, request.baseBranch)
+      ? await resolveStartPoint(this.gitBinary, request.projectRootPath, request.baseBranch)
       : 'HEAD';
 
-    await this.runGit(request.projectRootPath, [
+    await runGit(this.gitBinary, request.projectRootPath, [
       'worktree',
       'add',
       '-b',
@@ -77,8 +81,33 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
       startPoint
     ]);
 
+    try {
+      return await this.prepareWorktree(request, targetDir, branchName);
+    } catch (error) {
+      await this.discardFreshWorktree(request.projectRootPath, targetDir, branchName);
+      throw error;
+    }
+  }
+
+  /** Worktree criada nesta mesma chamada e que não ficou pronta: nada do usuário está nela. */
+  private async discardFreshWorktree(repoDir: string, targetDir: string, branchName: string): Promise<void> {
+    try {
+      await runGit(this.gitBinary, repoDir, ['worktree', 'remove', '--force', targetDir]);
+    } catch {
+      await fs.rm(targetDir, { recursive: true, force: true });
+      await runGit(this.gitBinary, repoDir, ['worktree', 'prune']).catch(() => '');
+    }
+    await this.deleteBranchQuietly(repoDir, branchName);
+  }
+
+  private async prepareWorktree(
+    request: ProvisionWorktreeRequest,
+    targetDir: string,
+    branchName: string
+  ): Promise<ProvisionWorktreeResult> {
     await this.copyEnvFiles(request.projectRootPath, targetDir);
-    const dependencySource = await this.resolveDependencySource(
+    const dependencySource = await resolveDependencySource(
+      this.gitBinary,
       request.projectRootPath,
       request.baseBranch
     );
@@ -92,9 +121,8 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     if (toExclude.length > 0) {
       await this.excludeLocalEntries(targetDir, toExclude);
     }
-
     const baseBranch =
-      request.baseBranch ?? (await this.currentBranchName(request.projectRootPath));
+      request.baseBranch ?? (await currentBranchName(this.gitBinary, request.projectRootPath));
     return { workspaceDirectory: targetDir, branchName, baseBranch };
   }
 
@@ -104,7 +132,7 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     }
 
     try {
-      const stdout = await this.runGit(workspaceDirectory, ['status', '--porcelain']);
+      const stdout = await runGit(this.gitBinary, workspaceDirectory, ['status', '--porcelain']);
       return stdout.trim().length > 0;
     } catch {
       return false;
@@ -122,10 +150,10 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
       return;
     }
 
-    const commonGitDir = await this.resolveCommonGitDir(workspaceDirectory);
+    const commonGitDir = await resolveCommonGitDir(this.gitBinary, workspaceDirectory);
     if (commonGitDir) {
       const mainRepoDir = path.dirname(commonGitDir);
-      await this.runGit(mainRepoDir, ['worktree', 'remove', '--force', workspaceDirectory]);
+      await runGit(this.gitBinary, mainRepoDir, ['worktree', 'remove', '--force', workspaceDirectory]);
       if (branchName) {
         await this.deleteBranchQuietly(mainRepoDir, branchName);
       }
@@ -140,90 +168,6 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     const resolvedTarget = path.resolve(targetDir);
     const relative = path.relative(resolvedRoot, resolvedTarget);
     return relative.length > 0 && !relative.startsWith('..') && !path.isAbsolute(relative);
-  }
-
-  /**
-   * Local primeiro, depois remota (`origin/<branch>`). Nunca cai silenciosamente em outra branch:
-   * se a base foi removida, o usuário precisa saber.
-   */
-  private async resolveStartPoint(repoDir: string, branch: string): Promise<string> {
-    if (await this.refExists(repoDir, `refs/heads/${branch}`)) {
-      return branch;
-    }
-    const remotes = (await this.runGit(repoDir, ['remote'])).split('\n').map((r) => r.trim());
-    for (const remote of remotes.filter((name) => name.length > 0)) {
-      if (await this.refExists(repoDir, `refs/remotes/${remote}/${branch}`)) {
-        return `${remote}/${branch}`;
-      }
-    }
-    throw new Error(
-      `A branch base "${branch}" não existe mais. Reconfigure as branches principais do projeto.`
-    );
-  }
-
-  /** Branch atual do projeto (origem quando nenhuma base foi escolhida); null em HEAD destacado. */
-  private async currentBranchName(repoDir: string): Promise<string | null> {
-    try {
-      const name = (await this.runGit(repoDir, ['rev-parse', '--abbrev-ref', 'HEAD'])).trim();
-      return name.length > 0 && name !== 'HEAD' ? name : null;
-    } catch {
-      return null;
-    }
-  }
-
-  private async refExists(repoDir: string, ref: string): Promise<boolean> {
-    try {
-      await this.runGit(repoDir, ['show-ref', '--verify', '--quiet', ref]);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  /** Prefere o checkout que está na branch base (suas dependências batem com ela); senão a raiz. */
-  private async resolveDependencySource(
-    repoDir: string,
-    baseBranch: string | undefined
-  ): Promise<string> {
-    if (!baseBranch) {
-      return repoDir;
-    }
-    try {
-      const listing = await this.runGit(repoDir, ['worktree', 'list', '--porcelain']);
-      for (const block of listing.split('\n\n')) {
-        const lines = block.split('\n');
-        const worktreeLine = lines.find((line) => line.startsWith('worktree '));
-        const onBase = lines.some((line) => line === `branch refs/heads/${baseBranch}`);
-        if (worktreeLine && onBase) {
-          return worktreeLine.slice('worktree '.length);
-        }
-      }
-    } catch {
-      return repoDir;
-    }
-    return repoDir;
-  }
-
-  private async hasValidGitHead(directory: string): Promise<boolean> {
-    try {
-      await this.runGit(directory, ['rev-parse', '--verify', 'HEAD']);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  private async resolveCommonGitDir(directory: string): Promise<string | null> {
-    try {
-      const raw = await this.runGit(directory, ['rev-parse', '--git-common-dir']);
-      const trimmed = raw.trim();
-      if (trimmed.length === 0) {
-        return null;
-      }
-      return path.resolve(directory, trimmed);
-    } catch {
-      return null;
-    }
   }
 
   private async copyEnvFiles(sourceDir: string, targetDir: string): Promise<void> {
@@ -244,7 +188,7 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     worktreeDir: string,
     entries: ReadonlyArray<string>
   ): Promise<void> {
-    const commonGitDir = await this.resolveCommonGitDir(worktreeDir);
+    const commonGitDir = await resolveCommonGitDir(this.gitBinary, worktreeDir);
     if (commonGitDir) {
       await addExcludeEntries(commonGitDir, entries);
     }
@@ -256,7 +200,7 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     paths: ReadonlyArray<string>
   ): Promise<number> {
     const removed = await unlinkProjectSharedPaths(projectRootPath, workspaceDirectories, paths);
-    const commonGitDir = await this.resolveCommonGitDir(projectRootPath);
+    const commonGitDir = await resolveCommonGitDir(this.gitBinary, projectRootPath);
     if (commonGitDir) {
       await removeExcludeEntries(commonGitDir, paths.map((item) => `/${item}`));
     }
@@ -265,16 +209,9 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
 
   private async deleteBranchQuietly(repoDir: string, branchName: string): Promise<void> {
     try {
-      await this.runGit(repoDir, ['branch', '-D', branchName]);
+      await runGit(this.gitBinary, repoDir, ['branch', '-D', branchName]);
     } catch {
       // Branch já removida ou inexistente
     }
-  }
-
-  private async runGit(cwd: string, args: ReadonlyArray<string>): Promise<string> {
-    const { stdout } = await execFileAsync(this.gitBinary, ['-C', cwd, ...args], {
-      encoding: 'utf-8'
-    });
-    return stdout;
   }
 }

@@ -19,6 +19,16 @@ export {
   type ListProjectBranchesError,
   type ProjectBranchesDto
 } from './application/ListProjectBranchesUseCase';
+export type {
+  DiscoveredRepository,
+  RepositoryDiscovery,
+  RepositoryDiscoveryGateway
+} from './domain/RepositoryDiscoveryGateway';
+export {
+  ListProjectRepositoriesUseCase,
+  type ListProjectRepositoriesInput,
+  type ListProjectRepositoriesError
+} from './application/ListProjectRepositoriesUseCase';
 export {
   SetProjectMainBranchesUseCase,
   type SetProjectMainBranchesInput,

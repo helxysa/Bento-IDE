@@ -186,3 +186,20 @@ describe('GitCliWorktreeAdapter (pastas compartilhadas da raiz)', () => {
     expect(await fs.readFile(path.join(a.workspaceDirectory, 'package-lock.json'), 'utf-8')).toBe('v1');
   });
 });
+
+describe('GitCliWorktreeAdapter (falha depois de criar a worktree)', () => {
+  it.skipIf(process.getuid?.() === 0)('desfaz worktree e branch e repassa o erro', async () => {
+    const { repo, adapter, root } = await buildFixture(false);
+    const unreadable = path.join(repo, '.env.local');
+    await fs.writeFile(unreadable, 'SEGREDO=1');
+    await fs.chmod(unreadable, 0o000);
+    const req = request(repo);
+
+    await expect(adapter.provision(req)).rejects.toThrow();
+
+    await fs.chmod(unreadable, 0o600);
+    await expect(fs.lstat(path.join(root, 'wts', 'p', req.tabSlug))).rejects.toThrow();
+    const branches = await run('/usr/bin/git', ['-C', repo, 'branch', '--list', `bento/${req.tabSlug}`]);
+    expect(branches.stdout.trim()).toBe('');
+  });
+});

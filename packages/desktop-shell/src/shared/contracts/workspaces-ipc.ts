@@ -1,6 +1,6 @@
 import { type AgentsBridgeApi } from './agents-ipc';
 import { type BrowserActivityBridgeApi } from './browser-activity-ipc';
-import { type ProjectBranchesDto, type WorkspaceDto } from '@bento/core-domain';
+import { type ProjectBranchesDto, type RepositoryDiscovery, type WorkspaceDto } from '@bento/core-domain';
 import { type ChatBridgeApi } from './chat-ipc';
 import { type ClaudeAccountsBridgeApi } from './claude-accounts-ipc';
 import { type CodeReviewBridgeApi } from './code-review-ipc';
@@ -17,6 +17,7 @@ export const WORKSPACE_IPC_CHANNELS = {
   REMOVE_PROJECT: 'bento:workspaces:remove-project',
   DELETE: 'bento:workspaces:delete',
   LIST_PROJECT_BRANCHES: 'bento:workspaces:list-project-branches',
+  LIST_PROJECT_REPOSITORIES: 'bento:workspaces:list-project-repositories',
   SET_MAIN_BRANCHES: 'bento:workspaces:set-main-branches',
   SET_SHARED_PATHS: 'bento:workspaces:set-shared-paths',
   PICK_SHARED_PATH: 'bento:workspaces:pick-shared-path'
@@ -34,6 +35,11 @@ export interface WorkspacesBridgeApi {
     workspaceId: string,
     projectId: string
   ): Promise<IpcResponse<ProjectBranchesDto>>;
+  /** Repositórios Git dentro da pasta vinculada (pasta mãe com vários repositórios). */
+  listProjectRepositories(
+    workspaceId: string,
+    projectId: string
+  ): Promise<IpcResponse<RepositoryDiscovery>>;
   setMainBranches(
     workspaceId: string,
     projectId: string,

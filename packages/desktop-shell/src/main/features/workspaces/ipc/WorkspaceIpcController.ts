@@ -6,6 +6,7 @@ import {
   type DeleteWorkspaceUseCase,
   type FolderPickerGateway,
   type ListProjectBranchesUseCase,
+  type ListProjectRepositoriesUseCase,
   type ListWorkspacesUseCase,
   type ReleaseProjectTabsUseCase,
   type RemoveProjectFromWorkspaceUseCase,
@@ -49,6 +50,7 @@ export interface WorkspaceIpcControllerDeps {
   readonly deleteWorkspace: DeleteWorkspaceUseCase;
   readonly folderPicker: FolderPickerGateway;
   readonly listProjectBranches: ListProjectBranchesUseCase;
+  readonly listProjectRepositories: ListProjectRepositoriesUseCase;
   readonly setProjectMainBranches: SetProjectMainBranchesUseCase;
   readonly setProjectSharedPaths: SetProjectSharedPathsUseCase;
   /** Fecha as abas (worktree + branch + tmux) antes de remover; aba suja bloqueia (R20). */
@@ -114,6 +116,11 @@ export class WorkspaceIpcController {
     this.registerHandler(WORKSPACE_IPC_CHANNELS.LIST_PROJECT_BRANCHES, async (payload) => {
       const parsed = removeProjectSchema.parse(payload);
       return fromDomainResult(await this.deps.listProjectBranches.execute(parsed));
+    });
+
+    this.registerHandler(WORKSPACE_IPC_CHANNELS.LIST_PROJECT_REPOSITORIES, async (payload) => {
+      const parsed = removeProjectSchema.parse(payload);
+      return fromDomainResult(await this.deps.listProjectRepositories.execute(parsed));
     });
 
     this.registerHandler(WORKSPACE_IPC_CHANNELS.SET_MAIN_BRANCHES, async (payload) => {

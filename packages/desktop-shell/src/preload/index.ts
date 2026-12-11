@@ -47,6 +47,8 @@ const bentoApi: BentoApi = {
       ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.DELETE, { workspaceId }),
     listProjectBranches: (workspaceId: string, projectId: string) =>
       ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.LIST_PROJECT_BRANCHES, { workspaceId, projectId }),
+    listProjectRepositories: (workspaceId: string, projectId: string) =>
+      ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.LIST_PROJECT_REPOSITORIES, { workspaceId, projectId }),
     setMainBranches: (workspaceId: string, projectId: string, branches: ReadonlyArray<string>) =>
       ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.SET_MAIN_BRANCHES, {
         workspaceId,
