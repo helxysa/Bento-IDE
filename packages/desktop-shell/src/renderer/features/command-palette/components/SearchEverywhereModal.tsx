@@ -90,7 +90,7 @@ export function SearchEverywhereModal({ palette }: SearchEverywhereModalProps) {
                       data-testid={`palette-item-${action.id}`}
                       onMouseEnter={() => palette.selectIndex(index)}
                       onClick={() => palette.executeAction(action)}
-                      className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors ${
+                      className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 text-left ${
                         isSelected
                           ? 'bg-white/[0.1] text-zinc-100'
                           : 'text-zinc-300 hover:bg-white/[0.05]'

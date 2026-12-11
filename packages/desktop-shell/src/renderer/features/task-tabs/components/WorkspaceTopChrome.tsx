@@ -31,7 +31,7 @@ export function WorkspaceTopChrome({
           title="Voltar para Workspaces"
           aria-label="Voltar para Workspaces"
           data-testid="back-to-overview-button"
-          className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-zinc-100"
+          className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-100"
         >
           <ArrowLeft size={13} strokeWidth={1.6} />
         </button>

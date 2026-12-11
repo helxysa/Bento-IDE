@@ -59,7 +59,7 @@ export function TurnNavigationDotsRail({
               className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-1 focus-visible:ring-zinc-400"
             >
               <span
-                className={`block rounded-full transition-colors ${
+                className={`block rounded-full ${
                   isActive
                     ? 'h-1.5 w-1.5 bg-zinc-100'
                     : 'h-1 w-1 bg-zinc-600 hover:bg-zinc-300'

@@ -144,7 +144,7 @@ export function IdeMenuBar(actions: IdeMenuActions) {
                   setOpenMenuId(group.id);
                 }
               }}
-              className={`cursor-pointer rounded px-2 py-0.5 text-[11px] font-normal transition-colors ${
+              className={`cursor-pointer rounded px-2 py-0.5 text-[11px] font-normal ${
                 isOpen
                   ? 'bg-white/[0.12] text-zinc-100'
                   : 'text-zinc-400 hover:bg-white/[0.07] hover:text-zinc-200'
@@ -170,7 +170,7 @@ export function IdeMenuBar(actions: IdeMenuActions) {
                       }
                       item.onClick();
                     }}
-                    className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-zinc-200 transition-colors hover:bg-white/[0.08]"
+                    className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-zinc-200 hover:bg-white/[0.08]"
                   >
                     <span>{item.label}</span>
                     {item.shortcut ? (

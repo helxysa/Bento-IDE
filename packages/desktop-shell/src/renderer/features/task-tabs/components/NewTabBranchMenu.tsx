@@ -70,7 +70,7 @@ export function NewTabBranchMenu({ source, onOpenNewTab, onMenuOpenChange }: New
         onClick={handleClick}
         aria-label="Abrir nova aba"
         data-testid="new-task-tab-button"
-        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-zinc-100"
+        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-100"
       >
         <Plus size={13} strokeWidth={1.7} />
       </button>

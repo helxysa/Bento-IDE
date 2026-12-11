@@ -37,14 +37,14 @@ function ProjectRow({ project, selected, onSelect, onRemove, onConfigureBranches
             onSelect();
           }
         }}
-        className={`group/project flex h-7 cursor-pointer items-center gap-2 rounded-md px-1.5 transition-colors focus:outline-none focus-visible:bg-white/[0.06] ${selected ? 'bg-white/[0.06]' : 'hover:bg-white/[0.04]'}`}
+        className={`group/project flex h-7 cursor-pointer items-center gap-2 rounded-md px-1.5 focus:outline-none focus-visible:bg-white/[0.06] ${selected ? 'bg-white/[0.06]' : 'hover:bg-white/[0.04]'}`}
       >
         <Folder size={12} strokeWidth={1.6} className="shrink-0 text-zinc-500" />
         <span className="max-w-[45%] shrink-0 truncate text-[11px] font-medium text-zinc-100">{project.name}</span>
         <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-zinc-500" title={project.path}>
           {shortPath(project.path)}
         </span>
-        <span className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/project:opacity-100 group-focus-within/project:opacity-100">
+        <span className="flex shrink-0 items-center gap-0.5 opacity-0 group-hover/project:opacity-100 group-focus-within/project:opacity-100">
           <button
             type="button"
             aria-label={`Branches principais de ${project.name}`}

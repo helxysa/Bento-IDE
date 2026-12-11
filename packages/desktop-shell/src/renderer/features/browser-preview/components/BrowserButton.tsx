@@ -20,7 +20,7 @@ export function BrowserButton({ onOpen, tabId }: BrowserButtonProps) {
       title={activity.unseen ? 'O Claude abriu uma página: ver no navegador da aba' : 'Abrir o navegador da aba (ao vivo)'}
       aria-label="Navegador"
       data-testid="open-browser-button"
-      className="relative inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.04] text-zinc-300 transition-colors hover:bg-white/[0.09]"
+      className="relative inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.04] text-zinc-300 hover:bg-white/[0.09]"
     >
       <Globe size={12} strokeWidth={1.6} />
       {activity.unseen ? (

@@ -32,7 +32,7 @@ export function ClaudeCliToggleButton({
       title={title}
       aria-pressed={active}
       data-testid="toggle-claude-cli-button"
-      className={`inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border px-2 text-[11px] font-medium transition-colors ${tone}`}
+      className={`inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border px-2 text-[11px] font-medium ${tone}`}
     >
       <Bot size={11} strokeWidth={1.6} />
       <span>CLI</span>

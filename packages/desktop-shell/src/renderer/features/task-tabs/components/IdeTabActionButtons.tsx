@@ -24,7 +24,7 @@ export function IdeTabActionButtons({
         title="Alternar Terminal (Ctrl+J)"
         aria-label="Alternar Terminal"
         data-testid="toggle-terminal-button"
-        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.04] text-zinc-300 transition-colors hover:bg-white/[0.09] hover:text-zinc-100"
+        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.04] text-zinc-300 hover:bg-white/[0.09] hover:text-zinc-100"
       >
         <Terminal size={12} strokeWidth={1.6} />
       </button>
@@ -36,7 +36,7 @@ export function IdeTabActionButtons({
           type="button"
           onClick={onToggleChat}
           data-testid="open-bento-chat-button"
-          className={`inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border px-2 text-[11px] font-medium transition-colors ${chatTone}`}
+          className={`inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border px-2 text-[11px] font-medium ${chatTone}`}
         >
           <MessageSquare size={11} strokeWidth={1.6} />
           <span>Chat</span>

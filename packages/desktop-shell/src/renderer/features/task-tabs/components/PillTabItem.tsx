@@ -87,7 +87,7 @@ export function PillTabItem({ tab, isActive, onSelect, onClose, onRename }: Pill
           onSelect();
         }
       }}
-      className={`flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border pl-2.5 pr-1 text-[11px] font-medium transition-colors ${pillStyle}`}
+      className={`flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border pl-2.5 pr-1 text-[11px] font-medium ${pillStyle}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${dotStyle}`} />
       {editing ? (

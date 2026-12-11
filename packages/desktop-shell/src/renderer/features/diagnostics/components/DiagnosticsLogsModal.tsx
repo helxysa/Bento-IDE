@@ -107,7 +107,7 @@ export function DiagnosticsLogsModal({ open, onClose }: DiagnosticsLogsModalProp
                 key={opt.id}
                 type="button"
                 onClick={() => controller.setFilter(opt.id)}
-                className={`cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                className={`cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-medium ${
                   controller.filter === opt.id
                     ? 'border-sky-400/35 bg-sky-500/15 text-sky-300'
                     : 'border-white/[0.07] bg-white/[0.03] text-zinc-400 hover:text-zinc-200'

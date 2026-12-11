@@ -39,7 +39,7 @@ export function WorkspaceCard({
   return (
     <section
       data-testid={`workspace-card-${workspace.name}`}
-      className="group/ws flex min-w-0 flex-col gap-1.5 rounded-md border border-white/[0.08] bg-[#1b1d23] p-2.5 transition-colors focus-within:border-white/[0.14] hover:border-white/[0.14]"
+      className="group/ws flex min-w-0 flex-col gap-1.5 rounded-md border border-white/[0.08] bg-[#1b1d23] p-2.5 focus-within:border-white/[0.14] hover:border-white/[0.14]"
     >
       <header className="flex items-center gap-1.5">
         <button type="button" onClick={onSelectWorkspace} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left focus:outline-none focus-visible:text-white">
@@ -51,7 +51,7 @@ export function WorkspaceCard({
         </button>
         <div className="relative flex shrink-0 items-center">
           {/* Fora do fluxo: escondidas não roubam espaço do nome; no hover/foco cobrem a contagem. */}
-          <span className="absolute right-full flex items-center gap-0.5 bg-[#1b1d23] pl-1 opacity-0 transition-opacity group-hover/ws:opacity-100 group-focus-within/ws:opacity-100">
+          <span className="absolute right-full flex items-center gap-0.5 bg-[#1b1d23] pl-1 opacity-0 group-hover/ws:opacity-100 group-focus-within/ws:opacity-100">
             <button
               type="button"
               onClick={onAttachProject}

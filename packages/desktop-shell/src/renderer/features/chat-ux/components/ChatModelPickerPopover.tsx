@@ -69,7 +69,7 @@ export function ChatModelPickerPopover({
           setOpen((prev) => !prev);
         }}
         data-testid="chat-model-picker-button"
-        className="inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-md px-2 text-[11px] font-medium text-zinc-300 transition-colors hover:bg-white/[0.08] hover:text-zinc-100"
+        className="inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-md px-2 text-[11px] font-medium text-zinc-300 hover:bg-white/[0.08] hover:text-zinc-100"
       >
         <ClaudeBrandIcon size={13} />
         <span className="max-w-[160px] truncate">{activeLabel}</span>
@@ -126,7 +126,7 @@ export function ChatModelPickerPopover({
                   setOpen(false);
                   onViewUsage();
                 }}
-                className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-zinc-300 transition-colors hover:bg-white/[0.08] hover:text-zinc-100"
+                className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-zinc-300 hover:bg-white/[0.08] hover:text-zinc-100"
               >
                 <span className="flex items-center gap-2">
                   <Gauge size={13} strokeWidth={1.6} className="text-zinc-400" />

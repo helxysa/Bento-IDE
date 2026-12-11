@@ -88,7 +88,7 @@ export function ChatActivityFeed({ activity, live }: ChatActivityFeedProps) {
   }
   return (
     <details className="group px-1 text-[11px]" data-testid="chat-activity-summary">
-      <summary className="inline-flex cursor-pointer select-none list-none items-center gap-1 rounded-full py-0.5 pl-1 pr-2 text-zinc-500 transition-colors hover:bg-white/[0.05] hover:text-zinc-300 [&::-webkit-details-marker]:hidden">
+      <summary className="inline-flex cursor-pointer select-none list-none items-center gap-1 rounded-full py-0.5 pl-1 pr-2 text-zinc-500 hover:bg-white/[0.05] hover:text-zinc-300 [&::-webkit-details-marker]:hidden">
         <ChevronRight
           size={11}
           strokeWidth={2}

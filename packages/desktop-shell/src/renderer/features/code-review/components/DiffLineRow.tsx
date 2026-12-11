@@ -51,7 +51,7 @@ export function DiffLineRow({
             aria-label={`Start Discussion na linha ${lineNumber}`}
             data-testid={`gutter-discuss-line-${lineNumber}`}
             onClick={onOpenComposer}
-            className={`inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full bg-sky-500/20 text-sky-300 opacity-40 transition-opacity hover:bg-sky-500 hover:text-slate-950 focus-visible:opacity-100 group-hover:opacity-100 ${HIT_AREA_GUTTER} ${FOCUS_RING}`}
+            className={`inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full bg-sky-500/20 text-sky-300 opacity-40 hover:bg-sky-500 hover:text-slate-950 focus-visible:opacity-100 group-hover:opacity-100 ${HIT_AREA_GUTTER} ${FOCUS_RING}`}
           >
             <Plus size={11} />
           </button>

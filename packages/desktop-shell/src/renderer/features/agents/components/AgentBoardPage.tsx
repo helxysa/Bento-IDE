@@ -12,7 +12,7 @@ export interface AgentBoardPageProps {
 }
 
 const ICON_BUTTON =
-  'inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-zinc-100';
+  'inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-100';
 
 /** Página inteira do quadro de um workspace: Excalidraw livre com os agentes dele, salvo por workspace. */
 export function AgentBoardPage({ workspace, onBack, onSelect }: AgentBoardPageProps) {

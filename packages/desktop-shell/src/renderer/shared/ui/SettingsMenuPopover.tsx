@@ -69,7 +69,7 @@ export function SettingsMenuPopover({
           onSelectAction();
           onOpenAccounts();
         }}
-        className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-zinc-200 transition-colors hover:bg-white/[0.08]"
+        className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-zinc-200 hover:bg-white/[0.08]"
       >
         <span className="flex items-center gap-2 font-medium">
           <Sparkles size={13} strokeWidth={1.6} className="text-zinc-400" />
@@ -86,7 +86,7 @@ export function SettingsMenuPopover({
           onSelectAction();
           onOpenSearch();
         }}
-        className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-zinc-200 transition-colors hover:bg-white/[0.08]"
+        className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-zinc-200 hover:bg-white/[0.08]"
       >
         <span className="flex items-center gap-2 font-medium">
           <Search size={13} strokeWidth={1.6} className="text-zinc-400" />
@@ -104,7 +104,7 @@ export function SettingsMenuPopover({
             onSelectAction();
             onOpenAgents();
           }}
-          className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.08]"
+          className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-zinc-200 hover:bg-white/[0.08]"
         >
           <Workflow size={13} strokeWidth={1.6} className="text-zinc-400" />
           <span>Agentes</span>
@@ -120,7 +120,7 @@ export function SettingsMenuPopover({
             onSelectAction();
             onOpenTools();
           }}
-          className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.08]"
+          className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-zinc-200 hover:bg-white/[0.08]"
         >
           <Wrench size={13} strokeWidth={1.6} className="text-zinc-400" />
           <span>Ferramentas</span>
@@ -136,7 +136,7 @@ export function SettingsMenuPopover({
             onSelectAction();
             onOpenDiagnostics();
           }}
-          className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.08]"
+          className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-zinc-200 hover:bg-white/[0.08]"
         >
           <Terminal size={13} strokeWidth={1.6} className="text-zinc-400" />
           <span>Logs e Diagnóstico</span>
@@ -154,7 +154,7 @@ export function SettingsMenuPopover({
               onSelectAction();
               onBackToOverview();
             }}
-            className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-zinc-200 transition-colors hover:bg-white/[0.08]"
+            className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-zinc-200 hover:bg-white/[0.08]"
           >
             <Layers size={13} strokeWidth={1.6} className="text-zinc-400" />
             <span>Workspaces Overview</span>

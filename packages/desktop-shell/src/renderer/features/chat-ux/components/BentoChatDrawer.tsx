@@ -106,7 +106,7 @@ export function BentoChatDrawer({
         aria-orientation="vertical"
         aria-label="Redimensionar painel do chat"
         onMouseDown={handleResizeStart}
-        className="absolute inset-y-0 -left-0.5 z-10 w-1.5 cursor-col-resize transition-colors hover:bg-sky-500/40"
+        className="absolute inset-y-0 -left-0.5 z-10 w-1.5 cursor-col-resize hover:bg-sky-500/40"
       />
       <header className="flex h-9 shrink-0 items-center justify-between border-b border-white/[0.07] bg-[#1b1d23] px-3.5">
           <div className="flex items-center gap-2">
@@ -165,7 +165,7 @@ export function BentoChatDrawer({
                               key={mention.id}
                               type="button"
                               onClick={() => controller.openFileReference(mention.label)}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-sky-400/25 bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] font-medium text-sky-300 transition-colors hover:bg-sky-500/25"
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-sky-400/25 bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] font-medium text-sky-300 hover:bg-sky-500/25"
                             >
                               <LanguageFileIcon
                                 name={mention.label}

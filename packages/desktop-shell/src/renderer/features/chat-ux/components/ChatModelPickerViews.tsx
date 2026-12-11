@@ -16,7 +16,7 @@ export const EFFORT_LABELS: Readonly<Record<ClaudeEffortLevel, string>> = {
 };
 
 const ROW =
-  'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-zinc-200 transition-colors hover:bg-white/[0.08]';
+  'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-zinc-200 hover:bg-white/[0.08]';
 
 export function MenuDivider() {
   return <div className="my-1 border-t border-white/[0.07]" />;

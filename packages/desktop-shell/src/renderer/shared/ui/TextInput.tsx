@@ -23,7 +23,7 @@ export function TextInput({
       </label>
       <input
         id={id}
-        className={`w-full rounded-xl border bg-[#16181d] px-3.5 py-2 text-sm text-zinc-100 outline-none transition-all placeholder:text-zinc-500 focus:ring-2 ${borderClass} ${className}`}
+        className={`w-full rounded-xl border bg-[#16181d] px-3.5 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:ring-2 ${borderClass} ${className}`}
         {...rest}
       />
       {error ? (

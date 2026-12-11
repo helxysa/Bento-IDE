@@ -45,6 +45,7 @@ Rodar tudo: `yarn check:all` (typecheck + lint + unitários + fitness).
 ## Interface
 - R21 visual segue `docs/system-design.md`: estilo tmux, fonte do app em cabeçalhos e títulos, mono só para código. → FF-15 (cabeçalhos e modais) + revisão
 - R22 textos em português, primeira letra maiúscula nos rótulos. → revisão
+- R38 hover instantâneo no renderer: sem `transition-colors`/`-opacity`/`-all`. → FF-27
 
 ## Forma de trabalhar
 - R23 nunca abrir janela (Electron, e2e, Playwright com tela) sem o ok da Heloysa.

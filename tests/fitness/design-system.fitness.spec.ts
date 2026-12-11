@@ -45,3 +45,13 @@ describe('FF-26: alvo de clique na Revisão (docs/system-design.md, Controles)',
     expect(violations).toEqual([]);
   });
 });
+
+describe('FF-27: hover instantâneo (docs/system-design.md, Controles)', () => {
+  it('nada no renderer anima cor ou opacidade: o realce do hover aparece na hora, sem sensação de atraso', () => {
+    const files = collectFiles(path.join(REPO_ROOT, 'packages/desktop-shell/src/renderer'), ['.tsx', '.ts', '.css']);
+    const violations = files
+      .filter((file) => /\btransition-(colors|opacity|all)\b|transition:\s*(background|color|opacity|all)/.test(fs.readFileSync(file, 'utf-8')))
+      .map(toRelativeRepoPath);
+    expect(violations).toEqual([]);
+  });
+});

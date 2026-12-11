@@ -26,7 +26,7 @@ export function IconCloseButton({
         event.stopPropagation();
         onClick();
       }}
-      className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-zinc-500 transition-colors duration-150 hover:bg-rose-500/15 hover:text-rose-300 focus:outline-none focus:ring-1 focus:ring-rose-400/40 ${sizeClass}`}
+      className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-zinc-500 hover:bg-rose-500/15 hover:text-rose-300 focus:outline-none focus:ring-1 focus:ring-rose-400/40 ${sizeClass}`}
     >
       <X size={iconSize} strokeWidth={1.7} />
     </button>

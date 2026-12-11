@@ -89,7 +89,7 @@ export const DraculaCodeBlock = memo(function DraculaCodeBlock({
             data-testid="chat-run-block-button"
             title="Executar no terminal da aba"
             onClick={() => onRun(toRunnableCommand(code))}
-            className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-[#50fa7b] transition-colors hover:bg-[#44475a]/50"
+            className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-[#50fa7b] hover:bg-[#44475a]/50"
           >
             <Play size={10} fill="currentColor" />
             <span>Executar</span>
@@ -98,7 +98,7 @@ export const DraculaCodeBlock = memo(function DraculaCodeBlock({
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-[#6272a4] transition-colors hover:bg-[#44475a]/50 hover:text-[#f8f8f2]"
+          className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-[#6272a4] hover:bg-[#44475a]/50 hover:text-[#f8f8f2]"
         >
           {copied ? <Check size={11} className="text-[#50fa7b]" /> : <Copy size={11} />}
           <span>{copied ? 'Copiado' : 'Copiar'}</span>

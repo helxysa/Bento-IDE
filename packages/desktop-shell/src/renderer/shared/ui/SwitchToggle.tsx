@@ -18,7 +18,7 @@ export function SwitchToggle({
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-4 w-7 shrink-0 cursor-pointer items-center rounded-full border transition-colors disabled:cursor-default disabled:opacity-50 ${
+      className={`relative inline-flex h-4 w-7 shrink-0 cursor-pointer items-center rounded-full border disabled:cursor-default disabled:opacity-50 ${
         checked ? 'border-violet-300/50 bg-violet-400/70' : 'border-white/[0.12] bg-white/[0.06]'
       }`}
     >

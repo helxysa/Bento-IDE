@@ -40,7 +40,7 @@ export function WindowNavbarControls({
         aria-label="Busca rápida (Ctrl+K)"
         title="Busca rápida (Ctrl+K ou Shift+Shift)"
         data-testid="navbar-search-button"
-        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-zinc-100"
+        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-100"
       >
         <Search size={14} strokeWidth={1.6} />
       </button>
@@ -54,7 +54,7 @@ export function WindowNavbarControls({
         aria-expanded={menuOpen}
         title="Configurações"
         data-testid="navbar-settings-button"
-        className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md transition-colors ${
+        className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md ${
           menuOpen
             ? 'bg-white/[0.12] text-zinc-100'
             : 'text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-100'
@@ -83,7 +83,7 @@ export function WindowNavbarControls({
         onClick={windowControls.minimize}
         aria-label="Minimizar janela"
         data-testid="window-minimize-button"
-        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-zinc-100"
+        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-100"
       >
         <Minus size={13} strokeWidth={1.6} />
       </button>
@@ -92,7 +92,7 @@ export function WindowNavbarControls({
         onClick={windowControls.toggleMaximize}
         aria-label="Maximizar janela"
         data-testid="window-maximize-button"
-        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-zinc-100"
+        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-100"
       >
         <Square size={11} strokeWidth={1.6} />
       </button>
@@ -101,7 +101,7 @@ export function WindowNavbarControls({
         onClick={windowControls.close}
         aria-label="Fechar janela"
         data-testid="window-close-button"
-        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-rose-500/20 hover:text-rose-300"
+        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-zinc-400 hover:bg-rose-500/20 hover:text-rose-300"
       >
         <X size={14} strokeWidth={1.6} />
       </button>

@@ -27,7 +27,7 @@ function CommandChip({ raw }: { readonly raw: string }) {
       title="Digitar no terminal"
       data-testid="chat-command-chip"
       onClick={() => onCommandClick(raw.trim())}
-      className={`${chipClass} cursor-pointer transition-colors hover:bg-amber-500/25`}
+      className={`${chipClass} cursor-pointer hover:bg-amber-500/25`}
     >
       <Terminal size={10} strokeWidth={2} aria-hidden />
       <span>{raw}</span>
@@ -66,7 +66,7 @@ function renderInlineCodeChip(
         key={key}
         type="button"
         onClick={() => onFileClick?.(raw)}
-        className="mx-0.5 inline-flex cursor-pointer items-center gap-1 rounded-md border border-sky-400/25 bg-sky-500/12 px-1.5 py-0.5 font-mono text-[11px] text-sky-300 transition-colors hover:bg-sky-500/25"
+        className="mx-0.5 inline-flex cursor-pointer items-center gap-1 rounded-md border border-sky-400/25 bg-sky-500/12 px-1.5 py-0.5 font-mono text-[11px] text-sky-300 hover:bg-sky-500/25"
       >
         <LanguageFileIcon name={raw} size={11} />
         <span>{raw}</span>
@@ -79,7 +79,7 @@ function renderInlineCodeChip(
         key={key}
         type="button"
         onClick={() => onFileClick?.(raw)}
-        className="mx-0.5 inline-flex cursor-pointer items-center gap-1 rounded-md border border-purple-400/25 bg-purple-500/12 px-1.5 py-0.5 font-mono text-[11px] text-[#bd93f9] transition-colors hover:bg-purple-500/25"
+        className="mx-0.5 inline-flex cursor-pointer items-center gap-1 rounded-md border border-purple-400/25 bg-purple-500/12 px-1.5 py-0.5 font-mono text-[11px] text-[#bd93f9] hover:bg-purple-500/25"
       >
         <LanguageFileIcon name={raw} isFolder size={11} />
         <span>{raw}</span>

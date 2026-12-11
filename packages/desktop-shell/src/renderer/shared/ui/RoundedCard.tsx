@@ -20,7 +20,7 @@ export function RoundedCard({
   return (
     <section
       data-testid={testId}
-      className={`rounded-2xl border p-5 transition-colors duration-150 ${borderClass} ${className}`}
+      className={`rounded-2xl border p-5 ${borderClass} ${className}`}
     >
       {children}
     </section>

@@ -125,7 +125,7 @@ export function WorkspacesOverviewPage({
             <button
               type="button"
               onClick={palette.openPalette}
-              className="hidden cursor-pointer items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3.5 py-1.5 text-xs text-zinc-400 transition-colors hover:border-white/[0.14] hover:text-zinc-200 sm:inline-flex"
+              className="hidden cursor-pointer items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3.5 py-1.5 text-xs text-zinc-400 hover:border-white/[0.14] hover:text-zinc-200 sm:inline-flex"
             >
               <Search size={13} strokeWidth={1.6} />
               <span>Buscar...</span>
