@@ -111,4 +111,44 @@ describe('retomada com --continue', () => {
     expect(calls[1]?.command).toContain(`'--continue'`);
     expect(marks.size).toBe(0);
   });
+
+  it('conversa aberta pelo Bento volta sozinha quando o tmux some (reinício do PC); ↺ e /exit não retomam', async () => {
+    const calls: EnsureTerminalSessionRequest[] = [];
+    const { hibernation } = hibernationWith([['bento_proj_1_ab12', 'active', probeOf(NOW)]]);
+    let exists = false;
+    let claudeRunning = true;
+    const launcher = new ClaudeTerminalLauncher({
+      terminalGateway: { ensureSession: async (request) => void calls.push(request), killSession: async () => undefined },
+      sessionExists: async () => exists,
+      isClaudeRunning: async () => claudeRunning,
+      socketPath: '/run/bento.sock',
+      findClaudeBinary: async () => '/usr/bin/claude',
+      getActiveAccount: async () => null,
+      resumeLinks: { mark: (name) => hibernation.markLinked(name), isLinked: (name) => hibernation.isLinked(name) }
+    });
+    const tab = { tabId: 'tab-1', tmuxSessionName: 'bento_proj_1_ab12', workspaceDirectory: '/tmp', index: 1, portOffset: 0 };
+
+    await launcher.prepare(tab);
+    expect(calls[0]?.command).not.toContain('--continue');
+    expect(await hibernation.isLinked('bento_proj_1_ab12')).toBe(true);
+
+    await launcher.prepare(tab);
+    expect(calls[1]?.command).toContain(`'--continue'`);
+
+    exists = true;
+    claudeRunning = false;
+    await launcher.prepare(tab);
+    expect(calls[2]?.command).not.toContain('--continue');
+    await launcher.prepare(tab, true);
+    expect(calls[3]?.command).not.toContain('--continue');
+  });
+
+  it('aba fechada perde a marca de conversa; a marca de hibernação continua', async () => {
+    const { hibernation } = hibernationWith([['bento_proj_2_cd34', 'active', probeOf(NOW)]]);
+    await hibernation.markLinked('bento_proj_1_ab12');
+    await hibernation.markLinked('bento_proj_2_cd34');
+    await hibernation.sweep();
+    expect(await hibernation.isLinked('bento_proj_1_ab12')).toBe(false);
+    expect(await hibernation.isLinked('bento_proj_2_cd34')).toBe(true);
+  });
 });

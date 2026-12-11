@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type ProjectDto, type TaskTabDto, type WorkspaceDto } from '@bento/core-domain';
 import { type NewTabChoice } from '../../../../shared/contracts/task-tabs-ipc';
+import { CONFIRM_CLOSE_CODES, findTabByDigitKey, isTerminalToggleKey } from '../model/tabShortcuts';
 
-/** Fechar apagaria trabalho (alteração não commitada ou commit só na `bento/...`): pede confirmação. */
-const CONFIRM_CLOSE_CODES = new Set(['DIRTY_WORKTREE_ON_CLOSE', 'UNSHARED_COMMITS_ON_CLOSE']);
 
 export interface TaskTabsControllerState {
   readonly tabs: ReadonlyArray<TaskTabDto>;
@@ -17,6 +16,8 @@ export interface TaskTabsControllerState {
   readonly openNewTab: (choice?: NewTabChoice) => Promise<void>;
   readonly switchTab: (tabId: string) => Promise<void>;
   readonly requestCloseTab: (tab: TaskTabDto) => Promise<void>;
+  /** Só muda o nome mostrado: branch, pasta e sessão tmux continuam os mesmos. */
+  readonly renameTab: (tabId: string, title: string) => Promise<void>;
   readonly confirmForceClose: () => Promise<void>;
   readonly cancelForceClose: () => void;
   readonly hideViews: () => Promise<void>;
@@ -24,26 +25,6 @@ export interface TaskTabsControllerState {
   readonly toggleTerminal: () => Promise<void>;
   /** Abre a aba "Navegador" no editor do Theia da aba ativa. */
   readonly openBrowser: () => Promise<void>;
-}
-
-function findTabByDigitKey(
-  key: string,
-  tabs: ReadonlyArray<TaskTabDto>
-): TaskTabDto | undefined {
-  const digit = Number.parseInt(key, 10);
-  if (Number.isNaN(digit) || digit < 1 || digit > 9) {
-    return undefined;
-  }
-  return tabs[digit - 1];
-}
-
-function isTerminalToggleKey(event: KeyboardEvent): boolean {
-  return (
-    event.ctrlKey &&
-    !event.shiftKey &&
-    !event.altKey &&
-    event.key.toLowerCase() === 'j'
-  );
 }
 
 export function useTaskTabsController(
@@ -217,6 +198,14 @@ export function useTaskTabsController(
     }
   }, [activeTabId]);
   const clearError = useCallback(() => setError(null), []);
+  const renameTab = useCallback(async (tabId: string, title: string) => {
+    const response = await window.bentoApi.taskTabs.rename(tabId, title);
+    if (!response.ok) {
+      setError(response.error.message);
+      return;
+    }
+    setTabs((current) => current.map((tab) => (tab.id === tabId ? response.data : tab)));
+  }, []);
   const hideViews = useCallback(async () => {
     await window.bentoApi.taskTabs.hideViews();
   }, []);
@@ -238,6 +227,7 @@ export function useTaskTabsController(
     openNewTab,
     switchTab,
     requestCloseTab,
+    renameTab,
     confirmForceClose,
     cancelForceClose,
     hideViews,

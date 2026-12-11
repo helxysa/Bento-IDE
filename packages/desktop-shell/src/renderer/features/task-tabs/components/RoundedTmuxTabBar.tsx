@@ -11,6 +11,7 @@ export interface RoundedTmuxTabBarProps {
   readonly activeTab: TaskTabDto | null;
   readonly onSelectTab: (tabId: string) => void;
   readonly onCloseTab: (tab: TaskTabDto) => void;
+  readonly onRenameTab: (tabId: string, title: string) => void;
   readonly onOpenNewTab: (choice?: NewTabChoice) => void;
   readonly newTabSource: NewTabSource;
   readonly onMenuOpenChange: (isOpen: boolean) => void;
@@ -30,6 +31,7 @@ export function RoundedTmuxTabBar({
   activeTab,
   onSelectTab,
   onCloseTab,
+  onRenameTab,
   onOpenNewTab,
   newTabSource,
   onMenuOpenChange,
@@ -49,6 +51,7 @@ export function RoundedTmuxTabBar({
             isActive={tab.id === activeTab?.id}
             onSelect={() => onSelectTab(tab.id)}
             onClose={() => onCloseTab(tab)}
+            onRename={(title) => onRenameTab(tab.id, title)}
           />
         ))}
 

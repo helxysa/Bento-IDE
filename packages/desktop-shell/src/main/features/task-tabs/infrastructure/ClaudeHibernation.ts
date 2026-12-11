@@ -10,9 +10,21 @@ export interface ClaudeHibernationDeps {
   readonly probe: AgentSessionProbe;
   /** Encerra a sessão com a árvore de processos (MCPs inclusos). */
   readonly killSession: (sessionName: string) => Promise<void>;
-  /** `claude-resume.json`: abas cujo Claude foi encerrado por ociosidade (0600, pasta 0700). */
+  /**
+   * `claude-resume.json` (0600, pasta 0700): abas cujo Claude foi encerrado por ociosidade e abas com
+   * conversa aberta pelo Bento (para voltar depois de reiniciar o PC, quando o tmux some).
+   */
   readonly markFile: string;
   readonly nowSec?: () => number;
+}
+
+interface ResumeMarks {
+  readonly sessions: ReadonlyArray<string>;
+  readonly linked: ReadonlyArray<string>;
+}
+
+function stringList(value: unknown): ReadonlyArray<string> {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 }
 
 /**
@@ -40,6 +52,7 @@ export class ClaudeHibernation {
   /** Uma passada: devolve as abas cujo Claude foi encerrado. */
   public async sweep(): Promise<string[]> {
     const tabs = await this.deps.listTabs();
+    await this.forgetClosedTabs(new Set(tabs.map((tab) => tab.tmuxSessionName)));
     const hibernated = tabs.filter((tab) => tab.status === 'hibernated');
     if (hibernated.length === 0) {
       return [];
@@ -55,35 +68,56 @@ export class ClaudeHibernation {
       await this.deps.killSession(claudeSessionName(name));
     }
     if (toStop.length > 0) {
-      await this.writeMarks([...new Set([...(await this.readMarks()), ...toStop])]);
+      const marks = await this.readMarks();
+      await this.writeMarks({ ...marks, sessions: [...new Set([...marks.sessions, ...toStop])] });
     }
     return toStop;
+  }
+
+  /** O Bento abriu o Claude desta aba: se o tmux sumir (reinício do PC), ela volta com `--continue`. */
+  public async markLinked(tabSessionName: string): Promise<void> {
+    const marks = await this.readMarks();
+    if (!marks.linked.includes(tabSessionName)) {
+      await this.writeMarks({ ...marks, linked: [...marks.linked, tabSessionName] });
+    }
+  }
+
+  public async isLinked(tabSessionName: string): Promise<boolean> {
+    return (await this.readMarks()).linked.includes(tabSessionName);
+  }
+
+  /** Aba fechada não volta: a marca dela sai. */
+  private async forgetClosedTabs(open: ReadonlySet<string>): Promise<void> {
+    const marks = await this.readMarks();
+    const linked = marks.linked.filter((name) => open.has(name));
+    if (linked.length !== marks.linked.length) {
+      await this.writeMarks({ ...marks, linked });
+    }
   }
 
   /** Diz se o Claude da aba foi encerrado por ociosidade e apaga a marca (vale uma vez). */
   public async takeResume(tabSessionName: string): Promise<boolean> {
     const marks = await this.readMarks();
-    if (!marks.includes(tabSessionName)) {
+    if (!marks.sessions.includes(tabSessionName)) {
       return false;
     }
-    await this.writeMarks(marks.filter((name) => name !== tabSessionName));
+    await this.writeMarks({ ...marks, sessions: marks.sessions.filter((name) => name !== tabSessionName) });
     return true;
   }
 
-  private async readMarks(): Promise<string[]> {
+  private async readMarks(): Promise<ResumeMarks> {
     try {
-      const parsed: unknown = JSON.parse(await fs.readFile(this.deps.markFile, 'utf-8'));
-      const sessions = (parsed as { sessions?: unknown }).sessions;
-      return Array.isArray(sessions) ? sessions.filter((item): item is string => typeof item === 'string') : [];
+      const parsed = JSON.parse(await fs.readFile(this.deps.markFile, 'utf-8')) as { sessions?: unknown; linked?: unknown };
+      return { sessions: stringList(parsed.sessions), linked: stringList(parsed.linked) };
     } catch (error: unknown) {
       if (isFileNotFound(error) || error instanceof SyntaxError) {
-        return [];
+        return { sessions: [], linked: [] };
       }
       throw error;
     }
   }
 
-  private writeMarks(sessions: ReadonlyArray<string>): Promise<void> {
-    return writeJsonAtomically(this.deps.markFile, { version: 1, sessions });
+  private writeMarks(marks: ResumeMarks): Promise<void> {
+    return writeJsonAtomically(this.deps.markFile, { version: 1, ...marks });
   }
 }

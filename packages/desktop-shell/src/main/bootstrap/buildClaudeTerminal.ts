@@ -86,6 +86,7 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
     prepareMemoryDirectory: (workspaceDirectory) => sharedMemory.prepare(workspaceDirectory),
     prepareHooks: (workspaceDirectory) => touchLog.hookSettings(workspaceDirectory),
     takeResume: (tabSessionName) => claudeHibernation.takeResume(tabSessionName),
+    resumeLinks: { mark: (name) => claudeHibernation.markLinked(name), isLinked: (name) => claudeHibernation.isLinked(name) },
     terminalGateway: deps.terminalGateway,
     sessionExists: (name) => deps.terminalGateway.hasSession(name),
     socketPath: deps.tmuxSocketPath,

@@ -22,6 +22,7 @@ Fechar o **app** não fecha as sessões tmux, de propósito: as conversas contin
 ## Claude parado em aba hibernada
 - A cada 10 min, `ClaudeHibernation` olha as abas hibernadas (fora das 3 views quentes). Claude rodando, sem spinner de trabalho no título do pane e sem atividade na sessão há 2 h ou mais: a sessão `<aba>_claude` é encerrada (com a árvore de processos) e a aba é marcada em `<config do Bento>/claude-resume.json` (0600, pasta 0700; `BENTO_CLAUDE_RESUME_PATH` sobrescreve).
 - Ao reabrir a aba, o Claude volta com `--continue` (flag oficial: retoma a conversa mais recente da pasta). Sem conversa para continuar (pasta ou conta trocada), abre uma nova. A marca vale uma vez.
+- Reinício do PC (o tmux some): toda aba cujo Claude foi aberto pelo Bento fica marcada em `claude-resume.json` (`linked`) e, ao abrir de novo, volta com `--continue`. ↺ e `/exit` continuam abrindo um Claude novo. A marca sai quando a aba é fechada (na passada de 10 min). Na aba raiz (pasta do projeto), o `--continue` pega a conversa mais recente da pasta, mesmo uma feita fora do Bento.
 - Só metadados do tmux e a árvore de processos são lidos; nunca a saída do terminal.
 
 ## MCPs compartilhados entre abas (avaliado, não feito)

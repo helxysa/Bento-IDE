@@ -52,6 +52,11 @@ export interface ClaudeTerminalLauncherDeps {
   readonly prepareHooks?: (workspaceDirectory: string) => Promise<Record<string, unknown> | null>;
   /** Diz (uma vez) se o Claude da aba foi encerrado por ociosidade: reabre com `--continue`. */
   readonly takeResume?: (tabSessionName: string) => Promise<boolean>;
+  /** Abas com conversa aberta pelo Bento: sem a sessão tmux (reinício do PC), voltam com `--continue`. */
+  readonly resumeLinks?: {
+    readonly mark: (tabSessionName: string) => Promise<void>;
+    readonly isLinked: (tabSessionName: string) => Promise<boolean>;
+  };
 }
 
 /**
@@ -74,7 +79,7 @@ export class ClaudeTerminalLauncher {
     const existed = await this.sessionPreexisted(sessionName, relaunch);
     const settings = (await this.deps.getToolsSettings?.()) ?? DEFAULT_TOOLS_SETTINGS;
     const mcpConfig = (await this.deps.prepareMcpConfig?.(tab.tabId, { browser: settings.browserEnabled })) ?? null;
-    const resume = await this.shouldResume(tab.tmuxSessionName, sessionName);
+    const resume = await this.shouldResume(tab.tmuxSessionName, sessionName, relaunch);
     const claudeCommand = buildClaudeCommand(claudeBin, mcpConfig, settings, {
       cliSettings: await this.cliSettings(tab.workspaceDirectory),
       resume
@@ -89,6 +94,7 @@ export class ClaudeTerminalLauncher {
       command: `${claudeCommand}; exec "\${SHELL:-sh}" -l`,
       ...accountEnvironment(account)
     });
+    await this.rememberLink(tab.tmuxSessionName);
 
     return {
       socketPath: this.deps.socketPath,
@@ -111,12 +117,21 @@ export class ClaudeTerminalLauncher {
     return Object.keys(settings).length > 0 ? settings : null;
   }
 
-  /** Só quando a sessão vai nascer agora: retoma a conversa que a hibernação encerrou. */
-  private async shouldResume(tabSessionName: string, sessionName: string): Promise<boolean> {
-    if (!this.deps.takeResume || (await this.deps.sessionExists?.(sessionName)) === true) {
+  /** Só quando a sessão vai nascer agora: retoma a conversa que a hibernação ou um reinício do PC encerrou. */
+  private async shouldResume(tabSessionName: string, sessionName: string, relaunch: boolean): Promise<boolean> {
+    if ((await this.deps.sessionExists?.(sessionName)) === true) {
       return false;
     }
-    return this.deps.takeResume(tabSessionName);
+    if (await this.deps.takeResume?.(tabSessionName)) {
+      return true;
+    }
+    // ↺ e /exit pedem um Claude novo; só a sessão que sumiu sozinha (reinício do PC) volta à conversa.
+    return !relaunch && ((await this.deps.resumeLinks?.isLinked(tabSessionName).catch(() => false)) ?? false);
+  }
+
+  /** Falha ao gravar a marca não impede o Claude de abrir: só não volta sozinho depois de reiniciar. */
+  private async rememberLink(tabSessionName: string): Promise<void> {
+    await this.deps.resumeLinks?.mark(tabSessionName).catch(() => undefined);
   }
 
   private async claudeExited(tabSessionName: string, sessionName: string): Promise<boolean> {
