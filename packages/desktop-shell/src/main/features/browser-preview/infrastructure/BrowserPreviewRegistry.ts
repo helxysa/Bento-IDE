@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { type BrowserPreviewStateDto, debugPortForTab, normalizeBrowserUrl, stoppedState } from '@bento/core-domain';
+import { type BrowserPreviewStateDto, debugPortForTab, nextFreeDebugPort, normalizeBrowserUrl, stoppedState } from '@bento/core-domain';
 import { BrowserActivityObserver } from './BrowserActivityObserver';
 import { CdpConnection } from './CdpConnection';
 import { navigateNewestPage } from './navigateNewestPage';
@@ -192,7 +192,7 @@ export class BrowserPreviewRegistry {
     }
     const profileDir = path.join(this.deps.profileRoot, tabId.replace(/[^A-Za-z0-9_-]/g, '_'));
     const browser = new HeadlessBrowserProcess({ binary, port: 0, profileDir });
-    const port = debugPortForTab(portOffset);
+    const port = nextFreeDebugPort(debugPortForTab(portOffset), [...this.entries.values()].map((item) => item.port));
     const entry: Entry = { process: browser, port, proxy: null, starting: null, endpoint: null, state: stoppedState(tabId), watch: null, observer: null };
     this.entries.set(tabId, entry);
     return entry;

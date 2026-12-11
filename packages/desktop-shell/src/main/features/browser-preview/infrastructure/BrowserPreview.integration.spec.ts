@@ -70,6 +70,21 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
     await squatter.stop();
   }, 30_000);
 
+  it('Aba 2 de dois projetos (mesmo portOffset) recebe portas diferentes: um MCP não vê o navegador do outro', async () => {
+    const shared = track(new BrowserPreviewRegistry({
+      findBinary: async () => binary ?? '/bin/false',
+      profileRoot: root,
+      resolvePortOffset: async () => 1950,
+      emitState: () => undefined,
+      emitFrame: () => undefined
+    }));
+    const boss = await shared.reserve('boss-aba-2');
+    const flake = await shared.reserve('flake-aba-2');
+    expect(boss).toBe(`http://127.0.0.1:${39300 + 1950}`);
+    expect(flake).toBe(`http://127.0.0.1:${39300 + 1951}`);
+    expect(await shared.reserve('flake-aba-2')).toBe(flake);
+  });
+
   it('killAllNow (fechar o app) mata o navegador na hora e apaga o perfil', async () => {
     const quick = track(new BrowserPreviewRegistry({
       findBinary: async () => binary,

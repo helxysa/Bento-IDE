@@ -25,6 +25,19 @@ export function debugPortForTab(portOffset: number): number {
   return BROWSER_DEBUG_PORT_BASE + portOffset;
 }
 
+/**
+ * Primeira porta livre a partir da preferida. O `portOffset` é a posição da aba dentro do projeto,
+ * então a "Aba 2" de dois projetos pede a mesma porta: sem isto o MCP de uma controlaria o navegador da outra.
+ */
+export function nextFreeDebugPort(preferred: number, taken: ReadonlyArray<number>): number {
+  const used = new Set(taken);
+  let port = preferred;
+  while (used.has(port)) {
+    port += 1;
+  }
+  return port;
+}
+
 /** Página a transmitir: a mais nova (é onde o Playwright está agindo). Ordem = ordem de criação. */
 export function pickScreencastTarget(targets: ReadonlyArray<PageTargetInfo>): PageTargetInfo | null {
   const pages = targets.filter((target) => target.type === 'page' && !target.url.startsWith('devtools://'));

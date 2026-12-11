@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BROWSER_DEBUG_PORT_BASE,
   debugPortForTab,
+  nextFreeDebugPort,
   normalizeBrowserUrl,
   pageActivityUrl,
   pickScreencastTarget,
@@ -69,5 +70,12 @@ describe('pageActivityUrl', () => {
     expect(pageActivityUrl(page('devtools://devtools/x'), undefined)).toBeNull();
     expect(pageActivityUrl(page('https://a.dev/'), 'https://a.dev/')).toBeNull();
     expect(pageActivityUrl({ targetId: 'w', type: 'service_worker', url: 'https://a.dev/sw.js' }, undefined)).toBeNull();
+  });
+});
+
+describe('nextFreeDebugPort', () => {
+  it('usa a preferida se ninguém tem; senão a próxima livre', () => {
+    expect(nextFreeDebugPort(39320, [39300])).toBe(39320);
+    expect(nextFreeDebugPort(39320, [39320, 39321, 39300])).toBe(39322);
   });
 });
