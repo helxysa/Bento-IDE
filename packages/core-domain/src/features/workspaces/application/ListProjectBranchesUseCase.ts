@@ -1,11 +1,15 @@
 import { err, ok, type Result } from '../../../shared';
 import { type BranchInfo, type GitBranchGateway } from '../domain/GitBranchGateway';
-import { ProjectNotFoundError, WorkspaceNotFoundError } from '../domain/WorkspaceErrors';
+import { normalizeSharedPaths } from '../domain/Project';
+import { type ProjectNotFoundError, type WorkspaceNotFoundError } from '../domain/WorkspaceErrors';
 import { type WorkspaceRepository } from '../domain/WorkspaceRepository';
+import { findWorkspaceProject } from '../domain/findWorkspaceProject';
 
 export interface ListProjectBranchesInput {
   readonly workspaceId: string;
   readonly projectId: string;
+  /** Repositório filho da pasta mãe (caminho relativo); ausente = a própria pasta vinculada. */
+  readonly repositoryPath?: string | undefined;
 }
 
 export interface ProjectBranchesDto {
@@ -27,21 +31,25 @@ export class ListProjectBranchesUseCase {
   public async execute(
     input: ListProjectBranchesInput
   ): Promise<Result<ProjectBranchesDto, ListProjectBranchesError>> {
-    const workspace = await this.repository.findById(input.workspaceId);
-    if (!workspace) {
-      return err(new WorkspaceNotFoundError(input.workspaceId));
+    const found = await findWorkspaceProject(this.repository, input.workspaceId, input.projectId);
+    if (!found.ok) {
+      return err(found.error);
     }
-    const project = workspace.projects.find((item) => item.id === input.projectId);
-    if (!project) {
-      return err(new ProjectNotFoundError(input.projectId));
+    const { project } = found.value;
+    // Caminho do filho passa pela mesma limpeza das pastas enviadas: nada de `..` nem absoluto.
+    const [child] = input.repositoryPath === undefined ? [] : normalizeSharedPaths([input.repositoryPath]);
+    if (input.repositoryPath !== undefined && !child) {
+      return ok({ branches: [], selected: [], missing: [] });
     }
-
-    const branches = await this.gitBranches.listBranches(project.path.value);
+    const saved = child ? project.settingsOf(child).mainBranches : project.mainBranches;
+    const branches = await this.gitBranches.listBranches(
+      child ? `${project.path.value}/${child}` : project.path.value
+    );
     const existing = new Set(branches.map((branch) => branch.name));
     return ok({
       branches,
-      selected: project.mainBranches.filter((name) => existing.has(name)),
-      missing: project.mainBranches.filter((name) => !existing.has(name))
+      selected: saved.filter((name) => existing.has(name)),
+      missing: saved.filter((name) => !existing.has(name))
     });
   }
 }

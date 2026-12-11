@@ -11,6 +11,7 @@ import {
   type ReleaseProjectTabsUseCase,
   type RemoveProjectFromWorkspaceUseCase,
   type SetProjectMainBranchesUseCase,
+  type SetProjectRepositorySettingsUseCase,
   type SetProjectSharedPathsUseCase,
   type WorkspaceDto
 } from '@bento/core-domain';
@@ -30,6 +31,17 @@ const removeProjectSchema = z.object({
 });
 const setMainBranchesSchema = removeProjectSchema.extend({
   branches: z.array(z.string().min(1)).max(200)
+});
+const listBranchesSchema = removeProjectSchema.extend({
+  repositoryPath: z.string().min(1).max(1024).optional()
+});
+const setRepositorySettingsSchema = removeProjectSchema.extend({
+  settings: z
+    .record(
+      z.string().min(1).max(1024),
+      z.object({ enabled: z.boolean(), mainBranches: z.array(z.string().min(1)).max(200) })
+    )
+    .refine((map) => Object.keys(map).length <= 500)
 });
 const setSharedPathsSchema = removeProjectSchema.extend({
   paths: z.array(z.string().min(1)).max(100)
@@ -52,6 +64,7 @@ export interface WorkspaceIpcControllerDeps {
   readonly listProjectBranches: ListProjectBranchesUseCase;
   readonly listProjectRepositories: ListProjectRepositoriesUseCase;
   readonly setProjectMainBranches: SetProjectMainBranchesUseCase;
+  readonly setProjectRepositorySettings: SetProjectRepositorySettingsUseCase;
   readonly setProjectSharedPaths: SetProjectSharedPathsUseCase;
   /** Fecha as abas (worktree + branch + tmux) antes de remover; aba suja bloqueia (R20). */
   readonly projectTabs: { release: ReleaseProjectTabsUseCase['execute'] };
@@ -114,7 +127,7 @@ export class WorkspaceIpcController {
     });
 
     this.registerHandler(WORKSPACE_IPC_CHANNELS.LIST_PROJECT_BRANCHES, async (payload) => {
-      const parsed = removeProjectSchema.parse(payload);
+      const parsed = listBranchesSchema.parse(payload);
       return fromDomainResult(await this.deps.listProjectBranches.execute(parsed));
     });
 
@@ -126,6 +139,11 @@ export class WorkspaceIpcController {
     this.registerHandler(WORKSPACE_IPC_CHANNELS.SET_MAIN_BRANCHES, async (payload) => {
       const parsed = setMainBranchesSchema.parse(payload);
       return fromDomainResult(await this.deps.setProjectMainBranches.execute(parsed));
+    });
+
+    this.registerHandler(WORKSPACE_IPC_CHANNELS.SET_REPOSITORY_SETTINGS, async (payload) => {
+      const parsed = setRepositorySettingsSchema.parse(payload);
+      return fromDomainResult(await this.deps.setProjectRepositorySettings.execute(parsed));
     });
 
     this.registerHandler(WORKSPACE_IPC_CHANNELS.SET_SHARED_PATHS, async (payload) => {

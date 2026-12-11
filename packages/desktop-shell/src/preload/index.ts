@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { type ClaudeModelId } from '@bento/core-domain';
+import { type ClaudeModelId, type RepositorySettingsMap } from '@bento/core-domain';
 import {
   CHAT_IPC_CHANNELS,
   type ChatActivityEvent,
@@ -45,8 +45,12 @@ const bentoApi: BentoApi = {
       }),
     delete: (workspaceId: string) =>
       ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.DELETE, { workspaceId }),
-    listProjectBranches: (workspaceId: string, projectId: string) =>
-      ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.LIST_PROJECT_BRANCHES, { workspaceId, projectId }),
+    listProjectBranches: (workspaceId: string, projectId: string, repositoryPath?: string) =>
+      ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.LIST_PROJECT_BRANCHES, {
+        workspaceId,
+        projectId,
+        repositoryPath
+      }),
     listProjectRepositories: (workspaceId: string, projectId: string) =>
       ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.LIST_PROJECT_REPOSITORIES, { workspaceId, projectId }),
     setMainBranches: (workspaceId: string, projectId: string, branches: ReadonlyArray<string>) =>
@@ -54,6 +58,12 @@ const bentoApi: BentoApi = {
         workspaceId,
         projectId,
         branches
+      }),
+    setRepositorySettings: (workspaceId: string, projectId: string, settings: RepositorySettingsMap) =>
+      ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.SET_REPOSITORY_SETTINGS, {
+        workspaceId,
+        projectId,
+        settings
       }),
     setSharedPaths: (workspaceId: string, projectId: string, paths: ReadonlyArray<string>) =>
       ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.SET_SHARED_PATHS, { workspaceId, projectId, paths }),

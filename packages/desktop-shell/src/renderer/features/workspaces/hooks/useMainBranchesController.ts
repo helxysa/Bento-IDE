@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { type ProjectBranchesDto, type ProjectDto, type WorkspaceDto } from '@bento/core-domain';
 import { type AutomaticShare } from '../../../../shared/contracts/task-tabs-ipc';
+import { type IpcResponse } from '../../../../shared/contracts/workspaces-ipc';
 
 /** Projeto cujas branches principais e pastas compartilhadas estão sendo editadas. */
 export interface MainBranchesTarget {
@@ -28,7 +29,9 @@ export interface MainBranchesController {
 export function useMainBranchesController(
   target: MainBranchesTarget | null,
   onSaved: (workspace: WorkspaceDto) => void,
-  onClose: () => void
+  onClose: () => void,
+  /** Salva antes das branches e pastas (configuração dos repositórios da pasta mãe). */
+  beforeSave: () => Promise<IpcResponse<unknown>>
 ): MainBranchesController {
   const [data, setData] = useState<ProjectBranchesDto | null>(null);
   const [checked, setChecked] = useState<ReadonlyArray<string>>([]);
@@ -117,11 +120,14 @@ export function useMainBranchesController(
       return;
     }
     setSaving(true);
-    const response = await window.bentoApi.workspaces.setMainBranches(
-      target.workspaceId,
-      target.project.id,
-      checked
-    );
+    const before = await beforeSave();
+    const response = before.ok
+      ? await window.bentoApi.workspaces.setMainBranches(
+          target.workspaceId,
+          target.project.id,
+          checked
+        )
+      : before;
     const pathsResponse = response.ok
       ? await window.bentoApi.workspaces.setSharedPaths(
           target.workspaceId,
@@ -143,7 +149,7 @@ export function useMainBranchesController(
     }
     onSaved(pathsResponse.data);
     onClose();
-  }, [target, checked, sharedChecked, pendingRemoval, onSaved, onClose]);
+  }, [target, checked, sharedChecked, pendingRemoval, onSaved, onClose, beforeSave]);
 
   return {
     data,

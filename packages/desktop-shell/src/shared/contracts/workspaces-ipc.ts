@@ -1,6 +1,11 @@
 import { type AgentsBridgeApi } from './agents-ipc';
 import { type BrowserActivityBridgeApi } from './browser-activity-ipc';
-import { type ProjectBranchesDto, type RepositoryDiscovery, type WorkspaceDto } from '@bento/core-domain';
+import {
+  type ProjectBranchesDto,
+  type RepositoryDiscovery,
+  type RepositorySettingsMap,
+  type WorkspaceDto
+} from '@bento/core-domain';
 import { type ChatBridgeApi } from './chat-ipc';
 import { type ClaudeAccountsBridgeApi } from './claude-accounts-ipc';
 import { type CodeReviewBridgeApi } from './code-review-ipc';
@@ -19,6 +24,7 @@ export const WORKSPACE_IPC_CHANNELS = {
   LIST_PROJECT_BRANCHES: 'bento:workspaces:list-project-branches',
   LIST_PROJECT_REPOSITORIES: 'bento:workspaces:list-project-repositories',
   SET_MAIN_BRANCHES: 'bento:workspaces:set-main-branches',
+  SET_REPOSITORY_SETTINGS: 'bento:workspaces:set-repository-settings',
   SET_SHARED_PATHS: 'bento:workspaces:set-shared-paths',
   PICK_SHARED_PATH: 'bento:workspaces:pick-shared-path'
 } as const;
@@ -31,9 +37,11 @@ export interface WorkspacesBridgeApi {
   pickAndAttachProject(workspaceId: string): Promise<IpcResponse<WorkspaceDto | null>>;
   removeProject(workspaceId: string, projectId: string): Promise<IpcResponse<WorkspaceDto>>;
   delete(workspaceId: string): Promise<IpcResponse<void>>;
+  /** `repositoryPath`: repositório filho da pasta mãe; ausente = a própria pasta vinculada. */
   listProjectBranches(
     workspaceId: string,
-    projectId: string
+    projectId: string,
+    repositoryPath?: string
   ): Promise<IpcResponse<ProjectBranchesDto>>;
   /** Repositórios Git dentro da pasta vinculada (pasta mãe com vários repositórios). */
   listProjectRepositories(
@@ -44,6 +52,12 @@ export interface WorkspacesBridgeApi {
     workspaceId: string,
     projectId: string,
     branches: ReadonlyArray<string>
+  ): Promise<IpcResponse<WorkspaceDto>>;
+  /** Pasta mãe: quais filhos podem criar worktree e de quais branches (substitui o mapa salvo). */
+  setRepositorySettings(
+    workspaceId: string,
+    projectId: string,
+    settings: RepositorySettingsMap
   ): Promise<IpcResponse<WorkspaceDto>>;
   setSharedPaths(
     workspaceId: string,

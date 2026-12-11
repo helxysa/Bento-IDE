@@ -1,5 +1,11 @@
 export { Workspace, type WorkspaceSnapshot } from './domain/Workspace';
-export { Project, type ProjectSnapshot } from './domain/Project';
+export {
+  Project,
+  type ProjectSnapshot,
+  type RepositorySettings,
+  type RepositorySettingsMap,
+  DEFAULT_REPOSITORY_SETTINGS
+} from './domain/Project';
 export { WorkspaceName } from './domain/WorkspaceName';
 export { ProjectPath } from './domain/ProjectPath';
 export {
@@ -65,3 +71,8 @@ export {
   type SetProjectSharedPathsInput,
   type SetProjectSharedPathsError
 } from './application/SetProjectSharedPathsUseCase';
+export {
+  SetProjectRepositorySettingsUseCase,
+  type SetProjectRepositorySettingsInput,
+  type SetProjectRepositorySettingsError
+} from './application/SetProjectRepositorySettingsUseCase';

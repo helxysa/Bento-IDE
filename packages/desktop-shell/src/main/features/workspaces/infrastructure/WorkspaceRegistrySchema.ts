@@ -6,7 +6,15 @@ export const projectSnapshotSchema = z.object({
   path: z.string().min(1),
   createdAt: z.string().min(1),
   mainBranches: z.array(z.string().min(1)).readonly().default([]),
-  sharedPaths: z.array(z.string().min(1)).readonly().default([])
+  sharedPaths: z.array(z.string().min(1)).readonly().default([]),
+  repositorySettings: z
+    .record(
+      z.object({
+        enabled: z.boolean().default(true),
+        mainBranches: z.array(z.string().min(1)).readonly().default([])
+      })
+    )
+    .default({})
 });
 
 export const workspaceSnapshotSchema = z.object({

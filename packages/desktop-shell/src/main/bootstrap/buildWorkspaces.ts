@@ -8,6 +8,7 @@ import {
   ListWorkspacesUseCase,
   RemoveProjectFromWorkspaceUseCase,
   SetProjectMainBranchesUseCase,
+  SetProjectRepositorySettingsUseCase,
   SetProjectSharedPathsUseCase,
   type WorkspaceRepository
 } from '@bento/core-domain';
@@ -38,6 +39,7 @@ export function buildWorkspaces(
       new FsRepositoryDiscoveryAdapter()
     ),
     setProjectMainBranches: new SetProjectMainBranchesUseCase(workspaceRepo),
+    setProjectRepositorySettings: new SetProjectRepositorySettingsUseCase(workspaceRepo),
     setProjectSharedPaths: new SetProjectSharedPathsUseCase(workspaceRepo),
     projectTabs
   });

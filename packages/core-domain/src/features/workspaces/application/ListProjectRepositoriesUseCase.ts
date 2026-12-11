@@ -3,8 +3,9 @@ import {
   type RepositoryDiscovery,
   type RepositoryDiscoveryGateway
 } from '../domain/RepositoryDiscoveryGateway';
-import { ProjectNotFoundError, WorkspaceNotFoundError } from '../domain/WorkspaceErrors';
+import { type ProjectNotFoundError, type WorkspaceNotFoundError } from '../domain/WorkspaceErrors';
 import { type WorkspaceRepository } from '../domain/WorkspaceRepository';
+import { findWorkspaceProject } from '../domain/findWorkspaceProject';
 
 export interface ListProjectRepositoriesInput {
   readonly workspaceId: string;
@@ -23,14 +24,10 @@ export class ListProjectRepositoriesUseCase {
   public async execute(
     input: ListProjectRepositoriesInput
   ): Promise<Result<RepositoryDiscovery, ListProjectRepositoriesError>> {
-    const workspace = await this.repository.findById(input.workspaceId);
-    if (!workspace) {
-      return err(new WorkspaceNotFoundError(input.workspaceId));
+    const found = await findWorkspaceProject(this.repository, input.workspaceId, input.projectId);
+    if (!found.ok) {
+      return err(found.error);
     }
-    const project = workspace.projects.find((item) => item.id === input.projectId);
-    if (!project) {
-      return err(new ProjectNotFoundError(input.projectId));
-    }
-    return ok(await this.discovery.discover(project.path.value));
+    return ok(await this.discovery.discover(found.value.project.path.value));
   }
 }

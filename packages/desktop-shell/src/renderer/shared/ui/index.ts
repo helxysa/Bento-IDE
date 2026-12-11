@@ -2,6 +2,7 @@ export { RoundedCard, type RoundedCardProps } from './RoundedCard';
 export { PillButton, type PillButtonProps, type PillButtonVariant } from './PillButton';
 export { IconCloseButton, type IconCloseButtonProps } from './IconCloseButton';
 export { TextInput, type TextInputProps } from './TextInput';
+export { SwitchToggle } from './SwitchToggle';
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
 export { ClaudeBrandIcon, type ClaudeBrandIconProps } from './ClaudeBrandIcon';
 export { LanguageFileIcon, type LanguageFileIconProps } from './LanguageFileIcon';

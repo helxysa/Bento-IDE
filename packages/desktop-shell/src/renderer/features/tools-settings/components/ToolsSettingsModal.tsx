@@ -8,7 +8,8 @@ import {
   IDE_DESCRIPTION,
   IDE_TOOLS
 } from './toolsCatalog';
-import { ToolBlock, ToolSwitch } from './ToolsSettingsParts';
+import { SwitchToggle } from '../../../shared/ui';
+import { ToolBlock } from './ToolsSettingsParts';
 
 export interface ToolsSettingsModalProps {
   readonly open: boolean;
@@ -78,7 +79,7 @@ export function ToolsSettingsModal({ open, onClose }: ToolsSettingsModalProps) {
             description={BROWSER_DESCRIPTION}
             tools={BROWSER_TOOLS}
             control={
-              <ToolSwitch
+              <SwitchToggle
                 label="Navegador da aba (bento-browser)"
                 checked={settings?.browserEnabled ?? false}
                 disabled={!settings}
@@ -90,7 +91,7 @@ export function ToolsSettingsModal({ open, onClose }: ToolsSettingsModalProps) {
             title="Bloquear navegadores concorrentes"
             description={BLOCK_DESCRIPTION}
             control={
-              <ToolSwitch
+              <SwitchToggle
                 label="Bloquear navegadores concorrentes"
                 checked={settings?.blockCompetingBrowsers ?? false}
                 disabled={!settings}

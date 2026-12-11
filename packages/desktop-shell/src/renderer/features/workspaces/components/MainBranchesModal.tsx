@@ -5,6 +5,7 @@ import { ProjectRepositoryList } from './ProjectRepositoryList';
 import { SharedPathsSection } from './SharedPathsSection';
 import { type MainBranchesTarget, useMainBranchesController } from '../hooks/useMainBranchesController';
 import { type ProjectRepositoriesState, useProjectRepositories } from '../hooks/useProjectRepositories';
+import { type RepositorySettingsEditor, useRepositorySettingsEditor } from '../hooks/useRepositorySettingsEditor';
 
 export type { MainBranchesTarget };
 
@@ -18,20 +19,24 @@ function subtitle(projectName: string, repoCount: number): string {
   if (repoCount === 0) {
     return `${projectName}: novas abas partem de uma destas branches.`;
   }
-  return `${projectName}: ${repoCount} ${repoCount === 1 ? 'repositório' : 'repositórios'} nesta pasta.`;
+  const count = `${repoCount} ${repoCount === 1 ? 'repositório' : 'repositórios'}`;
+  return `${projectName}: ${count}. Ligue os que podem criar worktree e escolha as branches de origem.`;
 }
 
 interface ModalChoicesProps {
   readonly data: ProjectBranchesDto | null;
   readonly repos: ProjectRepositoriesState;
+  readonly editor: RepositorySettingsEditor;
   readonly checked: ReadonlyArray<string>;
   readonly onToggle: (name: string) => void;
 }
 
 /** Pasta mãe: lista os repositórios. Pasta que é repositório: branches como sempre. */
-function ModalChoices({ data, repos, checked, onToggle }: ModalChoicesProps) {
+function ModalChoices({ data, repos, editor, checked, onToggle }: ModalChoicesProps) {
   if (repos.repositories.length > 0) {
-    return <ProjectRepositoryList repositories={repos.repositories} truncated={repos.truncated} />;
+    return (
+      <ProjectRepositoryList repositories={repos.repositories} truncated={repos.truncated} editor={editor} />
+    );
   }
   const missing = data?.missing ?? [];
   return (
@@ -47,6 +52,7 @@ function ModalChoices({ data, repos, checked, onToggle }: ModalChoicesProps) {
 }
 
 export function MainBranchesModal({ target, onSaved, onClose }: MainBranchesModalProps) {
+  const editor = useRepositorySettingsEditor(target);
   const {
     data,
     checked,
@@ -60,11 +66,7 @@ export function MainBranchesModal({ target, onSaved, onClose }: MainBranchesModa
     automaticShares,
     addSharedPath,
     toggleShared
-  } = useMainBranchesController(
-    target,
-    onSaved,
-    onClose
-  );
+  } = useMainBranchesController(target, onSaved, onClose, editor.save);
   const repos = useProjectRepositories(target, data ? data.branches.length === 0 : null, onClose);
 
   if (!target || (!data && !error) || !repos.ready) {
@@ -82,7 +84,7 @@ export function MainBranchesModal({ target, onSaved, onClose }: MainBranchesModa
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#1e2026] shadow-2xl"
+        className={`w-full ${repos.repositories.length > 0 ? 'max-w-xl' : 'max-w-md'} rounded-2xl border border-white/[0.1] bg-[#1e2026] shadow-2xl`}
       >
         <div className="px-5 pb-2 pt-4">
           <h2 className="text-sm font-semibold text-zinc-100">Branches principais</h2>
@@ -93,7 +95,7 @@ export function MainBranchesModal({ target, onSaved, onClose }: MainBranchesModa
 
         {error ? <p className="px-5 py-2 text-xs text-rose-300">{error}</p> : null}
 
-        <ModalChoices data={data} repos={repos} checked={checked} onToggle={toggle} />
+        <ModalChoices data={data} repos={repos} editor={editor} checked={checked} onToggle={toggle} />
 
         <SharedPathsSection
           automaticShares={automaticShares}

@@ -11,7 +11,20 @@ export interface ProjectSnapshot {
   readonly mainBranches: ReadonlyArray<string>;
   /** Pastas/arquivos da raiz (caminhos relativos) enviados por symlink a toda nova worktree. */
   readonly sharedPaths: ReadonlyArray<string>;
+  /** Pasta mãe: configuração de cada repositório filho, pelo caminho relativo. */
+  readonly repositorySettings: RepositorySettingsMap;
 }
+
+/** Repositório filho: se pode virar worktree e de quais branches ela pode sair. */
+export interface RepositorySettings {
+  readonly enabled: boolean;
+  readonly mainBranches: ReadonlyArray<string>;
+}
+
+export type RepositorySettingsMap = Readonly<Record<string, RepositorySettings>>;
+
+/** Filho sem configuração salva: pode criar worktree e parte da branch atual. */
+export const DEFAULT_REPOSITORY_SETTINGS: RepositorySettings = { enabled: true, mainBranches: [] };
 
 export interface CreateProjectParams {
   readonly id: string;
@@ -20,6 +33,7 @@ export interface CreateProjectParams {
   readonly createdAt?: string;
   readonly mainBranches?: ReadonlyArray<string>;
   readonly sharedPaths?: ReadonlyArray<string>;
+  readonly repositorySettings?: RepositorySettingsMap;
 }
 
 /** Caminho relativo, sem `..`, sem absoluto, fora de `.git`; barras normalizadas e sem duplicados. */
@@ -48,27 +62,35 @@ export function normalizeBranchNames(names: ReadonlyArray<string>): ReadonlyArra
   return [...seen];
 }
 
-export class Project extends Entity<string> {
-  private readonly _name: string;
-  private readonly _path: ProjectPath;
-  private readonly _createdAt: string;
-  private readonly _mainBranches: ReadonlyArray<string>;
-  private readonly _sharedPaths: ReadonlyArray<string>;
+/** Chaves com a mesma regra de caminho das pastas enviadas; descarta configuração igual ao padrão. */
+export function normalizeRepositorySettings(map: RepositorySettingsMap): RepositorySettingsMap {
+  const result: Record<string, RepositorySettings> = {};
+  for (const [rawPath, settings] of Object.entries(map)) {
+    const [relativePath] = normalizeSharedPaths([rawPath]);
+    const mainBranches = normalizeBranchNames(settings.mainBranches);
+    if (relativePath && (!settings.enabled || mainBranches.length > 0)) {
+      result[relativePath] = { enabled: settings.enabled, mainBranches };
+    }
+  }
+  return result;
+}
 
-  private constructor(props: {
-    readonly id: string;
-    readonly name: string;
-    readonly path: ProjectPath;
-    readonly createdAt: string;
-    readonly mainBranches: ReadonlyArray<string>;
-    readonly sharedPaths: ReadonlyArray<string>;
-  }) {
+interface ProjectProps {
+  readonly id: string;
+  readonly name: string;
+  readonly path: ProjectPath;
+  readonly createdAt: string;
+  readonly mainBranches: ReadonlyArray<string>;
+  readonly sharedPaths: ReadonlyArray<string>;
+  readonly repositorySettings: RepositorySettingsMap;
+}
+
+export class Project extends Entity<string> {
+  private readonly props: ProjectProps;
+
+  private constructor(props: ProjectProps) {
     super(props.id);
-    this._name = props.name;
-    this._path = props.path;
-    this._createdAt = props.createdAt;
-    this._mainBranches = props.mainBranches;
-    this._sharedPaths = props.sharedPaths;
+    this.props = props;
   }
 
   public static create(params: CreateProjectParams): Project {
@@ -82,7 +104,8 @@ export class Project extends Entity<string> {
       path: params.path,
       createdAt,
       mainBranches: normalizeBranchNames(params.mainBranches ?? []),
-      sharedPaths: normalizeSharedPaths(params.sharedPaths ?? [])
+      sharedPaths: normalizeSharedPaths(params.sharedPaths ?? []),
+      repositorySettings: normalizeRepositorySettings(params.repositorySettings ?? {})
     });
   }
 
@@ -101,61 +124,62 @@ export class Project extends Entity<string> {
         path: pathResult.value,
         createdAt: snapshot.createdAt,
         mainBranches: snapshot.mainBranches ?? [],
-        sharedPaths: snapshot.sharedPaths ?? []
+        sharedPaths: snapshot.sharedPaths ?? [],
+        repositorySettings: snapshot.repositorySettings ?? {}
       })
     );
   }
 
   public get name(): string {
-    return this._name;
+    return this.props.name;
   }
 
   public get path(): ProjectPath {
-    return this._path;
+    return this.props.path;
   }
 
   public get createdAt(): string {
-    return this._createdAt;
+    return this.props.createdAt;
   }
 
   public get mainBranches(): ReadonlyArray<string> {
-    return this._mainBranches;
-  }
-
-  public withMainBranches(names: ReadonlyArray<string>): Project {
-    return new Project({
-      id: this.id,
-      name: this._name,
-      path: this._path,
-      createdAt: this._createdAt,
-      mainBranches: normalizeBranchNames(names),
-      sharedPaths: this._sharedPaths
-    });
+    return this.props.mainBranches;
   }
 
   public get sharedPaths(): ReadonlyArray<string> {
-    return this._sharedPaths;
+    return this.props.sharedPaths;
+  }
+
+  public get repositorySettings(): RepositorySettingsMap {
+    return this.props.repositorySettings;
+  }
+
+  /** Configuração de um filho; sem nada salvo, o padrão (ligado, parte da branch atual). */
+  public settingsOf(relativePath: string): RepositorySettings {
+    return this.props.repositorySettings[relativePath] ?? DEFAULT_REPOSITORY_SETTINGS;
+  }
+
+  public withMainBranches(names: ReadonlyArray<string>): Project {
+    return new Project({ ...this.props, mainBranches: normalizeBranchNames(names) });
   }
 
   public withSharedPaths(paths: ReadonlyArray<string>): Project {
-    return new Project({
-      id: this.id,
-      name: this._name,
-      path: this._path,
-      createdAt: this._createdAt,
-      mainBranches: this._mainBranches,
-      sharedPaths: normalizeSharedPaths(paths)
-    });
+    return new Project({ ...this.props, sharedPaths: normalizeSharedPaths(paths) });
+  }
+
+  public withRepositorySettings(map: RepositorySettingsMap): Project {
+    return new Project({ ...this.props, repositorySettings: normalizeRepositorySettings(map) });
   }
 
   public toSnapshot(): ProjectSnapshot {
     return {
       id: this.id,
-      name: this._name,
-      path: this._path.value,
-      createdAt: this._createdAt,
-      mainBranches: this._mainBranches,
-      sharedPaths: this._sharedPaths
+      name: this.props.name,
+      path: this.props.path.value,
+      createdAt: this.props.createdAt,
+      mainBranches: this.props.mainBranches,
+      sharedPaths: this.props.sharedPaths,
+      repositorySettings: this.props.repositorySettings
     };
   }
 }

@@ -1,5 +1,5 @@
 import { Entity, err, ok, type Result } from '../../../shared';
-import { Project, type ProjectSnapshot } from './Project';
+import { Project, type ProjectSnapshot, type RepositorySettingsMap } from './Project';
 import { ProjectPath } from './ProjectPath';
 import {
   DuplicateProjectPathError,
@@ -100,26 +100,33 @@ export class Workspace extends Entity<string> {
     projectId: string,
     branches: ReadonlyArray<string>
   ): Result<Project, ProjectNotFoundError> {
-    const index = this._projects.findIndex((project) => project.id === projectId);
-    const current = this._projects[index];
-    if (!current) {
-      return err(new ProjectNotFoundError(projectId));
-    }
-    const updated = current.withMainBranches(branches);
-    this._projects[index] = updated;
-    return ok(updated);
+    return this.updateProject(projectId, (project) => project.withMainBranches(branches));
   }
 
   public updateProjectSharedPaths(
     projectId: string,
     paths: ReadonlyArray<string>
   ): Result<Project, ProjectNotFoundError> {
+    return this.updateProject(projectId, (project) => project.withSharedPaths(paths));
+  }
+
+  public updateProjectRepositorySettings(
+    projectId: string,
+    settings: RepositorySettingsMap
+  ): Result<Project, ProjectNotFoundError> {
+    return this.updateProject(projectId, (project) => project.withRepositorySettings(settings));
+  }
+
+  private updateProject(
+    projectId: string,
+    change: (project: Project) => Project
+  ): Result<Project, ProjectNotFoundError> {
     const index = this._projects.findIndex((project) => project.id === projectId);
     const current = this._projects[index];
     if (!current) {
       return err(new ProjectNotFoundError(projectId));
     }
-    const updated = current.withSharedPaths(paths);
+    const updated = change(current);
     this._projects[index] = updated;
     return ok(updated);
   }
