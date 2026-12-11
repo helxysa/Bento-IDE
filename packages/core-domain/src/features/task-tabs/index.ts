@@ -14,6 +14,7 @@ export { TaskTabTitle } from './domain/TaskTabTitle';
 export {
   LruViewSlotPolicy,
   DEFAULT_MAX_ACTIVE_VIEWS,
+  LOW_MEMORY_MAX_ACTIVE_VIEWS,
   type LruTouchDecision
 } from './domain/LruViewSlotPolicy';
 export {

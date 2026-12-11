@@ -1,5 +1,6 @@
+import os from 'node:os';
 import path from 'node:path';
-import { DEFAULT_MAX_ACTIVE_VIEWS, LruViewSlotPolicy } from '@bento/core-domain';
+import { DEFAULT_MAX_ACTIVE_VIEWS, LOW_MEMORY_MAX_ACTIVE_VIEWS, LruViewSlotPolicy } from '@bento/core-domain';
 import { type BrowserWindow } from 'electron';
 import { type AgentsIpcController } from '../features/agents';
 import { BentoChatIpcController } from '../features/chat-ux';
@@ -88,7 +89,7 @@ export class MainContainer {
       taskTabRepo,
       worktreeGateway: new GitCliWorktreeAdapter(),
       terminalGateway,
-      lruPolicy: new LruViewSlotPolicy(DEFAULT_MAX_ACTIVE_VIEWS),
+      lruPolicy: new LruViewSlotPolicy(DEFAULT_MAX_ACTIVE_VIEWS, viewLimitByFreeMemory),
       idGenerator,
       theiaBackend: this.theiaBackend,
       viewPool: this.viewPool,
@@ -137,4 +138,11 @@ export class MainContainer {
     this.browserPreview.registry.killAllNow();
     this.theiaBackend.stop();
   }
+}
+
+/** Abaixo disto de memória disponível (MemAvailable no Linux), o Bento volta a manter só 3 views. */
+const LOW_MEMORY_BYTES = 1.5 * 1024 ** 3;
+
+function viewLimitByFreeMemory(): number {
+  return os.freemem() < LOW_MEMORY_BYTES ? LOW_MEMORY_MAX_ACTIVE_VIEWS : DEFAULT_MAX_ACTIVE_VIEWS;
 }

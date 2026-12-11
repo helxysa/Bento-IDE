@@ -1,4 +1,7 @@
-export const DEFAULT_MAX_ACTIVE_VIEWS = 3;
+/** Views do Theia vivas ao mesmo tempo: voltar a uma delas é instantâneo, sem recarregar a IDE. */
+export const DEFAULT_MAX_ACTIVE_VIEWS = 6;
+/** Teto com pouca memória livre na máquina (cada view do Theia custa ~150-250 MB). */
+export const LOW_MEMORY_MAX_ACTIVE_VIEWS = 3;
 
 export interface LruTouchDecision {
   readonly activeTabId: string;
@@ -10,7 +13,14 @@ export class LruViewSlotPolicy {
   private readonly maxActiveViews: number;
   private readonly mountedOrder: string[] = [];
 
-  public constructor(maxActiveViews: number = DEFAULT_MAX_ACTIVE_VIEWS) {
+  /**
+   * `currentLimit`: teto do momento (ex.: menor com pouca memória), nunca acima de `maxActiveViews`.
+   * Acima do teto, cada troca de aba hiberna a view mais antiga (uma por vez).
+   */
+  public constructor(
+    maxActiveViews: number = DEFAULT_MAX_ACTIVE_VIEWS,
+    private readonly currentLimit: () => number = () => maxActiveViews
+  ) {
     if (maxActiveViews < 1) {
       throw new Error('maxActiveViews deve ser maior ou igual a 1.');
     }
@@ -18,7 +28,7 @@ export class LruViewSlotPolicy {
   }
 
   public get limit(): number {
-    return this.maxActiveViews;
+    return Math.min(this.maxActiveViews, Math.max(1, Math.floor(this.currentLimit())));
   }
 
   public getMountedTabIds(): ReadonlyArray<string> {
@@ -30,22 +40,13 @@ export class LruViewSlotPolicy {
   }
 
   public touch(tabId: string): LruTouchDecision {
+    const limit = this.limit;
     const existingIndex = this.mountedOrder.indexOf(tabId);
     if (existingIndex !== -1) {
       this.mountedOrder.splice(existingIndex, 1);
-      this.mountedOrder.push(tabId);
-      return {
-        activeTabId: tabId,
-        mountedTabIds: this.getMountedTabIds(),
-        evictedTabId: null
-      };
     }
-
-    let evictedTabId: string | null = null;
-    if (this.mountedOrder.length >= this.maxActiveViews) {
-      evictedTabId = this.mountedOrder.shift() ?? null;
-    }
-
+    // A aba tocada nunca sai: ela entra no fim depois do despejo.
+    const evictedTabId = this.mountedOrder.length >= limit ? (this.mountedOrder.shift() ?? null) : null;
     this.mountedOrder.push(tabId);
     return {
       activeTabId: tabId,

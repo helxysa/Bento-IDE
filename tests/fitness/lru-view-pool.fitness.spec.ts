@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_MAX_ACTIVE_VIEWS,
+  LOW_MEMORY_MAX_ACTIVE_VIEWS,
   LruViewSlotPolicy,
   OpenTaskTabUseCase,
   SwitchActiveTabUseCase,
@@ -34,8 +37,8 @@ class MemoryTabRepo implements TaskTabRepository {
   }
 }
 
-describe('FF-05: Teto de Memória do Pool LRU de Abas (Máx. 3 Views Quentes)', () => {
-  it('mantém no máximo 3 views ativas simultâneas e hiberna sem matar sessão tmux', async () => {
+describe(`FF-05: Teto de Memória do Pool LRU de Abas (Máx. ${DEFAULT_MAX_ACTIVE_VIEWS} Views Quentes)`, () => {
+  it('mantém no máximo o teto de views ativas simultâneas e hiberna sem matar sessão tmux', async () => {
     const repo = new MemoryTabRepo();
     const killedSessions: string[] = [];
     const lruPolicy = new LruViewSlotPolicy(DEFAULT_MAX_ACTIVE_VIEWS);
@@ -72,24 +75,34 @@ describe('FF-05: Teto de Memória do Pool LRU de Abas (Máx. 3 Views Quentes)', 
     };
 
     const openedIds: string[] = [];
-    for (let idx = 0; idx < 5; idx += 1) {
+    for (let idx = 0; idx < DEFAULT_MAX_ACTIVE_VIEWS + 2; idx += 1) {
       const result = await openUseCase.execute(base);
       expect(result.ok).toBe(true);
       if (result.ok) {
         openedIds.push(result.value.activeTab.id);
-        expect(result.value.lru.mountedTabIds.length).toBeLessThanOrEqual(3);
+        expect(result.value.lru.mountedTabIds.length).toBeLessThanOrEqual(DEFAULT_MAX_ACTIVE_VIEWS);
       }
     }
 
-    expect(lruPolicy.getMountedTabIds()).toEqual([openedIds[2], openedIds[3], openedIds[4]]);
+    expect(lruPolicy.getMountedTabIds()).toEqual(openedIds.slice(2));
     expect(killedSessions).toEqual([]);
 
     const restored = await switchUseCase.execute({ tabId: openedIds[0] ?? '' });
     expect(restored.ok).toBe(true);
     if (restored.ok) {
-      expect(restored.value.lru.mountedTabIds).toHaveLength(3);
+      expect(restored.value.lru.mountedTabIds).toHaveLength(DEFAULT_MAX_ACTIVE_VIEWS);
       expect(restored.value.lru.evictedTabId).toBe(openedIds[2]);
     }
     expect(killedSessions).toEqual([]);
+  });
+
+  it('com pouca memória o app volta ao teto menor (guarda ligada no MainContainer)', () => {
+    expect(LOW_MEMORY_MAX_ACTIVE_VIEWS).toBeLessThan(DEFAULT_MAX_ACTIVE_VIEWS);
+    const container = readFileSync(
+      path.join(__dirname, '../../packages/desktop-shell/src/main/bootstrap/MainContainer.ts'),
+      'utf8'
+    );
+    expect(container).toMatch(/new LruViewSlotPolicy\(DEFAULT_MAX_ACTIVE_VIEWS, viewLimitByFreeMemory\)/);
+    expect(container).toMatch(/LOW_MEMORY_MAX_ACTIVE_VIEWS : DEFAULT_MAX_ACTIVE_VIEWS/);
   });
 });
