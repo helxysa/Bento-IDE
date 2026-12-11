@@ -23,6 +23,7 @@ import {
   listSchema,
   openFileSchema,
   openSchema,
+  toOpenTaskTabInput,
   renameSchema,
   rightInsetSchema,
   runCommandSchema,
@@ -65,17 +66,7 @@ export class TaskTabIpcController {
     });
 
     this.registerHandler(TASK_TAB_IPC_CHANNELS.OPEN, async (payload) => {
-      const parsed = openSchema.parse(payload);
-      const openInput = {
-        workspaceId: parsed.workspaceId,
-        projectId: parsed.projectId,
-        projectName: parsed.projectName,
-        projectRootPath: parsed.projectRootPath,
-        ...(parsed.title !== undefined ? { title: parsed.title } : {}),
-        ...(parsed.baseBranch !== undefined ? { baseBranch: parsed.baseBranch } : {}),
-        ...(parsed.sharedPaths !== undefined ? { sharedPaths: parsed.sharedPaths } : {})
-      };
-      const result = await this.deps.openTaskTab.execute(openInput);
+      const result = await this.deps.openTaskTab.execute(toOpenTaskTabInput(openSchema.parse(payload)));
       if (result.ok) {
         await this.activateTabView(
           result.value.activeTab.id,

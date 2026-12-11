@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  type ProjectDto,
-  type TaskTabDto,
-  type WorkspaceDto
-} from '@bento/core-domain';
+import { type ProjectDto, type TaskTabDto, type WorkspaceDto } from '@bento/core-domain';
+import { type NewTabChoice } from '../../../../shared/contracts/task-tabs-ipc';
+
+/** Fechar apagaria trabalho (alteração não commitada ou commit só na `bento/...`): pede confirmação. */
+const CONFIRM_CLOSE_CODES = new Set(['DIRTY_WORKTREE_ON_CLOSE', 'UNSHARED_COMMITS_ON_CLOSE']);
 
 export interface TaskTabsControllerState {
   readonly tabs: ReadonlyArray<TaskTabDto>;
@@ -14,7 +14,7 @@ export interface TaskTabsControllerState {
   readonly loading: boolean;
   readonly error: string | null;
   readonly clearError: () => void;
-  readonly openNewTab: (baseBranch?: string) => Promise<void>;
+  readonly openNewTab: (choice?: NewTabChoice) => Promise<void>;
   readonly switchTab: (tabId: string) => Promise<void>;
   readonly requestCloseTab: (tab: TaskTabDto) => Promise<void>;
   readonly confirmForceClose: () => Promise<void>;
@@ -58,14 +58,14 @@ export function useTaskTabsController(
   const [error, setError] = useState<string | null>(null);
   const tmuxPrefixActive = useRef<boolean>(false);
 
-  const openNewTab = useCallback(async (baseBranch?: string) => {
+  const openNewTab = useCallback(async (choice?: NewTabChoice) => {
     setError(null);
     const response = await window.bentoApi.taskTabs.open({
       workspaceId: workspace.id,
       projectId: project.id,
       projectName: project.name,
       projectRootPath: project.path,
-      ...(baseBranch ? { baseBranch } : {}),
+      ...choice,
       sharedPaths: project.sharedPaths
     });
     if (!response.ok) {
@@ -182,7 +182,7 @@ export function useTaskTabsController(
     setError(null);
     const response = await window.bentoApi.taskTabs.close(tab.id, force);
     if (!response.ok) {
-      if (response.error.code === 'DIRTY_WORKTREE_ON_CLOSE') {
+      if (CONFIRM_CLOSE_CODES.has(response.error.code)) {
         await window.bentoApi.taskTabs.hideViews();
         setDirtyTabPendingClose(tab);
         return;

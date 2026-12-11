@@ -1,4 +1,15 @@
-export { TaskTab, type TaskTabSnapshot, type TaskTabStatus } from './domain/TaskTab';
+export {
+  TaskTab,
+  type TaskTabSnapshot,
+  type TaskTabStatus,
+  type TaskTabCheckout
+} from './domain/TaskTab';
+export type {
+  EnvironmentGateway,
+  EnvironmentRepositoryChoice,
+  ProvisionEnvironmentRequest,
+  ProvisionEnvironmentResult
+} from './domain/EnvironmentGateway';
 export { TaskTabTitle } from './domain/TaskTabTitle';
 export {
   LruViewSlotPolicy,
@@ -9,6 +20,7 @@ export {
   InvalidTaskTabTitleError,
   TaskTabNotFoundError,
   DirtyWorktreeOnCloseError,
+  UnsharedCommitsOnCloseError,
   DirtyTabsBlockRemovalError
 } from './domain/TaskTabErrors';
 export type {
@@ -39,7 +51,8 @@ export {
   CloseTaskTabUseCase,
   type CloseTaskTabInput,
   type CloseTaskTabOutput,
-  type CloseTaskTabError
+  type CloseTaskTabError,
+  type CloseTaskTabGateways
 } from './application/CloseTaskTabUseCase';
 export {
   RenameTaskTabUseCase,

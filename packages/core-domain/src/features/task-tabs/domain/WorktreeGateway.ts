@@ -7,6 +7,8 @@ export interface ProvisionWorktreeRequest {
   readonly baseBranch?: string;
   /** Caminhos relativos da raiz a serem ligados por symlink na nova worktree. */
   readonly sharedPaths?: ReadonlyArray<string>;
+  /** Pasta da worktree; ausente = área gerenciada do Bento (`<worktrees>/<projeto>/<aba>`). */
+  readonly targetDirectory?: string;
 }
 
 export interface ProvisionWorktreeResult {

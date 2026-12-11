@@ -13,7 +13,18 @@ export const taskTabSnapshotSchema = z.object({
   isRootTab: z.boolean(),
   tmuxSessionName: z.string().min(1),
   portOffset: z.number().int().nonnegative(),
-  createdAt: z.string().min(1)
+  createdAt: z.string().min(1),
+  checkouts: z
+    .array(
+      z.object({
+        repositoryPath: z.string().min(1),
+        directory: z.string().min(1),
+        branchName: z.string().min(1),
+        baseBranch: z.string().nullable()
+      })
+    )
+    .readonly()
+    .default([])
 });
 
 export const taskTabRegistryFileSchema = z.object({

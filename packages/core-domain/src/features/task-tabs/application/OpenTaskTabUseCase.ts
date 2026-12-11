@@ -1,11 +1,12 @@
 import { err, type IdGenerator, ok, type Result } from '../../../shared';
 import { type LruViewSlotPolicy } from '../domain/LruViewSlotPolicy';
-import { TaskTab } from '../domain/TaskTab';
+import { type EnvironmentGateway, type EnvironmentRepositoryChoice } from '../domain/EnvironmentGateway';
+import { TaskTab, type TaskTabCheckout } from '../domain/TaskTab';
 import { type InvalidTaskTabTitleError } from '../domain/TaskTabErrors';
 import { type TaskTabRepository } from '../domain/TaskTabRepository';
 import { TaskTabTitle } from '../domain/TaskTabTitle';
 import { type TerminalSessionGateway } from '../domain/TerminalSessionGateway';
-import { type WorktreeGateway } from '../domain/WorktreeGateway';
+import { type ProvisionWorktreeResult, type WorktreeGateway } from '../domain/WorktreeGateway';
 import {
   applyLruStatuses,
   slugifyIdentifier,
@@ -21,6 +22,12 @@ export interface OpenTaskTabInput {
   readonly title?: string;
   readonly baseBranch?: string;
   readonly sharedPaths?: ReadonlyArray<string>;
+  /** Pasta mãe: repositórios que entram no ambiente, cada um com a branch de origem. */
+  readonly repositories?: ReadonlyArray<EnvironmentRepositoryChoice>;
+}
+
+interface ProvisionedWorkspace extends ProvisionWorktreeResult {
+  readonly checkouts: ReadonlyArray<TaskTabCheckout>;
 }
 
 export class OpenTaskTabUseCase {
@@ -29,6 +36,7 @@ export class OpenTaskTabUseCase {
     private readonly gateways: {
       readonly worktree: WorktreeGateway;
       readonly terminal: TerminalSessionGateway;
+      readonly environment?: EnvironmentGateway;
     },
     private readonly lruPolicy: LruViewSlotPolicy,
     private readonly idGenerator: IdGenerator
@@ -53,14 +61,7 @@ export class OpenTaskTabUseCase {
     const portOffset = (nextIndex - 1) * 20;
     const tmuxSessionName = `bento_${projectSlug}_${nextIndex}_${tabId.slice(0, 4)}`;
 
-    const provisioned = await this.gateways.worktree.provision({
-      projectRootPath: input.projectRootPath,
-      projectSlug,
-      tabSlug,
-      isRootTab,
-      ...(input.baseBranch ? { baseBranch: input.baseBranch } : {}),
-      ...(input.sharedPaths ? { sharedPaths: input.sharedPaths } : {})
-    });
+    const provisioned = await this.provisionWorkspace(input, { projectSlug, tabSlug, isRootTab });
 
     await this.gateways.terminal.ensureSession({
       sessionName: tmuxSessionName,
@@ -80,7 +81,8 @@ export class OpenTaskTabUseCase {
       baseBranch: provisioned.baseBranch ?? null,
       isRootTab,
       tmuxSessionName,
-      portOffset
+      portOffset,
+      checkouts: provisioned.checkouts
     });
 
     const allTabs = [...existingTabs, newTab];
@@ -93,6 +95,30 @@ export class OpenTaskTabUseCase {
       tabs: allTabs.map(toTaskTabDto),
       lru: lruDecision
     });
+  }
+
+  /** Aba raiz: a própria pasta. Com repositórios: o ambiente. Senão: uma worktree, como sempre. */
+  private async provisionWorkspace(
+    input: OpenTaskTabInput,
+    slugs: { readonly projectSlug: string; readonly tabSlug: string; readonly isRootTab: boolean }
+  ): Promise<ProvisionedWorkspace> {
+    const repositories = input.repositories ?? [];
+    if (!slugs.isRootTab && repositories.length > 0 && this.gateways.environment) {
+      const environment = await this.gateways.environment.provision({
+        projectRootPath: input.projectRootPath,
+        environmentSlug: slugs.tabSlug,
+        repositories,
+        ...(input.sharedPaths ? { sharedPaths: input.sharedPaths } : {})
+      });
+      return { workspaceDirectory: environment.environmentDirectory, branchName: null, checkouts: environment.checkouts };
+    }
+    const single = await this.gateways.worktree.provision({
+      projectRootPath: input.projectRootPath,
+      ...slugs,
+      ...(input.baseBranch ? { baseBranch: input.baseBranch } : {}),
+      ...(input.sharedPaths ? { sharedPaths: input.sharedPaths } : {})
+    });
+    return { ...single, checkouts: [] };
   }
 
   private computeNextIndex(existingTabs: ReadonlyArray<TaskTab>): number {

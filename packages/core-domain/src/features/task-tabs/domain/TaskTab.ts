@@ -4,6 +4,17 @@ import { TaskTabTitle } from './TaskTabTitle';
 
 export type TaskTabStatus = 'active' | 'background' | 'hibernated';
 
+/** Worktree de um repositório filho dentro do ambiente da pasta mãe. */
+export interface TaskTabCheckout {
+  /** Caminho do repositório relativo à pasta vinculada (ex.: `backend`). */
+  readonly repositoryPath: string;
+  readonly directory: string;
+  /** Branch interna da worktree (`bento/...`), apagada ao fechar a aba. */
+  readonly branchName: string;
+  /** Branch escolhida como origem. */
+  readonly baseBranch: string | null;
+}
+
 export interface TaskTabSnapshot {
   readonly id: string;
   readonly workspaceId: string;
@@ -19,6 +30,8 @@ export interface TaskTabSnapshot {
   readonly tmuxSessionName: string;
   readonly portOffset: number;
   readonly createdAt: string;
+  /** Pasta mãe: uma worktree por repositório; vazio na aba de repositório único. */
+  readonly checkouts: ReadonlyArray<TaskTabCheckout>;
 }
 
 export interface CreateTaskTabParams {
@@ -35,6 +48,7 @@ export interface CreateTaskTabParams {
   readonly tmuxSessionName: string;
   readonly portOffset: number;
   readonly createdAt?: string;
+  readonly checkouts?: ReadonlyArray<TaskTabCheckout>;
 }
 
 export class TaskTab extends Entity<string> {
@@ -50,6 +64,7 @@ export class TaskTab extends Entity<string> {
   private readonly _tmuxSessionName: string;
   private readonly _portOffset: number;
   private readonly _createdAt: string;
+  private readonly _checkouts: ReadonlyArray<TaskTabCheckout>;
 
   private constructor(params: CreateTaskTabParams) {
     super(params.id);
@@ -65,6 +80,7 @@ export class TaskTab extends Entity<string> {
     this._tmuxSessionName = params.tmuxSessionName;
     this._portOffset = params.portOffset;
     this._createdAt = params.createdAt ?? new Date().toISOString();
+    this._checkouts = params.checkouts ?? [];
   }
 
   public static create(params: CreateTaskTabParams): TaskTab {
@@ -93,7 +109,8 @@ export class TaskTab extends Entity<string> {
         isRootTab: snapshot.isRootTab,
         tmuxSessionName: snapshot.tmuxSessionName,
         portOffset: snapshot.portOffset,
-        createdAt: snapshot.createdAt
+        createdAt: snapshot.createdAt,
+        checkouts: snapshot.checkouts ?? []
       })
     );
   }
@@ -142,6 +159,17 @@ export class TaskTab extends Entity<string> {
     return this._portOffset;
   }
 
+  public get checkouts(): ReadonlyArray<TaskTabCheckout> {
+    return this._checkouts;
+  }
+
+  /** Pastas com trabalho da aba: as worktrees do ambiente ou a própria pasta da aba. */
+  public get workDirectories(): ReadonlyArray<string> {
+    return this._checkouts.length > 0
+      ? this._checkouts.map((checkout) => checkout.directory)
+      : [this._workspaceDirectory];
+  }
+
   public rename(newTitle: TaskTabTitle): void {
     this._title = newTitle;
   }
@@ -172,7 +200,8 @@ export class TaskTab extends Entity<string> {
       isRootTab: this._isRootTab,
       tmuxSessionName: this._tmuxSessionName,
       portOffset: this._portOffset,
-      createdAt: this._createdAt
+      createdAt: this._createdAt,
+      checkouts: this._checkouts
     };
   }
 }

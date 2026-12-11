@@ -1,0 +1,29 @@
+import { type TaskTabCheckout } from './TaskTab';
+
+/** Repositório filho escolhido no "+": caminho relativo à pasta vinculada e branch de origem. */
+export interface EnvironmentRepositoryChoice {
+  readonly repositoryPath: string;
+  /** Ausente = branch atual do repositório. */
+  readonly baseBranch?: string;
+}
+
+export interface ProvisionEnvironmentRequest {
+  readonly projectRootPath: string;
+  readonly environmentSlug: string;
+  readonly repositories: ReadonlyArray<EnvironmentRepositoryChoice>;
+  /** Pastas/arquivos da pasta vinculada ligados na raiz do ambiente. */
+  readonly sharedPaths?: ReadonlyArray<string>;
+}
+
+export interface ProvisionEnvironmentResult {
+  readonly environmentDirectory: string;
+  readonly checkouts: ReadonlyArray<TaskTabCheckout>;
+}
+
+/** Ambiente da pasta mãe: uma worktree por repositório escolhido, numa pasta só. */
+export interface EnvironmentGateway {
+  /** Tudo ou nada: se um repositório falhar, desfaz as worktrees já criadas e lança o erro. */
+  provision(request: ProvisionEnvironmentRequest): Promise<ProvisionEnvironmentResult>;
+  /** Repositórios cuja `bento/...` tem commits que não estão em nenhuma outra branch. */
+  unsharedCommits(checkouts: ReadonlyArray<TaskTabCheckout>): Promise<ReadonlyArray<string>>;
+}

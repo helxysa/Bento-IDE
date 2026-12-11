@@ -65,7 +65,7 @@ describe('FF-06: Proteção Obrigatória contra Destruição de Worktree Sujo', 
     const openUseCase = new OpenTaskTabUseCase(repo, { worktree: worktreeGateway, terminal: terminalGateway }, lruPolicy, {
       next: () => `tab-${++seq}`
     });
-    const closeUseCase = new CloseTaskTabUseCase(repo, worktreeGateway, terminalGateway, lruPolicy);
+    const closeUseCase = new CloseTaskTabUseCase(repo, { worktree: worktreeGateway, terminal: terminalGateway }, lruPolicy);
 
     await openUseCase.execute({
       workspaceId: 'ws-1',

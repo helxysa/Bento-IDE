@@ -159,8 +159,8 @@ export function ProjectIdeShellPage({
           activeTab={controller.activeTab}
           onSelectTab={(tabId) => void controller.switchTab(tabId)}
           onCloseTab={(tab) => void controller.requestCloseTab(tab)}
-          onOpenNewTab={(baseBranch) => void controller.openNewTab(baseBranch)}
-          mainBranches={project.mainBranches}
+          onOpenNewTab={(choice) => void controller.openNewTab(choice)}
+          newTabSource={{ workspaceId: workspace.id, project }}
           onMenuOpenChange={handleOverlayToggle}
           reviewSlot={
             <div className="flex shrink-0 items-center gap-1.5">

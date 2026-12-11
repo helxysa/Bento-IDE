@@ -1,4 +1,5 @@
 import {
+  type OpenTaskTabInput,
   type CloseTaskTabOutput,
   type TabActivationResult,
   type TaskTabDto,
@@ -34,15 +35,11 @@ export interface AutomaticShare {
   readonly note: string;
 }
 
-export interface OpenTabRequest {
-  readonly workspaceId: string;
-  readonly projectId: string;
-  readonly projectName: string;
-  readonly projectRootPath: string;
-  readonly title?: string;
-  readonly baseBranch?: string;
-  readonly sharedPaths?: ReadonlyArray<string>;
-}
+/** Pedido de nova aba: o mesmo formato da entrada do use case. */
+export type OpenTabRequest = OpenTaskTabInput;
+
+/** Escolha do "+": branch de origem (repositório único) ou repositórios do ambiente (pasta mãe). */
+export type NewTabChoice = Pick<OpenTabRequest, 'baseBranch' | 'repositories'>;
 
 /** Aba que hospeda o terminal do Claude Code (o main só aceita sessões `bento_*` existentes). */
 export interface ClaudeTerminalTabRef {

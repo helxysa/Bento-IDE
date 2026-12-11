@@ -15,8 +15,8 @@ export function DirtyWorktreeConfirmModal({
   return (
     <ConfirmDialog
       open={tab !== null}
-      title={tab ? `Alterações não salvas em "${tab.title}"` : ''}
-      description="Esta aba possui arquivos modificados ou não commitados no worktree. Se você fechar agora, essas alterações não commitadas no worktree serão descartadas."
+      title={tab ? `Trabalho que seria perdido em "${tab.title}"` : ''}
+      description="Esta aba tem arquivos não commitados ou commits que não estão em nenhuma outra branch. Se você fechar agora, a worktree e a branch bento/... da aba serão apagadas e esse trabalho será perdido."
       confirmLabel="Descartar e fechar aba"
       cancelLabel="Manter aba aberta"
       onConfirm={onConfirm}

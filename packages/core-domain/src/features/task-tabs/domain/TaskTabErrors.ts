@@ -26,6 +26,19 @@ export class DirtyWorktreeOnCloseError extends DomainError {
   }
 }
 
+/** Ambiente da pasta mãe com commits só na `bento/...`: fechar apagaria esses commits. */
+export class UnsharedCommitsOnCloseError extends DomainError {
+  public readonly tabId: string;
+
+  public constructor(tabId: string, repositories: ReadonlyArray<string>) {
+    super(
+      'UNSHARED_COMMITS_ON_CLOSE',
+      `Commits que não estão em outra branch: ${repositories.join(', ')}. Confirme para apagá-los e fechar a aba.`
+    );
+    this.tabId = tabId;
+  }
+}
+
 /** Remover workspace/projeto fecharia abas com trabalho não commitado: nada é apagado. */
 export class DirtyTabsBlockRemovalError extends DomainError {
   public constructor(tabTitles: ReadonlyArray<string>) {

@@ -6,6 +6,7 @@ import {
   type ProvisionWorktreeResult,
   type WorktreeGateway
 } from '@bento/core-domain';
+import { findEnvironmentRoot, removeEnvironmentIfEmpty } from './environmentDirectory';
 import { linkSharedDependencies } from './SharedDependencyLinker';
 import { addExcludeEntries, removeExcludeEntries } from './GitInfoExclude';
 import {
@@ -62,10 +63,9 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
       return { workspaceDirectory: request.projectRootPath, branchName: null };
     }
 
-    const projectWorktreesDir = path.join(this.worktreesRoot, request.projectSlug);
-    await fs.mkdir(projectWorktreesDir, { recursive: true });
-
-    const targetDir = path.join(projectWorktreesDir, request.tabSlug);
+    const targetDir =
+      request.targetDirectory ?? path.join(this.worktreesRoot, request.projectSlug, request.tabSlug);
+    await fs.mkdir(path.dirname(targetDir), { recursive: true });
     const branchName = `bento/${request.tabSlug}`;
 
     const startPoint = request.baseBranch
@@ -139,17 +139,29 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     }
   }
 
+  /** Só remove na área gerenciada ou dentro de pasta de ambiente com a marca `.bento-ambiente`. */
   public async remove(
     workspaceDirectory: string,
     branchName: string | null
   ): Promise<void> {
-    if (!this.isManagedWorktreePath(workspaceDirectory)) {
+    const environmentRoot = await findEnvironmentRoot(workspaceDirectory);
+    if (!this.isManagedWorktreePath(workspaceDirectory) && !environmentRoot) {
       return;
     }
-    if (!(await pathExists(workspaceDirectory))) {
-      return;
+    if (await pathExists(workspaceDirectory)) {
+      await this.removeExisting(workspaceDirectory, branchName, environmentRoot === null);
     }
+    if (environmentRoot) {
+      await removeEnvironmentIfEmpty(environmentRoot);
+    }
+  }
 
+  /** `allowPlainDelete`: pasta sem Git só é apagada na área gerenciada, nunca dentro da pasta vinculada. */
+  private async removeExisting(
+    workspaceDirectory: string,
+    branchName: string | null,
+    allowPlainDelete: boolean
+  ): Promise<void> {
     const commonGitDir = await resolveCommonGitDir(this.gitBinary, workspaceDirectory);
     if (commonGitDir) {
       const mainRepoDir = path.dirname(commonGitDir);
@@ -159,8 +171,9 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
       }
       return;
     }
-
-    await fs.rm(workspaceDirectory, { recursive: true, force: true });
+    if (allowPlainDelete) {
+      await fs.rm(workspaceDirectory, { recursive: true, force: true });
+    }
   }
 
   private isManagedWorktreePath(targetDir: string): boolean {

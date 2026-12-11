@@ -31,7 +31,8 @@ function tabOf(id: string, projectId = 'proj-1'): TaskTab {
     isRootTab: false,
     tmuxSessionName: `bento-${id}`,
     portOffset: 0,
-    createdAt: '2026-01-01T00:00:00.000Z'
+    createdAt: '2026-01-01T00:00:00.000Z',
+    checkouts: []
   };
   const result = TaskTab.rehydrate(snapshot);
   if (!result.ok) {

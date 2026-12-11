@@ -45,6 +45,15 @@ describe('memória do Claude compartilhada por projeto', () => {
     expect(await projectRootOf(plain)).toBe(plain);
   });
 
+  it('ambiente da pasta mãe usa a memória da pasta vinculada; sem a marca, não', async () => {
+    const flake = path.join(tmp, 'flake');
+    const environment = path.join(flake, 'worktrees', 'ant-1-abc');
+    await fs.mkdir(environment, { recursive: true });
+    expect(await projectRootOf(environment)).toBe(environment);
+    await fs.writeFile(path.join(environment, '.bento-ambiente'), '{}');
+    expect(await projectRootOf(environment)).toBe(flake);
+  });
+
   it('raiz e worktree do mesmo projeto, em contas diferentes, usam a mesma pasta; outro projeto não', async () => {
     const boss = await repoWithWorktree('boss2.0');
     const outro = await repoWithWorktree('outro');

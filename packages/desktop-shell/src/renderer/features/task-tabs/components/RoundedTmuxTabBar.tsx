@@ -1,6 +1,8 @@
 import { type ReactNode } from 'react';
 import { ArrowRight, FolderGit2, GitBranch } from 'lucide-react';
 import { type TaskTabDto } from '@bento/core-domain';
+import { type NewTabChoice } from '../../../../shared/contracts/task-tabs-ipc';
+import { type NewTabSource } from '../hooks/useEnvironmentRepositories';
 import { NewTabBranchMenu } from './NewTabBranchMenu';
 import { PillTabItem } from './PillTabItem';
 
@@ -9,10 +11,18 @@ export interface RoundedTmuxTabBarProps {
   readonly activeTab: TaskTabDto | null;
   readonly onSelectTab: (tabId: string) => void;
   readonly onCloseTab: (tab: TaskTabDto) => void;
-  readonly onOpenNewTab: (baseBranch?: string) => void;
-  readonly mainBranches: ReadonlyArray<string>;
+  readonly onOpenNewTab: (choice?: NewTabChoice) => void;
+  readonly newTabSource: NewTabSource;
   readonly onMenuOpenChange: (isOpen: boolean) => void;
   readonly reviewSlot?: ReactNode;
+}
+
+/** Ambiente da pasta mãe mostra quantos repositórios; o resto, a branch de origem como sempre. */
+function originOf(tab: TaskTabDto): string {
+  if (tab.checkouts.length > 0) {
+    return tab.checkouts.map((checkout) => `${checkout.repositoryPath}: ${checkout.baseBranch ?? 'HEAD'}`).join(' · ');
+  }
+  return tab.isRootTab ? 'raiz' : (tab.baseBranch ?? 'HEAD');
 }
 
 export function RoundedTmuxTabBar({
@@ -21,7 +31,7 @@ export function RoundedTmuxTabBar({
   onSelectTab,
   onCloseTab,
   onOpenNewTab,
-  mainBranches,
+  newTabSource,
   onMenuOpenChange,
   reviewSlot
 }: RoundedTmuxTabBarProps) {
@@ -43,7 +53,7 @@ export function RoundedTmuxTabBar({
         ))}
 
         <NewTabBranchMenu
-          mainBranches={mainBranches}
+          source={newTabSource}
           onOpenNewTab={onOpenNewTab}
           onMenuOpenChange={onMenuOpenChange}
         />
@@ -58,7 +68,7 @@ export function RoundedTmuxTabBar({
           >
             <GitBranch size={11} strokeWidth={1.6} className="text-zinc-500" />
             <span data-testid="active-tab-origin" title="Branch de origem">
-              {activeTab.isRootTab ? 'raiz' : (activeTab.baseBranch ?? 'HEAD')}
+              {originOf(activeTab)}
             </span>
             {activeTab.branchName ? (
               <>

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { type OpenTaskTabInput } from '@bento/core-domain';
 
 export const listSchema = z.object({ projectId: z.string().min(1) });
 export const openSchema = z.object({
@@ -8,8 +9,26 @@ export const openSchema = z.object({
   projectRootPath: z.string().min(1),
   title: z.string().optional(),
   baseBranch: z.string().min(1).optional(),
-  sharedPaths: z.array(z.string().min(1)).max(100).optional()
+  sharedPaths: z.array(z.string().min(1)).max(100).optional(),
+  repositories: z
+    .array(z.object({ repositoryPath: z.string().min(1).max(1024), baseBranch: z.string().min(1).optional() }))
+    .max(50)
+    .optional()
 });
+
+/** Pedido validado → entrada do use case, sem campos `undefined` (exactOptionalPropertyTypes). */
+export function toOpenTaskTabInput(parsed: z.infer<typeof openSchema>): OpenTaskTabInput {
+  const { title, baseBranch, sharedPaths, repositories, ...required } = parsed;
+  return {
+    ...required,
+    ...(title !== undefined ? { title } : {}),
+    ...(baseBranch !== undefined ? { baseBranch } : {}),
+    ...(sharedPaths !== undefined ? { sharedPaths } : {}),
+    ...(repositories !== undefined
+      ? { repositories: repositories.map((item) => (item.baseBranch ? { repositoryPath: item.repositoryPath, baseBranch: item.baseBranch } : { repositoryPath: item.repositoryPath })) }
+      : {})
+  };
+}
 export const switchSchema = z.object({ tabId: z.string().min(1) });
 export const unlinkSchema = z.object({
   projectId: z.string().min(1),

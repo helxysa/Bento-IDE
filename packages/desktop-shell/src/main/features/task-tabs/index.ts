@@ -1,4 +1,5 @@
 export { GitCliWorktreeAdapter } from './infrastructure/GitCliWorktreeAdapter';
+export { GitCliEnvironmentAdapter } from './infrastructure/GitCliEnvironmentAdapter';
 export { TmuxCliSessionAdapter, resolveDefaultTmuxSocketPath } from './infrastructure/TmuxCliSessionAdapter';
 export { ClaudeTerminalLauncher } from './infrastructure/ClaudeTerminalLauncher';
 export { ClaudeHibernation } from './infrastructure/ClaudeHibernation';

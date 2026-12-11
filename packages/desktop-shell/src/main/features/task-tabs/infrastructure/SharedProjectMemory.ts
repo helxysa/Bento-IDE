@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { linkedFolderOfEnvironment } from './environmentDirectory';
 
 /** Pasta de config do Claude de onde a memória antiga é copiada (só leitura). */
 export interface MemorySource {
@@ -32,7 +33,8 @@ export async function projectRootOf(workspaceDirectory: string): Promise<string>
   if (pointer && path.basename(path.dirname(pointer)) === 'worktrees') {
     return path.dirname(path.dirname(path.dirname(path.resolve(workspaceDirectory, pointer))));
   }
-  return path.resolve(workspaceDirectory);
+  // Ambiente da pasta mãe: a memória é a da pasta vinculada, compartilhada entre os ambientes.
+  return (await linkedFolderOfEnvironment(workspaceDirectory)) ?? path.resolve(workspaceDirectory);
 }
 
 async function exists(target: string): Promise<boolean> {

@@ -111,7 +111,7 @@ function createHarness() {
   const terminal = new StubTerminalGateway();
   const lru = new LruViewSlotPolicy(3);
   const ids = new SeqId();
-  const close = new CloseTaskTabUseCase(repo, worktree, terminal, lru);
+  const close = new CloseTaskTabUseCase(repo, { worktree, terminal }, lru);
 
   return {
     repo,

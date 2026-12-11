@@ -1,9 +1,12 @@
 import { err, ok, type Result } from '../../../shared';
+import { type EnvironmentGateway } from '../domain/EnvironmentGateway';
 import { type LruViewSlotPolicy } from '../domain/LruViewSlotPolicy';
 import { sessionsOfTab } from '../domain/TabSessions';
+import { type TaskTab } from '../domain/TaskTab';
 import {
   DirtyWorktreeOnCloseError,
-  TaskTabNotFoundError
+  TaskTabNotFoundError,
+  UnsharedCommitsOnCloseError
 } from '../domain/TaskTabErrors';
 import { type TaskTabRepository } from '../domain/TaskTabRepository';
 import { type TerminalSessionGateway } from '../domain/TerminalSessionGateway';
@@ -22,13 +25,22 @@ export interface CloseTaskTabOutput {
   readonly mountedTabIds: ReadonlyArray<string>;
 }
 
-export type CloseTaskTabError = TaskTabNotFoundError | DirtyWorktreeOnCloseError;
+export type CloseTaskTabError =
+  | TaskTabNotFoundError
+  | DirtyWorktreeOnCloseError
+  | UnsharedCommitsOnCloseError;
+
+export interface CloseTaskTabGateways {
+  readonly worktree: WorktreeGateway;
+  readonly terminal: TerminalSessionGateway;
+  /** Ambientes da pasta mãe: aviso de commits só na `bento/...`. */
+  readonly environment?: EnvironmentGateway;
+}
 
 export class CloseTaskTabUseCase {
   public constructor(
     private readonly repository: TaskTabRepository,
-    private readonly worktreeGateway: WorktreeGateway,
-    private readonly terminalGateway: TerminalSessionGateway,
+    private readonly gateways: CloseTaskTabGateways,
     private readonly lruPolicy: LruViewSlotPolicy
   ) {}
 
@@ -41,48 +53,71 @@ export class CloseTaskTabUseCase {
     }
 
     if (!input.force) {
-      const isDirty = await this.worktreeGateway.hasUncommittedChanges(
-        targetTab.workspaceDirectory
-      );
-      if (isDirty) {
-        return err(
-          new DirtyWorktreeOnCloseError(targetTab.id, targetTab.workspaceDirectory)
-        );
+      const blocked = await this.workAtRisk(targetTab);
+      if (blocked) {
+        return err(blocked);
       }
     }
 
     for (const session of sessionsOfTab(targetTab.tmuxSessionName)) {
-      await this.terminalGateway.killSession(session);
+      await this.gateways.terminal.killSession(session);
     }
-    if (!targetTab.isRootTab && targetTab.branchName !== null) {
-      await this.worktreeGateway.remove(
-        targetTab.workspaceDirectory,
-        targetTab.branchName
-      );
-    }
+    await this.removeWorktrees(targetTab);
+    return ok(await this.forget(targetTab));
+  }
 
+  /** Trabalho que o X apagaria: alteração não commitada (R20) ou commit só na `bento/...`. */
+  private async workAtRisk(tab: TaskTab): Promise<CloseTaskTabError | null> {
+    for (const directory of tab.workDirectories) {
+      if (await this.gateways.worktree.hasUncommittedChanges(directory)) {
+        return new DirtyWorktreeOnCloseError(tab.id, directory);
+      }
+    }
+    const unshared =
+      tab.checkouts.length > 0 && this.gateways.environment
+        ? await this.gateways.environment.unsharedCommits(tab.checkouts)
+        : [];
+    return unshared.length > 0 ? new UnsharedCommitsOnCloseError(tab.id, unshared) : null;
+  }
+
+  /**
+   * Remove todas as worktrees da aba. Se uma falhar, as outras seguem e o erro sobe com a aba ainda
+   * registrada: fechar de novo tenta só o que sobrou.
+   */
+  private async removeWorktrees(tab: TaskTab): Promise<void> {
+    if (tab.checkouts.length === 0) {
+      if (!tab.isRootTab && tab.branchName !== null) {
+        await this.gateways.worktree.remove(tab.workspaceDirectory, tab.branchName);
+      }
+      return;
+    }
+    const failures: unknown[] = [];
+    for (const checkout of tab.checkouts) {
+      await this.gateways.worktree.remove(checkout.directory, checkout.branchName).catch((error: unknown) => {
+        failures.push(error);
+      });
+    }
+    if (failures.length > 0) {
+      throw failures[0];
+    }
+  }
+
+  private async forget(targetTab: TaskTab): Promise<CloseTaskTabOutput> {
     await this.repository.delete(targetTab.id);
     const mountedAfterRemove = this.lruPolicy.remove(targetTab.id);
     const remainingTabs = await this.repository.findByProject(targetTab.projectId);
     const nextTab = remainingTabs[remainingTabs.length - 1] ?? null;
-
-    if (nextTab) {
-      const decision = this.lruPolicy.touch(nextTab.id);
-      applyLruStatuses(remainingTabs, decision);
-      await this.repository.saveMany(remainingTabs);
-      return ok({
-        closedTabId: targetTab.id,
-        nextActiveTabId: nextTab.id,
-        remainingTabs: remainingTabs.map(toTaskTabDto),
-        mountedTabIds: decision.mountedTabIds
-      });
+    if (!nextTab) {
+      return { closedTabId: targetTab.id, nextActiveTabId: null, remainingTabs: [], mountedTabIds: mountedAfterRemove };
     }
-
-    return ok({
+    const decision = this.lruPolicy.touch(nextTab.id);
+    applyLruStatuses(remainingTabs, decision);
+    await this.repository.saveMany(remainingTabs);
+    return {
       closedTabId: targetTab.id,
-      nextActiveTabId: null,
-      remainingTabs: [],
-      mountedTabIds: mountedAfterRemove
-    });
+      nextActiveTabId: nextTab.id,
+      remainingTabs: remainingTabs.map(toTaskTabDto),
+      mountedTabIds: decision.mountedTabIds
+    };
   }
 }

@@ -16,6 +16,7 @@ import {
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import {
   ClaudePanelWidthIpcController,
+  GitCliEnvironmentAdapter,
   type ClaudeTerminalLauncher,
   type LruWebContentsViewPool,
   TaskTabIpcController,
@@ -54,7 +55,9 @@ export interface TaskTabsWiring {
 export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
   const { taskTabRepo, worktreeGateway, terminalGateway, lruPolicy } = deps;
   reapOrphanSessions(deps);
-  const closeTaskTab = new CloseTaskTabUseCase(taskTabRepo, worktreeGateway, terminalGateway, lruPolicy);
+  const environment = new GitCliEnvironmentAdapter(worktreeGateway);
+  const gateways = { worktree: worktreeGateway, terminal: terminalGateway, environment };
+  const closeTaskTab = new CloseTaskTabUseCase(taskTabRepo, gateways, lruPolicy);
   const releaseUseCase = new ReleaseProjectTabsUseCase(taskTabRepo, worktreeGateway, closeTaskTab);
   const projectTabs: ProjectTabsReleaser = {
     release: async (projectIds) => {
@@ -68,12 +71,7 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
   };
   const tabsIpc = new TaskTabIpcController({
     listProjectTabs: new ListProjectTabsUseCase(taskTabRepo),
-    openTaskTab: new OpenTaskTabUseCase(
-      taskTabRepo,
-      { worktree: worktreeGateway, terminal: terminalGateway },
-      lruPolicy,
-      deps.idGenerator
-    ),
+    openTaskTab: new OpenTaskTabUseCase(taskTabRepo, gateways, lruPolicy, deps.idGenerator),
     switchActiveTab: new SwitchActiveTabUseCase(taskTabRepo, terminalGateway, lruPolicy),
     closeTaskTab,
     renameTaskTab: new RenameTaskTabUseCase(taskTabRepo),

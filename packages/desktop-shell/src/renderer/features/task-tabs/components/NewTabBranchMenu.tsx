@@ -1,19 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GitBranch, Plus } from 'lucide-react';
+import { type NewTabChoice } from '../../../../shared/contracts/task-tabs-ipc';
+import { type NewTabSource, useEnvironmentRepositories } from '../hooks/useEnvironmentRepositories';
+import { NewEnvironmentPanel } from './NewEnvironmentPanel';
 
 export interface NewTabBranchMenuProps {
-  /** Vazio = projeto sem branches principais: o botão abre a aba direto (fluxo legado). */
-  readonly mainBranches: ReadonlyArray<string>;
-  readonly onOpenNewTab: (baseBranch?: string) => void;
+  /** Pasta vinculada: branches principais (repositório único) ou filhos (pasta mãe). */
+  readonly source: NewTabSource;
+  readonly onOpenNewTab: (choice?: NewTabChoice) => void;
   readonly onMenuOpenChange?: (isOpen: boolean) => void;
 }
 
-export function NewTabBranchMenu({
-  mainBranches,
-  onOpenNewTab,
-  onMenuOpenChange
-}: NewTabBranchMenuProps) {
+/**
+ * "+" da barra de abas. Sem branches principais nem filhos, abre a aba direto (fluxo legado);
+ * com branches, "Criar a partir de"; na pasta mãe, "Novo ambiente".
+ */
+export function NewTabBranchMenu({ source, onOpenNewTab, onMenuOpenChange }: NewTabBranchMenuProps) {
+  const mainBranches = source.project.mainBranches;
+  const repositories = useEnvironmentRepositories(source);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLUListElement>(null);
@@ -47,7 +52,7 @@ export function NewTabBranchMenu({
   }, [open, onMenuOpenChange]);
 
   const handleClick = () => {
-    if (mainBranches.length === 0) {
+    if (mainBranches.length === 0 && repositories.length === 0) {
       onOpenNewTab();
       return;
     }
@@ -79,8 +84,20 @@ export function NewTabBranchMenu({
           data-testid="new-tab-branch-menu"
           className="fixed z-[100] min-w-[180px] rounded-xl border border-white/[0.1] bg-[#1e2026] p-1 shadow-2xl"
         >
-          <li className="px-2.5 pb-1 pt-1.5 text-[10px] text-zinc-500">Criar a partir de</li>
-          {mainBranches.map((branch) => (
+          {repositories.length > 0 ? (
+            <li>
+              <NewEnvironmentPanel
+                repositories={repositories}
+                onCreate={(choices) => {
+                  changeOpen(false);
+                  onOpenNewTab({ repositories: choices });
+                }}
+              />
+            </li>
+          ) : (
+            <li className="px-2.5 pb-1 pt-1.5 text-[10px] text-zinc-500">Criar a partir de</li>
+          )}
+          {(repositories.length > 0 ? [] : mainBranches).map((branch) => (
             <li key={branch}>
               <button
                 type="button"
@@ -88,7 +105,7 @@ export function NewTabBranchMenu({
                 data-testid={`new-tab-from-${branch}`}
                 onClick={() => {
                   changeOpen(false);
-                  onOpenNewTab(branch);
+                  onOpenNewTab({ baseBranch: branch });
                 }}
                 className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-zinc-200 hover:bg-white/[0.07]"
               >

@@ -1,0 +1,111 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {
+  type EnvironmentGateway,
+  type EnvironmentRepositoryChoice,
+  type ProvisionEnvironmentRequest,
+  type ProvisionEnvironmentResult,
+  type TaskTabCheckout,
+  type WorktreeGateway
+} from '@bento/core-domain';
+import {
+  createEnvironmentDirectory,
+  environmentDirectoryOf,
+  isInsideEnvironmentsFolder,
+  removeEnvironmentIfEmpty
+} from './environmentDirectory';
+import { AUTOMATIC_CLAUDE_PATHS, linkProjectSharedPaths } from './SharedPathsLinker';
+import { runGit } from './gitRepoQueries';
+
+/**
+ * Ambiente da pasta mãe: `<pasta>/worktrees/<ambiente>/<repo>`, uma worktree por repositório escolhido,
+ * cada uma criada pelo mesmo `provision` da aba de repositório único.
+ */
+export class GitCliEnvironmentAdapter implements EnvironmentGateway {
+  public constructor(
+    private readonly worktrees: WorktreeGateway,
+    private readonly gitBinary: string = '/usr/bin/git'
+  ) {}
+
+  public async provision(request: ProvisionEnvironmentRequest): Promise<ProvisionEnvironmentResult> {
+    const root = await fs.realpath(request.projectRootPath);
+    const environmentDirectory = environmentDirectoryOf(root, request.environmentSlug);
+    await createEnvironmentDirectory(environmentDirectory, request.environmentSlug);
+    const checkouts: TaskTabCheckout[] = [];
+    try {
+      for (const choice of request.repositories) {
+        checkouts.push(await this.provisionCheckout(root, environmentDirectory, request.environmentSlug, choice));
+      }
+      const shared = [...AUTOMATIC_CLAUDE_PATHS, ...(request.sharedPaths ?? [])];
+      await linkProjectSharedPaths(root, environmentDirectory, shared);
+    } catch (error) {
+      await this.undo(checkouts, environmentDirectory);
+      throw error;
+    }
+    return { environmentDirectory, checkouts };
+  }
+
+  public async unsharedCommits(checkouts: ReadonlyArray<TaskTabCheckout>): Promise<ReadonlyArray<string>> {
+    const flagged: string[] = [];
+    for (const checkout of checkouts) {
+      const args = ['rev-list', '--count', checkout.branchName, '--not', `--exclude=${checkout.branchName}`, '--branches', '--remotes'];
+      const count = await runGit(this.gitBinary, checkout.directory, args)
+        .then((stdout) => Number(stdout.trim()))
+        .catch(() => 0);
+      if (count > 0) {
+        flagged.push(checkout.repositoryPath);
+      }
+    }
+    return flagged;
+  }
+
+  private async provisionCheckout(
+    root: string,
+    environmentDirectory: string,
+    environmentSlug: string,
+    choice: EnvironmentRepositoryChoice
+  ): Promise<TaskTabCheckout> {
+    const repositoryDir = await this.childRepository(root, choice.repositoryPath);
+    const relative = path.relative(root, repositoryDir);
+    const result = await this.worktrees.provision({
+      projectRootPath: repositoryDir,
+      projectSlug: '',
+      tabSlug: environmentSlug,
+      isRootTab: false,
+      targetDirectory: path.join(environmentDirectory, relative),
+      ...(choice.baseBranch ? { baseBranch: choice.baseBranch } : {})
+    });
+    if (result.branchName === null) {
+      throw new Error(`${relative}: repositório sem commits, não dá para criar worktree.`);
+    }
+    return {
+      repositoryPath: relative.split(path.sep).join('/'),
+      directory: result.workspaceDirectory,
+      branchName: result.branchName,
+      baseBranch: result.baseBranch ?? null
+    };
+  }
+
+  /** O filho precisa ser um repositório próprio dentro da pasta vinculada e fora de `worktrees/`. */
+  private async childRepository(root: string, repositoryPath: string): Promise<string> {
+    const real = await fs.realpath(path.resolve(root, repositoryPath)).catch(() => null);
+    const relative = real ? path.relative(root, real) : '';
+    const inside =
+      relative.length > 0 && !relative.startsWith('..') && !path.isAbsolute(relative) && !isInsideEnvironmentsFolder(relative);
+    const topLevel = inside && real
+      ? await runGit(this.gitBinary, real, ['rev-parse', '--show-toplevel']).then((out) => out.trim()).catch(() => null)
+      : null;
+    if (!real || topLevel !== real) {
+      throw new Error(`"${repositoryPath}" não é um repositório da pasta vinculada.`);
+    }
+    return real;
+  }
+
+  /** Desfaz só o que esta criação fez: as worktrees novas, as `bento/...` delas e a pasta do ambiente. */
+  private async undo(checkouts: ReadonlyArray<TaskTabCheckout>, environmentDirectory: string): Promise<void> {
+    for (const checkout of checkouts) {
+      await this.worktrees.remove(checkout.directory, checkout.branchName).catch(() => undefined);
+    }
+    await removeEnvironmentIfEmpty(environmentDirectory);
+  }
+}
