@@ -176,6 +176,12 @@ describe('IdeMcpRuntime.writeConfigForTab', () => {
     const without = JSON.parse(fs.readFileSync(await runtime.writeConfigForTab('t2'), 'utf8'));
     expect(without.mcpServers['bento-browser']).toBeUndefined();
     expect(without.mcpServers['bento-ide']).toBeDefined();
+    // A porta que o Claude da aba recebeu é lida de volta (reabrir o Bento não muda a porta da aba).
+    expect(await runtime.readBrowserPort('t1')).toBe(39300);
+    expect(await runtime.readBrowserPort('t2')).toBeNull();
+    expect(await runtime.readBrowserPort('sem-arquivo')).toBeNull();
+    fs.writeFileSync(path.join(dir, 't3.json'), '{quebrado');
+    expect(await runtime.readBrowserPort('t3')).toBeNull();
     await runtime.stop();
     fs.rmSync(dir, { recursive: true, force: true });
   });

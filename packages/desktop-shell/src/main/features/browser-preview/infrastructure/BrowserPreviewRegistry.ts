@@ -1,10 +1,9 @@
-import path from 'node:path';
-import { type BrowserPreviewStateDto, debugPortForTab, nextFreeDebugPort, normalizeBrowserUrl, stoppedState } from '@bento/core-domain';
+import { type BrowserPreviewStateDto, normalizeBrowserUrl, stoppedState } from '@bento/core-domain';
 import { BrowserActivityObserver } from './BrowserActivityObserver';
+import { type BrowserTabEntry as Entry, BrowserTabEntries } from './BrowserTabEntries';
 import { CdpConnection } from './CdpConnection';
 import { navigateNewestPage } from './navigateNewestPage';
-import { type BrowserEndpoint, HeadlessBrowserProcess } from './HeadlessBrowserProcess';
-import { LazyCdpProxy } from './LazyCdpProxy';
+import { DEFAULT_IDLE_MS, LazyCdpProxy } from './LazyCdpProxy';
 import { type ScreencastFrame, ScreencastSession, type ScreencastSize } from './ScreencastSession';
 
 export interface BrowserPreviewRegistryDeps {
@@ -18,28 +17,23 @@ export interface BrowserPreviewRegistryDeps {
   readonly emitActivity?: (tabId: string, unseen: boolean) => void;
   /** Tela "Ferramentas": com o navegador desligado ele não sobe (nem pelo ▶ da aba Navegador). */
   readonly isEnabled?: () => Promise<boolean>;
+  /** Porta que o Claude vivo da aba já conhece (`--mcp-config` da última abertura); vale mais que a calculada. */
+  readonly storedPort?: (tabId: string) => Promise<number | null>;
+  /** Portas que os MCPs `bento-browser` vivos desta aba chamam (podem ser antigas). */
+  readonly livePorts?: (tabId: string) => Promise<ReadonlyArray<number>>;
+  /** O Claude conectou no navegador da aba (o proxy só é usado pelo MCP): a aba Navegador abre sozinha. */
+  readonly onAgentConnect?: (tabId: string) => void;
   /** Ociosidade do navegador sob demanda (padrão: 15 min sem tráfego, checado a cada 1 min). */
   readonly idle?: { readonly idleMs: number; readonly checkEveryMs: number };
 }
 
-interface Entry {
-  readonly process: HeadlessBrowserProcess;
-  /** Porta fixa da aba; o Chromium escuta numa porta interna e o proxy liga as duas. */
-  readonly port: number;
-  proxy: LazyCdpProxy | null;
-  /** Subida em andamento: chamadas simultâneas (proxy, ▶) esperam a mesma, sem 2º Chromium. */
-  starting: Promise<string> | null;
-  endpoint: BrowserEndpoint | null;
-  state: BrowserPreviewStateDto;
-  watch: { readonly cdp: CdpConnection; readonly session: ScreencastSession } | null;
-  observer: BrowserActivityObserver | null;
-}
-
 /** Um Chromium headless por aba: sobe, para, e transmite a página só enquanto o painel estiver aberto. */
 export class BrowserPreviewRegistry {
-  private readonly entries = new Map<string, Entry>();
+  private readonly entries: BrowserTabEntries;
 
-  public constructor(private readonly deps: BrowserPreviewRegistryDeps) {}
+  public constructor(private readonly deps: BrowserPreviewRegistryDeps) {
+    this.entries = new BrowserTabEntries(deps);
+  }
 
   public state(tabId: string): BrowserPreviewStateDto {
     return this.entries.get(tabId)?.state ?? stoppedState(tabId);
@@ -51,28 +45,59 @@ export class BrowserPreviewRegistry {
    */
   public async reserve(tabId: string): Promise<string> {
     await this.assertEnabled();
-    const entry = await this.entryFor(tabId);
+    const entry = await this.entries.getOrCreate(tabId);
     if (!entry.proxy) {
-      const proxy = new LazyCdpProxy({
-        port: entry.port,
-        ensureTarget: async () => Number(new URL(await this.ensure(tabId)).port),
-        onIdle: () => void this.stopIfIdle(tabId),
-        ...this.deps.idle
-      });
+      const proxy = this.proxyFor(tabId, entry.port);
       entry.proxy = proxy;
       await proxy.listen().catch((error: unknown) => {
         entry.proxy = null;
         this.update(tabId, { status: 'error', error: error instanceof Error ? error.message : 'Porta indisponível.' });
         throw error;
       });
+      await this.openAliases(tabId, entry);
     }
     return `http://127.0.0.1:${entry.port}`;
+  }
+
+  /**
+   * Claude vivo que ainda chama uma porta antiga da aba (aberto antes de a porta mudar) ganha essa
+   * porta de volta, ligada ao mesmo navegador. Porta de outra aba ou ocupada fica de fora.
+   */
+  private async openAliases(tabId: string, entry: Entry): Promise<void> {
+    const live = (await this.deps.livePorts?.(tabId).catch(() => [])) ?? [];
+    for (const port of live.filter((item) => !this.entries.takenPorts().includes(item))) {
+      const alias = this.proxyFor(tabId, port);
+      entry.aliases.push(alias);
+      await alias.listen().catch(() => entry.aliases.splice(entry.aliases.indexOf(alias), 1));
+    }
+  }
+
+  private proxyFor(tabId: string, port: number): LazyCdpProxy {
+    return new LazyCdpProxy({
+      port,
+      ensureTarget: async () => {
+        this.deps.onAgentConnect?.(tabId);
+        return Number(new URL(await this.ensure(tabId)).port);
+      },
+      onIdle: () => void this.stopIfIdle(tabId),
+      ...this.deps.idle
+    });
+  }
+
+  /**
+   * Abertura do Bento: reabre a porta das abas cujo Claude sobreviveu (sessão tmux), uma por vez e
+   * na porta que cada Claude já conhece. Sem isso o MCP desse Claude bate numa porta fechada.
+   */
+  public async restore(tabIds: ReadonlyArray<string>): Promise<void> {
+    for (const tabId of tabIds) {
+      await this.reserve(tabId).catch(() => undefined);
+    }
   }
 
   /** Garante o navegador da aba e devolve o endpoint HTTP interno dele. */
   public async ensure(tabId: string): Promise<string> {
     await this.assertEnabled();
-    const entry = await this.entryFor(tabId);
+    const entry = await this.entries.getOrCreate(tabId);
     if (entry.endpoint && entry.process.isRunning()) {
       return entry.endpoint.httpUrl;
     }
@@ -159,7 +184,8 @@ export class BrowserPreviewRegistry {
 
   public async remove(tabId: string): Promise<void> {
     await this.stop(tabId);
-    this.entries.get(tabId)?.proxy?.close();
+    const entry = this.entries.get(tabId);
+    [entry?.proxy, ...(entry?.aliases ?? [])].forEach((proxy) => proxy?.close());
     this.entries.delete(tabId);
   }
 
@@ -172,30 +198,10 @@ export class BrowserPreviewRegistry {
     this.entries.forEach((entry) => {
       entry.watch?.cdp.close();
       entry.observer?.close();
-      entry.proxy?.close();
+      [entry.proxy, ...entry.aliases].forEach((proxy) => proxy?.close());
       entry.process.killNow();
     });
     this.entries.clear();
-  }
-
-  private async entryFor(tabId: string): Promise<Entry> {
-    const existing = this.entries.get(tabId);
-    if (existing) {
-      return existing;
-    }
-    const [binary, portOffset] = await Promise.all([this.deps.findBinary(), this.deps.resolvePortOffset(tabId)]);
-    if (!binary) {
-      throw new Error('Chromium não encontrado. Rode `npx playwright install chromium` ou defina BENTO_BROWSER_PATH.');
-    }
-    if (portOffset === null) {
-      throw new Error('Aba não encontrada.');
-    }
-    const profileDir = path.join(this.deps.profileRoot, tabId.replace(/[^A-Za-z0-9_-]/g, '_'));
-    const browser = new HeadlessBrowserProcess({ binary, port: 0, profileDir });
-    const port = nextFreeDebugPort(debugPortForTab(portOffset), [...this.entries.values()].map((item) => item.port));
-    const entry: Entry = { process: browser, port, proxy: null, starting: null, endpoint: null, state: stoppedState(tabId), watch: null, observer: null };
-    this.entries.set(tabId, entry);
-    return entry;
   }
 
   private async assertEnabled(): Promise<void> {
@@ -204,10 +210,15 @@ export class BrowserPreviewRegistry {
     }
   }
 
-  /** Ninguém assistindo: para; o MCP reconecta pelo proxy (e o Chromium sobe de novo) na próxima chamada. */
+  /**
+   * Ninguém assistindo nem usando nenhuma porta da aba: para; o MCP reconecta pelo proxy (e o
+   * Chromium sobe de novo) na próxima chamada.
+   */
   private async stopIfIdle(tabId: string): Promise<void> {
     const entry = this.entries.get(tabId);
-    if (entry && !entry.watch && entry.process.isRunning()) {
+    const idleMs = this.deps.idle?.idleMs ?? DEFAULT_IDLE_MS;
+    const busy = [entry?.proxy, ...(entry?.aliases ?? [])].some((proxy) => proxy && proxy.idleForMs < idleMs);
+    if (entry && !busy && !entry.watch && entry.process.isRunning()) {
       await this.stop(tabId);
     }
   }

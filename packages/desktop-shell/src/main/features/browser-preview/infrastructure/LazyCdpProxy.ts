@@ -11,7 +11,7 @@ export interface LazyCdpProxyOptions {
   readonly checkEveryMs?: number;
 }
 
-const DEFAULT_IDLE_MS = 15 * 60 * 1000;
+export const DEFAULT_IDLE_MS = 15 * 60 * 1000;
 const DEFAULT_CHECK_MS = 60 * 1000;
 
 /**
@@ -26,6 +26,15 @@ export class LazyCdpProxy {
 
   public constructor(private readonly options: LazyCdpProxyOptions) {
     this.server = net.createServer((client) => void this.handle(client));
+  }
+
+  public get port(): number {
+    return this.options.port;
+  }
+
+  /** Há quanto tempo não passa nada por esta porta. */
+  public get idleForMs(): number {
+    return Date.now() - this.lastTrafficAt;
   }
 
   public async listen(): Promise<void> {
@@ -55,8 +64,9 @@ export class LazyCdpProxy {
 
   private checkIdle(): void {
     if (Date.now() - this.lastTrafficAt >= (this.options.idleMs ?? DEFAULT_IDLE_MS)) {
-      this.lastTrafficAt = Date.now();
+      // Avisa antes de zerar: quem decide parar ainda vê esta porta como ociosa.
       this.options.onIdle();
+      this.lastTrafficAt = Date.now();
     }
   }
 

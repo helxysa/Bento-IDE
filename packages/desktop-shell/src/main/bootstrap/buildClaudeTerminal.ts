@@ -4,7 +4,7 @@ import { type ClaudeBinaryResolver, type JsonFileClaudeAccountRepository } from 
 import { TmuxAgentProbe } from '../features/agents';
 import { FileTouchLogAdapter } from '../features/code-review';
 import { IdeMcpRuntime } from '../features/ide-mcp';
-import { GetToolsSettingsUseCase, UpdateToolsSettingsUseCase } from '@bento/core-domain';
+import { claudeSessionName, GetToolsSettingsUseCase, UpdateToolsSettingsUseCase } from '@bento/core-domain';
 import { JsonFileToolsSettingsRepository, ToolsSettingsIpcController } from '../features/tools-settings';
 import {
   ClaudeHibernation,
@@ -47,30 +47,8 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
 } {
   const touchLog = new FileTouchLogAdapter(resolveEnvOrConfigFile('BENTO_REVIEW_TOUCH_DIR', 'review-touches'));
   const toolsSettings = new JsonFileToolsSettingsRepository(deps.toolsSettingsPath);
-  const browserPreview = buildBrowserPreview({
-    taskTabRepo: deps.taskTabRepo,
-    profileRoot: deps.browserProfileRoot,
-    views: deps.viewPool,
-    isEnabled: async () => (await toolsSettings.readOrDefault()).browserEnabled
-  });
+  const { ideMcp, browserPreview, toolsSettingsIpc } = buildIdeTools(deps, toolsSettings);
   const browser = browserPreview.registry;
-  // Desligar o navegador fecha os que estão abertos; o Claude de cada aba deixa de usá-lo no ↺.
-  const toolsSettingsIpc = new ToolsSettingsIpcController(
-    new GetToolsSettingsUseCase(toolsSettings),
-    new UpdateToolsSettingsUseCase(toolsSettings, async (settings) => {
-      if (!settings.browserEnabled) {
-        await browser.stopAll();
-      }
-    })
-  );
-  const ideMcp = new IdeMcpRuntime({
-    directory: deps.mcpDirectory,
-    bridge: { call: (tabId, method, params) => deps.viewPool.callIde(tabId, method, params) },
-    resolveTab: async (tabId) => {
-      const tab = await deps.taskTabRepo.findById(tabId);
-      return tab ? { workspaceDirectory: tab.workspaceDirectory } : null;
-    }
-  });
   const probe = new TmuxAgentProbe(deps.tmuxSocketPath);
   const claudeHibernation = new ClaudeHibernation({
     listTabs: () => deps.taskTabRepo.findAll(),
@@ -97,6 +75,46 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
     prepareMcpConfig: mcpConfigPreparer(browser, ideMcp)
   });
   return { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, claudeHibernation };
+}
+
+/** MCP do IDE, navegador da aba e tela Ferramentas (desligar o navegador fecha os abertos). */
+function buildIdeTools(deps: ClaudeTerminalWiringDeps, toolsSettings: JsonFileToolsSettingsRepository) {
+  const ideMcp = new IdeMcpRuntime({
+    directory: deps.mcpDirectory,
+    bridge: { call: (tabId, method, params) => deps.viewPool.callIde(tabId, method, params) },
+    resolveTab: async (tabId) => {
+      const tab = await deps.taskTabRepo.findById(tabId);
+      return tab ? { workspaceDirectory: tab.workspaceDirectory } : null;
+    }
+  });
+  const browserPreview = buildBrowserPreview({
+    taskTabRepo: deps.taskTabRepo,
+    profileRoot: deps.browserProfileRoot,
+    views: deps.viewPool,
+    isEnabled: async () => (await toolsSettings.readOrDefault()).browserEnabled,
+    storedPort: (tabId) => ideMcp.readBrowserPort(tabId)
+  });
+  const browser = browserPreview.registry;
+  void restoreBrowserPorts(deps, browser);
+  // Desligar o navegador fecha os que estão abertos; o Claude de cada aba deixa de usá-lo no ↺.
+  const toolsSettingsIpc = new ToolsSettingsIpcController(
+    new GetToolsSettingsUseCase(toolsSettings),
+    new UpdateToolsSettingsUseCase(toolsSettings, async (settings) => {
+      if (!settings.browserEnabled) {
+        await browser.stopAll();
+      }
+    })
+  );
+  return { ideMcp, browserPreview, toolsSettingsIpc };
+}
+
+/** Claude que sobreviveu ao reinício do Bento (sessão tmux viva) volta a achar o navegador da aba. */
+async function restoreBrowserPorts(deps: ClaudeTerminalWiringDeps, browser: BrowserPreviewWiring['registry']): Promise<void> {
+  const tabs = await deps.taskTabRepo.findAll().catch(() => []);
+  const alive = await Promise.all(
+    tabs.map(async (tab) => ((await deps.terminalGateway.hasSession(claudeSessionName(tab.tmuxSessionName))) ? tab.id : null))
+  );
+  await browser.restore(alive.filter((id): id is string => id !== null));
 }
 
 /** Config MCP da aba. Navegador ligado: só reserva a porta (o Chromium sobe quando o MCP conectar). */

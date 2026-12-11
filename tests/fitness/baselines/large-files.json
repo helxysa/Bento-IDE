@@ -1,7 +1,6 @@
 [
   "packages/desktop-shell/src/main/features/claude-accounts/infrastructure/ClaudeAccountRuntimeService.ts 231",
   "packages/desktop-shell/src/main/features/claude-accounts/infrastructure/ClaudeStreamParser.ts 229",
-  "packages/desktop-shell/src/main/features/task-tabs/infrastructure/LruWebContentsViewPool.ts 236",
   "packages/desktop-shell/src/renderer/features/chat-ux/components/ChatMarkdownRenderer.tsx 222",
   "packages/desktop-shell/src/renderer/features/chat-ux/hooks/useBentoChatController.ts 239",
   "packages/ide-workbench/bento-theia-extension/src/browser/BentoWorkbenchContribution.ts 231"

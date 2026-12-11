@@ -42,7 +42,7 @@ export class IdeMcpRuntime {
   /** Grava `<pasta>/<tabId>.json` (0600) e devolve o caminho; com endpoint, inclui o navegador da aba. */
   public async writeConfigForTab(tabId: string, cdpEndpoint: string | null = null): Promise<string> {
     await fs.mkdir(this.deps.directory, { recursive: true, mode: 0o700 });
-    const file = path.join(this.deps.directory, `${tabId.replace(/[^A-Za-z0-9_-]/g, '_')}.json`);
+    const file = this.configPath(tabId);
     const config = {
       mcpServers: {
         [MCP_SERVER_NAME]: {
@@ -57,7 +57,36 @@ export class IdeMcpRuntime {
     return file;
   }
 
+  /**
+   * Porta do navegador que o Claude da aba recebeu na última abertura. O Claude guarda o endpoint
+   * enquanto vive (inclusive entre reinícios do Bento), então a aba precisa voltar nesta porta.
+   */
+  public async readBrowserPort(tabId: string): Promise<number | null> {
+    try {
+      const config = JSON.parse(await fs.readFile(this.configPath(tabId), 'utf8')) as unknown;
+      return browserPortOf(config);
+    } catch {
+      return null;
+    }
+  }
+
+  private configPath(tabId: string): string {
+    return path.join(this.deps.directory, `${tabId.replace(/[^A-Za-z0-9_-]/g, '_')}.json`);
+  }
+
   public stop(): Promise<void> {
     return this.server.stop();
   }
+}
+
+function browserPortOf(config: unknown): number | null {
+  const servers = (config as { mcpServers?: Record<string, { args?: unknown }> } | null)?.mcpServers;
+  const args = servers?.[BROWSER_MCP_SERVER_NAME]?.args;
+  if (!Array.isArray(args)) {
+    return null;
+  }
+  const endpoint = args[args.indexOf('--cdp-endpoint') + 1];
+  const match = typeof endpoint === 'string' ? /^http:\/\/127\.0\.0\.1:(\d+)$/.exec(endpoint) : null;
+  const port = match ? Number(match[1]) : NaN;
+  return Number.isInteger(port) && port > 0 && port < 65536 ? port : null;
 }

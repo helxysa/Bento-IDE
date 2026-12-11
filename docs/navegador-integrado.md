@@ -11,7 +11,7 @@ O Claude CLI de cada aba testa páginas num Chromium do próprio Bento, **sem ja
 6. Botões da aba: **iniciar** / **parar** o navegador da aba. Fechar a aba ou o app encerra o navegador e apaga o perfil.
 
 ## Detalhes
-- Porta da aba: `39300 + portOffset`, só em `127.0.0.1`, aberta pelo proxy. O Chromium escuta numa porta interna livre (`--remote-debugging-port=0`, lida do `DevToolsActivePort` do perfil); o proxy repassa o HTTP `/json/*` e o WebSocket do CDP byte a byte. O Chromium monta o `webSocketDebuggerUrl` com o `Host` da requisição, então o WebSocket também passa pelo proxy (confirmado no `LazyCdpProxy.integration.spec.ts`).
+- Porta da aba: a que o Claude dela já recebeu no `--mcp-config` (lida de volta do arquivo), senão `39300 + portOffset` pulando as de outras abas; só em `127.0.0.1`, aberta pelo proxy. Na abertura do Bento, toda aba com sessão `_claude` viva tem a porta reaberta, para o Claude que sobreviveu ao reinício não bater em porta fechada (`ECONNREFUSED`). Se um Claude vivo ainda chama uma porta antiga da aba (lida do `--cdp-endpoint` do MCP filho dele em `/proc`, `liveMcpPorts.ts`), essa porta também abre, ligada ao mesmo navegador; o navegador só para por ociosidade quando nenhuma das portas teve tráfego. O Chromium escuta numa porta interna livre (`--remote-debugging-port=0`, lida do `DevToolsActivePort` do perfil); o proxy repassa o HTTP `/json/*` e o WebSocket do CDP byte a byte. O Chromium monta o `webSocketDebuggerUrl` com o `Host` da requisição, então o WebSocket também passa pelo proxy (confirmado no `LazyCdpProxy.integration.spec.ts`).
 - Ociosidade: 15 min sem tráfego no proxy e sem a aba Navegador assistindo, o Chromium para (perfil apagado). A porta continua reservada: a próxima chamada do MCP sobe o navegador de novo e o Playwright reconecta sozinho.
 - Abertura do Bento: Chromium com perfil na pasta `browser` que sobrou de um Bento morto à força é encerrado e o perfil apagado (`OrphanBrowserReaper`), antes do primeiro navegador da sessão subir.
 - Chromium: o que o Playwright já baixou em `~/.cache/ms-playwright/chromium-*` (o mais novo). `BENTO_BROWSER_PATH` sobrescreve; `PLAYWRIGHT_BROWSERS_PATH` também é respeitado.
@@ -24,7 +24,8 @@ O Claude CLI de cada aba testa páginas num Chromium do próprio Bento, **sem ja
 - As escolhas ficam em `<config do Bento>/tools-settings.json` (0600; `BENTO_TOOLS_SETTINGS_PATH` sobrescreve), lidas a cada abertura do Claude. Valem para o próximo Claude de cada aba: use ↺ ao lado do CLI.
 
 ## Bolinha no globo
-- Quando o Claude abre ou navega uma página e a aba Navegador não está transmitindo, o globo ganha uma bolinha. Abrir o Navegador (globo ou a própria aba) apaga. O painel não abre sozinho.
+- Quando o Claude abre ou navega uma página e a aba Navegador não está transmitindo, o globo ganha uma bolinha. Abrir o Navegador (globo ou a própria aba) apaga.
+- Abre sozinha: quando o Claude conecta no navegador da aba (conexão no proxy, que só o MCP usa), a aba Navegador abre no Theia daquela aba, sem roubar o foco. Se ela já está aberta (mesmo atrás de um arquivo), nada muda e vale a bolinha. Aba do Bento hibernada: só a bolinha.
 - Vem de um observador CDP leve por navegador (`BrowserActivityObserver`: só `Target.setDiscoverTargets`, sem screencast nem anexar em página), que manda `bento:browser:activity` para a janela principal.
 
 ## Limites
@@ -40,4 +41,5 @@ O Claude CLI de cada aba testa páginas num Chromium do próprio Bento, **sem ja
 - `BrowserPreview.integration.spec.ts`: Chromium real, transmissão de página aberta por outro cliente, porta ocupada, fechamento do app, viewport acompanhando o tamanho da aba. Todo navegador criado no arquivo é morto no `afterAll`, mesmo se um `expect` falhar.
 - `LazyCdpProxy.integration.spec.ts` (offset 1920): reservar não sobe o Chromium, a 1ª conexão sobe, o CDP passa pelo proxy, ocioso ele para e volta na próxima conexão.
 - `OrphanBrowserReaper.spec.ts` (offset 1930): Chromium que sobrou é encerrado e o perfil apagado.
+- `BrowserPreviewRegistry.spec.ts` (offset 2010-2012, sem Chromium): porta gravada reaberta no `restore`, reserva simultânea sem 2º proxy, aviso de conexão da IA. `BrowserTabEntries.spec.ts`: escolha da porta.
 - `BrowserMcpFlow.integration.spec.ts`: caminho completo (config da aba → proxy da aba → MCP do Playwright → clique → quadros na aba Navegador). Fica fora do `check:all`; rode com `BENTO_MCP_FLOW=1 npx vitest run packages/desktop-shell/src/main/features/browser-preview`.

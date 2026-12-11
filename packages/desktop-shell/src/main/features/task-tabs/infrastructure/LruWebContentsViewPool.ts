@@ -93,15 +93,17 @@ export class LruWebContentsViewPool {
   }
 
   public async toggleTerminal(): Promise<void> {
-    await this.runInActiveView("window.dispatchEvent(new CustomEvent('bento:toggle-terminal'))", true);
+    await this.runInView(this.activeView(), "window.dispatchEvent(new CustomEvent('bento:toggle-terminal'))", true);
   }
 
-  /** Abre a aba "Navegador" no editor do Theia; se o Theia ainda carrega, fica pendente. */
-  public async openBrowserTab(): Promise<void> {
-    await this.runInActiveView(
-      "window.__bentoPendingBrowser = true; window.dispatchEvent(new CustomEvent('bento:open-browser'))",
-      true
-    );
+  /**
+   * Abre a aba "Navegador" no editor do Theia; se o Theia ainda carrega, fica pendente. Globo: na aba
+   * ativa, com foco. `auto` (o Claude começou a usar o navegador): na aba dele, sem foco.
+   */
+  public async openBrowserTab(tabId: string | null = null, auto = false): Promise<void> {
+    const pending = auto ? "window.__bentoPendingBrowser ||= 'auto'" : "window.__bentoPendingBrowser = 'manual'";
+    const event = `window.dispatchEvent(new CustomEvent('bento:open-browser', { detail: { auto: ${auto} } }))`;
+    await this.runInView(tabId ? this.views.get(tabId) : this.activeView(), `${pending}; ${event}`, !auto);
   }
 
   /** Aba dona da view que mandou o IPC (a view do Theia só controla o próprio navegador). */
@@ -145,7 +147,7 @@ export class LruWebContentsViewPool {
       }
       window.dispatchEvent(new CustomEvent('bento:open-file', { detail }));
     })()`;
-    await this.runInActiveView(script, true);
+    await this.runInView(this.activeView(), script, true);
   }
 
   /**
@@ -164,7 +166,7 @@ export class LruWebContentsViewPool {
       window.__bentoClaudeTerminalState = detail;
       window.dispatchEvent(new CustomEvent('bento:claude-terminal', { detail }));
     })()`;
-    await this.runInActiveView(script, false);
+    await this.runInView(this.activeView(), script, false);
   }
 
   /** Chama a ponte `window.__bentoIde` da view da aba (usada pelo servidor MCP). */
@@ -185,7 +187,7 @@ export class LruWebContentsViewPool {
 
   public async typeCommandInTerminal(command: string, execute: boolean): Promise<void> {
     const script = `window.dispatchEvent(new CustomEvent('bento:run-command', { detail: ${JSON.stringify({ command, execute })} }))`;
-    await this.runInActiveView(script, true);
+    await this.runInView(this.activeView(), script, true);
   }
 
   private activeView(): WebContentsView | null {
@@ -193,10 +195,9 @@ export class LruWebContentsViewPool {
     return view && !view.webContents.isDestroyed() ? view : null;
   }
 
-  /** Roda um script na view do Theia da aba ativa (sem aba ativa, não faz nada). */
-  private async runInActiveView(script: string, focus: boolean): Promise<void> {
-    const view = this.activeView();
-    if (!view) {
+  /** Roda um script na view do Theia (sem view carregada, não faz nada). */
+  private async runInView(view: WebContentsView | null | undefined, script: string, focus: boolean): Promise<void> {
+    if (!view || view.webContents.isDestroyed()) {
       return;
     }
     if (focus) {

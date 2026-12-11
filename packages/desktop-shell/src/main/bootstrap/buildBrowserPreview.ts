@@ -5,6 +5,7 @@ import {
   BrowserPreviewIpcController,
   BrowserPreviewRegistry,
   findChromiumBinary,
+  findLiveMcpPorts,
   reapOrphanBrowsers
 } from '../features/browser-preview';
 
@@ -14,6 +15,8 @@ export interface BrowserPreviewViews {
   readonly tabIdForWebContents: (webContentsId: number) => string | null;
   /** Janela principal: a bolinha do globo fica na barra do Bento, fora do Theia. */
   readonly sendToHost: (channel: string, payload: unknown) => void;
+  /** Abre a aba Navegador no Theia da aba, sem roubar o foco (o Claude começou a usar o navegador). */
+  readonly openBrowserTab: (tabId: string, auto: boolean) => Promise<void>;
 }
 
 export interface BrowserPreviewWiringDeps {
@@ -21,6 +24,7 @@ export interface BrowserPreviewWiringDeps {
   readonly profileRoot: string;
   readonly views: BrowserPreviewViews;
   readonly isEnabled: () => Promise<boolean>;
+  readonly storedPort: (tabId: string) => Promise<number | null>;
 }
 
 export interface BrowserPreviewWiring {
@@ -41,10 +45,24 @@ export function buildBrowserPreview(deps: BrowserPreviewWiringDeps): BrowserPrev
     profileRoot: deps.profileRoot,
     isEnabled: deps.isEnabled,
     resolvePortOffset: async (tabId) => (await deps.taskTabRepo.findById(tabId))?.portOffset ?? null,
+    storedPort: deps.storedPort,
+    livePorts: livePortsOfTab(),
+    onAgentConnect: (tabId) => void views.openBrowserTab(tabId, true),
     emitState: (state) => views.sendToTab(state.tabId, BROWSER_PREVIEW_IPC_CHANNELS.STATE_EVENT, state),
     emitFrame: (tabId, frame) => views.sendToTab(tabId, BROWSER_PREVIEW_IPC_CHANNELS.FRAME_EVENT, { tabId, ...frame }),
     emitActivity: (tabId, unseen) => views.sendToHost(BROWSER_ACTIVITY_IPC_CHANNELS.EVENT, { tabId, unseen })
   });
   const ipc = new BrowserPreviewIpcController(registry, (id) => views.tabIdForWebContents(id));
   return { registry, ipc };
+}
+
+/** Uma leitura de `/proc` vale por alguns segundos: a abertura do Bento reserva várias abas seguidas. */
+function livePortsOfTab(): (tabId: string) => Promise<ReadonlyArray<number>> {
+  let scan: { readonly at: number; readonly ports: Promise<Map<string, number[]>> } | null = null;
+  return async (tabId) => {
+    if (!scan || Date.now() - scan.at > 5000) {
+      scan = { at: Date.now(), ports: findLiveMcpPorts() };
+    }
+    return (await scan.ports).get(tabId.replace(/[^A-Za-z0-9_-]/g, '_')) ?? [];
+  };
 }
