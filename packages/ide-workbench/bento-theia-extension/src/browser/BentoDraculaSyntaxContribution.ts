@@ -15,6 +15,7 @@ const LANGUAGES: ReadonlyArray<LanguageSpec> = [
   { id: 'markdown', aliases: ['Markdown', 'md'], extensions: ['.md', '.mdx'] },
   { id: 'css', aliases: ['CSS', 'SCSS'], extensions: ['.css', '.scss'] },
   { id: 'html', aliases: ['HTML'], extensions: ['.html', '.htm'] },
+  { id: 'vue', aliases: ['Vue'], extensions: ['.vue'] },
   { id: 'yaml', aliases: ['YAML', 'Lockfile'], extensions: ['.yml', '.yaml', '.lock'] },
   { id: 'shell', aliases: ['Shell', 'Bash'], extensions: ['.sh', '.bash', '.zsh', '.env'] },
   { id: 'python', aliases: ['Python', 'py'], extensions: ['.py'] }
@@ -171,6 +172,7 @@ export class BentoDraculaSyntaxContribution implements FrontendApplicationContri
     monaco.languages.setMonarchTokensProvider('shell', GENERIC_CONFIG_MONARCH);
     monaco.languages.setMonarchTokensProvider('css', GENERIC_CONFIG_MONARCH);
     monaco.languages.setMonarchTokensProvider('html', MARKDOWN_MONARCH);
+    monaco.languages.setMonarchTokensProvider('vue', MARKDOWN_MONARCH);
     monaco.languages.setMonarchTokensProvider('python', TS_JS_MONARCH);
   }
 

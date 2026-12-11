@@ -12,6 +12,7 @@ import { BentoClaudeTerminalContribution } from './BentoClaudeTerminalContributi
 import { BentoClaudeTerminalState } from './BentoClaudeTerminalState.js';
 import { BentoColorContribution } from './BentoColorContribution.js';
 import { BentoDraculaSyntaxContribution } from './BentoDraculaSyntaxContribution.js';
+import { BentoSnippetsContribution } from './BentoSnippetsContribution.js';
 import { BentoMaterialIconContribution } from './BentoMaterialIconContribution.js';
 import { BentoTerminalLinkProvider } from './BentoTerminalLinkProvider.js';
 import { BentoUrlLinkProvider } from './BentoUrlLinkProvider.js';
@@ -35,6 +36,8 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
 
   bind(BentoDraculaSyntaxContribution).toSelf().inSingletonScope();
   bind(FrontendApplicationContribution).toService(BentoDraculaSyntaxContribution);
+  bind(BentoSnippetsContribution).toSelf().inSingletonScope();
+  bind(FrontendApplicationContribution).toService(BentoSnippetsContribution);
 
   bind(BentoMaterialIconContribution).toSelf().inSingletonScope();
   bind(LabelProviderContribution).toService(BentoMaterialIconContribution);
