@@ -1,9 +1,8 @@
 import { ArrowLeft, Minus, Square, X } from 'lucide-react';
 import { useWindowControls } from '../../../shared/ui/useWindowControls';
 import { type AgentBoardWorkspace } from '../hooks/useAgentBoardRoute';
-import { useAgentsOverview } from '../hooks/useAgentsOverview';
 import { type AgentTarget } from '../types';
-import { AgentBoardView } from './AgentBoardView';
+import { AgentBoardPanel } from './AgentBoardPanel';
 
 export interface AgentBoardPageProps {
   readonly workspace: AgentBoardWorkspace;
@@ -14,9 +13,8 @@ export interface AgentBoardPageProps {
 const ICON_BUTTON =
   'inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-100';
 
-/** Página inteira do quadro de um workspace: Excalidraw livre com os agentes dele, salvo por workspace. */
+/** Página inteira do quadro, aberta pelo cartão do workspace (na IDE o quadro fica abaixo das abas). */
 export function AgentBoardPage({ workspace, onBack, onSelect }: AgentBoardPageProps) {
-  const { overview, error } = useAgentsOverview(true);
   const windowControls = useWindowControls();
   const windowButtons = [
     { label: 'Minimizar janela', onClick: windowControls.minimize, icon: <Minus size={13} strokeWidth={1.6} /> },
@@ -32,7 +30,6 @@ export function AgentBoardPage({ workspace, onBack, onSelect }: AgentBoardPagePr
         </button>
         <span className="flex h-6 shrink-0 items-center rounded-md bg-violet-300 px-2.5 font-medium text-zinc-900">Quadro</span>
         <span className="flex-1 truncate px-2.5 text-zinc-300">{workspace.name}</span>
-        {error ? <span role="alert" className="truncate text-rose-300">{error}</span> : null}
         <div className="bento-no-drag flex shrink-0 items-center gap-0.5">
           {windowButtons.map((button) => (
             <button key={button.label} type="button" aria-label={button.label} onClick={button.onClick} className={ICON_BUTTON}>
@@ -42,7 +39,7 @@ export function AgentBoardPage({ workspace, onBack, onSelect }: AgentBoardPagePr
         </div>
       </header>
       <main className="min-h-0 flex-1">
-        <AgentBoardView key={workspace.id} workspaceId={workspace.id} overview={overview} onSelect={onSelect} />
+        <AgentBoardPanel workspace={workspace} onSelect={onSelect} />
       </main>
     </div>
   );

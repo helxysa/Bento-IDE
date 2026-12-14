@@ -18,6 +18,7 @@ import { BentoSnippetsContribution } from './BentoSnippetsContribution.js';
 import { BentoMaterialIconContribution } from './BentoMaterialIconContribution.js';
 import { BentoTerminalLinkProvider } from './BentoTerminalLinkProvider.js';
 import { BentoUrlLinkProvider } from './BentoUrlLinkProvider.js';
+import { BentoBottomTerminal } from './BentoBottomTerminal.js';
 import { BentoTerminalCommandRunner } from './BentoTerminalCommandRunner.js';
 import { BentoWorkbenchContribution } from './BentoWorkbenchContribution.js';
 import { bindBentoMarkdown } from './markdown/bindBentoMarkdown.js';
@@ -72,6 +73,7 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     .inSingletonScope();
 
   bind(BentoTerminalCommandRunner).toSelf().inSingletonScope();
+  bind(BentoBottomTerminal).toSelf().inSingletonScope();
   bind(BentoWorkbenchContribution).toSelf().inSingletonScope();
   bind(FrontendApplicationContribution).toService(BentoWorkbenchContribution);
 

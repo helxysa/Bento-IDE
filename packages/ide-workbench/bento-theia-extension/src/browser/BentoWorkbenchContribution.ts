@@ -10,6 +10,7 @@ import { CommandRegistry } from '@theia/core/lib/common/command';
 import { PreferenceService } from '@theia/core/lib/common/preferences';
 import URI from '@theia/core/lib/common/uri';
 import { inject, injectable } from '@theia/core/shared/inversify';
+import { BentoBottomTerminal } from './BentoBottomTerminal.js';
 import { BentoClaudeTerminalState } from './BentoClaudeTerminalState.js';
 import { BentoTerminalCommandRunner } from './BentoTerminalCommandRunner.js';
 
@@ -52,6 +53,9 @@ export class BentoWorkbenchContribution implements FrontendApplicationContributi
   @inject(OpenerService)
   private readonly openerService: OpenerService;
 
+  @inject(BentoBottomTerminal)
+  private readonly bottomTerminal: BentoBottomTerminal;
+
   @inject(BentoTerminalCommandRunner)
   private readonly terminalRunner: BentoTerminalCommandRunner;
 
@@ -62,6 +66,7 @@ export class BentoWorkbenchContribution implements FrontendApplicationContributi
     this.applyDarkThemeNow();
     this.bindTerminalToggleShortcut();
     this.terminalRunner.bind();
+    this.bottomTerminal.bind();
   }
 
   public async onStart(): Promise<void> {
@@ -74,6 +79,7 @@ export class BentoWorkbenchContribution implements FrontendApplicationContributi
   }
 
   private configureDefaultLayout(): void {
+    this.bottomTerminal.closeNonTerminals();
     this.shell.collapsePanel('bottom');
     this.relocateRightPanelWidgetsToLeft();
     this.shell.collapsePanel('right');
@@ -157,7 +163,7 @@ export class BentoWorkbenchContribution implements FrontendApplicationContributi
 
   private bindTerminalToggleShortcut(): void {
     window.addEventListener('bento:toggle-terminal', () => {
-      void this.toggleIntegratedTerminal();
+      void this.bottomTerminal.toggle();
     });
     const handleOpenFile = (detail: OpenFileDetail | undefined): void => {
       if (detail?.absolutePath) {
@@ -179,29 +185,9 @@ export class BentoWorkbenchContribution implements FrontendApplicationContributi
       const isCtrlBacktick = event.ctrlKey && !event.shiftKey && !event.altKey && event.key === '`';
       if (isCtrlJ || isCtrlBacktick) {
         event.preventDefault();
-        void this.toggleIntegratedTerminal();
+        void this.bottomTerminal.toggle();
       }
     });
-  }
-
-  private async toggleIntegratedTerminal(): Promise<void> {
-    if (this.shell.isExpanded('bottom')) {
-      this.shell.collapsePanel('bottom');
-      return;
-    }
-    const existingTerminal = this.shell
-      .getWidgets('bottom')
-      .find((widget) => widget.id.includes('terminal'));
-    if (existingTerminal) {
-      await this.shell.revealWidget(existingTerminal.id);
-      this.shell.expandPanel('bottom');
-      return;
-    }
-    try {
-      await this.commands.executeCommand('terminal:new:active:workspace');
-    } catch {
-      await this.commands.executeCommand('terminal:new');
-    }
   }
 
   private async openReference(detail: OpenFileDetail): Promise<void> {

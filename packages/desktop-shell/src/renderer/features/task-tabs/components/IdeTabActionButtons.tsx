@@ -1,4 +1,5 @@
 import { MessageSquare, Terminal } from 'lucide-react';
+import { ToolbarButton } from '../../../shared/ui';
 import { BENTO_CHAT_ENABLED } from '../../chat-ux';
 
 export interface IdeTabActionButtonsProps {
@@ -18,16 +19,13 @@ export function IdeTabActionButtons({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={onToggleTerminal}
+      <ToolbarButton
+        icon={<Terminal size={12} strokeWidth={1.6} />}
+        label="Terminal"
         title="Alternar Terminal (Ctrl+J)"
-        aria-label="Alternar Terminal"
-        data-testid="toggle-terminal-button"
-        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.04] text-zinc-300 hover:bg-white/[0.09] hover:text-zinc-100"
-      >
-        <Terminal size={12} strokeWidth={1.6} />
-      </button>
+        onClick={onToggleTerminal}
+        testId="toggle-terminal-button"
+      />
       {/* Botão Chat oculto por enquanto: o chat próprio do Bento está desligado (BENTO_CHAT_ENABLED
           em chat-ux/hooks/chatFlags.ts) e o Claude CLI no terminal é o caminho ativo. Ao religar a
           flag, o botão volta sozinho. */}

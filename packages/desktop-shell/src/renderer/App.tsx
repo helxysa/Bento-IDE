@@ -26,8 +26,8 @@ export function App() {
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
   const [overviewDiagnosticsOpen, setOverviewDiagnosticsOpen] = useState(false);
   const agentNavigation = useAgentNavigation();
-  // Quadro do workspace: página inteira, aberta do cartão do workspace ou da barra da IDE.
-  const boardRoute = useAgentBoardRoute(activeSession?.workspace ?? null);
+  // Quadro aberto pelo cartão do workspace: página inteira. Na IDE ele abre abaixo das abas.
+  const boardRoute = useAgentBoardRoute();
 
   // Central de Agentes: abre o workspace/projeto do agente e pede a aba exata com o Claude CLI.
   const openAgent = useCallback(

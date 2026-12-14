@@ -10,4 +10,5 @@ export {
   WindowNavbarControls,
   type WindowNavbarControlsProps
 } from './WindowNavbarControls';
+export { ToolbarButton, type ToolbarButtonProps } from './ToolbarButton';
 export { FOCUS_RING, HIT_AREA_GUTTER, HIT_AREA_ICON, HIT_AREA_SMALL } from './hitArea';
