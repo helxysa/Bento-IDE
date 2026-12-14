@@ -52,6 +52,6 @@ Rodar tudo: `yarn check:all` (typecheck + lint + unitários + fitness).
 
 ## Forma de trabalhar
 - R23 nunca abrir janela (Electron, e2e, Playwright com tela) sem o ok da Heloysa.
-- R24 toda entrega termina em commit, sem esperar pedido, depois do R25 verde: Conventional Commits em inglês (`feat:`, `fix:`, `docs:`...), um commit por entrega; push só com pedido; nunca colocar atribuição ao Claude em commit/MR.
+- R24 toda entrega termina em commit, sem esperar pedido, depois do R25 verde: Conventional Commits em inglês (`feat:`, `fix:`, `docs:`...), um commit por entrega, seguido de push e release (nova tag `v*`, `docs/distribuicao.md`); a validação é no app instalado já atualizado; nunca colocar atribuição ao Claude em commit/MR.
 - R25 feature ou correção segue o fluxo `/dev-workflow`; antes de dizer pronto (e de commitar, R24): `yarn check:all`, `yarn build` (e `yarn build:ide` se tocar no Theia) e nenhum Chromium de teste órfão.
 - R26 outra sessão mexendo nos mesmos arquivos: parar e perguntar; nunca desfazer mudança alheia.
