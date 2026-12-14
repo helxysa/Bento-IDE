@@ -18,12 +18,14 @@ export class BuildTurnDiffSummaryUseCase {
     summaryId: string,
     workspaceDirectory: string
   ): Promise<TurnDiffSummarySnapshot> {
-    const [snapshots, branchName, touches] = await Promise.all([
+    const [changed, branchName, touches] = await Promise.all([
       this.worktreeDiffGateway.listChangedFiles(workspaceDirectory),
       this.worktreeDiffGateway.currentBranch(workspaceDirectory),
       this.readTouches(workspaceDirectory)
     ]);
-    if (snapshots.length === 0 && touches.size > 0) {
+    // Binário não tem diff de texto para revisar: fica fora da lista (o "aceitar tudo" ainda o inclui).
+    const snapshots = changed.filter((snapshot) => snapshot.unreviewable !== 'binary');
+    if (changed.length === 0 && touches.size > 0) {
       await this.touchLog?.clear(workspaceDirectory);
     }
     const stats = snapshots.map((snapshot) =>

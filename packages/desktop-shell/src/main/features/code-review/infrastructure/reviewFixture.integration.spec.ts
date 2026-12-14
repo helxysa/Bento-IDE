@@ -56,7 +56,7 @@ afterEach(async () => {
 });
 
 describe('revisão: lista completa e diff real (git temporário)', () => {
-  it('todo arquivo tocado aparece e a soma bate com o cabeçalho', async () => {
+  it('todo arquivo de texto tocado aparece (binário não) e a soma bate com o cabeçalho', async () => {
     const repo = await fixtureRepo();
     await simulateWrites(repo);
     const useCase = new BuildTurnDiffSummaryUseCase(new GitWorktreeDiffAdapter(), new JsDiffLineCalculatorAdapter());
@@ -64,12 +64,13 @@ describe('revisão: lista completa e diff real (git temporário)', () => {
     const byPath = new Map(summary.files.map((file) => [file.relativePath, file]));
 
     expect([...byPath.keys()].sort()).toEqual(
-      ['apagar.ts', 'crlf.ts', 'enorme.txt', 'imagem.png', 'monthly_reports_controller.ts', 'novo/dir/n.ts', 'relatório mensal.ts'].sort()
+      ['apagar.ts', 'crlf.ts', 'enorme.txt', 'monthly_reports_controller.ts', 'novo/dir/n.ts', 'relatório mensal.ts'].sort()
     );
     expect(byPath.get('relatório mensal.ts')).toMatchObject({ additions: 1, deletions: 1 });
     expect(byPath.get('apagar.ts')).toMatchObject({ changeType: 'deleted', deletions: 1 });
     expect(byPath.get('novo/dir/n.ts')).toMatchObject({ changeType: 'created', additions: 1 });
-    expect(byPath.get('imagem.png')?.unreviewable).toBe('binary');
+    // Binário não tem o que revisar: fica fora da lista.
+    expect(byPath.has('imagem.png')).toBe(false);
     expect(byPath.get('enorme.txt')?.unreviewable).toBe('too-large');
     // Write que só trocou CRLF por LF: sem alterações reais.
     expect(byPath.get('crlf.ts')).toMatchObject({ additions: 0, deletions: 0 });
