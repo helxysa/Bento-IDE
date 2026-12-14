@@ -10,9 +10,11 @@ function setup() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-desktop-'));
   dirs.push(root);
   const appDir = path.join(root, 'mount');
-  const icon = path.join(appDir, 'usr', 'share', 'icons', 'hicolor', '256x256', 'apps', 'bento-ide.png');
+  // Como no AppImage: bento-ide.png na raiz é um link para o ícone dentro de usr/share/icons.
+  const icon = path.join(appDir, 'usr', 'share', 'icons', 'hicolor', '512x512', 'apps', 'bento-ide.png');
   fs.mkdirSync(path.dirname(icon), { recursive: true });
   fs.writeFileSync(icon, 'png');
+  fs.symlinkSync(path.relative(appDir, icon), path.join(appDir, 'bento-ide.png'));
   const homeDir = path.join(root, 'home');
   const entry = path.join(homeDir, '.local', 'share', 'applications', 'bento-ide.desktop');
   return { appDir, homeDir, entry };
@@ -32,7 +34,7 @@ describe('DesktopEntryAdapter', () => {
     const content = fs.readFileSync(entry, 'utf-8');
     expect(content).toContain('Exec="/home/x/Applications/Bento IDE.AppImage" %U');
     expect(content).toContain('Name=Bento IDE');
-    const icon = path.join(homeDir, '.local', 'share', 'icons', 'hicolor', '256x256', 'apps', 'bento-ide.png');
+    const icon = path.join(homeDir, '.local', 'share', 'icons', 'bento-ide.png');
     expect(content).toContain(`Icon=${icon}`);
     expect(fs.readFileSync(icon, 'utf-8')).toBe('png');
   });
@@ -43,5 +45,15 @@ describe('DesktopEntryAdapter', () => {
     expect(await new DesktopEntryAdapter({ appImage: '/a/Bento-IDE.AppImage', appDir, homeDir }).sync()).toBe(false);
     expect(await new DesktopEntryAdapter({ appImage: '/b/Bento-IDE.AppImage', appDir, homeDir }).sync()).toBe(true);
     expect(fs.readFileSync(entry, 'utf-8')).toContain('Exec="/b/Bento-IDE.AppImage" %U');
+  });
+
+  it('versão nova com outro ícone troca o ícone instalado', async () => {
+    const { appDir, homeDir } = setup();
+    const adapter = new DesktopEntryAdapter({ appImage: '/a/Bento-IDE.AppImage', appDir, homeDir });
+    await adapter.sync();
+    fs.writeFileSync(path.join(appDir, 'usr', 'share', 'icons', 'hicolor', '512x512', 'apps', 'bento-ide.png'), 'png2');
+    expect(await adapter.sync()).toBe(true);
+    const icon = path.join(homeDir, '.local', 'share', 'icons', 'bento-ide.png');
+    expect(fs.readFileSync(icon, 'utf-8')).toBe('png2');
   });
 });

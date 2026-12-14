@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Ícone do Bento: caixa em painéis (tmux / marmita bento) com código e terminal. Paleta de docs/system-design.md. -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="#181a1f"/>
+  <rect x="16.5" y="16.5" width="479" height="479" rx="107.5" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="3"/>
+  <!-- painel grande: editor -->
+  <rect x="64" y="64" width="232" height="384" rx="40" fill="#1b1d23" stroke="#ffffff" stroke-opacity="0.10" stroke-width="4"/>
+  <!-- painéis da direita: terminal e status -->
+  <rect x="320" y="64" width="128" height="224" rx="36" fill="#1b1d23" stroke="#ffffff" stroke-opacity="0.10" stroke-width="4"/>
+  <rect x="320" y="312" width="128" height="136" rx="36" fill="#1b1d23" stroke="#ffffff" stroke-opacity="0.10" stroke-width="4"/>
+  <!-- </> -->
+  <g fill="none" stroke="#c4b5fd" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="146,196 104,256 146,316"/>
+    <polyline points="214,196 256,256 214,316"/>
+    <line x1="194" y1="178" x2="166" y2="334"/>
+  </g>
+  <!-- >_ -->
+  <g fill="none" stroke="#a1a1aa" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="352,146 380,172 352,198"/>
+    <line x1="392" y1="210" x2="418" y2="210"/>
+  </g>
+  <!-- bolinha de status -->
+  <circle cx="384" cy="380" r="20" fill="#a78bfa"/>
+</svg>

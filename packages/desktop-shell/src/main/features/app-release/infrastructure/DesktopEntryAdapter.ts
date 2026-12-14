@@ -10,7 +10,8 @@ export interface DesktopEntryPaths {
 }
 
 const ENTRY_NAME = 'bento-ide.desktop';
-const ICON_IN_APPIMAGE = path.join('usr', 'share', 'icons', 'hicolor', '256x256', 'apps', 'bento-ide.png');
+/** Link na raiz do AppImage para o ícone, qualquer que seja o tamanho (o electron-builder escolhe a pasta). */
+const ICON_IN_APPIMAGE = 'bento-ide.png';
 
 export function buildDesktopEntry(appImage: string, iconPath: string): string {
   return [
@@ -37,15 +38,20 @@ export class DesktopEntryAdapter {
   /** true quando criou ou atualizou a entrada. */
   public async sync(): Promise<boolean> {
     const share = path.join(this.paths.homeDir, '.local', 'share');
-    const iconPath = path.join(share, 'icons', 'hicolor', '256x256', 'apps', 'bento-ide.png');
+    const iconPath = path.join(share, 'icons', 'bento-ide.png');
     const entryPath = path.join(share, 'applications', ENTRY_NAME);
     const entry = buildDesktopEntry(this.paths.appImage, iconPath);
-    const current = await fs.readFile(entryPath, 'utf-8').catch(() => null);
-    if (current === entry) {
+    const icon = await fs.readFile(path.join(this.paths.appDir, ICON_IN_APPIMAGE));
+    const [currentEntry, currentIcon] = await Promise.all([
+      fs.readFile(entryPath, 'utf-8').catch(() => null),
+      fs.readFile(iconPath).catch(() => null)
+    ]);
+    // O ícone também é comparado: uma versão nova pode trazer outro.
+    if (currentEntry === entry && currentIcon?.equals(icon)) {
       return false;
     }
     await fs.mkdir(path.dirname(iconPath), { recursive: true });
-    await fs.copyFile(path.join(this.paths.appDir, ICON_IN_APPIMAGE), iconPath);
+    await fs.writeFile(iconPath, icon);
     await fs.mkdir(path.dirname(entryPath), { recursive: true });
     await fs.writeFile(entryPath, entry, { mode: 0o644 });
     return true;
