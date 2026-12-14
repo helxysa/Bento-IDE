@@ -21,7 +21,7 @@ export interface BrowserPreviewRegistryDeps {
   readonly storedPort?: (tabId: string) => Promise<number | null>;
   /** Portas que os MCPs `bento-browser` vivos desta aba chamam (podem ser antigas). */
   readonly livePorts?: (tabId: string) => Promise<ReadonlyArray<number>>;
-  /** O Claude conectou no navegador da aba (o proxy só é usado pelo MCP): a aba Navegador abre sozinha. */
+  /** O Claude conectou ou mandou um comando ao navegador da aba (o proxy só é usado pelo MCP): a aba Navegador abre sozinha, mesmo depois de fechada. */
   readonly onAgentConnect?: (tabId: string) => void;
   /** Ociosidade do navegador sob demanda (padrão: 15 min sem tráfego, checado a cada 1 min). */
   readonly idle?: { readonly idleMs: number; readonly checkEveryMs: number };
@@ -79,6 +79,7 @@ export class BrowserPreviewRegistry {
         this.deps.onAgentConnect?.(tabId);
         return Number(new URL(await this.ensure(tabId)).port);
       },
+      onClientActivity: () => this.deps.onAgentConnect?.(tabId),
       onIdle: () => void this.stopIfIdle(tabId),
       ...this.deps.idle
     });
@@ -155,6 +156,7 @@ export class BrowserPreviewRegistry {
     }
     if (entry.watch) {
       await entry.watch.session.resize(size);
+      entry.watch.session.refresh();
       return;
     }
     const cdp = await CdpConnection.open(entry.endpoint.wsUrl);

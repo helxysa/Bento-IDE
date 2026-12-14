@@ -1,6 +1,6 @@
 # Investigação: navegador integrado à IDE para o Playwright
 
-Status: **implementado (Alternativa 2)** em 2026-12-09; ver `docs/navegador-integrado.md` e `PLANO-navegador-integrado.md`.
+Status: **implementado (Alternativa 2)** em 2026-12-09; ver `docs/navegador-integrado.md` e `planos/PLANO-navegador-integrado.md`.
 Legenda: fato verificado (com fonte) / `[suposição]` = não confirmado, precisa de prova antes de implementar.
 
 ## 1. Diagnóstico: como o Playwright funciona hoje
