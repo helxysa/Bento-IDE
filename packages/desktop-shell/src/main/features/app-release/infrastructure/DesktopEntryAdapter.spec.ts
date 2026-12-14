@@ -34,6 +34,8 @@ describe('DesktopEntryAdapter', () => {
     const content = fs.readFileSync(entry, 'utf-8');
     expect(content).toContain('Exec="/home/x/Applications/Bento IDE.AppImage" %U');
     expect(content).toContain('Name=Bento IDE');
+    // Sem isso o menu mostra a janela aberta como outro app ("unknown").
+    expect(content).toContain('StartupWMClass=@bento/desktop-shell');
     const icon = path.join(homeDir, '.local', 'share', 'icons', 'bento-ide.png');
     expect(content).toContain(`Icon=${icon}`);
     expect(fs.readFileSync(icon, 'utf-8')).toBe('png');

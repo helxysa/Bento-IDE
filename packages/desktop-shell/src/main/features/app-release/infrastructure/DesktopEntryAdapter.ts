@@ -10,6 +10,8 @@ export interface DesktopEntryPaths {
 }
 
 const ENTRY_NAME = 'bento-ide.desktop';
+/** WM_CLASS que a janela do Electron anuncia: o `name` do package.json. */
+export const WINDOW_CLASS = '@bento/desktop-shell';
 /** Link na raiz do AppImage para o ícone, qualquer que seja o tamanho (o electron-builder escolhe a pasta). */
 const ICON_IN_APPIMAGE = 'bento-ide.png';
 
@@ -23,7 +25,8 @@ export function buildDesktopEntry(appImage: string, iconPath: string): string {
     `Icon=${iconPath}`,
     'Terminal=false',
     'Categories=Development;',
-    'StartupWMClass=Bento IDE',
+    // Classe da janela = nome do pacote (não mudar o nome do app: mudaria a pasta de dados do Electron).
+    `StartupWMClass=${WINDOW_CLASS}`,
     ''
   ].join('\n');
 }
