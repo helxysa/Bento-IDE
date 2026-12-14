@@ -90,6 +90,17 @@ describe('SessionChangedFilesScanner (git de verdade)', () => {
     expect(files).toEqual([]);
   });
 
+  it('só ler a worktree não põe nada na lista: alteração pendente antiga fica de fora', async () => {
+    const { linked, tab1, fl1 } = await project();
+    await fs.writeFile(path.join(fl1, 'a.ts'), 'const a = 8;\n');
+    const old = new Date(Date.now() - 3_600_000);
+    await fs.utimes(path.join(fl1, 'a.ts'), old, old);
+
+    const files = await new SessionChangedFilesScanner().scan({ workspaceDirectory: tab1, projectDirectory: linked, claimed: new Map([[fl1, Date.now()]]) });
+
+    expect(files).toEqual([]);
+  });
+
   it('commit anterior à primeira citação (com folga de 1 min) não entra', async () => {
     const { linked, tab1, fl1 } = await project();
     await fs.writeFile(path.join(fl1, 'velho.py'), 'x = 1\n');

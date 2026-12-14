@@ -42,7 +42,7 @@ Rodar tudo: `yarn check:all` (typecheck + lint + unitários + fitness).
 - R19 Claude Code só com flags oficiais do CLI; binário nunca modificado; nada fora do Bento muda (`~/.claude*` intocado). → revisão
 - R39 processo Node filho (Theia, MCP) roda por `resolveNodeRuntime()`: no AppImage o Node é o próprio Electron; nunca `'node'` fixo. → FF-28; Electron em versão exata e Theia em `resources/theia/lib`. → FF-29
 - R40 MCP do IDE: abrir/destacar aceita a pasta vinculada inteira (worktrees vizinhas, raiz) e diz a origem (checkout e branch); escrever só na pasta da aba; arquivo de fora nunca vira pasta do workspace do Theia. → FF-30
-- R41 lista "Modificados": fora da pasta da aba entra só o que o Claude daquela aba citou (Write/Edit ou caminho no comando), nunca pela data nem varrendo worktrees; worktree citada vira da aba (pendentes + commits dele desde a citação). O registro guarda só caminhos que existem, nunca comando, URL ou credencial. → FF-31
+- R41 lista "Modificados": fora da pasta da aba entra só o que o Claude daquela aba citou (Write/Edit ou caminho no comando), nunca pela data nem varrendo worktrees; da worktree citada entra só o que mudou depois da citação (pendente pela data, commits dele); só ler não põe nada na lista. O registro guarda só caminhos que existem, nunca comando, URL ou credencial. → FF-31
 - R20 worktree sujo nunca é destruído sem `force`. → FF-06; pool de views quentes limitado. → FF-05
 
 ## Interface

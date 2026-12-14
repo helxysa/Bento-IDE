@@ -54,9 +54,20 @@ async function nearestExisting(target: string): Promise<Existing | null> {
 }
 
 /**
+ * Pendente só conta se mudou depois que o Claude da aba chegou na worktree: ler (`ls`, `cat`) não
+ * põe nada na lista, e alteração antiga ou de outra pessoa feita antes também não. Apagado não
+ * tem data: fica de fora.
+ */
+async function changedSince(files: ReadonlyArray<ChangedFileDto>, sinceMs: number): Promise<ChangedFileDto[]> {
+  const dated = await Promise.all(files.map(async (file) => ({ file, stat: await fs.stat(file.path).catch(() => null) })));
+  return dated.filter(({ stat }) => stat !== null && stat.mtimeMs >= sinceMs).map(({ file }) => file);
+}
+
+/**
  * O que o Claude da aba mexeu fora da pasta dela. A aba dona é a que citou o caminho (Write/Edit
- * ou comando), nunca a data: o que outra aba mexeu não aparece aqui. Worktree citada conta inteira
- * (alterações pendentes + commits feitos desde a primeira citação); fora de git, só o arquivo citado.
+ * ou comando), nunca a data sozinha: o que outra aba mexeu não aparece aqui. Da worktree citada entra
+ * só o que mudou desde a primeira citação (pendentes pela data, commits dele); fora de git, só o
+ * arquivo citado e alterado na sessão.
  */
 export class OutsideTabChanges {
   private readonly checkouts = new Map<string, { readonly value: Checkout | null; readonly at: number }>();
@@ -164,11 +175,12 @@ export class OutsideTabChanges {
       group,
       status: changeTypeOf(entry)
     }));
+    const changed = await changedSince(pending, sinceMs - COMMIT_SLACK_MS);
     const seen = new Set(pending.map((file) => file.label));
     const committed = [...new Set(log.split('\n').map((line) => line.trim()))]
       .filter((relative) => relative && !seen.has(relative))
       .map((relative) => ({ path: path.join(top, relative), label: relative, group, status: 'committed' as const }));
     const existing = await Promise.all(committed.map(async (file) => ((await fs.stat(file.path).catch(() => null)) ? file : null)));
-    return [...pending, ...existing.filter((file): file is (typeof committed)[number] => file !== null)];
+    return [...changed, ...existing.filter((file): file is (typeof committed)[number] => file !== null)];
   }
 }
