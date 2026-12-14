@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import { type AddressInfo } from 'node:net';
 import { handleRpcMessage } from '../application/McpProtocol';
-import { type FileOriginGateway, type IdeBridge, type TabScope } from '../application/ToolTypes';
+import { type FileOriginGateway, type IdeBridge, type ResourcesGateway, type TabScope } from '../application/ToolTypes';
 import { type McpIdentity } from './McpIdentity';
 
 const MAX_BODY_BYTES = 1_000_000;
@@ -13,6 +13,7 @@ export interface IdeMcpServerDeps {
   readonly bridge: IdeBridge;
   readonly resolveTab: (tabId: string) => Promise<TabScope | null>;
   readonly fileOrigin: FileOriginGateway;
+  readonly resources: ResourcesGateway;
   /** Arquivo onde a porta é lembrada para continuar a mesma entre execuções. */
   readonly portFile: string;
 }
@@ -130,7 +131,7 @@ export class IdeMcpHttpServer {
     if (message === undefined) {
       return send(response, 400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON inválido.' } });
     }
-    const reply = await handleRpcMessage(message, { ...session, bridge: this.deps.bridge, fileOrigin: this.deps.fileOrigin });
+    const reply = await handleRpcMessage(message, { ...session, bridge: this.deps.bridge, fileOrigin: this.deps.fileOrigin, resources: this.deps.resources });
     return reply ? send(response, 200, reply) : send(response, 202);
   }
 }

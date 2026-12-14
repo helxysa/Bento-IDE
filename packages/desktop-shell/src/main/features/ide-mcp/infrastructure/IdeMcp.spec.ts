@@ -90,7 +90,8 @@ describe('IdeMcpHttpServer', () => {
       bridge,
       portFile: path.join(path.dirname(root), 'port'),
       resolveTab: async (id) => (id === 'tab-1' ? { workspaceDirectory: root, projectDirectory: root } : null),
-      fileOrigin: { describe: async () => 'x' }
+      fileOrigin: { describe: async () => 'x' },
+      resources: { forTab: () => Promise.reject(new Error('sem recursos')) }
     });
     url = await server.url();
   });
@@ -127,7 +128,8 @@ describe('IdeMcpHttpServer', () => {
       'show_diff',
       'apply_edit',
       'check_edit',
-      'execute_ide_command'
+      'execute_ide_command',
+      'list_environment_resources'
     ]);
     expect((await rpc({ jsonrpc: '2.0', method: 'notifications/initialized' })).status).toBe(202);
   });
@@ -165,7 +167,8 @@ describe('IdeMcpRuntime.writeConfigForTab', () => {
       directory: dir,
       bridge: { call: async () => null },
       resolveTab: async () => null,
-      fileOrigin: { describe: async () => 'x' }
+      fileOrigin: { describe: async () => 'x' },
+      resources: { forTab: () => Promise.reject(new Error('sem recursos')) }
     });
     const withFile = await runtime.writeConfigForTab('t1', 'http://127.0.0.1:39300');
     const withBrowser = JSON.parse(fs.readFileSync(withFile, 'utf8'));

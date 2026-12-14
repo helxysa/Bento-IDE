@@ -5,6 +5,7 @@ import { DiffReviewModal, type useCodeReviewController } from '../../code-review
 import { SearchEverywhereModal, type useCommandPalette } from '../../command-palette';
 import { DiagnosticsLogsModal } from '../../diagnostics';
 import { AgentsCenterModal, type AgentTarget } from '../../agents';
+import { ResourcesModal } from '../../resources';
 import { ToolsSettingsModal } from '../../tools-settings';
 import { type useShellOverlays } from '../hooks/useShellOverlays';
 import { type useTaskTabsController } from '../hooks/useTaskTabsController';
@@ -44,6 +45,7 @@ export function ShellModals(props: ShellModalsProps) {
         onDispatchPromptToChat={(prompt) => bentoChat.dispatchPrompt(prompt)}
       />
       <AgentsCenterModal open={overlays.agentsOpen} onClose={overlays.closeAgents} onSelect={props.onSelectAgent} />
+      <ResourcesModal open={overlays.resourcesOpen} tabId={controller.activeTabId} onClose={overlays.closeResources} />
       <ToolsSettingsModal open={overlays.toolsOpen} onClose={overlays.closeTools} />
       <DiagnosticsLogsModal open={overlays.diagnosticsOpen} onClose={overlays.closeDiagnostics} />
       <UsageModal state={bentoChat.usageModal} onClose={bentoChat.closeUsageModal} />

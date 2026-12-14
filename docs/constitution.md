@@ -43,6 +43,7 @@ Rodar tudo: `yarn check:all` (typecheck + lint + unitários + fitness).
 - R39 processo Node filho (Theia, MCP) roda por `resolveNodeRuntime()`: no AppImage o Node é o próprio Electron; nunca `'node'` fixo. → FF-28; Electron em versão exata e Theia em `resources/theia/lib`. → FF-29
 - R40 MCP do IDE: abrir/destacar aceita a pasta vinculada inteira (worktrees vizinhas, raiz) e diz a origem (checkout e branch); escrever só na pasta da aba; arquivo de fora nunca vira pasta do workspace do Theia. → FF-30
 - R41 lista "Modificados": fora da pasta da aba entra só o que o Claude daquela aba citou (Write/Edit ou caminho no comando), nunca pela data nem varrendo worktrees; da worktree citada entra só o que mudou depois da citação (pendente pela data, commits dele); só ler não põe nada na lista. O registro guarda só caminhos que existem, nunca comando, URL ou credencial. → FF-31
+- R42 tela Recursos (fase 1) e ferramenta `list_environment_resources` só leem: Docker só com `ps`, `inspect`, `stats --no-stream`, `system df`, `volume ls/inspect` e `image ls`, chamado só pelo `DockerCliResourcesAdapter`; nada da feature apaga, grava ou muda worktree, container ou volume; `du` só com a tela aberta. A ferramenta da IA é informativa, nunca impede criar container. → FF-32
 - R20 worktree sujo nunca é destruído sem `force`. → FF-06; pool de views quentes limitado. → FF-05
 
 ## Interface

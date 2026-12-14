@@ -3,6 +3,7 @@ import path from 'node:path';
 import { DEFAULT_MAX_ACTIVE_VIEWS, LOW_MEMORY_MAX_ACTIVE_VIEWS, LruViewSlotPolicy } from '@bento/core-domain';
 import { type BrowserWindow } from 'electron';
 import { type AgentsIpcController } from '../features/agents';
+import { type ResourcesIpcController } from '../features/resources';
 import { BentoChatIpcController } from '../features/chat-ux';
 import {
   type ClaudeAccountIpcController,
@@ -47,6 +48,7 @@ export class MainContainer {
   private readonly chatIpcController: BentoChatIpcController;
   private readonly diagnosticsIpcController: DiagnosticsIpcController;
   private readonly agentsIpcController: AgentsIpcController;
+  private readonly resourcesIpcController: ResourcesIpcController;
   private readonly browserPreview: BrowserPreviewWiring;
   private readonly toolsSettingsIpc: ToolsSettingsIpcController;
   private readonly theiaBackend: TheiaBackendProcessManager;
@@ -69,7 +71,7 @@ export class MainContainer {
 
     const claudeRepo = new JsonFileClaudeAccountRepository(paths.claudeAccountsPath);
     const binaryResolver = new ClaudeBinaryResolver();
-    const { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation } = buildClaudeTerminal({
+    const { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc } = buildClaudeTerminal({
       terminalGateway,
       tmuxSocketPath,
       binaryResolver,
@@ -84,6 +86,7 @@ export class MainContainer {
     this.browserPreview = browserPreview;
     this.toolsSettingsIpc = toolsSettingsIpc;
     this.ideMcp = ideMcp;
+    this.resourcesIpcController = resourcesIpc;
     this.claudeHibernation = claudeHibernation;
 
     const taskTabs = buildTaskTabs({
@@ -124,6 +127,7 @@ export class MainContainer {
     this.chatIpcController.register();
     this.diagnosticsIpcController.register();
     this.agentsIpcController.register();
+    this.resourcesIpcController.register();
     this.browserPreview.ipc.register();
     this.toolsSettingsIpc.register();
   }

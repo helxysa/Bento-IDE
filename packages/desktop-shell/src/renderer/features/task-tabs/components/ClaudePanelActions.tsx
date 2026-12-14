@@ -5,6 +5,7 @@ import { type ClaudePanelState } from '../hooks/useClaudePanelLayout';
 import { ClaudeAccountIndicator } from './ClaudeAccountIndicator';
 import { ClaudeBrowserOutdatedButton } from './ClaudeBrowserOutdatedButton';
 import { AgentsButton } from './AgentsButton';
+import { ResourcesButton } from './ResourcesButton';
 import { ClaudeCliToggleButton } from './ClaudeCliToggleButton';
 import { ClaudeRestartButton } from './ClaudeRestartButton';
 import { IdeTabActionButtons } from './IdeTabActionButtons';
@@ -14,6 +15,7 @@ export interface ClaudePanelActionsProps {
   readonly claudeCli: ClaudePanelState;
   readonly onToggleTerminal: () => void;
   readonly onOpenAgents: () => void;
+  readonly onOpenResources: () => void;
   readonly onOpenBrowser: () => void;
   /** Aba ativa (bolinha do globo). */
   readonly activeTabId: string | null;
@@ -21,7 +23,7 @@ export interface ClaudePanelActionsProps {
 }
 
 /** Botões Terminal (ícone), CLI e, se o chat estiver ligado, Chat da barra de abas. O chat só é aberto/fechado, nunca alterado. */
-export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAgents, onOpenBrowser, activeTabId, board }: ClaudePanelActionsProps) {
+export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAgents, onOpenResources, onOpenBrowser, activeTabId, board }: ClaudePanelActionsProps) {
   // Tela "Ferramentas": navegador desligado esconde o globo.
   const browserEnabled = useToolsSettings().settings?.browserEnabled !== false;
   const toggleChat = () => {
@@ -51,6 +53,7 @@ export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAg
       />
       {browserEnabled ? <BrowserButton onOpen={onOpenBrowser} tabId={activeTabId} /> : null}
       <AgentsButton onOpen={onOpenAgents} />
+      <ResourcesButton onOpen={onOpenResources} />
       <AgentBoardButton open={board.open} onToggle={board.onToggle} />
       <ClaudeCliToggleButton
         active={claudeCli.terminalMode}

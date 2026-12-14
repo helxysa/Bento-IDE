@@ -65,7 +65,8 @@ describe.skipIf(!enabled)('fluxo Claude → bento-browser → painel', () => {
     directory: path.join(root, 'mcp'),
     bridge: { call: async () => null },
     resolveTab: async () => null,
-    fileOrigin: { describe: async () => 'x' }
+    fileOrigin: { describe: async () => 'x' },
+    resources: { forTab: () => Promise.reject(new Error('sem recursos')) }
   });
 
   afterAll(async () => {

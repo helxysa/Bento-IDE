@@ -3,7 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { handleRpcMessage } from './McpProtocol';
+import { type ProjectResourcesDto } from '@bento/core-domain';
 import { type IdeBridge } from './ToolTypes';
+import { REUSE_RECOMMENDATION } from './tools/ResourceTools';
 import { applyTextEdits } from './tools/EditTools';
 
 let base: string;
@@ -19,10 +21,31 @@ const bridge: IdeBridge = {
   }
 };
 
+const container = { image: 'api:dev', health: null, startedAt: null, restartCount: 0, cpuPercent: null, memoryBytes: null };
+const resources = {
+  forTab: async (): Promise<ProjectResourcesDto> => ({
+    generatedAt: '2026-12-14T00:00:00Z',
+    projectRoot: root,
+    worktrees: [{ directory: root, label: '.', isRoot: true, branchName: 'main', tabTitles: ['Aba 1'], dirty: false, diskBytes: null, memoryBytes: 0 }],
+    diskBytes: null,
+    memoryBytes: 0,
+    docker: {
+      available: true,
+      groups: [
+        { kind: 'root', label: '.', containers: [{ ...container, name: 'p-api-1', service: 'api', state: 'running', ports: ['8000→8000/tcp'] }] },
+        { kind: 'environment', label: 'worktrees/fl-1', containers: [{ ...container, name: 'fl1-api-1', service: 'api', state: 'exited', ports: [] }] }
+      ],
+      volumes: [],
+      images: [],
+      alerts: [{ kind: 'orphan-volume', message: 'Volume órfão (nenhum container usa): p_cache' }]
+    }
+  })
+};
+
 async function tool(name: string, args: unknown): Promise<{ text: string; isError: boolean }> {
   const reply = await handleRpcMessage(
     { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
-    { tabId: 't', workspaceDirectory: root, projectDirectory: root, bridge, fileOrigin: { describe: async () => 'x' } }
+    { tabId: 't', workspaceDirectory: root, projectDirectory: root, bridge, fileOrigin: { describe: async () => 'x' }, resources }
   );
   const result = (reply as { result: { content: Array<{ text: string }>; isError?: boolean } }).result;
   return { text: result.content[0]!.text, isError: result.isError === true };
@@ -130,5 +153,21 @@ describe('reveal_file', () => {
   it('valida o caminho antes de chamar o IDE', async () => {
     expect((await tool('reveal_file', { path: '../fora.ts' })).isError).toBe(true);
     expect((await tool('reveal_file', { path: 'a.ts' })).isError).toBe(false);
+  });
+});
+
+describe('list_environment_resources', () => {
+  it('diz o que já está up, de onde subiu, o parado e os alertas, e só recomenda reaproveitar', async () => {
+    const { text, isError } = await tool('list_environment_resources', {});
+    expect(isError).toBe(false);
+    expect(JSON.parse(text)).toEqual({
+      project: root,
+      yourEnvironment: '.',
+      dockerAvailable: true,
+      running: [{ service: 'api', container: 'p-api-1', environment: 'raiz do projeto', ports: ['8000→8000/tcp'], health: null }],
+      stoppedInProject: ['fl1-api-1'],
+      alerts: ['Volume órfão (nenhum container usa): p_cache'],
+      recommendation: REUSE_RECOMMENDATION
+    });
   });
 });

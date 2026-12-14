@@ -4,6 +4,7 @@ import type { OrderedExcalidrawElement } from '@excalidraw/excalidraw/element/ty
 import type { AppState, BinaryFiles, ExcalidrawImperativeAPI, ExcalidrawInitialDataState, PointerDownState } from '@excalidraw/excalidraw/types';
 import '@excalidraw/excalidraw/index.css';
 import { agentTargetOf, currentWorkspaceAgents, type OverlayShape, overlayShapes } from '../board/agentBoardScene';
+import { withValidOrderKeys } from '../board/sceneOrderKeys';
 import { useAgentBoardSync } from '../hooks/useAgentBoardSync';
 import { type ExcalidrawLib } from '../hooks/useExcalidrawLib';
 import { type AgentTarget } from '../types';
@@ -20,7 +21,7 @@ export interface AgentBoardCanvasProps {
 }
 
 function initialDataOf(scene: string | null): ExcalidrawInitialDataState {
-  return scene ? (JSON.parse(scene) as ExcalidrawInitialDataState) : {};
+  return scene ? (JSON.parse(withValidOrderKeys(scene)) as ExcalidrawInitialDataState) : {};
 }
 
 interface OverlayState {

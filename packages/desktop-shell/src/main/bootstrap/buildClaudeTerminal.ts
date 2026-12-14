@@ -5,7 +5,8 @@ import { TmuxAgentProbe } from '../features/agents';
 import { findTabsWithStaleBrowserMcp } from '../features/browser-preview';
 import { FileTouchLogAdapter, TabClaimsLogAdapter } from '../features/code-review';
 import { GitFileOriginAdapter, IdeMcpRuntime } from '../features/ide-mcp';
-import { claudeSessionName, GetToolsSettingsUseCase, UpdateToolsSettingsUseCase } from '@bento/core-domain';
+import { claudeSessionName, type GetProjectResourcesUseCase, GetToolsSettingsUseCase, UpdateToolsSettingsUseCase } from '@bento/core-domain';
+import { type ResourcesIpcController } from '../features/resources';
 import { JsonFileToolsSettingsRepository, ToolsSettingsIpcController } from '../features/tools-settings';
 import {
   ClaudeHibernation,
@@ -19,6 +20,7 @@ import {
 } from '../features/task-tabs';
 import { resolveEnvOrConfigFile } from './bentoPaths';
 import { type BrowserPreviewWiring, buildBrowserPreview } from './buildBrowserPreview';
+import { buildResources } from './buildResources';
 
 export interface ClaudeTerminalWiringDeps {
   readonly terminalGateway: TmuxCliSessionAdapter;
@@ -48,12 +50,15 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
   readonly tabClaims: TabClaimsLogAdapter;
   /** Encerra o Claude parado de abas hibernadas; a aba reabre com `--continue`. */
   readonly claudeHibernation: ClaudeHibernation;
+  /** Tela "Recursos" (o mesmo use case atende a ferramenta `list_environment_resources`). */
+  readonly resourcesIpc: ResourcesIpcController;
 } {
   const touchDir = resolveEnvOrConfigFile('BENTO_REVIEW_TOUCH_DIR', 'review-touches');
   const touchLog = new FileTouchLogAdapter(touchDir);
   const tabClaims = new TabClaimsLogAdapter(touchDir);
   const toolsSettings = new JsonFileToolsSettingsRepository(deps.toolsSettingsPath);
-  const { ideMcp, browserPreview, toolsSettingsIpc } = buildIdeTools(deps, toolsSettings);
+  const resources = buildResources(deps);
+  const { ideMcp, browserPreview, toolsSettingsIpc } = buildIdeTools(deps, toolsSettings, resources.useCase);
   const browser = browserPreview.registry;
   const probe = new TmuxAgentProbe(deps.tmuxSocketPath);
   const claudeHibernation = new ClaudeHibernation({
@@ -81,11 +86,11 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
     prepareMcpConfig: mcpConfigPreparer(browser, ideMcp),
     findTabsWithStaleBrowser: findTabsWithStaleBrowserMcp
   });
-  return { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation };
+  return { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc: resources.ipc };
 }
 
 /** MCP do IDE, navegador da aba e tela Ferramentas (desligar o navegador fecha os abertos). */
-function buildIdeTools(deps: ClaudeTerminalWiringDeps, toolsSettings: JsonFileToolsSettingsRepository) {
+function buildIdeTools(deps: ClaudeTerminalWiringDeps, toolsSettings: JsonFileToolsSettingsRepository, resources: GetProjectResourcesUseCase) {
   const ideMcp = new IdeMcpRuntime({
     directory: deps.mcpDirectory,
     bridge: { call: (tabId, method, params) => deps.viewPool.callIde(tabId, method, params) },
@@ -94,7 +99,8 @@ function buildIdeTools(deps: ClaudeTerminalWiringDeps, toolsSettings: JsonFileTo
       // Pasta vinculada: mesma raiz que a memória compartilhada usa (worktree → checkout principal).
       return tab ? { workspaceDirectory: tab.workspaceDirectory, projectDirectory: await projectRootOf(tab.workspaceDirectory) } : null;
     },
-    fileOrigin: new GitFileOriginAdapter()
+    fileOrigin: new GitFileOriginAdapter(),
+    resources: { forTab: (tabId) => resources.execute(tabId, { measureDisk: false }) }
   });
   const browserPreview = buildBrowserPreview({
     taskTabRepo: deps.taskTabRepo,

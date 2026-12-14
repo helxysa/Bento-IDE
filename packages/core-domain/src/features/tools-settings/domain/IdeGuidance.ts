@@ -21,8 +21,13 @@ const BROWSER_PART =
   '(curl -sI --max-time 3 http://localhost:PORTA) se o servidor está de pé; se não estiver, ' +
   'suba o servidor ou avise, em vez de tentar abrir a página.';
 
+const RESOURCES_PART =
+  'Antes de subir containers (docker compose up, docker run), consulte list_environment_resources ' +
+  'do bento-ide e prefira reaproveitar os que já estão up no projeto; crie novos quando necessário.';
+
 /** Texto do `--append-system-prompt` do Claude do Bento, conforme as ferramentas ligadas. */
 export function buildIdeGuidance(settings: ToolsSettingsDto): string {
-  const parts = settings.browserEnabled ? [IDE_PART, EFFICIENCY_PART, BROWSER_PART] : [IDE_PART, EFFICIENCY_PART];
+  const base = [IDE_PART, RESOURCES_PART, EFFICIENCY_PART];
+  const parts = settings.browserEnabled ? [...base, BROWSER_PART] : base;
   return parts.join(' ');
 }

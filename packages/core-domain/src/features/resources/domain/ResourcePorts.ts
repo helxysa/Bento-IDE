@@ -1,0 +1,87 @@
+/** Uma pasta de trabalho do projeto: a raiz, uma worktree git ou uma pasta de ambiente com vários repositórios. */
+export interface EnvironmentInfo {
+  readonly directory: string;
+  readonly branchName: string | null;
+  readonly dirty: boolean;
+  readonly isRoot: boolean;
+}
+
+export interface ProjectInventory {
+  /** Pasta vinculada ao projeto (mãe das worktrees). */
+  readonly projectRoot: string;
+  readonly environments: ReadonlyArray<EnvironmentInfo>;
+}
+
+export interface EnvironmentInventoryGateway {
+  /** Ambientes do projeto da pasta `workspaceDirectory`, incluindo as pastas das abas abertas. */
+  inventory(workspaceDirectory: string, tabDirectories: ReadonlyArray<string>): Promise<ProjectInventory>;
+}
+
+export interface DiskUsageRequest {
+  readonly directory: string;
+  /** Pastas de dentro que pertencem a outro ambiente (ex.: `<raiz>/worktrees`). */
+  readonly exclude: ReadonlyArray<string>;
+}
+
+export interface DiskUsageGateway {
+  /** Bytes em disco, sem seguir links; null enquanto ainda está sendo calculado. */
+  sizesOf(requests: ReadonlyArray<DiskUsageRequest>): Promise<ReadonlyMap<string, number | null>>;
+}
+
+export interface TabProcesses {
+  readonly tabId: string;
+  /** Sessões tmux da aba (terminal e Claude). */
+  readonly sessionNames: ReadonlyArray<string>;
+}
+
+export interface TabMemoryGateway {
+  /** RAM (bytes) dos processos de cada aba: sessões tmux e navegador da aba. */
+  memoryOfTabs(tabs: ReadonlyArray<TabProcesses>): Promise<ReadonlyMap<string, number>>;
+}
+
+export interface ContainerInfo {
+  readonly name: string;
+  readonly image: string;
+  readonly state: string;
+  readonly health: string | null;
+  readonly startedAt: string | null;
+  readonly restartCount: number;
+  readonly ports: ReadonlyArray<string>;
+  readonly composeProject: string | null;
+  readonly service: string | null;
+  /** `com.docker.compose.project.working_dir`: a pasta de onde o compose subiu. */
+  readonly workingDir: string | null;
+  readonly volumes: ReadonlyArray<string>;
+  readonly cpuPercent: number | null;
+  readonly memoryBytes: number | null;
+}
+
+export interface VolumeInfo {
+  readonly name: string;
+  readonly composeProject: string | null;
+  readonly sizeBytes: number | null;
+  /** Usado por algum container (rodando ou parado). */
+  readonly inUse: boolean;
+}
+
+export interface ImageInfo {
+  readonly reference: string;
+  readonly sizeBytes: number | null;
+}
+
+export type DockerSnapshot =
+  | { readonly available: false }
+  | {
+      readonly available: true;
+      readonly containers: ReadonlyArray<ContainerInfo>;
+      readonly volumes: ReadonlyArray<VolumeInfo>;
+      readonly images: ReadonlyArray<ImageInfo>;
+    };
+
+export interface DockerGateway {
+  /** Só leitura: nunca muda container, volume ou imagem. */
+  snapshot(): Promise<DockerSnapshot>;
+}
+
+/** Pasta existe? Para saber se a worktree de origem de um container ainda está no disco. */
+export type DirectoryExists = (directory: string) => Promise<boolean>;

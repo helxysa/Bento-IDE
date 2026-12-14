@@ -124,3 +124,33 @@ describe('FF-31: lista "Modificados" de uma aba nunca mostra o que outra aba mex
     expect(hook).toContain('[ -e "$p" ]');
   });
 });
+
+describe('FF-32: tela Recursos (fase 1) só lê Docker, git e disco', () => {
+  const RESOURCES_DIRS = [path.join(MAIN_DIR, 'features/resources'), path.join(REPO_ROOT, 'packages/core-domain/src/features/resources')];
+  const ADAPTER = path.join(MAIN_DIR, 'features/resources/infrastructure/DockerCliResourcesAdapter.ts');
+  const ALLOWED = ['ps', 'inspect', 'stats --no-stream', 'system df', 'volume ls', 'volume inspect', 'image ls'];
+  const resourceFiles = RESOURCES_DIRS.flatMap((dir) => collectFiles(dir, ['.ts'])).filter((file) => !file.endsWith('.spec.ts'));
+
+  it('só o adaptador do Docker chama o binário docker', () => {
+    const callers = PRODUCTION_DIRS.flatMap((dir) => collectFiles(dir, ['.ts', '.tsx']))
+      .filter((file) => !/\.spec\.tsx?$/.test(file) && file !== ADAPTER && /['"`]docker['"`]/.test(read(file)))
+      .map(toRelativeRepoPath);
+    expect(callers).toEqual([]);
+  });
+
+  it('a lista de subcomandos é fechada e toda chamada começa por um deles', () => {
+    const content = read(ADAPTER);
+    const list = /READ_ONLY_DOCKER_COMMANDS[^=]*=\s*\[([\s\S]*?)\n\];/.exec(content)?.[1] ?? '';
+    const declared = [...list.matchAll(/\[([^\]]*)\]/g)].map((match) => [...(match[1] ?? '').matchAll(/'([^']+)'/g)].map((part) => part[1]).join(' '));
+    expect(declared).toEqual(ALLOWED);
+    const calls = [...content.matchAll(/this\.docker\(\[([^\]]*)\]/g)].map((match) => [...(match[1] ?? '').matchAll(/'([^']+)'/g)].map((part) => part[1]).join(' '));
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.filter((call) => !ALLOWED.some((allowed) => call === allowed || call.startsWith(`${allowed} `)))).toEqual([]);
+  });
+
+  it('nada da feature apaga, grava ou muda worktree, container ou volume', () => {
+    const forbidden = /\b(?:fs\.(?:rm|rmdir|unlink|writeFile|rename)|rmSync|unlinkSync)\b|'(?:remove|prune|add|rm|stop|kill|down|restart|exec|run|create)'/;
+    const violations = resourceFiles.filter((file) => forbidden.test(read(file))).map(toRelativeRepoPath);
+    expect(violations).toEqual([]);
+  });
+});

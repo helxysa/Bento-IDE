@@ -181,6 +181,7 @@ export function ProjectIdeShellPage({
                 claudeCli={claudeCli}
                 onToggleTerminal={() => void controller.toggleTerminal()}
                 onOpenAgents={() => void overlays.openAgents()}
+                onOpenResources={() => void overlays.openResources()}
                 onOpenBrowser={() => void controller.openBrowser()}
                 board={{ open: board.open, onToggle: () => void board.toggle() }}
                 activeTabId={controller.activeTabId}

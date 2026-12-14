@@ -1,3 +1,4 @@
+import { type ProjectResourcesDto } from '@bento/core-domain';
 import { type IdeBridgeMethod } from './IdeBridgeMethods';
 
 export interface IdeBridge {
@@ -7,6 +8,11 @@ export interface IdeBridge {
 /** De onde vem um arquivo fora da pasta da aba (ex.: "worktrees/FL-1 · branch fix/x"). */
 export interface FileOriginGateway {
   describe(absolutePath: string, projectDirectory: string): Promise<string>;
+}
+
+/** Worktrees e containers do projeto da aba (só leitura). */
+export interface ResourcesGateway {
+  forTab(tabId: string): Promise<ProjectResourcesDto>;
 }
 
 /** Pastas da aba: escrever só em `workspaceDirectory`; ver também em `projectDirectory`. */
@@ -20,6 +26,7 @@ export interface ToolContext extends TabScope {
   readonly tabId: string;
   readonly bridge: IdeBridge;
   readonly fileOrigin: FileOriginGateway;
+  readonly resources: ResourcesGateway;
 }
 
 export interface McpTool {

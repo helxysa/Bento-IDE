@@ -35,4 +35,12 @@ describe('buildIdeGuidance', () => {
     expect(text).toContain('bento-ide');
     expect(text).not.toContain('bento-browser');
   });
+
+  it('sempre orienta consultar list_environment_resources e reaproveitar containers, sem proibir criar', () => {
+    for (const browserEnabled of [true, false]) {
+      const text = buildIdeGuidance({ ...DEFAULT_TOOLS_SETTINGS, browserEnabled });
+      expect(text).toContain('list_environment_resources');
+      expect(text).toContain('crie novos quando necessário');
+    }
+  });
 });

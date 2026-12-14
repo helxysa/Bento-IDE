@@ -11,6 +11,7 @@ import {
   CLAUDE_ACCOUNT_IPC_CHANNELS
 } from '../shared/contracts/claude-accounts-ipc';
 import { AGENTS_IPC_CHANNELS } from '../shared/contracts/agents-ipc';
+import { RESOURCES_IPC_CHANNELS } from '../shared/contracts/resources-ipc';
 import { BROWSER_ACTIVITY_IPC_CHANNELS, type BrowserActivityDto } from '../shared/contracts/browser-activity-ipc';
 import { TOOLS_SETTINGS_IPC_CHANNELS } from '../shared/contracts/tools-settings-ipc';
 import { CODE_REVIEW_IPC_CHANNELS } from '../shared/contracts/code-review-ipc';
@@ -192,6 +193,9 @@ const bentoApi: BentoApi = {
     loadBoard: (workspaceId) => ipcRenderer.invoke(AGENTS_IPC_CHANNELS.LOAD_BOARD, { workspaceId }),
     saveBoard: (workspaceId, scene) =>
       ipcRenderer.invoke(AGENTS_IPC_CHANNELS.SAVE_BOARD, { workspaceId, scene })
+  },
+  resources: {
+    get: (tabId) => ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.GET, { tabId })
   },
   toolsSettings: {
     get: () => ipcRenderer.invoke(TOOLS_SETTINGS_IPC_CHANNELS.GET),

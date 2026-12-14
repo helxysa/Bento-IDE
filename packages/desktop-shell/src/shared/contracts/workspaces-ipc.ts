@@ -1,4 +1,5 @@
 import { type AgentsBridgeApi } from './agents-ipc';
+import { type ResourcesBridgeApi } from './resources-ipc';
 import { type BrowserActivityBridgeApi } from './browser-activity-ipc';
 import {
   type ProjectBranchesDto,
@@ -77,6 +78,7 @@ export interface BentoApi {
   readonly chat: ChatBridgeApi;
   readonly diagnostics: DiagnosticsBridgeApi;
   readonly agents: AgentsBridgeApi;
+  readonly resources: ResourcesBridgeApi;
   readonly toolsSettings: ToolsSettingsBridgeApi;
   readonly browserActivity: BrowserActivityBridgeApi;
 }

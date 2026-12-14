@@ -12,6 +12,7 @@ export function useShellOverlays(controller: ShellOverlaysController) {
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const [agentsOpen, setAgentsOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [resourcesOpen, setResourcesOpen] = useState(false);
   const [viewSnapshot, setViewSnapshot] = useState<string | null>(null);
   const restoreTimerRef = useRef<number | null>(null);
 
@@ -72,6 +73,16 @@ export function useShellOverlays(controller: ShellOverlaysController) {
     restoreActiveView();
   }, [restoreActiveView]);
 
+  const openResources = useCallback(async () => {
+    setResourcesOpen(true);
+    await hideWithSnapshot();
+  }, [hideWithSnapshot]);
+
+  const closeResources = useCallback(() => {
+    setResourcesOpen(false);
+    restoreActiveView();
+  }, [restoreActiveView]);
+
   /** Fecha sem restaurar a aba antiga: quem navega já ativa a aba de destino. */
   const dismissAgents = useCallback(() => setAgentsOpen(false), []);
 
@@ -89,12 +100,12 @@ export function useShellOverlays(controller: ShellOverlaysController) {
       }
       restoreTimerRef.current = window.setTimeout(() => {
         restoreTimerRef.current = null;
-        if (!accountsModalOpen && !diagnosticsOpen && !agentsOpen && !toolsOpen) {
+        if (!accountsModalOpen && !diagnosticsOpen && !agentsOpen && !toolsOpen && !resourcesOpen) {
           restoreActiveView();
         }
       }, 120);
     },
-    [hideWithSnapshot, accountsModalOpen, diagnosticsOpen, agentsOpen, toolsOpen, restoreActiveView]
+    [hideWithSnapshot, accountsModalOpen, diagnosticsOpen, agentsOpen, toolsOpen, resourcesOpen, restoreActiveView]
   );
 
   return {
@@ -112,6 +123,9 @@ export function useShellOverlays(controller: ShellOverlaysController) {
     toolsOpen,
     openTools,
     closeTools,
+    resourcesOpen,
+    openResources,
+    closeResources,
     handleOverlayToggle
   };
 }
