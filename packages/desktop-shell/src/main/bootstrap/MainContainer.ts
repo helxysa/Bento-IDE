@@ -9,7 +9,7 @@ import {
   ClaudeBinaryResolver,
   JsonFileClaudeAccountRepository
 } from '../features/claude-accounts';
-import { type CodeReviewIpcController } from '../features/code-review';
+import { type ChangedFilesFeed, type CodeReviewIpcController } from '../features/code-review';
 import { BentoDiagnosticsLogger, DiagnosticsIpcController } from '../features/diagnostics';
 import { type IdeMcpRuntime } from '../features/ide-mcp';
 import {
@@ -32,7 +32,7 @@ import { buildAgents } from './buildAgents';
 import { type BrowserPreviewWiring } from './buildBrowserPreview';
 import { buildClaudeAccounts } from './buildClaudeAccounts';
 import { buildClaudeTerminal } from './buildClaudeTerminal';
-import { buildCodeReview } from './buildCodeReview';
+import { buildChangedFilesFeed, buildCodeReview } from './buildCodeReview';
 import { buildTaskTabs, type TaskTabsIpc } from './buildTaskTabs';
 import { buildWorkspaces } from './buildWorkspaces';
 
@@ -43,6 +43,7 @@ export class MainContainer {
   private readonly taskTabIpcController: TaskTabsIpc;
   private readonly claudeAccountIpcController: ClaudeAccountIpcController;
   private readonly codeReviewIpcController: CodeReviewIpcController;
+  private readonly changedFiles: ChangedFilesFeed;
   private readonly chatIpcController: BentoChatIpcController;
   private readonly diagnosticsIpcController: DiagnosticsIpcController;
   private readonly agentsIpcController: AgentsIpcController;
@@ -110,6 +111,7 @@ export class MainContainer {
     });
     this.claudeAccountIpcController = claudeAccounts.ipc;
     this.codeReviewIpcController = buildCodeReview(touchLog);
+    this.changedFiles = buildChangedFilesFeed({ taskTabRepo, terminalGateway, viewPool: this.viewPool });
     this.chatIpcController = new BentoChatIpcController(claudeAccounts.runtime, this.logger);
     this.agentsIpcController = buildAgents({ workspaceRepo, taskTabRepo, tmuxSocketPath });
   }
@@ -129,10 +131,12 @@ export class MainContainer {
   public attachWindow(window: BrowserWindow): void {
     this.viewPool.attachToWindow(window);
     this.claudeHibernation.start();
+    this.changedFiles.start();
   }
 
   public shutdown(): void {
     this.claudeHibernation.stop();
+    this.changedFiles.stop();
     this.viewPool.disposeAll();
     void this.ideMcp.stop();
     this.browserPreview.registry.killAllNow();

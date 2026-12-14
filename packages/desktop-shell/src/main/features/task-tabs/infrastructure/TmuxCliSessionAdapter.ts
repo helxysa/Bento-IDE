@@ -95,6 +95,17 @@ export class TmuxCliSessionAdapter implements TerminalSessionGateway {
     await terminateProcesses(tree);
   }
 
+  /** Quando a sessão foi criada (ms); null se ela não existe. */
+  public async sessionCreatedAtMs(sessionName: string): Promise<number | null> {
+    try {
+      const { stdout } = await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'display-message', '-p', '-t', sessionName, '#{session_created}']);
+      const seconds = Number(stdout.trim());
+      return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** Nomes de todas as sessões do socket do Bento; sem servidor tmux, lista vazia. */
   public async listSessions(): Promise<string[]> {
     try {

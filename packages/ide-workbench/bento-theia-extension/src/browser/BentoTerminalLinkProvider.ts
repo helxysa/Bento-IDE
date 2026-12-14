@@ -8,9 +8,12 @@ import type { TerminalLink } from '@theia/terminal/lib/browser/terminal-link-pro
 import type { TerminalWidget } from '@theia/terminal/lib/browser/base/terminal-widget';
 
 import { type LinkTarget, parseTerminalLink, resolveTerminalFile, type TerminalFileSystem } from './terminalFileResolution.js';
-import { directoryEndingWith, normalizeRelativeTerm } from './terminalLinkPaths.js';
+import { bareFileNames, directoryEndingWith, normalizeRelativeTerm } from './terminalLinkPaths.js';
 
 const MAX_CANDIDATES = 200;
+/** Quanto tempo vale a resposta "esse nome existe?" de um nome sem pasta (a busca roda no hover). */
+const BARE_NAME_CACHE_MS = 30_000;
+const BARE_NAME_CACHE_SIZE = 500;
 
 function fileUri(path: string): URI {
   return new URI().withScheme('file').withPath(path);
@@ -20,7 +23,8 @@ function fileUri(path: string): URI {
  * Ctrl+click em caminhos do terminal: abre arquivos (inclusive `arquivo:linha:coluna`) e, quando o
  * caminho é uma pasta, revela no explorador. O arquivo é procurado na pasta da aba (raiz ou
  * worktree), no workspace e nas worktrees git do repositório, inclusive fora do workspace aberto
- * (`terminalFileResolution.ts`). Não lê nem altera o que o terminal imprime.
+ * (`terminalFileResolution.ts`). Nome sem pasta (`Modal.spec.ts`) só vira link se o arquivo existir.
+ * Não lê nem altera o que o terminal imprime.
  */
 @injectable()
 export class BentoTerminalLinkProvider extends LocalFileLinkProvider {
@@ -32,6 +36,8 @@ export class BentoTerminalLinkProvider extends LocalFileLinkProvider {
 
   @inject(EnvVariablesServer)
   private readonly env!: EnvVariablesServer;
+
+  private readonly bareNames = new Map<string, { readonly at: number; readonly exists: Promise<boolean> }>();
 
   override async provideLinks(line: string, terminal: TerminalWidget): Promise<TerminalLink[]> {
     const links: TerminalLink[] = [];
@@ -48,7 +54,30 @@ export class BentoTerminalLinkProvider extends LocalFileLinkProvider {
         });
       }
     }
+    for (const bare of bareFileNames(line)) {
+      if (await this.bareNameExists(bare.text, terminal)) {
+        links.push({ startIndex: bare.startIndex, length: bare.text.length, handle: () => this.openTarget(bare.text, bare.text, terminal) });
+      }
+    }
     return links;
+  }
+
+  private bareNameExists(text: string, terminal: TerminalWidget): Promise<boolean> {
+    const path = parseTerminalLink(text)?.path;
+    if (!path) {
+      return Promise.resolve(false);
+    }
+    const key = `${terminal.id}\0${path}`;
+    const cached = this.bareNames.get(key);
+    if (cached && Date.now() - cached.at < BARE_NAME_CACHE_MS) {
+      return cached.exists;
+    }
+    if (this.bareNames.size >= BARE_NAME_CACHE_SIZE) {
+      this.bareNames.clear();
+    }
+    const exists = this.candidates(path, terminal).then((found) => found.length > 0, () => false);
+    this.bareNames.set(key, { at: Date.now(), exists });
+    return exists;
   }
 
   private async openTarget(match: string, searchTerm: string, terminal: TerminalWidget): Promise<void> {
@@ -69,15 +98,7 @@ export class BentoTerminalLinkProvider extends LocalFileLinkProvider {
 
   /** Abre o arquivo (na linha/coluna, se houver); com vários candidatos, a pessoa escolhe. */
   private async openFile(target: LinkTarget, terminal: TerminalWidget): Promise<'opened' | 'cancelled' | 'missing'> {
-    const candidates = await resolveTerminalFile(
-      {
-        path: target.path,
-        cwd: (await this.getCwd(terminal)).path.toString(),
-        workspaceRoots: this.workspaceService.tryGetRoots().map((root) => root.resource.path.toString()),
-        home: new URI(await this.env.getHomeDirUri()).path.toString()
-      },
-      this.diskPort()
-    );
+    const candidates = await this.candidates(target.path, terminal);
     if (candidates.length === 0) {
       return 'missing';
     }
@@ -88,6 +109,18 @@ export class BentoTerminalLinkProvider extends LocalFileLinkProvider {
     const position = target.line ? { line: target.line - 1, character: (target.column ?? 1) - 1 } : undefined;
     await this.openURI(fileUri(chosen), position);
     return 'opened';
+  }
+
+  private async candidates(path: string, terminal: TerminalWidget): Promise<string[]> {
+    return resolveTerminalFile(
+      {
+        path,
+        cwd: (await this.getCwd(terminal)).path.toString(),
+        workspaceRoots: this.workspaceService.tryGetRoots().map((root) => root.resource.path.toString()),
+        home: new URI(await this.env.getHomeDirUri()).path.toString()
+      },
+      this.diskPort()
+    );
   }
 
   /** Mesmo caminho em várias worktrees: a pessoa escolhe; o mais recente vem primeiro. */

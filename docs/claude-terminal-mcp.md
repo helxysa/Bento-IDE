@@ -17,7 +17,7 @@
 ## Ordem dos arquivos na Revisão (hook)
 - No mesmo `--settings` vai um hook oficial `PostToolUse` (Write|Edit|MultiEdit|NotebookEdit) que grava só "<ms>\t<caminho>" em `<config do Bento>/review-touches/<hash da pasta da aba>.log` (0600, ou `BENTO_REVIEW_TOUCH_DIR`). Conteúdo do arquivo e da conversa nunca é gravado; o hook sai sempre com 0.
 - A Revisão numera os arquivos pela primeira vez que o Claude os tocou (×N quando mais de uma); sem registro, vão para o fim sem número. O registro é zerado quando a aba fica sem mudanças.
-- Lista e diff: `git status -z` (caminhos com acento), base no índice (o que foi aceito não volta), binário e >512 KB aparecem sem diff de texto, CRLF/LF não conta como mudança, e o diff mostra todo trecho alterado com o contexto igual recolhido. Detalhes em `PLANO-revisao.md`.
+- Lista e diff: `git status -z` (caminhos com acento), base no índice (o que foi aceito não volta), binário e >512 KB aparecem sem diff de texto, CRLF/LF não conta como mudança, e o diff mostra todo trecho alterado com o contexto igual recolhido. Detalhes em `planos/PLANO-revisao.md`.
 
 ## Memória compartilhada por projeto
 - Toda aba, worktree e conta do mesmo repositório usa a mesma memória automática do Claude: o Bento passa `--settings '{"autoMemoryDirectory":"<pasta>"}'` (setting oficial) com a pasta `<config do Bento>/claude-memory/<raiz do repo codificada>` (ou `BENTO_CLAUDE_MEMORY_DIR`). Worktree resolve para a raiz pelo `.git` (`gitdir: <repo>/.git/worktrees/<n>`). Projetos diferentes nunca se misturam.
@@ -45,3 +45,13 @@ Ferramentas: `open_file`, `open_file_at_line`, `reveal_file`, `get_active_editor
 - Sessão que já existia quando o app abriu tem conta "desconhecida": o aviso de troca de conta não aparece para ela.
 - Integração nativa com IDE (diff com aprovação dentro do próprio Claude Code, seleção automática) não foi feita.
 - Termos de uso: o modo terminal roda o binário não modificado com o login da própria pessoa. Confirmar com a Anthropic por escrito antes de distribuir.
+
+## Arquivos que o Claude altera
+
+- **Link no terminal:** Ctrl+clique abre caminho com pasta (`src/a.ts:40:3`) e também nome sem pasta (`Write(Modal.spec.ts)`, `README.md`). O nome sem pasta só vira link se o arquivo existir na pasta da aba, no workspace ou numa worktree git do repositório (a resposta fica guardada 30 s).
+- **Modificados:** parte do explorador do Code com o diff da sessão:
+  - a pasta da aba (cada repositório, num ambiente com vários);
+  - as worktrees dos mesmos repositórios fora da aba (ex.: `boss2.0-wt/<tarefa>`, que o Claude cria), só com arquivos alterados depois que o Claude da aba começou (`session_created` da sessão tmux `*_claude`).
+  - Mais recente primeiro; até 200 da aba e 100 de fora.
+- **Abrir sozinho:** cada arquivo que entra na lista abre no editor em segundo plano, sem tirar o foco do terminal. A primeira lista ao abrir a aba não abre nada. Apagados e binários não abrem; no máximo 5 de uma vez.
+- **Como chega:** o main lê a aba à vista a cada 2 s (`ChangedFilesFeed` + `SessionChangedFilesScanner`, só leitura: `git status`, `git worktree list`, `stat`) e manda pelo preload da view (`window.bentoChangedFiles`). Worktrees de fora são relidas a cada 10 s. Só caminhos; nada de conteúdo.

@@ -4,11 +4,13 @@ import {
   type BrowserFrameDto,
   type IdeBrowserBridgeApi
 } from '../shared/contracts/browser-preview-ipc';
+import { CHANGED_FILES_IPC_CHANNELS, type ChangedFileDto, type IdeChangedFilesBridgeApi } from '../shared/contracts/changed-files-ipc';
 import { CLAUDE_PANEL_IPC_CHANNELS, type IdeClaudePanelBridgeApi } from '../shared/contracts/claude-panel-ipc';
 
 /**
  * Preload da view do Theia de cada aba: a ponte do navegador da aba (a aba "Navegador") e o aviso
- * da largura real do painel do Claude CLI (só um número; a aba vem do remetente, no main).
+ * da largura real do painel do Claude CLI (só um número; a aba vem do remetente, no main) e a lista
+ * de arquivos alterados na sessão (só caminhos).
  */
 const CHANNELS = BROWSER_PREVIEW_IPC_CHANNELS;
 
@@ -35,5 +37,10 @@ const bentoClaudePanel: IdeClaudePanelBridgeApi = {
   reportWidth: (widthPx) => ipcRenderer.send(CLAUDE_PANEL_IPC_CHANNELS.WIDTH_REPORT, widthPx)
 };
 
+const bentoChangedFiles: IdeChangedFilesBridgeApi = {
+  onChange: (listener) => subscribe<ReadonlyArray<ChangedFileDto>>(CHANGED_FILES_IPC_CHANNELS.CHANGED_EVENT, listener)
+};
+
 contextBridge.exposeInMainWorld('bentoBrowser', bentoBrowser);
 contextBridge.exposeInMainWorld('bentoClaudePanel', bentoClaudePanel);
+contextBridge.exposeInMainWorld('bentoChangedFiles', bentoChangedFiles);

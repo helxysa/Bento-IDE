@@ -3,3 +3,5 @@ export { GitWorktreeDiffAdapter } from './infrastructure/GitWorktreeDiffAdapter'
 export { EnvironmentDiffAdapter } from './infrastructure/EnvironmentDiffAdapter';
 export { FileTouchLogAdapter } from './infrastructure/FileTouchLogAdapter';
 export { CodeReviewIpcController } from './ipc/CodeReviewIpcController';
+export { SessionChangedFilesScanner } from './infrastructure/SessionChangedFiles';
+export { ChangedFilesFeed } from './infrastructure/ChangedFilesFeed';
