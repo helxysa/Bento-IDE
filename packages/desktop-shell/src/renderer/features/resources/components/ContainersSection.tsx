@@ -39,43 +39,78 @@ function ContainerRow({ container, now }: { readonly container: ContainerResourc
 function Block({ title, children }: { readonly title: string; readonly children: React.ReactNode }) {
   return (
     <section className="rounded-md border border-white/[0.08] bg-[#1b1d23]">
-      <h3 className="border-b border-white/[0.08] px-2.5 py-1.5 text-[12px] font-medium text-zinc-100">{title}</h3>
+      <h4 className="border-b border-white/[0.08] px-2.5 py-1.5 font-medium text-zinc-300">{title}</h4>
       {children}
     </section>
   );
 }
 
-function StorageBlock({ docker }: { readonly docker: DockerResourcesDto }) {
-  if (docker.volumes.length === 0 && docker.images.length === 0) {
-    return null;
-  }
-  const rows = [
-    ...docker.volumes.map((volume) => ({ key: `v:${volume.name}`, kind: 'Volume', name: volume.name, size: volume.sizeBytes, note: volume.inUse ? '' : 'Órfão' })),
-    ...docker.images.map((image) => ({ key: `i:${image.reference}`, kind: 'Imagem', name: image.reference, size: image.sizeBytes, note: '' }))
-  ];
+/** Título de cada parte da tela, com uma linha dizendo o que é aquilo. */
+export function SectionTitle({ title, description }: { readonly title: string; readonly description: string }) {
   return (
-    <Block title="Volumes e imagens">
-      <ul className="divide-y divide-white/[0.08]">
-        {rows.map((row) => (
-          <li key={row.key} className="flex items-center gap-3 px-2.5 py-1.5">
-            <span className="w-14 shrink-0 text-zinc-500">{row.kind}</span>
-            <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-zinc-300">{row.name}</span>
-            <span className="w-14 shrink-0 text-zinc-400">{row.note}</span>
-            <span className="w-20 shrink-0 text-right text-zinc-300">{row.size === null ? '' : formatBytes(row.size)}</span>
-          </li>
-        ))}
-      </ul>
-    </Block>
+    <div className="px-1 pt-2">
+      <h3 className="text-[12px] font-medium text-zinc-100">{title}</h3>
+      <p className="text-zinc-500">{description}</p>
+    </div>
   );
 }
 
-/** Containers do projeto agrupados pelo ambiente de onde subiram, com alertas, volumes e imagens. */
-export function ContainersSection({ docker, now }: { readonly docker: DockerResourcesDto; readonly now: number }) {
-  if (!docker.available) {
-    return <p data-testid="resources-docker-unavailable" className="px-1 text-zinc-500">Docker indisponível</p>;
-  }
+interface StorageRow {
+  readonly key: string;
+  readonly name: string;
+  readonly size: number | null;
+  readonly note: string;
+}
+
+function StorageList({ rows }: { readonly rows: ReadonlyArray<StorageRow> }) {
   return (
-    <div className="space-y-3">
+    <ul className="divide-y divide-white/[0.08] rounded-md border border-white/[0.08] bg-[#1b1d23]">
+      {rows.map((row) => (
+        <li key={row.key} className="flex items-center gap-3 px-2.5 py-1.5">
+          <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-zinc-300">{row.name}</span>
+          <span className="w-40 shrink-0 text-zinc-400">{row.note}</span>
+          <span className="w-20 shrink-0 text-right text-zinc-300">{row.size === null ? '' : formatBytes(row.size)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function VolumesPart({ docker }: { readonly docker: DockerResourcesDto }) {
+  const rows = docker.volumes.map((volume) => ({
+    key: volume.name,
+    name: volume.name,
+    size: volume.sizeBytes,
+    note: volume.inUse ? 'Em uso' : 'Órfão (nenhum container usa)'
+  }));
+  return (
+    <>
+      <SectionTitle
+        title="Volumes"
+        description="Dados que o Docker guarda fora do container (banco, arquivos enviados, node_modules); continuam no disco mesmo depois que o container sai."
+      />
+      {rows.length > 0 ? <StorageList rows={rows} /> : <p className="px-1 text-zinc-500">Nenhum volume deste projeto</p>}
+    </>
+  );
+}
+
+function ImagesPart({ docker }: { readonly docker: DockerResourcesDto }) {
+  const rows = docker.images.map((image) => ({ key: image.reference, name: image.reference, size: image.sizeBytes, note: '' }));
+  return (
+    <>
+      <SectionTitle title="Imagens" description="Modelos de onde os containers são criados; ocupam disco, não RAM." />
+      {rows.length > 0 ? <StorageList rows={rows} /> : <p className="px-1 text-zinc-500">Nenhuma imagem deste projeto</p>}
+    </>
+  );
+}
+
+function ContainersPart({ docker, now }: { readonly docker: DockerResourcesDto; readonly now: number }) {
+  return (
+    <>
+      <SectionTitle
+        title="Containers"
+        description="Serviços rodando no Docker (API, banco, fila…), agrupados pela pasta de onde o compose subiu. Gastam CPU e RAM."
+      />
       {docker.alerts.length > 0 ? (
         <ul data-testid="resources-alerts" className="space-y-1 px-1">
           {docker.alerts.map((alert) => (
@@ -93,7 +128,25 @@ export function ContainersSection({ docker, now }: { readonly docker: DockerReso
           </ul>
         </Block>
       ))}
-      <StorageBlock docker={docker} />
+    </>
+  );
+}
+
+/** Containers (agrupados pelo ambiente de onde subiram), volumes e imagens do projeto, cada um com o que é. */
+export function ContainersSection({ docker, now }: { readonly docker: DockerResourcesDto; readonly now: number }) {
+  if (!docker.available) {
+    return (
+      <>
+        <SectionTitle title="Containers" description="Serviços rodando no Docker." />
+        <p data-testid="resources-docker-unavailable" className="px-1 text-zinc-500">Docker indisponível</p>
+      </>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      <ContainersPart docker={docker} now={now} />
+      <VolumesPart docker={docker} />
+      <ImagesPart docker={docker} />
     </div>
   );
 }

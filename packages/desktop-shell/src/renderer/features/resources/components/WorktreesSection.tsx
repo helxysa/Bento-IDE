@@ -1,4 +1,5 @@
 import { type WorktreeResourceDto } from '@bento/core-domain';
+import { SectionTitle } from './ContainersSection';
 import { formatBytes } from './resourceFormat';
 
 /** Worktree fora da pasta vinculada vem com o caminho inteiro: mostra só o fim (o inteiro fica no hover). */
@@ -32,19 +33,25 @@ function WorktreeRow({ worktree }: { readonly worktree: WorktreeResourceDto }) {
 /** Worktrees do projeto: branch, aba, pendência, disco e RAM. */
 export function WorktreesSection({ worktrees }: { readonly worktrees: ReadonlyArray<WorktreeResourceDto> }) {
   return (
-    <section className="rounded-md border border-white/[0.08] bg-[#1b1d23]">
-      <div className="flex items-center gap-3 border-b border-white/[0.08] px-2.5 py-1.5 text-zinc-500">
-        <span className="flex-1 text-[12px] font-medium text-zinc-100">Worktrees</span>
-        <span className="w-40 shrink-0">Aba</span>
-        <span className="w-28 shrink-0" />
-        <span className="w-20 shrink-0 text-right">Disco</span>
-        <span className="w-20 shrink-0 text-right">RAM</span>
-      </div>
-      <ul className="divide-y divide-white/[0.08]">
-        {worktrees.map((worktree) => (
-          <WorktreeRow key={worktree.directory} worktree={worktree} />
-        ))}
-      </ul>
-    </section>
+    <div className="space-y-2">
+      <SectionTitle
+        title="Worktrees"
+        description="Cópias do código, uma por aba. Ocupam disco; a RAM é dos processos da aba (terminal, Claude e navegador)."
+      />
+      <section className="rounded-md border border-white/[0.08] bg-[#1b1d23]">
+        <div className="flex items-center gap-3 border-b border-white/[0.08] px-2.5 py-1.5 text-zinc-500">
+          <span className="flex-1">Pasta e branch</span>
+          <span className="w-40 shrink-0">Aba</span>
+          <span className="w-28 shrink-0" />
+          <span className="w-20 shrink-0 text-right">Disco</span>
+          <span className="w-20 shrink-0 text-right">RAM</span>
+        </div>
+        <ul className="divide-y divide-white/[0.08]">
+          {worktrees.map((worktree) => (
+            <WorktreeRow key={worktree.directory} worktree={worktree} />
+          ))}
+        </ul>
+      </section>
+    </div>
   );
 }
