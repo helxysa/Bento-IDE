@@ -23,7 +23,7 @@ Existe também um `HANDOFF.md` na raiz sobre outra feature (contas por Workspace
 - `packages/desktop-shell/src/main/features/browser-preview/` (registro por aba, CDP, screencast, IPC) e `renderer/features/browser-preview/` (painel, `BrowserButton`, flag `BROWSER_PANEL_ENABLED`). Para a bolinha do globo: o `ScreencastSession` já escuta `Target.*`; falta um observador leve (sem screencast) por aba que emita "atividade" ao renderer.
 - `packages/desktop-shell/src/renderer/shared/ui/SettingsMenuPopover.tsx` (itens do menu; o item "Agentes" é o exemplo a imitar), `WindowNavbarControls.tsx`, `renderer/features/task-tabs/hooks/useShellOverlays.ts` (estado de modais; `agentsOpen` é o exemplo), `renderer/features/agents/components/AgentsCenterModal.tsx` (modal no estilo "status line" que ela aprovou, com blocos arredondados por dentro).
 - Exemplo de feature main+IPC+bootstrap a imitar: `main/features/agents/` + `bootstrap/buildAgents.ts` + `shared/contracts/agents-ipc.ts` + `preload/index.ts`.
-- Docs: `docs/navegador-integrado.md`, `docs/claude-terminal-mcp.md`. Plano da feature anterior: `PLANO-navegador-integrado.md`.
+- Docs: `docs/navegador-integrado.md`, `docs/claude-terminal-mcp.md`. Plano da feature anterior: `../planos/PLANO-navegador-integrado.md`.
 
 ## Decisões já tomadas (não re-perguntar)
 
