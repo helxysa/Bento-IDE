@@ -38,6 +38,29 @@ export function nextFreeDebugPort(preferred: number, taken: ReadonlyArray<number
   return port;
 }
 
+export interface TabPortClaims {
+  /** Portas que o MCP vivo do Claude da aba chama agora (lidas do processo). */
+  readonly live: ReadonlyArray<number>;
+  /** Porta gravada no `--mcp-config` da última abertura. */
+  readonly stored: number | null;
+  /** `39300 + portOffset`. */
+  readonly base: number;
+}
+
+/**
+ * Porta do navegador da aba. O que o Claude vivo da aba chama vale mais (é o que ele vai usar,
+ * mesmo depois de o Bento reiniciar), depois a gravada; porta de outra aba nunca é tomada, senão o
+ * Claude de uma aba controlaria o navegador da outra.
+ */
+export function chooseTabDebugPort(claims: TabPortClaims, taken: ReadonlyArray<number>): number {
+  const used = new Set(taken);
+  // A gravada primeiro se o Claude vivo também a chama (as outras viram apelidos do mesmo navegador).
+  const storedIsLive = claims.stored !== null && claims.live.includes(claims.stored);
+  const order = storedIsLive ? [claims.stored, ...claims.live] : [...claims.live, claims.stored];
+  const own = order.find((port): port is number => port !== null && !used.has(port));
+  return own ?? nextFreeDebugPort(claims.base, taken);
+}
+
 /** Página a transmitir: a mais nova (é onde o Playwright está agindo). Ordem = ordem de criação. */
 export function pickScreencastTarget(targets: ReadonlyArray<PageTargetInfo>): PageTargetInfo | null {
   const pages = targets.filter((target) => target.type === 'page' && !target.url.startsWith('devtools://'));

@@ -10,6 +10,8 @@ describe('portas dos MCPs bento-browser vivos', () => {
     expect(cdpPortOfMcpArgs(['node', 'outro.js', '--cdp-endpoint', 'http://127.0.0.1:39321'])).toBeNull();
     expect(cdpPortOfMcpArgs(['node', '/x/@playwright/mcp/cli.js', '--cdp-endpoint', 'http://10.0.0.1:39321'])).toBeNull();
     expect(cdpPortOfMcpArgs(['node', '/x/@playwright/mcp/cli.js'])).toBeNull();
+    // Executável: o AppImage roda o lançador estável da pasta de config.
+    expect(cdpPortOfMcpArgs(['/tmp/.mount_x/bento-ide', '/h/.config/bento/mcp/bento-browser-mcp.cjs', '--cdp-endpoint', 'http://127.0.0.1:39360'])).toBe(39360);
   });
 
   it('a aba vem do arquivo --mcp-config do Claude pai', () => {

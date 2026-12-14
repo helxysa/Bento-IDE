@@ -1,5 +1,6 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { BROWSER_MCP_LAUNCHER_FILE } from '../../../shared/browserMcpLauncher';
 
 const PROC = '/proc';
 
@@ -13,9 +14,12 @@ async function parentOf(pid: string): Promise<string | null> {
   return /^PPid:\s+(\d+)$/m.exec(status)?.[1] ?? null;
 }
 
-/** Porta do `--cdp-endpoint` de um processo do MCP do Playwright (`bento-browser`); null se não é um. */
+/**
+ * Porta do `--cdp-endpoint` de um processo do MCP do Playwright (`bento-browser`); null se não é um.
+ * No executável o processo aparece como o lançador estável, não como o `cli.js`.
+ */
 export function cdpPortOfMcpArgs(args: ReadonlyArray<string>): number | null {
-  if (!args.some((arg) => arg.includes('@playwright/mcp'))) {
+  if (!args.some((arg) => arg.includes('@playwright/mcp') || path.basename(arg) === BROWSER_MCP_LAUNCHER_FILE)) {
     return null;
   }
   const endpoint = args[args.indexOf('--cdp-endpoint') + 1] ?? '';

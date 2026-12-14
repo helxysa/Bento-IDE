@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BROWSER_DEBUG_PORT_BASE,
+  chooseTabDebugPort,
   debugPortForTab,
   nextFreeDebugPort,
   normalizeBrowserUrl,
@@ -70,6 +71,26 @@ describe('pageActivityUrl', () => {
     expect(pageActivityUrl(page('devtools://devtools/x'), undefined)).toBeNull();
     expect(pageActivityUrl(page('https://a.dev/'), 'https://a.dev/')).toBeNull();
     expect(pageActivityUrl({ targetId: 'w', type: 'service_worker', url: 'https://a.dev/sw.js' }, undefined)).toBeNull();
+  });
+});
+
+describe('chooseTabDebugPort', () => {
+  it('a porta que o Claude vivo da aba chama vence a gravada', () => {
+    expect(chooseTabDebugPort({ live: [39360], stored: 39361, base: 39360 }, [])).toBe(39360);
+  });
+
+  it('Claude vivo chamando a gravada e uma antiga: fica a gravada (a antiga vira apelido)', () => {
+    expect(chooseTabDebugPort({ live: [39314, 39312], stored: 39312, base: 39310 }, [])).toBe(39312);
+  });
+
+  it('sem Claude vivo usa a gravada; sem gravada, a base', () => {
+    expect(chooseTabDebugPort({ live: [], stored: 39342, base: 39340 }, [])).toBe(39342);
+    expect(chooseTabDebugPort({ live: [], stored: null, base: 39340 }, [])).toBe(39340);
+  });
+
+  it('nunca toma a porta de outra aba: gravada repetida (duas abas com 39360) vai para a próxima livre', () => {
+    expect(chooseTabDebugPort({ live: [], stored: 39360, base: 39360 }, [39360])).toBe(39361);
+    expect(chooseTabDebugPort({ live: [39300], stored: 39300, base: 39300 }, [39300, 39301])).toBe(39302);
   });
 });
 

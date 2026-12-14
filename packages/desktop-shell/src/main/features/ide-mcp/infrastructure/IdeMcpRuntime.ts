@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { resolveNodeRuntime, toUnpackedPath, type NodeRuntime } from '../../../shared/nodeRuntime';
+import { resolveNodeRuntime, toUnpackedPath } from '../../../shared/nodeRuntime';
+import { type BrowserMcpLaunch, resolveBrowserMcpLaunch } from './browserMcpLaunch';
 import { type IdeBridge } from '../application/IdeMcpTools';
 import { IdeMcpHttpServer } from './IdeMcpHttpServer';
 import { McpIdentity } from './McpIdentity';
@@ -18,12 +19,15 @@ export const BROWSER_MCP_SERVER_NAME = 'bento-browser';
 /**
  * MCP oficial do Playwright (versão fixa no package.json) apontado para o navegador da aba
  * (flag --cdp-endpoint). Roda direto com Node: sem npx, é um processo por aba em vez de três, e
- * sem consulta à rede a cada Claude aberto. No executável o Node é o próprio Electron (`env`).
+ * sem consulta à rede a cada Claude aberto. No executável, ver `resolveBrowserMcpLaunch`.
  */
-export function browserMcpServer(cdpEndpoint: string, node: NodeRuntime = resolveNodeRuntime()) {
-  const cli = path.join(path.dirname(require.resolve('@playwright/mcp/package.json')), 'cli.js');
-  const server = { type: 'stdio', command: node.command, args: [toUnpackedPath(cli), '--cdp-endpoint', cdpEndpoint] };
-  return Object.keys(node.env).length > 0 ? { ...server, env: node.env } : server;
+export function browserMcpServer(cdpEndpoint: string, launch: BrowserMcpLaunch) {
+  const server = { type: 'stdio', command: launch.command, args: [...launch.args, '--cdp-endpoint', cdpEndpoint] };
+  return Object.keys(launch.env).length > 0 ? { ...server, env: launch.env } : server;
+}
+
+function playwrightMcpCli(): string {
+  return toUnpackedPath(path.join(path.dirname(require.resolve('@playwright/mcp/package.json')), 'cli.js'));
 }
 
 /** Sobe o servidor MCP sob demanda e gera o arquivo `--mcp-config` de cada aba. */
@@ -52,7 +56,7 @@ export class IdeMcpRuntime {
           url: await this.server.url(),
           headers: { Authorization: `Bearer ${await this.identity.issueToken(tabId)}` }
         },
-        ...(cdpEndpoint ? { [BROWSER_MCP_SERVER_NAME]: browserMcpServer(cdpEndpoint) } : {})
+        ...(cdpEndpoint ? { [BROWSER_MCP_SERVER_NAME]: browserMcpServer(cdpEndpoint, await this.browserLaunch()) } : {})
       }
     };
     await fs.writeFile(file, JSON.stringify(config), { mode: 0o600 });
@@ -70,6 +74,21 @@ export class IdeMcpRuntime {
     } catch {
       return null;
     }
+  }
+
+  /** Comando do MCP do navegador; no AppImage grava antes o lançador estável que ele chama. */
+  private async browserLaunch(): Promise<BrowserMcpLaunch> {
+    const launch = resolveBrowserMcpLaunch({
+      env: process.env,
+      cliPath: playwrightMcpCli(),
+      configDirectory: this.deps.directory,
+      node: resolveNodeRuntime()
+    });
+    const [launcherPath] = launch.args;
+    if (launch.launcher !== null && launcherPath) {
+      await fs.writeFile(launcherPath, launch.launcher, { mode: 0o600 });
+    }
+    return launch;
   }
 
   private configPath(tabId: string): string {

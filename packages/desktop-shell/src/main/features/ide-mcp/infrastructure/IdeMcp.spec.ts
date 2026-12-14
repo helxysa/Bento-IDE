@@ -188,13 +188,24 @@ describe('IdeMcpRuntime.writeConfigForTab', () => {
   });
 });
 
-describe('browserMcpServer no executável', () => {
-  it('roda o MCP com o Electron como Node, passando ELECTRON_RUN_AS_NODE', () => {
+describe('browserMcpServer', () => {
+  it('monta o comando com os argumentos do lançamento antes do --cdp-endpoint e o ambiente dele', () => {
     const server = browserMcpServer('http://127.0.0.1:39300', {
-      command: '/tmp/.mount_x/bento-ide',
+      command: '/home/u/Applications/Bento-IDE.AppImage',
+      args: ['/home/u/.config/bento/mcp/bento-browser-mcp.cjs'],
+      env: { ELECTRON_RUN_AS_NODE: '1' },
+      launcher: 'x'
+    });
+    expect(server).toEqual({
+      type: 'stdio',
+      command: '/home/u/Applications/Bento-IDE.AppImage',
+      args: ['/home/u/.config/bento/mcp/bento-browser-mcp.cjs', '--cdp-endpoint', 'http://127.0.0.1:39300'],
       env: { ELECTRON_RUN_AS_NODE: '1' }
     });
-    expect(server).toMatchObject({ type: 'stdio', command: '/tmp/.mount_x/bento-ide', env: { ELECTRON_RUN_AS_NODE: '1' } });
-    expect(server.args.slice(1)).toEqual(['--cdp-endpoint', 'http://127.0.0.1:39300']);
+  });
+
+  it('sem variáveis extras não grava env', () => {
+    const server = browserMcpServer('http://127.0.0.1:39300', { command: 'node', args: ['/r/cli.js'], env: {}, launcher: null });
+    expect(server).toEqual({ type: 'stdio', command: 'node', args: ['/r/cli.js', '--cdp-endpoint', 'http://127.0.0.1:39300'] });
   });
 });

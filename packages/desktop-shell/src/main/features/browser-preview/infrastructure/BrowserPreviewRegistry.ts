@@ -1,26 +1,19 @@
 import { type BrowserPreviewStateDto, normalizeBrowserUrl, stoppedState } from '@bento/core-domain';
 import { BrowserActivityObserver } from './BrowserActivityObserver';
-import { type BrowserTabEntry as Entry, BrowserTabEntries } from './BrowserTabEntries';
+import { type BrowserTabEntry as Entry, BrowserTabEntries, type BrowserTabEntriesDeps } from './BrowserTabEntries';
 import { CdpConnection } from './CdpConnection';
 import { navigateNewestPage } from './navigateNewestPage';
 import { DEFAULT_IDLE_MS, LazyCdpProxy } from './LazyCdpProxy';
 import { type ScreencastFrame, ScreencastSession, type ScreencastSize } from './ScreencastSession';
 
-export interface BrowserPreviewRegistryDeps {
-  readonly findBinary: () => Promise<string | null>;
-  /** Pasta privada onde ficam os perfis temporários (um por aba). */
-  readonly profileRoot: string;
-  readonly resolvePortOffset: (tabId: string) => Promise<number | null>;
+/** Processo, porta e portas vivas vêm de `BrowserTabEntriesDeps`. */
+export interface BrowserPreviewRegistryDeps extends BrowserTabEntriesDeps {
   readonly emitState: (state: BrowserPreviewStateDto) => void;
   readonly emitFrame: (tabId: string, frame: ScreencastFrame) => void;
   /** Bolinha do globo: `unseen` = o Claude abriu/navegou página sem a aba Navegador transmitindo. */
   readonly emitActivity?: (tabId: string, unseen: boolean) => void;
   /** Tela "Ferramentas": com o navegador desligado ele não sobe (nem pelo ▶ da aba Navegador). */
   readonly isEnabled?: () => Promise<boolean>;
-  /** Porta que o Claude vivo da aba já conhece (`--mcp-config` da última abertura); vale mais que a calculada. */
-  readonly storedPort?: (tabId: string) => Promise<number | null>;
-  /** Portas que os MCPs `bento-browser` vivos desta aba chamam (podem ser antigas). */
-  readonly livePorts?: (tabId: string) => Promise<ReadonlyArray<number>>;
   /** O Claude conectou ou mandou um comando ao navegador da aba (o proxy só é usado pelo MCP): a aba Navegador abre sozinha, mesmo depois de fechada. */
   readonly onAgentConnect?: (tabId: string) => void;
   /** Ociosidade do navegador sob demanda (padrão: 15 min sem tráfego, checado a cada 1 min). */
@@ -64,8 +57,11 @@ export class BrowserPreviewRegistry {
    * porta de volta, ligada ao mesmo navegador. Porta de outra aba ou ocupada fica de fora.
    */
   private async openAliases(tabId: string, entry: Entry): Promise<void> {
-    const live = (await this.deps.livePorts?.(tabId).catch(() => [])) ?? [];
-    for (const port of live.filter((item) => !this.entries.takenPorts().includes(item))) {
+    const [live, others]: ReadonlyArray<number>[] = await Promise.all([
+      this.deps.livePorts?.(tabId).catch(() => []) ?? [],
+      this.deps.livePortsOfOtherTabs?.(tabId).catch(() => []) ?? []
+    ]);
+    for (const port of (live ?? []).filter((item) => !this.entries.takenPorts().includes(item) && !others?.includes(item))) {
       const alias = this.proxyFor(tabId, port);
       entry.aliases.push(alias);
       await alias.listen().catch(() => entry.aliases.splice(entry.aliases.indexOf(alias), 1));
