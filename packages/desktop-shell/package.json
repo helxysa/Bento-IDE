@@ -1,32 +1,39 @@
 {
   "name": "@bento/desktop-shell",
   "version": "0.1.0",
+  "description": "Bento IDE: IDE com abas por tarefa, Theia e Claude Code",
+  "author": "Heloysa",
+  "homepage": "https://github.com/helxysa/Bento-IDE",
+  "desktopName": "bento-ide.desktop",
   "private": true,
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "start": "electron-vite preview",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dist": "electron-vite build && electron-builder --linux AppImage --publish never"
   },
   "dependencies": {
-    "@bento/core-domain": "0.1.0",
-    "@excalidraw/excalidraw": "0.18.1",
     "@playwright/mcp": "0.0.86",
     "diff": "^7.0.0",
-    "lucide-react": "^0.511.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "electron-updater": "6.8.11",
     "zod": "^3.24.4"
   },
   "devDependencies": {
+    "@bento/core-domain": "0.1.0",
+    "@excalidraw/excalidraw": "0.18.1",
     "@tailwindcss/postcss": "^4.1.5",
     "@types/react": "^18.3.20",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^4.4.1",
-    "electron": "^35.2.1",
+    "electron": "35.7.5",
+    "electron-builder": "26.18.0",
     "electron-vite": "^3.1.0",
+    "lucide-react": "^0.511.0",
     "postcss": "^8.5.3",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
     "tailwindcss": "^4.1.5",
     "vite": "^6.3.4"
   }

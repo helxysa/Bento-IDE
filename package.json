@@ -19,7 +19,8 @@
     "test:e2e": "playwright test",
     "check:all": "yarn typecheck && yarn lint && yarn test:unit && yarn test:fitness",
     "dev:desktop": "yarn workspace @bento/desktop-shell dev",
-    "start:desktop": "yarn workspace @bento/desktop-shell start"
+    "start:desktop": "yarn workspace @bento/desktop-shell start",
+    "dist": "yarn build:ide && yarn build && yarn workspace @bento/desktop-shell dist"
   },
   "devDependencies": {
     "@eslint/js": "^9.25.0",

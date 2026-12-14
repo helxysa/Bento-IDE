@@ -40,6 +40,7 @@ Rodar tudo: `yarn check:all` (typecheck + lint + unitários + fitness).
 - R17 contas: OAuth isola `CLAUDE_CONFIG_DIR` e remove `ANTHROPIC_API_KEY`; snapshot nunca leva segredo. → FF-04
 - R18 credencial, conteúdo de conversa e URL visitada não trafegam pelo IPC nem vão para log. → revisão
 - R19 Claude Code só com flags oficiais do CLI; binário nunca modificado; nada fora do Bento muda (`~/.claude*` intocado). → revisão
+- R39 processo Node filho (Theia, MCP) roda por `resolveNodeRuntime()`: no AppImage o Node é o próprio Electron; nunca `'node'` fixo. → FF-28; Electron em versão exata e Theia em `resources/theia/lib`. → FF-29
 - R20 worktree sujo nunca é destruído sem `force`. → FF-06; pool de views quentes limitado. → FF-05
 
 ## Interface

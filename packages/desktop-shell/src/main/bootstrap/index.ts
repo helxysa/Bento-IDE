@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { app, BrowserWindow, ipcMain, nativeTheme } from 'electron';
 import { WINDOW_CONTROLS_IPC_CHANNELS } from '../../shared/contracts/window-controls-ipc';
+import { buildAppRelease } from './buildAppRelease';
 import { MainContainer } from './MainContainer';
 
 let activeMainWindow: BrowserWindow | null = null;
@@ -64,6 +65,7 @@ function createMainWindow(container: MainContainer): BrowserWindow {
 }
 
 const container = new MainContainer();
+const appRelease = buildAppRelease(container.logger);
 
 process.on('uncaughtException', (error) => {
   container.logger.error({
@@ -89,6 +91,7 @@ void app.whenReady().then(() => {
   container.registerIpcHandlers();
   registerWindowControlsIpc();
   createMainWindow(container);
+  appRelease.start();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -98,11 +101,13 @@ void app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+  appRelease.installPending();
   container.shutdown();
   app.exit(0);
 });
 
 app.on('window-all-closed', () => {
+  appRelease.installPending();
   container.shutdown();
   if (process.platform !== 'darwin') {
     app.exit(0);

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type IdeBridge } from '../application/IdeMcpTools';
 import { buildIdeCallScript } from './IdeBridgeScript';
 import { IdeMcpHttpServer } from './IdeMcpHttpServer';
-import { IdeMcpRuntime } from './IdeMcpRuntime';
+import { browserMcpServer, IdeMcpRuntime } from './IdeMcpRuntime';
 import { McpIdentity } from './McpIdentity';
 import { resolveInsideWorkspace, toWorkspaceRelative } from '../application/WorkspacePathGuard';
 
@@ -168,8 +168,9 @@ describe('IdeMcpRuntime.writeConfigForTab', () => {
     const withFile = await runtime.writeConfigForTab('t1', 'http://127.0.0.1:39300');
     const withBrowser = JSON.parse(fs.readFileSync(withFile, 'utf8'));
     const browser = withBrowser.mcpServers['bento-browser'];
-    // Versão fixa do package.json, direto no node: nada de npx nem @latest.
+    // Versão fixa do package.json, direto no node: nada de npx nem @latest; em dev, sem env extra.
     expect(browser.command).toBe('node');
+    expect(browser.env).toBeUndefined();
     expect(browser.args).toEqual([expect.stringMatching(/@playwright\/mcp\/cli\.js$/), '--cdp-endpoint', 'http://127.0.0.1:39300']);
     expect(fs.existsSync(browser.args[0])).toBe(true);
     expect(fs.statSync(withFile).mode & 0o777).toBe(0o600);
@@ -184,5 +185,16 @@ describe('IdeMcpRuntime.writeConfigForTab', () => {
     expect(await runtime.readBrowserPort('t3')).toBeNull();
     await runtime.stop();
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('browserMcpServer no executável', () => {
+  it('roda o MCP com o Electron como Node, passando ELECTRON_RUN_AS_NODE', () => {
+    const server = browserMcpServer('http://127.0.0.1:39300', {
+      command: '/tmp/.mount_x/bento-ide',
+      env: { ELECTRON_RUN_AS_NODE: '1' }
+    });
+    expect(server).toMatchObject({ type: 'stdio', command: '/tmp/.mount_x/bento-ide', env: { ELECTRON_RUN_AS_NODE: '1' } });
+    expect(server.args.slice(1)).toEqual(['--cdp-endpoint', 'http://127.0.0.1:39300']);
   });
 });

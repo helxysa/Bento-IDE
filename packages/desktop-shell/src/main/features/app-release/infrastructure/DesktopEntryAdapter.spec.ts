@@ -1,0 +1,47 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { DesktopEntryAdapter } from './DesktopEntryAdapter';
+
+const dirs: string[] = [];
+
+function setup() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-desktop-'));
+  dirs.push(root);
+  const appDir = path.join(root, 'mount');
+  const icon = path.join(appDir, 'usr', 'share', 'icons', 'hicolor', '256x256', 'apps', 'bento-ide.png');
+  fs.mkdirSync(path.dirname(icon), { recursive: true });
+  fs.writeFileSync(icon, 'png');
+  const homeDir = path.join(root, 'home');
+  const entry = path.join(homeDir, '.local', 'share', 'applications', 'bento-ide.desktop');
+  return { appDir, homeDir, entry };
+}
+
+afterEach(() => {
+  for (const dir of dirs.splice(0)) {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe('DesktopEntryAdapter', () => {
+  it('cria o .desktop apontando para o AppImage e copia o ícone', async () => {
+    const { appDir, homeDir, entry } = setup();
+    const adapter = new DesktopEntryAdapter({ appImage: '/home/x/Applications/Bento IDE.AppImage', appDir, homeDir });
+    expect(await adapter.sync()).toBe(true);
+    const content = fs.readFileSync(entry, 'utf-8');
+    expect(content).toContain('Exec="/home/x/Applications/Bento IDE.AppImage" %U');
+    expect(content).toContain('Name=Bento IDE');
+    const icon = path.join(homeDir, '.local', 'share', 'icons', 'hicolor', '256x256', 'apps', 'bento-ide.png');
+    expect(content).toContain(`Icon=${icon}`);
+    expect(fs.readFileSync(icon, 'utf-8')).toBe('png');
+  });
+
+  it('não reescreve se nada mudou, e atualiza se o AppImage foi movido', async () => {
+    const { appDir, homeDir, entry } = setup();
+    expect(await new DesktopEntryAdapter({ appImage: '/a/Bento-IDE.AppImage', appDir, homeDir }).sync()).toBe(true);
+    expect(await new DesktopEntryAdapter({ appImage: '/a/Bento-IDE.AppImage', appDir, homeDir }).sync()).toBe(false);
+    expect(await new DesktopEntryAdapter({ appImage: '/b/Bento-IDE.AppImage', appDir, homeDir }).sync()).toBe(true);
+    expect(fs.readFileSync(entry, 'utf-8')).toContain('Exec="/b/Bento-IDE.AppImage" %U');
+  });
+});

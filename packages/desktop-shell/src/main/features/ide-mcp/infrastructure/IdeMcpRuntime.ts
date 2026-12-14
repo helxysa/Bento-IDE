@@ -1,5 +1,6 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { resolveNodeRuntime, toUnpackedPath, type NodeRuntime } from '../../../shared/nodeRuntime';
 import { type IdeBridge } from '../application/IdeMcpTools';
 import { IdeMcpHttpServer } from './IdeMcpHttpServer';
 import { McpIdentity } from './McpIdentity';
@@ -16,12 +17,13 @@ export const BROWSER_MCP_SERVER_NAME = 'bento-browser';
 
 /**
  * MCP oficial do Playwright (versão fixa no package.json) apontado para o navegador da aba
- * (flag --cdp-endpoint). Roda direto com `node`: sem npx, é um processo por aba em vez de três, e
- * sem consulta à rede a cada Claude aberto.
+ * (flag --cdp-endpoint). Roda direto com Node: sem npx, é um processo por aba em vez de três, e
+ * sem consulta à rede a cada Claude aberto. No executável o Node é o próprio Electron (`env`).
  */
-export function browserMcpServer(cdpEndpoint: string) {
+export function browserMcpServer(cdpEndpoint: string, node: NodeRuntime = resolveNodeRuntime()) {
   const cli = path.join(path.dirname(require.resolve('@playwright/mcp/package.json')), 'cli.js');
-  return { type: 'stdio', command: 'node', args: [cli, '--cdp-endpoint', cdpEndpoint] };
+  const server = { type: 'stdio', command: node.command, args: [toUnpackedPath(cli), '--cdp-endpoint', cdpEndpoint] };
+  return Object.keys(node.env).length > 0 ? { ...server, env: node.env } : server;
 }
 
 /** Sobe o servidor MCP sob demanda e gera o arquivo `--mcp-config` de cada aba. */
