@@ -12,6 +12,7 @@ function makeLauncher(overrides: {
   running?: boolean;
   memory?: (dir: string) => Promise<string | null>;
   hooks?: (dir: string) => Promise<Record<string, unknown> | null>;
+  staleBrowserTabs?: ReadonlyArray<string>;
 }) {
   const calls: EnsureTerminalSessionRequest[] = [];
   const killed: string[] = [];
@@ -21,13 +22,14 @@ function makeLauncher(overrides: {
       ensureSession: async (request) => void calls.push(request),
       killSession: async (name) => void killed.push(name)
     },
-    sessionExists: async () => overrides.existing === true,
+    sessionExists: async (name) => overrides.existing === true && !killed.includes(name),
     socketPath: '/run/bento.sock',
     findClaudeBinary: async () => (overrides.bin === undefined ? '/usr/bin/claude' : overrides.bin),
     getActiveAccount: async () => state.account,
     ...(overrides.running !== undefined ? { isClaudeRunning: async () => overrides.running === true } : {}),
     ...(overrides.memory ? { prepareMemoryDirectory: overrides.memory } : {}),
-    ...(overrides.hooks ? { prepareHooks: overrides.hooks } : {})
+    ...(overrides.hooks ? { prepareHooks: overrides.hooks } : {}),
+    ...(overrides.staleBrowserTabs ? { findTabsWithStaleBrowser: async () => new Set(overrides.staleBrowserTabs) } : {})
   });
   return { launcher, calls, killed, state };
 }
@@ -99,6 +101,23 @@ describe('conta da sessão do Claude', () => {
     expect(killed).toEqual(['bento_proj_1_ab12_claude']);
     expect(launch.accountLabel).toBe('trabalho');
     expect(calls.at(-1)?.environment).toEqual({ CLAUDE_CONFIG_DIR: '/cfg/2' });
+    expect(calls.at(-1)?.command).not.toContain('--continue');
+  });
+
+  it('Claude aberto com navegador de um Bento que saiu do disco: avisa, sem reiniciar sozinho', async () => {
+    const { launcher, killed } = makeLauncher({ existing: true, running: true, staleBrowserTabs: ['tab-1'] });
+    expect((await launcher.prepare(TAB)).browserOutdated).toBe(true);
+    expect(killed).toEqual([]);
+    const other = makeLauncher({ existing: true, running: true, staleBrowserTabs: ['tab-2'] }).launcher;
+    expect((await other.prepare(TAB)).browserOutdated).toBe(false);
+  });
+
+  it('reabrir mantendo a conversa recria a sessão com --continue e some o aviso', async () => {
+    const { launcher, killed, calls } = makeLauncher({ existing: true, running: true, staleBrowserTabs: ['tab-1'] });
+    const launch = await launcher.prepare(TAB, true, true);
+    expect(killed).toEqual(['bento_proj_1_ab12_claude']);
+    expect(calls.at(-1)?.command).toContain('--continue');
+    expect(launch.browserOutdated).toBe(false);
   });
 });
 

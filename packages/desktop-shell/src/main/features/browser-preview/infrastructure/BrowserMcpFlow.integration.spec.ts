@@ -64,7 +64,8 @@ describe.skipIf(!enabled)('fluxo Claude → bento-browser → painel', () => {
   const runtime = new IdeMcpRuntime({
     directory: path.join(root, 'mcp'),
     bridge: { call: async () => null },
-    resolveTab: async () => null
+    resolveTab: async () => null,
+    fileOrigin: { describe: async () => 'x' }
   });
 
   afterAll(async () => {

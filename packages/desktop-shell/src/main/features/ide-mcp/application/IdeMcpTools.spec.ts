@@ -22,7 +22,7 @@ const bridge: IdeBridge = {
 async function tool(name: string, args: unknown): Promise<{ text: string; isError: boolean }> {
   const reply = await handleRpcMessage(
     { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
-    { tabId: 't', workspaceDirectory: root, bridge }
+    { tabId: 't', workspaceDirectory: root, projectDirectory: root, bridge, fileOrigin: { describe: async () => 'x' } }
   );
   const result = (reply as { result: { content: Array<{ text: string }>; isError?: boolean } }).result;
   return { text: result.content[0]!.text, isError: result.isError === true };

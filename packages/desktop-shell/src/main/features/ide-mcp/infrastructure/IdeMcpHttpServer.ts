@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import { type AddressInfo } from 'node:net';
 import { handleRpcMessage } from '../application/McpProtocol';
-import { type IdeBridge } from '../application/IdeMcpTools';
+import { type FileOriginGateway, type IdeBridge, type TabScope } from '../application/ToolTypes';
 import { type McpIdentity } from './McpIdentity';
 
 const MAX_BODY_BYTES = 1_000_000;
@@ -11,7 +11,8 @@ const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost']);
 export interface IdeMcpServerDeps {
   readonly identity: McpIdentity;
   readonly bridge: IdeBridge;
-  readonly resolveTab: (tabId: string) => Promise<{ workspaceDirectory: string } | null>;
+  readonly resolveTab: (tabId: string) => Promise<TabScope | null>;
+  readonly fileOrigin: FileOriginGateway;
   /** Arquivo onde a porta é lembrada para continuar a mesma entre execuções. */
   readonly portFile: string;
 }
@@ -99,11 +100,11 @@ export class IdeMcpHttpServer {
 
   private async authenticate(
     request: IncomingMessage
-  ): Promise<{ tabId: string; workspaceDirectory: string } | null> {
+  ): Promise<(TabScope & { tabId: string }) | null> {
     const bearer = /^Bearer (.+)$/.exec(request.headers.authorization ?? '')?.[1];
     const tabId = bearer ? await this.deps.identity.verify(bearer) : null;
     const tab = tabId ? await this.deps.resolveTab(tabId) : null;
-    return tabId && tab ? { tabId, workspaceDirectory: tab.workspaceDirectory } : null;
+    return tabId && tab ? { tabId, workspaceDirectory: tab.workspaceDirectory, projectDirectory: tab.projectDirectory } : null;
   }
 
   private async parseBody(request: IncomingMessage): Promise<unknown> {
@@ -129,7 +130,7 @@ export class IdeMcpHttpServer {
     if (message === undefined) {
       return send(response, 400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON inválido.' } });
     }
-    const reply = await handleRpcMessage(message, { ...session, bridge: this.deps.bridge });
+    const reply = await handleRpcMessage(message, { ...session, bridge: this.deps.bridge, fileOrigin: this.deps.fileOrigin });
     return reply ? send(response, 200, reply) : send(response, 202);
   }
 }

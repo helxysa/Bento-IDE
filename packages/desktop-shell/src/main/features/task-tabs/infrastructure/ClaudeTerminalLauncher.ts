@@ -31,6 +31,8 @@ export interface ClaudeTerminalLaunch {
   readonly workingDirectory: string;
   /** Conta com que a sessão do Claude foi iniciada; null se não dá para saber. */
   readonly accountLabel: string | null;
+  /** O Claude que já estava aberto usa um navegador (bento-browser) de uma versão do Bento que saiu do disco. */
+  readonly browserOutdated: boolean;
 }
 
 export interface ClaudeTerminalLauncherDeps {
@@ -52,6 +54,8 @@ export interface ClaudeTerminalLauncherDeps {
   readonly prepareHooks?: (workspaceDirectory: string) => Promise<Record<string, unknown> | null>;
   /** Diz (uma vez) se o Claude da aba foi encerrado por ociosidade: reabre com `--continue`. */
   readonly takeResume?: (tabSessionName: string) => Promise<boolean>;
+  /** Abas cujo MCP do navegador roda de arquivos que sumiram (Bento atualizado com o Claude aberto). */
+  readonly findTabsWithStaleBrowser?: () => Promise<ReadonlySet<string>>;
   /** Abas com conversa aberta pelo Bento: sem a sessão tmux (reinício do PC), voltam com `--continue`. */
   readonly resumeLinks?: {
     readonly mark: (tabSessionName: string) => Promise<void>;
@@ -70,7 +74,8 @@ export class ClaudeTerminalLauncher {
 
   public constructor(private readonly deps: ClaudeTerminalLauncherDeps) {}
 
-  public async prepare(tab: ClaudeTerminalTab, restart = false): Promise<ClaudeTerminalLaunch> {
+  /** `resume` (só com `restart`): o Claude novo volta à mesma conversa (`--continue`). */
+  public async prepare(tab: ClaudeTerminalTab, restart = false, resume?: boolean): Promise<ClaudeTerminalLaunch> {
     const claudeBin = await this.validate(tab);
     const account = await this.deps.getActiveAccount();
     const sessionName = claudeSessionName(tab.tmuxSessionName);
@@ -79,10 +84,9 @@ export class ClaudeTerminalLauncher {
     const existed = await this.sessionPreexisted(sessionName, relaunch);
     const settings = (await this.deps.getToolsSettings?.()) ?? DEFAULT_TOOLS_SETTINGS;
     const mcpConfig = (await this.deps.prepareMcpConfig?.(tab.tabId, { browser: settings.browserEnabled })) ?? null;
-    const resume = await this.shouldResume(tab.tmuxSessionName, sessionName, relaunch);
     const claudeCommand = buildClaudeCommand(claudeBin, mcpConfig, settings, {
       cliSettings: await this.cliSettings(tab.workspaceDirectory),
-      resume
+      resume: await this.shouldResume(tab.tmuxSessionName, sessionName, { relaunch, keepConversation: resume === true })
     });
 
     await this.deps.terminalGateway.ensureSession({
@@ -100,8 +104,18 @@ export class ClaudeTerminalLauncher {
       socketPath: this.deps.socketPath,
       sessionName,
       workingDirectory: tab.workspaceDirectory,
-      accountLabel: this.rememberAccount(sessionName, existed ? null : (account?.label ?? null))
+      accountLabel: this.rememberAccount(sessionName, existed ? null : (account?.label ?? null)),
+      browserOutdated: await this.browserOutdated(tab.tabId, relaunch)
     };
+  }
+
+  /** Só o Claude que já estava aberto; falha ao varrer os processos não vira aviso. */
+  private async browserOutdated(tabId: string, relaunch: boolean): Promise<boolean> {
+    if (relaunch) {
+      return false;
+    }
+    const stale = await this.deps.findTabsWithStaleBrowser?.().catch(() => null);
+    return stale?.has(tabId) ?? false;
   }
 
   /**
@@ -118,9 +132,16 @@ export class ClaudeTerminalLauncher {
   }
 
   /** Só quando a sessão vai nascer agora: retoma a conversa que a hibernação ou um reinício do PC encerrou. */
-  private async shouldResume(tabSessionName: string, sessionName: string, relaunch: boolean): Promise<boolean> {
+  private async shouldResume(
+    tabSessionName: string,
+    sessionName: string,
+    { relaunch, keepConversation }: { readonly relaunch: boolean; readonly keepConversation: boolean }
+  ): Promise<boolean> {
     if ((await this.deps.sessionExists?.(sessionName)) === true) {
       return false;
+    }
+    if (keepConversation) {
+      return true;
     }
     if (await this.deps.takeResume?.(tabSessionName)) {
       return true;

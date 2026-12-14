@@ -8,14 +8,14 @@ describe('ChangedFilesFeed', () => {
     const publish = vi.fn();
     const scan = vi.fn().mockResolvedValue([FILE]);
     const feed = new ChangedFilesFeed({
-      activeTarget: async () => ({ tabId: 't1', workspaceDirectory: '/p', sessionStartedAtMs: 5 }),
+      activeTarget: async () => ({ tabId: 't1', workspaceDirectory: '/p', projectDirectory: '/p', claimed: new Map() }),
       scan,
       publish
     });
 
     await feed.tick();
 
-    expect(scan).toHaveBeenCalledWith({ tabId: 't1', workspaceDirectory: '/p', sessionStartedAtMs: 5 });
+    expect(scan).toHaveBeenCalledWith({ tabId: 't1', workspaceDirectory: '/p', projectDirectory: '/p', claimed: new Map() });
     expect(publish).toHaveBeenCalledWith('t1', [FILE]);
   });
 
@@ -23,7 +23,7 @@ describe('ChangedFilesFeed', () => {
     const publish = vi.fn();
     await new ChangedFilesFeed({ activeTarget: async () => null, scan: vi.fn(), publish }).tick();
     await new ChangedFilesFeed({
-      activeTarget: async () => ({ tabId: 't1', workspaceDirectory: '/p', sessionStartedAtMs: null }),
+      activeTarget: async () => ({ tabId: 't1', workspaceDirectory: '/p', projectDirectory: '/p', claimed: new Map() }),
       scan: () => Promise.reject(new Error('git')),
       publish
     }).tick();
@@ -35,7 +35,7 @@ describe('ChangedFilesFeed', () => {
     let release: (files: never[]) => void = () => undefined;
     const scan = vi.fn(() => new Promise<never[]>((resolve) => (release = resolve)));
     const feed = new ChangedFilesFeed({
-      activeTarget: async () => ({ tabId: 't1', workspaceDirectory: '/p', sessionStartedAtMs: null }),
+      activeTarget: async () => ({ tabId: 't1', workspaceDirectory: '/p', projectDirectory: '/p', claimed: new Map() }),
       scan,
       publish: vi.fn()
     });

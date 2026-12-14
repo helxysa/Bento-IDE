@@ -89,7 +89,8 @@ describe('IdeMcpHttpServer', () => {
       identity,
       bridge,
       portFile: path.join(path.dirname(root), 'port'),
-      resolveTab: async (id) => (id === 'tab-1' ? { workspaceDirectory: root } : null)
+      resolveTab: async (id) => (id === 'tab-1' ? { workspaceDirectory: root, projectDirectory: root } : null),
+      fileOrigin: { describe: async () => 'x' }
     });
     url = await server.url();
   });
@@ -134,7 +135,7 @@ describe('IdeMcpHttpServer', () => {
   it('open_file_at_line valida o caminho e chama o IDE com caminho absoluto resolvido', async () => {
     const ok = await (await rpc({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'open_file_at_line', arguments: { path: 'src/a.ts', line: 7 } } })).json();
     expect(ok.result.isError).toBeUndefined();
-    expect(calls.at(-1)).toEqual({ method: 'openFile', params: { absolutePath: fs.realpathSync(path.join(root, 'src', 'a.ts')), line: 7, column: 1 } });
+    expect(calls.at(-1)).toEqual({ method: 'openFile', params: { absolutePath: fs.realpathSync(path.join(root, 'src', 'a.ts')), line: 7, column: 1, origin: null } });
 
     const before = calls.length;
     for (const bad of ['../fora/segredo.txt', 'atalho/segredo.txt', '/etc/passwd']) {
@@ -163,7 +164,8 @@ describe('IdeMcpRuntime.writeConfigForTab', () => {
     const runtime = new IdeMcpRuntime({
       directory: dir,
       bridge: { call: async () => null },
-      resolveTab: async () => null
+      resolveTab: async () => null,
+      fileOrigin: { describe: async () => 'x' }
     });
     const withFile = await runtime.writeConfigForTab('t1', 'http://127.0.0.1:39300');
     const withBrowser = JSON.parse(fs.readFileSync(withFile, 'utf8'));

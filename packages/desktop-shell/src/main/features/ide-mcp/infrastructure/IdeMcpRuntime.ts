@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { resolveNodeRuntime, toUnpackedPath } from '../../../shared/nodeRuntime';
 import { type BrowserMcpLaunch, resolveBrowserMcpLaunch } from './browserMcpLaunch';
-import { type IdeBridge } from '../application/IdeMcpTools';
+import { type FileOriginGateway, type IdeBridge, type TabScope } from '../application/ToolTypes';
 import { IdeMcpHttpServer } from './IdeMcpHttpServer';
 import { McpIdentity } from './McpIdentity';
 
@@ -10,7 +10,9 @@ export interface IdeMcpRuntimeDeps {
   /** Pasta (privada) onde ficam o segredo, a porta e os arquivos de config por aba. */
   readonly directory: string;
   readonly bridge: IdeBridge;
-  readonly resolveTab: (tabId: string) => Promise<{ workspaceDirectory: string } | null>;
+  readonly resolveTab: (tabId: string) => Promise<TabScope | null>;
+  /** Origem (checkout e branch) de arquivo aberto fora da pasta da aba. */
+  readonly fileOrigin: FileOriginGateway;
 }
 
 export const MCP_SERVER_NAME = 'bento-ide';
@@ -41,6 +43,7 @@ export class IdeMcpRuntime {
       identity: this.identity,
       bridge: deps.bridge,
       resolveTab: deps.resolveTab,
+      fileOrigin: deps.fileOrigin,
       portFile: path.join(deps.directory, 'port')
     });
   }

@@ -53,6 +53,7 @@ export const runCommandSchema = z.object({ command: z.string().min(1).max(4000),
 export const claudeTerminalSchema = z.object({
   visible: z.boolean(),
   restart: z.boolean().optional(),
+  resume: z.boolean().optional(),
   widthPx: z.number().min(280).max(2400),
   tab: z.object({
     tabId: z.string().min(1),

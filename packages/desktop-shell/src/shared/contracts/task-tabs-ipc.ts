@@ -59,11 +59,15 @@ export interface SetClaudeTerminalRequest {
   readonly tab: ClaudeTerminalTabRef;
   /** Recria a sessão do Claude (usa a conta ativa agora). Só por ação explícita da pessoa. */
   readonly restart?: boolean;
+  /** Com `restart`: o Claude novo volta à mesma conversa (`--continue`). */
+  readonly resume?: boolean;
 }
 
 export interface SetClaudeTerminalResult {
   /** Conta com a qual a sessão do Claude foi iniciada; null se não houver conta ou se for desconhecida. */
   readonly accountLabel: string | null;
+  /** O Claude aberto usa um navegador de uma versão do Bento que já saiu do disco: precisa reabrir. */
+  readonly browserOutdated: boolean;
 }
 
 export interface ClaudePanelWidthEvent {

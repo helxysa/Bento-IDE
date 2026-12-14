@@ -1,9 +1,4 @@
-import {
-  ApplyFileReviewDecisionUseCase,
-  BuildTurnDiffSummaryUseCase,
-  claudeSessionName,
-  type TaskTabRepository
-} from '@bento/core-domain';
+import { ApplyFileReviewDecisionUseCase, BuildTurnDiffSummaryUseCase, type TaskTabRepository } from '@bento/core-domain';
 import { CHANGED_FILES_IPC_CHANNELS } from '../../shared/contracts/changed-files-ipc';
 import {
   ChangedFilesFeed,
@@ -12,9 +7,10 @@ import {
   type FileTouchLogAdapter,
   GitWorktreeDiffAdapter,
   JsDiffLineCalculatorAdapter,
-  SessionChangedFilesScanner
+  SessionChangedFilesScanner,
+  type TabClaimsLogAdapter
 } from '../features/code-review';
-import { type LruWebContentsViewPool, type TmuxCliSessionAdapter } from '../features/task-tabs';
+import { type LruWebContentsViewPool, projectRootOf } from '../features/task-tabs';
 
 /** Revisão de código: resumo do diff do turno e decisão por arquivo. */
 export function buildCodeReview(touchLog: FileTouchLogAdapter): CodeReviewIpcController {
@@ -32,13 +28,17 @@ export function buildCodeReview(touchLog: FileTouchLogAdapter): CodeReviewIpcCon
 
 export interface ChangedFilesFeedWiring {
   readonly taskTabRepo: TaskTabRepository;
-  readonly terminalGateway: TmuxCliSessionAdapter;
+  readonly tabClaims: TabClaimsLogAdapter;
   readonly viewPool: LruWebContentsViewPool;
 }
 
-/** Lista "Modificados" do Code: diff da aba ativa + worktrees que o Claude dela tocou fora. */
+/** Lista "Modificados" do Code: diff da aba ativa + o que o Claude dela mexeu fora (só dela). */
 export function buildChangedFilesFeed(deps: ChangedFilesFeedWiring): ChangedFilesFeed {
   const scanner = new SessionChangedFilesScanner();
+  void deps.taskTabRepo
+    .findAll()
+    .then((tabs) => deps.tabClaims.pruneExcept(tabs.map((tab) => tab.workspaceDirectory)))
+    .catch(() => undefined);
   return new ChangedFilesFeed({
     activeTarget: async () => {
       const tabId = deps.viewPool.activeTab;
@@ -46,8 +46,11 @@ export function buildChangedFilesFeed(deps: ChangedFilesFeedWiring): ChangedFile
       if (!tab) {
         return null;
       }
-      const sessionStartedAtMs = await deps.terminalGateway.sessionCreatedAtMs(claudeSessionName(tab.tmuxSessionName));
-      return { tabId: tab.id, workspaceDirectory: tab.workspaceDirectory, sessionStartedAtMs };
+      const [projectDirectory, claimed] = await Promise.all([
+        projectRootOf(tab.workspaceDirectory),
+        deps.tabClaims.read(tab.workspaceDirectory)
+      ]);
+      return { tabId: tab.id, workspaceDirectory: tab.workspaceDirectory, projectDirectory, claimed };
     },
     scan: (scope) => scanner.scan(scope),
     publish: (tabId, files) => deps.viewPool.sendToTab(tabId, CHANGED_FILES_IPC_CHANNELS.CHANGED_EVENT, files)

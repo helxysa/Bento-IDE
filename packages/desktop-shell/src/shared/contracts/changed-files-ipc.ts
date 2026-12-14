@@ -7,14 +7,15 @@ export const CHANGED_FILES_IPC_CHANNELS = {
   CHANGED_EVENT: 'bento:changed-files:changed'
 } as const;
 
-export type ChangedFileStatus = 'created' | 'modified' | 'deleted';
+/** `committed`: fora da aba, já commitado pelo Claude dela na branch daquela worktree. */
+export type ChangedFileStatus = 'created' | 'modified' | 'deleted' | 'committed';
 
 export interface ChangedFileDto {
   /** Caminho absoluto no disco. */
   readonly path: string;
   /** Caminho mostrado na lista (relativo à pasta da aba ou à worktree). */
   readonly label: string;
-  /** Vazio = pasta da aba; senão o nome da worktree de fora em que o Claude mexeu. */
+  /** Vazio = pasta da aba; senão a worktree de fora e a branch ("worktrees/FL-1 · fix/x") ou "fora de git". */
   readonly group: string;
   readonly status: ChangedFileStatus;
 }

@@ -69,7 +69,7 @@ export class MainContainer {
 
     const claudeRepo = new JsonFileClaudeAccountRepository(paths.claudeAccountsPath);
     const binaryResolver = new ClaudeBinaryResolver();
-    const { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, claudeHibernation } = buildClaudeTerminal({
+    const { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation } = buildClaudeTerminal({
       terminalGateway,
       tmuxSocketPath,
       binaryResolver,
@@ -111,7 +111,7 @@ export class MainContainer {
     });
     this.claudeAccountIpcController = claudeAccounts.ipc;
     this.codeReviewIpcController = buildCodeReview(touchLog);
-    this.changedFiles = buildChangedFilesFeed({ taskTabRepo, terminalGateway, viewPool: this.viewPool });
+    this.changedFiles = buildChangedFilesFeed({ taskTabRepo, tabClaims, viewPool: this.viewPool });
     this.chatIpcController = new BentoChatIpcController(claudeAccounts.runtime, this.logger);
     this.agentsIpcController = buildAgents({ workspaceRepo, taskTabRepo, tmuxSocketPath });
   }

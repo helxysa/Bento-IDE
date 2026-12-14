@@ -4,7 +4,7 @@ export { TmuxCliSessionAdapter, resolveDefaultTmuxSocketPath } from './infrastru
 export { ClaudeTerminalLauncher } from './infrastructure/ClaudeTerminalLauncher';
 export { ClaudeHibernation } from './infrastructure/ClaudeHibernation';
 export { JsonFileTaskTabRepository } from './infrastructure/JsonFileTaskTabRepository';
-export { type MemorySource, SharedProjectMemory } from './infrastructure/SharedProjectMemory';
+export { type MemorySource, projectRootOf, SharedProjectMemory } from './infrastructure/SharedProjectMemory';
 export { TheiaBackendProcessManager } from './infrastructure/TheiaBackendProcessManager';
 export { LruWebContentsViewPool } from './infrastructure/LruWebContentsViewPool';
 export { TaskTabIpcController } from './ipc/TaskTabIpcController';

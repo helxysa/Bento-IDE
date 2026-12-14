@@ -3,8 +3,13 @@ import { type ChangedFile, groupChangedFiles } from './changedFiles.js';
 
 export const BENTO_CHANGED_FILES_WIDGET_ID = 'bento-changed-files';
 
-const STATUS_LETTER: Record<ChangedFile['status'], string> = { created: 'A', modified: 'M', deleted: 'D' };
-const STATUS_TITLE: Record<ChangedFile['status'], string> = { created: 'Novo', modified: 'Alterado', deleted: 'Apagado' };
+const STATUS_LETTER: Record<ChangedFile['status'], string> = { created: 'A', modified: 'M', deleted: 'D', committed: 'C' };
+const STATUS_TITLE: Record<ChangedFile['status'], string> = {
+  created: 'Novo',
+  modified: 'Alterado',
+  deleted: 'Apagado',
+  committed: 'Commitado nesta branch'
+};
 
 export interface ChangedFilesWidgetDeps {
   readonly open: (path: string) => void;

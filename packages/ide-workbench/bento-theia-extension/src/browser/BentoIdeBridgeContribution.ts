@@ -1,9 +1,10 @@
-import { type FrontendApplicationContribution } from '@theia/core/lib/browser';
+import { type FrontendApplicationContribution, LabelProvider } from '@theia/core/lib/browser';
 import { CommandRegistry } from '@theia/core/lib/common/command';
 import URI from '@theia/core/lib/common/uri';
 import { inject, injectable } from '@theia/core/shared/inversify';
 import { EditorManager } from '@theia/editor/lib/browser/editor-manager';
 import { FileNavigatorContribution } from '@theia/navigator/lib/browser/navigator-contribution';
+import { BentoExternalFileLabels } from './BentoExternalFileLabels.js';
 import { BentoIdeDiagnostics } from './BentoIdeDiagnostics.js';
 import { BentoIdeEditProposal, type ProposeEditParams } from './BentoIdeEditProposal.js';
 
@@ -22,11 +23,20 @@ const toOneBased = (position: { line: number; character: number }): Position1 =>
   column: position.character + 1
 });
 
+interface OpenFileParams {
+  readonly absolutePath: string;
+  readonly line: number;
+  readonly column: number;
+  /** Só para arquivo fora da pasta da aba (checkout e branch). */
+  readonly origin?: string | null;
+}
+
 const fileUri = (absolutePath: string): URI => new URI().withScheme('file').withPath(absolutePath);
 
 /**
  * Ponte consumida pelo servidor MCP do app (via `webContents.executeJavaScript`). Os caminhos
- * chegam validados (dentro da pasta da aba) pelo processo principal; nada aqui é registrado em log.
+ * chegam validados pelo processo principal (pasta da aba; para abrir, também a pasta vinculada,
+ * com `origin`); nada aqui é registrado em log.
  */
 @injectable()
 export class BentoIdeBridgeContribution implements FrontendApplicationContribution {
@@ -45,9 +55,18 @@ export class BentoIdeBridgeContribution implements FrontendApplicationContributi
   @inject(BentoIdeDiagnostics)
   private readonly diagnostics: BentoIdeDiagnostics;
 
+  @inject(BentoExternalFileLabels)
+  private readonly externalLabels: BentoExternalFileLabels;
+
+  @inject(LabelProvider)
+  private readonly labels: LabelProvider;
+
+  /** Editores de arquivo de fora já ligados ao `forget` (um ouvinte por editor, não por abertura). */
+  private readonly trackedEditors = new WeakSet<object>();
+
   public onStart(): void {
     (window as unknown as { __bentoIde: unknown }).__bentoIde = {
-      openFile: (p: { absolutePath: string; line: number; column: number }) => this.openFile(p),
+      openFile: (p: OpenFileParams) => this.openFile(p),
       getActiveEditor: () => this.getActiveEditor(),
       getOpenFiles: () => this.getOpenFiles(),
       getSelection: () => this.getSelection(),
@@ -66,12 +85,23 @@ export class BentoIdeBridgeContribution implements FrontendApplicationContributi
     return (this.editors.currentEditor ?? this.editors.activeEditor)?.editor;
   }
 
-  private async openFile(params: { absolutePath: string; line: number; column: number }): Promise<null> {
+  private async openFile(params: OpenFileParams): Promise<null> {
+    const uri = fileUri(params.absolutePath);
     const start = { line: Math.max(0, params.line - 1), character: Math.max(0, params.column - 1) };
-    await this.editors.open(fileUri(params.absolutePath), {
-      mode: 'activate',
-      selection: { start, end: start }
-    });
+    const origin = typeof params.origin === 'string' && params.origin.length > 0 ? params.origin.slice(0, 200) : null;
+    if (origin) {
+      this.externalLabels.remember(uri, origin);
+    }
+    const widget = await this.editors.open(uri, { mode: 'activate', selection: { start, end: start } });
+    if (origin) {
+      // Editor que já estava aberto não recalcula o nome sozinho.
+      widget.title.label = this.labels.getName(uri);
+      widget.title.caption = `${uri.path.fsPath()} — ${origin}`;
+      if (!this.trackedEditors.has(widget)) {
+        this.trackedEditors.add(widget);
+        widget.disposed.connect(() => this.externalLabels.forget(uri));
+      }
+    }
     return null;
   }
 

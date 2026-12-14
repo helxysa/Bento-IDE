@@ -77,3 +77,8 @@
 .bento-changed-files-deleted .bento-changed-files-status {
   color: var(--theia-gitDecoration-deletedResourceForeground, #c74e39);
 }
+
+/* Fora da aba, já commitado pelo Claude dela na branch daquela worktree. */
+.bento-changed-files-committed .bento-changed-files-status {
+  color: var(--theia-descriptionForeground);
+}

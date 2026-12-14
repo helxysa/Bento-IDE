@@ -7,6 +7,7 @@ import { BentoBrowserContribution } from './BentoBrowserContribution.js';
 import { BentoChangedFilesContribution } from './BentoChangedFilesContribution.js';
 import { BENTO_CHANGED_FILES_WIDGET_ID } from './BentoChangedFilesWidget.js';
 import { BENTO_BROWSER_WIDGET_ID, BentoBrowserWidget } from './BentoBrowserWidget.js';
+import { BentoExternalFileLabels } from './BentoExternalFileLabels.js';
 import { BentoIdeBridgeContribution } from './BentoIdeBridgeContribution.js';
 import { BentoIdeDiagnostics } from './BentoIdeDiagnostics.js';
 import { BentoIdeEditProposal } from './BentoIdeEditProposal.js';
@@ -45,6 +46,9 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
 
   bind(BentoMaterialIconContribution).toSelf().inSingletonScope();
   bind(LabelProviderContribution).toService(BentoMaterialIconContribution);
+
+  bind(BentoExternalFileLabels).toSelf().inSingletonScope();
+  bind(LabelProviderContribution).toService(BentoExternalFileLabels);
 
   bind(BentoIdeEditProposal).toSelf().inSingletonScope();
   bind(BentoIdeDiagnostics).toSelf().inSingletonScope();

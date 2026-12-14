@@ -4,9 +4,9 @@ import path from 'node:path';
 import { type FileTouch, type FileTouchLog } from '@bento/core-domain';
 
 /** Ferramentas do Claude que gravam arquivo (hook oficial `PostToolUse`). */
-const TOUCH_TOOLS = 'Write|Edit|MultiEdit|NotebookEdit';
+export const TOUCH_TOOLS = 'Write|Edit|MultiEdit|NotebookEdit';
 
-function singleQuote(value: string): string {
+export function singleQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
@@ -55,20 +55,27 @@ export function relativeInside(roots: ReadonlyArray<string>, absolutePath: strin
   return null;
 }
 
+/** Nome dos registros de uma aba (hash da pasta: o caminho não aparece no nome do arquivo). */
+export function tabLogKey(workspaceDirectory: string): string {
+  return createHash('sha256').update(path.resolve(workspaceDirectory)).digest('hex').slice(0, 32);
+}
+
 /** Registro de arquivos tocados pelo Claude, um arquivo por pasta de aba, dentro da config do Bento. */
 export class FileTouchLogAdapter implements FileTouchLog {
   public constructor(private readonly baseDir: string) {}
 
   public logPath(workspaceDirectory: string): string {
-    const key = createHash('sha256').update(path.resolve(workspaceDirectory)).digest('hex').slice(0, 32);
-    return path.join(this.baseDir, `${key}.log`);
+    return path.join(this.baseDir, `${tabLogKey(workspaceDirectory)}.log`);
   }
 
-  /** Configuração do hook para o `--settings` do Claude da aba (cria a pasta 0700). */
-  public async hookSettings(workspaceDirectory: string): Promise<Record<string, unknown>> {
+  /** Configuração do hook para o `--settings` do Claude da aba (cria a pasta 0700); `extra` entra junto. */
+  public async hookSettings(
+    workspaceDirectory: string,
+    extra: ReadonlyArray<Record<string, unknown>> = []
+  ): Promise<Record<string, unknown>> {
     await fs.mkdir(this.baseDir, { recursive: true, mode: 0o700 });
     const command = buildTouchHookCommand(this.logPath(workspaceDirectory));
-    return { PostToolUse: [{ matcher: TOUCH_TOOLS, hooks: [{ type: 'command', command, timeout: 5 }] }] };
+    return { PostToolUse: [{ matcher: TOUCH_TOOLS, hooks: [{ type: 'command', command, timeout: 5 }] }, ...extra] };
   }
 
   public async read(workspaceDirectory: string): Promise<ReadonlyMap<string, FileTouch>> {

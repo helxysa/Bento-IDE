@@ -1,5 +1,6 @@
 import { promises as fs } from 'node:fs';
 import {
+  resolveForViewing,
   resolveInsideWorkspace,
   toWorkspaceRelative
 } from '../WorkspacePathGuard';
@@ -7,8 +8,12 @@ import { type ToolContext } from '../ToolTypes';
 
 export const MAX_FILE_BYTES = 1_000_000;
 
-export async function resolveExistingFile(context: ToolContext, input: string): Promise<string> {
-  const absolutePath = await resolveInsideWorkspace(context.workspaceDirectory, input);
+/** `view`: só abrir/destacar, aceita a pasta vinculada inteira; `edit` (padrão): só a pasta da aba. */
+export async function resolveExistingFile(context: ToolContext, input: string, access: 'edit' | 'view' = 'edit'): Promise<string> {
+  const absolutePath =
+    access === 'view'
+      ? await resolveForViewing(context.workspaceDirectory, context.projectDirectory, input)
+      : await resolveInsideWorkspace(context.workspaceDirectory, input);
   const stat = await fs.stat(absolutePath).catch(() => null);
   if (!stat?.isFile()) {
     throw new Error('Arquivo não encontrado.');

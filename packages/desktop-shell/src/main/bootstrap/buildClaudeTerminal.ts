@@ -2,8 +2,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { type ClaudeBinaryResolver, type JsonFileClaudeAccountRepository } from '../features/claude-accounts';
 import { TmuxAgentProbe } from '../features/agents';
-import { FileTouchLogAdapter } from '../features/code-review';
-import { IdeMcpRuntime } from '../features/ide-mcp';
+import { findTabsWithStaleBrowserMcp } from '../features/browser-preview';
+import { FileTouchLogAdapter, TabClaimsLogAdapter } from '../features/code-review';
+import { GitFileOriginAdapter, IdeMcpRuntime } from '../features/ide-mcp';
 import { claudeSessionName, GetToolsSettingsUseCase, UpdateToolsSettingsUseCase } from '@bento/core-domain';
 import { JsonFileToolsSettingsRepository, ToolsSettingsIpcController } from '../features/tools-settings';
 import {
@@ -12,6 +13,7 @@ import {
   type JsonFileTaskTabRepository,
   type LruWebContentsViewPool,
   type MemorySource,
+  projectRootOf,
   SharedProjectMemory,
   type TmuxCliSessionAdapter
 } from '../features/task-tabs';
@@ -42,10 +44,14 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
   readonly toolsSettingsIpc: ToolsSettingsIpcController;
   /** Registro dos arquivos tocados pelo Claude (ordem da Revisão), um por pasta de aba. */
   readonly touchLog: FileTouchLogAdapter;
+  /** O que o Claude de cada aba mexeu fora da pasta dela (lista "Modificados"). */
+  readonly tabClaims: TabClaimsLogAdapter;
   /** Encerra o Claude parado de abas hibernadas; a aba reabre com `--continue`. */
   readonly claudeHibernation: ClaudeHibernation;
 } {
-  const touchLog = new FileTouchLogAdapter(resolveEnvOrConfigFile('BENTO_REVIEW_TOUCH_DIR', 'review-touches'));
+  const touchDir = resolveEnvOrConfigFile('BENTO_REVIEW_TOUCH_DIR', 'review-touches');
+  const touchLog = new FileTouchLogAdapter(touchDir);
+  const tabClaims = new TabClaimsLogAdapter(touchDir);
   const toolsSettings = new JsonFileToolsSettingsRepository(deps.toolsSettingsPath);
   const { ideMcp, browserPreview, toolsSettingsIpc } = buildIdeTools(deps, toolsSettings);
   const browser = browserPreview.registry;
@@ -62,7 +68,7 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
   });
   const claudeTerminal = new ClaudeTerminalLauncher({
     prepareMemoryDirectory: (workspaceDirectory) => sharedMemory.prepare(workspaceDirectory),
-    prepareHooks: (workspaceDirectory) => touchLog.hookSettings(workspaceDirectory),
+    prepareHooks: async (workspaceDirectory) => touchLog.hookSettings(workspaceDirectory, await tabClaims.hookEntries(workspaceDirectory)),
     takeResume: (tabSessionName) => claudeHibernation.takeResume(tabSessionName),
     resumeLinks: { mark: (name) => claudeHibernation.markLinked(name), isLinked: (name) => claudeHibernation.isLinked(name) },
     terminalGateway: deps.terminalGateway,
@@ -72,9 +78,10 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
     getActiveAccount: () => deps.claudeRepo.getActiveAccountSummary(),
     isClaudeRunning: async (name) => (await probe.probeAll([name])).get(name)?.claudeRunning === true,
     getToolsSettings: () => toolsSettings.readOrDefault(),
-    prepareMcpConfig: mcpConfigPreparer(browser, ideMcp)
+    prepareMcpConfig: mcpConfigPreparer(browser, ideMcp),
+    findTabsWithStaleBrowser: findTabsWithStaleBrowserMcp
   });
-  return { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, claudeHibernation };
+  return { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation };
 }
 
 /** MCP do IDE, navegador da aba e tela Ferramentas (desligar o navegador fecha os abertos). */
@@ -84,8 +91,10 @@ function buildIdeTools(deps: ClaudeTerminalWiringDeps, toolsSettings: JsonFileTo
     bridge: { call: (tabId, method, params) => deps.viewPool.callIde(tabId, method, params) },
     resolveTab: async (tabId) => {
       const tab = await deps.taskTabRepo.findById(tabId);
-      return tab ? { workspaceDirectory: tab.workspaceDirectory } : null;
-    }
+      // Pasta vinculada: mesma raiz que a memória compartilhada usa (worktree → checkout principal).
+      return tab ? { workspaceDirectory: tab.workspaceDirectory, projectDirectory: await projectRootOf(tab.workspaceDirectory) } : null;
+    },
+    fileOrigin: new GitFileOriginAdapter()
   });
   const browserPreview = buildBrowserPreview({
     taskTabRepo: deps.taskTabRepo,

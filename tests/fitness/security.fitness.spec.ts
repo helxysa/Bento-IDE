@@ -87,3 +87,40 @@ describe('FF-10: nenhum segredo ou dado pessoal no código', () => {
     expect(violations).toEqual([]);
   });
 });
+
+describe('FF-30: MCP do IDE abre fora da aba, mas só escreve dentro dela', () => {
+  const TOOLS_DIR = path.join(MAIN_DIR, 'features/ide-mcp/application/tools');
+  const THEIA_DIR = path.join(REPO_ROOT, 'packages/ide-workbench/bento-theia-extension/src');
+
+  it('só as ferramentas de abrir usam o acesso de leitura (pasta vinculada)', () => {
+    const allowed = new Set(['OpenTools.ts', 'ToolHelpers.ts']);
+    const violations = collectFiles(TOOLS_DIR, ['.ts'])
+      .filter((file) => !file.endsWith('.spec.ts') && !allowed.has(path.basename(file)))
+      .filter((file) => /'view'|resolveForViewing/.test(read(file)))
+      .map(toRelativeRepoPath);
+    expect(violations).toEqual([]);
+  });
+
+  it('abrir arquivo de fora não vira pasta do workspace do Theia (sem watcher nem indexação)', () => {
+    const violations = collectFiles(THEIA_DIR, ['.ts', '.tsx'])
+      .filter((file) => /\b(addRoot|spliceRoots)\s*\(/.test(read(file)))
+      .map(toRelativeRepoPath);
+    expect(violations).toEqual([]);
+  });
+});
+
+describe('FF-31: lista "Modificados" de uma aba nunca mostra o que outra aba mexeu', () => {
+  const REVIEW_DIR = path.join(MAIN_DIR, 'features/code-review/infrastructure');
+
+  it('fora da pasta da aba, só o registro da aba decide (sem varrer worktrees do repositório nem usar a data)', () => {
+    const files = ['SessionChangedFiles.ts', 'OutsideTabChanges.ts'].map((name) => path.join(REVIEW_DIR, name));
+    const violations = files.filter((file) => /'worktree',\s*'list'|sessionStartedAtMs/.test(read(file))).map(toRelativeRepoPath);
+    expect(violations).toEqual([]);
+  });
+
+  it('o hook do Bash nunca grava o comando, só caminhos que existem e sem URL/credencial', () => {
+    const hook = read(path.join(REVIEW_DIR, 'TabClaimsLogAdapter.ts'));
+    expect(hook).toContain("grep -v -E '://|@'");
+    expect(hook).toContain('[ -e "$p" ]');
+  });
+});

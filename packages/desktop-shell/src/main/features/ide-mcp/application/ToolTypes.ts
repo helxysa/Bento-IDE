@@ -4,10 +4,22 @@ export interface IdeBridge {
   call(tabId: string, method: IdeBridgeMethod, params: unknown): Promise<unknown>;
 }
 
-export interface ToolContext {
-  readonly tabId: string;
+/** De onde vem um arquivo fora da pasta da aba (ex.: "worktrees/FL-1 · branch fix/x"). */
+export interface FileOriginGateway {
+  describe(absolutePath: string, projectDirectory: string): Promise<string>;
+}
+
+/** Pastas da aba: escrever só em `workspaceDirectory`; ver também em `projectDirectory`. */
+export interface TabScope {
   readonly workspaceDirectory: string;
+  /** Pasta vinculada ao projeto (mãe das worktrees); igual à da aba quando não há outra. */
+  readonly projectDirectory: string;
+}
+
+export interface ToolContext extends TabScope {
+  readonly tabId: string;
   readonly bridge: IdeBridge;
+  readonly fileOrigin: FileOriginGateway;
 }
 
 export interface McpTool {

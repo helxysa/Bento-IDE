@@ -41,6 +41,8 @@ Rodar tudo: `yarn check:all` (typecheck + lint + unitários + fitness).
 - R18 credencial, conteúdo de conversa e URL visitada não trafegam pelo IPC nem vão para log. → revisão
 - R19 Claude Code só com flags oficiais do CLI; binário nunca modificado; nada fora do Bento muda (`~/.claude*` intocado). → revisão
 - R39 processo Node filho (Theia, MCP) roda por `resolveNodeRuntime()`: no AppImage o Node é o próprio Electron; nunca `'node'` fixo. → FF-28; Electron em versão exata e Theia em `resources/theia/lib`. → FF-29
+- R40 MCP do IDE: abrir/destacar aceita a pasta vinculada inteira (worktrees vizinhas, raiz) e diz a origem (checkout e branch); escrever só na pasta da aba; arquivo de fora nunca vira pasta do workspace do Theia. → FF-30
+- R41 lista "Modificados": fora da pasta da aba entra só o que o Claude daquela aba citou (Write/Edit ou caminho no comando), nunca pela data nem varrendo worktrees; worktree citada vira da aba (pendentes + commits dele desde a citação). O registro guarda só caminhos que existem, nunca comando, URL ou credencial. → FF-31
 - R20 worktree sujo nunca é destruído sem `force`. → FF-06; pool de views quentes limitado. → FF-05
 
 ## Interface
@@ -50,6 +52,6 @@ Rodar tudo: `yarn check:all` (typecheck + lint + unitários + fitness).
 
 ## Forma de trabalhar
 - R23 nunca abrir janela (Electron, e2e, Playwright com tela) sem o ok da Heloysa.
-- R24 não commitar sem pedido; nunca colocar atribuição ao Claude em commit/MR.
-- R25 feature ou correção segue o fluxo `/dev-workflow`; antes de dizer pronto: `yarn check:all`, `yarn build` (e `yarn build:ide` se tocar no Theia) e nenhum Chromium de teste órfão.
+- R24 toda entrega termina em commit, sem esperar pedido, depois do R25 verde: Conventional Commits em inglês (`feat:`, `fix:`, `docs:`...), um commit por entrega; push só com pedido; nunca colocar atribuição ao Claude em commit/MR.
+- R25 feature ou correção segue o fluxo `/dev-workflow`; antes de dizer pronto (e de commitar, R24): `yarn check:all`, `yarn build` (e `yarn build:ide` se tocar no Theia) e nenhum Chromium de teste órfão.
 - R26 outra sessão mexendo nos mesmos arquivos: parar e perguntar; nunca desfazer mudança alheia.

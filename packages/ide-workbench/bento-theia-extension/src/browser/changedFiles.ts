@@ -5,9 +5,10 @@ export interface ChangedFile {
   readonly path: string;
   /** Caminho mostrado (relativo à pasta da aba ou à worktree). */
   readonly label: string;
-  /** Vazio = pasta da aba; senão o nome da worktree de fora em que o Claude mexeu. */
+  /** Vazio = pasta da aba; senão worktree de fora e branch ("worktrees/FL-1 · fix/x") ou "fora de git". */
   readonly group: string;
-  readonly status: 'created' | 'modified' | 'deleted';
+  /** `committed`: fora da aba, já commitado pelo Claude dela na branch daquela worktree. */
+  readonly status: 'created' | 'modified' | 'deleted' | 'committed';
 }
 
 export interface ChangedFileGroup {
@@ -23,7 +24,7 @@ const NOT_TEXT = /\.(png|jpe?g|gif|webp|ico|bmp|pdf|zip|gz|tar|tgz|7z|rar|mp3|mp
 /**
  * Arquivos que entraram na lista desde a anterior e devem abrir sozinhos no editor.
  * A primeira lista (`previous` null) só vira referência: abrir a aba não despeja tudo no editor.
- * Apagados e binários não abrem.
+ * Apagados e binários não abrem (commitado abre: o Claude da aba acabou de mexer nele).
  */
 export function filesToAutoOpen(previous: ReadonlySet<string> | null, files: ReadonlyArray<ChangedFile>): string[] {
   if (!previous) {
@@ -58,7 +59,7 @@ export function isChangedFileList(value: unknown): value is ChangedFile[] {
         (item as ChangedFile).path.startsWith('/') &&
         typeof (item as ChangedFile).label === 'string' &&
         typeof (item as ChangedFile).group === 'string' &&
-        ['created', 'modified', 'deleted'].includes((item as ChangedFile).status)
+        ['created', 'modified', 'deleted', 'committed'].includes((item as ChangedFile).status)
     )
   );
 }
