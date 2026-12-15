@@ -8,14 +8,13 @@ interface LanguageSpec {
   readonly extensions: ReadonlyArray<string>;
 }
 
-const LANGUAGES: ReadonlyArray<LanguageSpec> = [
-  { id: 'typescript', aliases: ['TypeScript', 'ts', 'tsx'], extensions: ['.ts', '.tsx', '.mts', '.cts'] },
-  { id: 'javascript', aliases: ['JavaScript', 'js', 'jsx'], extensions: ['.js', '.jsx', '.mjs', '.cjs'] },
+/**
+ * Linguagens sem extensão embutida. TS/TSX, JS/JSX, HTML, CSS/SCSS e Vue vêm das extensões VS Code
+ * (gramáticas TextMate oficiais, `app-browser/package.json` → `theiaPlugins`): nada delas aqui.
+ */
+const MONARCH_LANGUAGES: ReadonlyArray<LanguageSpec> = [
   { id: 'json', aliases: ['JSON'], extensions: ['.json', '.jsonc'] },
   { id: 'markdown', aliases: ['Markdown', 'md'], extensions: ['.md', '.mdx'] },
-  { id: 'css', aliases: ['CSS', 'SCSS'], extensions: ['.css', '.scss'] },
-  { id: 'html', aliases: ['HTML'], extensions: ['.html', '.htm'] },
-  { id: 'vue', aliases: ['Vue'], extensions: ['.vue'] },
   { id: 'yaml', aliases: ['YAML', 'Lockfile'], extensions: ['.yml', '.yaml', '.lock'] },
   { id: 'shell', aliases: ['Shell', 'Bash'], extensions: ['.sh', '.bash', '.zsh', '.env'] },
   { id: 'python', aliases: ['Python', 'py'], extensions: ['.py'] }
@@ -112,25 +111,9 @@ const GENERIC_CONFIG_MONARCH: monaco.languages.IMonarchLanguage = {
   }
 };
 
-const DRACULA_RULES: monaco.editor.ITokenThemeRule[] = [
-  { token: 'comment', foreground: '6272a4', fontStyle: 'italic' },
-  { token: 'keyword', foreground: 'ff79c6' },
-  { token: 'operator', foreground: 'ff79c6' },
-  { token: 'type', foreground: '8be9fd', fontStyle: 'italic' },
-  { token: 'type.identifier', foreground: '8be9fd' },
-  { token: 'key', foreground: '8be9fd' },
-  { token: 'annotation', foreground: '50fa7b' },
-  { token: 'string', foreground: 'f1fa8c' },
-  { token: 'string.escape', foreground: 'ffb86c' },
-  { token: 'number', foreground: 'bd93f9' },
-  { token: 'constant', foreground: 'bd93f9' },
-  { token: 'delimiter.bracket', foreground: 'f8f8f2' },
-  { token: 'identifier', foreground: 'f8f8f2' }
-];
-
 function detectLanguageByPath(uriPath: string): string | null {
   const lower = uriPath.toLowerCase();
-  for (const spec of LANGUAGES) {
+  for (const spec of MONARCH_LANGUAGES) {
     if (spec.extensions.some((ext) => lower.endsWith(ext))) {
       return spec.id;
     }
@@ -142,11 +125,9 @@ function detectLanguageByPath(uriPath: string): string | null {
 export class BentoDraculaSyntaxContribution implements FrontendApplicationContribution {
   public initialize(): void {
     this.registerLanguagesAndTokenizers();
-    this.defineDraculaTheme();
   }
 
   public onStart(): void {
-    this.defineDraculaTheme();
     this.retagExistingModels();
     monaco.editor.onDidCreateModel((model) => {
       this.ensureModelLanguage(model);
@@ -155,7 +136,7 @@ export class BentoDraculaSyntaxContribution implements FrontendApplicationContri
 
   private registerLanguagesAndTokenizers(): void {
     const existing = new Set(monaco.languages.getLanguages().map((lang) => lang.id));
-    for (const spec of LANGUAGES) {
+    for (const spec of MONARCH_LANGUAGES) {
       if (!existing.has(spec.id)) {
         monaco.languages.register({
           id: spec.id,
@@ -164,36 +145,11 @@ export class BentoDraculaSyntaxContribution implements FrontendApplicationContri
         });
       }
     }
-    monaco.languages.setMonarchTokensProvider('typescript', TS_JS_MONARCH);
-    monaco.languages.setMonarchTokensProvider('javascript', TS_JS_MONARCH);
     monaco.languages.setMonarchTokensProvider('json', JSON_MONARCH);
     monaco.languages.setMonarchTokensProvider('markdown', MARKDOWN_MONARCH);
     monaco.languages.setMonarchTokensProvider('yaml', GENERIC_CONFIG_MONARCH);
     monaco.languages.setMonarchTokensProvider('shell', GENERIC_CONFIG_MONARCH);
-    monaco.languages.setMonarchTokensProvider('css', GENERIC_CONFIG_MONARCH);
-    monaco.languages.setMonarchTokensProvider('html', MARKDOWN_MONARCH);
-    monaco.languages.setMonarchTokensProvider('vue', MARKDOWN_MONARCH);
     monaco.languages.setMonarchTokensProvider('python', TS_JS_MONARCH);
-  }
-
-  private defineDraculaTheme(): void {
-    const themeData: monaco.editor.IStandaloneThemeData = {
-      base: 'vs-dark',
-      inherit: true,
-      rules: DRACULA_RULES,
-      colors: {
-        'editor.background': '#181a1f',
-        'editor.foreground': '#f8f8f2',
-        'editorLineNumber.foreground': '#6272a4',
-        'editorLineNumber.activeForeground': '#f8f8f2',
-        'editor.selectionBackground': '#44475a99',
-        'editor.lineHighlightBackground': '#21222c90',
-        'editorCursor.foreground': '#ff79c6'
-      }
-    };
-    monaco.editor.defineTheme('dark-theia', themeData);
-    monaco.editor.defineTheme('bento-dracula', themeData);
-    monaco.editor.setTheme('dark-theia');
   }
 
   private retagExistingModels(): void {

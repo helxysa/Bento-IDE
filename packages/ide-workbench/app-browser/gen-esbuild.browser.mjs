@@ -64,8 +64,9 @@ export const browserOptions = {
         'bundle': './src-gen/frontend/index.js',
         'secondary-window': './src-gen/frontend/secondary-index.js',
         'editor.worker': '@theia/monaco-editor-core/esm/vs/editor/common/services/editorWebWorkerMain.js',
-        
-        
+        'plugin-worker': '@theia/plugin-ext/lib/hosted/browser/worker/worker-main.js',
+        // frontend plugin host initialization, which the plugin worker loads with `importScripts`:
+        'context/plugin-vscode-init-fe': '@theia/plugin-ext-vscode/lib/node/context/plugin-vscode-init-fe.js',
     },
     assetNames: '[name]',
     bundle: true,
@@ -95,6 +96,12 @@ export const browserOptions = {
                     // copy secondary window html file to lib folder
                     from: join(__dirname, 'src-gen/frontend/secondary-window.html'),
                     to: join(__dirname, 'lib', 'frontend')
+                },
+                {
+                    // copy webview files to lib folder
+                    // pre/ only holds static assets, don't ship TypeScript sources such as specs
+                    from: join(resolvePackagePath('@theia/plugin-ext', __dirname), '..', 'src', 'main', 'browser', 'webview', 'pre', '!(*.ts)'),
+                    to: join(__dirname, 'lib', 'webview', 'pre')
                 }
             ]
         }),

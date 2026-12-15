@@ -44,10 +44,12 @@ Rodar tudo: `yarn check:all` (typecheck + lint + unitários + fitness).
 - R40 MCP do IDE: abrir/destacar aceita a pasta vinculada inteira (worktrees vizinhas, raiz) e diz a origem (checkout e branch); escrever só na pasta da aba; arquivo de fora nunca vira pasta do workspace do Theia. → FF-30
 - R41 lista "Modificados": fora da pasta da aba entra só o que o Claude daquela aba citou (Write/Edit ou caminho no comando), nunca pela data nem varrendo worktrees; da worktree citada entra só o que mudou depois da citação (pendente pela data, commits dele); só ler não põe nada na lista. O registro guarda só caminhos que existem, nunca comando, URL ou credencial. → FF-31
 - R42 tela Recursos (fase 1) e ferramenta `list_environment_resources` só leem: Docker só com `ps`, `inspect`, `stats --no-stream`, `system df`, `volume ls/inspect` e `image ls`, chamado só pelo `DockerCliResourcesAdapter`; nada da feature apaga, grava ou muda worktree, container ou volume; `du` só com a tela aberta. A ferramenta da IA é informativa, nunca impede criar container. → FF-32
+- R43 extensões VS Code do editor: só a lista fixa embutida (Volar 2 sem modo híbrido, TypeScript, Prettier e gramáticas de TS/JS/HTML/CSS/SCSS/XML; o TypeScript também vai em `extensions/node_modules/typescript`, onde o Volar procura), do Open VSX com versão exata, baixada no `yarn build:ide` e levada em `resources/theia/plugins`; nada se instala em tempo de uso. A pergunta de confiança na pasta (Workspace Trust) fica desligada por padrão: a pasta é do projeto, que o Claude da aba já roda. → FF-33 + teste de `preferences/preferenceDefaults`
 - R20 worktree sujo nunca é destruído sem `force`. → FF-06; pool de views quentes limitado. → FF-05
 
 ## Interface
 - R21 visual segue `docs/system-design.md`: estilo tmux, fonte do app em cabeçalhos e títulos, mono só para código. → FF-15 (cabeçalhos e modais) + revisão
+- R44 código em JetBrains Mono embutida no app (OFL), no editor e nos terminais; ligaduras desligadas; só o padrão muda, a fonte salva nas configurações vence. → FF-34 + teste de `preferences/preferenceDefaults`
 - R22 textos em português, primeira letra maiúscula nos rótulos. → revisão
 - R38 hover instantâneo no renderer: sem `transition-colors`/`-opacity`/`-all`. → FF-27
 

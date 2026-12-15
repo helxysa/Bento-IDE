@@ -11,7 +11,7 @@
   ],
   "scripts": {
     "build": "yarn workspace @bento/core-domain build && yarn workspace @bento/desktop-shell build",
-    "build:ide": "yarn workspace @bento/theia-extension build && yarn workspace @bento/ide-workbench build",
+    "build:ide": "yarn workspace @bento/theia-extension build && yarn workspace @bento/ide-workbench download:plugins && yarn workspace @bento/ide-workbench build",
     "typecheck": "yarn workspaces run typecheck",
     "lint": "eslint \"packages/*/src/**/*.{ts,tsx}\" \"packages/ide-workbench/bento-theia-extension/src/**/*.ts\" \"tests/**/*.ts\"",
     "test:unit": "vitest run packages --passWithNoTests",

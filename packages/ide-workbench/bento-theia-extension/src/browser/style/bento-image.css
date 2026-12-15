@@ -1,0 +1,63 @@
+/* Visualizador de imagem: barra fina estilo tmux, imagem centralizada, erro no estilo do app. */
+.bento-image {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #181a1f;
+  outline: none;
+}
+.bento-image-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.bento-image-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--theia-descriptionForeground);
+  font-size: 12px;
+  cursor: pointer;
+}
+.bento-image-button:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--theia-foreground);
+}
+.bento-image-button:focus-visible {
+  outline: 1px solid #c4b5fd;
+  outline-offset: 1px;
+}
+.bento-image-zoom {
+  font-family: "Inter", "Ubuntu", system-ui, sans-serif;
+  font-size: 11px;
+  color: #71717a;
+}
+.bento-image-viewport {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.bento-image-picture {
+  margin: auto;
+  flex-shrink: 0;
+  user-select: none;
+  /* xadrez discreto: mostra a transparência de PNG/SVG */
+  background: repeating-conic-gradient(#1b1d23 0% 25%, #22252c 0% 50%) 50% / 16px 16px;
+}
+.bento-image-error {
+  margin: 16px;
+  font-family: "Inter", "Ubuntu", system-ui, sans-serif;
+  font-size: 11px;
+  color: #fda4af;
+}

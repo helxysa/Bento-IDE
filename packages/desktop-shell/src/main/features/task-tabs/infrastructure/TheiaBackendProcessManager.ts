@@ -63,6 +63,19 @@ export function findBackendEntry(theiaAppDir: string): string {
   return entry;
 }
 
+/**
+ * Argumentos do backend do Theia. As extensões VS Code embutidas (Vue, TypeScript, Prettier,
+ * gramáticas) ficam em `<app do Theia>/plugins`, ao lado do `lib/`, em dev e no executável.
+ */
+export function theiaBackendArgs(backendEntry: string, port: number, theiaAppDir: string): string[] {
+  return [
+    backendEntry,
+    '--hostname=127.0.0.1',
+    `--port=${port}`,
+    `--plugins=local-dir:${path.join(theiaAppDir, 'plugins')}`
+  ];
+}
+
 export class TheiaBackendProcessManager {
   private childProcess: ChildProcess | null = null;
   private baseUrl: string | null = null;
@@ -120,7 +133,7 @@ export class TheiaBackendProcessManager {
 
     this.childProcess = spawn(
       node.command,
-      [backendEntry, '--hostname=127.0.0.1', `--port=${port}`],
+      theiaBackendArgs(backendEntry, port, this.theiaAppDir),
       {
         cwd: this.theiaAppDir,
         detached: true,

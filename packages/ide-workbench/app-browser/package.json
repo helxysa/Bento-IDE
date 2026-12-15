@@ -17,6 +17,8 @@
     "@theia/monaco": "1.77.1",
     "@theia/navigator": "1.77.1",
     "@theia/output": "1.77.1",
+    "@theia/plugin-ext": "1.77.1",
+    "@theia/plugin-ext-vscode": "1.77.1",
     "@theia/preferences": "1.77.1",
     "@theia/process": "1.77.1",
     "@theia/scm": "1.77.1",
@@ -29,7 +31,8 @@
   },
   "scripts": {
     "build": "theia build --mode production",
-    "start": "theia start --hostname 127.0.0.1",
+    "download:plugins": "theia download:plugins --ignore-errors=false && node scripts/bundled-typescript.mjs",
+    "start": "theia start --hostname 127.0.0.1 --plugins=local-dir:plugins",
     "typecheck": "echo 'Theia app-browser typechecked via extensions'"
   },
   "theia": {
@@ -40,5 +43,17 @@
         "defaultIconTheme": "theia-file-icons"
       }
     }
+  },
+  "theiaPluginsDir": "plugins",
+  "theiaPlugins": {
+    "vscode.typescript": "https://open-vsx.org/api/vscode/typescript/1.95.3/file/vscode.typescript-1.95.3.vsix",
+    "vscode.javascript": "https://open-vsx.org/api/vscode/javascript/1.95.3/file/vscode.javascript-1.95.3.vsix",
+    "vscode.html": "https://open-vsx.org/api/vscode/html/1.95.3/file/vscode.html-1.95.3.vsix",
+    "vscode.css": "https://open-vsx.org/api/vscode/css/1.95.3/file/vscode.css-1.95.3.vsix",
+    "vscode.scss": "https://open-vsx.org/api/vscode/scss/1.95.3/file/vscode.scss-1.95.3.vsix",
+    "vscode.typescript-language-features": "https://open-vsx.org/api/vscode/typescript-language-features/1.95.3/file/vscode.typescript-language-features-1.95.3.vsix",
+    "Vue.volar": "https://open-vsx.org/api/Vue/volar/2.2.12/file/Vue.volar-2.2.12.vsix",
+    "esbenp.prettier-vscode": "https://open-vsx.org/api/esbenp/prettier-vscode/12.4.0/file/esbenp.prettier-vscode-12.4.0.vsix",
+    "vscode.xml": "https://open-vsx.org/api/vscode/xml/1.95.3/file/vscode.xml-1.95.3.vsix"
   }
 }

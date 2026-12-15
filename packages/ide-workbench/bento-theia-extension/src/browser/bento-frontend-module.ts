@@ -1,8 +1,10 @@
-import { FrontendApplicationContribution, LabelProviderContribution, WidgetFactory } from '@theia/core/lib/browser';
+import { FrontendApplicationContribution, KeybindingContribution, LabelProviderContribution, WidgetFactory } from '@theia/core/lib/browser';
 import { ColorContribution } from '@theia/core/lib/browser/color-application-contribution';
 import { LocalFileLinkProvider } from '@theia/terminal/lib/browser/terminal-file-link-provider';
 import { UrlLinkProvider } from '@theia/terminal/lib/browser/terminal-url-link-provider';
 import { ContainerModule } from '@theia/core/shared/inversify';
+import { MonacoTextmateService } from '@theia/monaco/lib/browser/textmate/monaco-textmate-service';
+import { BentoTextmateService } from './syntax/BentoTextmateService.js';
 import { BentoBrowserContribution } from './BentoBrowserContribution.js';
 import { BentoChangedFilesContribution } from './BentoChangedFilesContribution.js';
 import { BENTO_CHANGED_FILES_WIDGET_ID } from './BentoChangedFilesWidget.js';
@@ -22,7 +24,10 @@ import { BentoUrlLinkProvider } from './BentoUrlLinkProvider.js';
 import { BentoBottomTerminal } from './BentoBottomTerminal.js';
 import { BentoTerminalCommandRunner } from './BentoTerminalCommandRunner.js';
 import { BentoWorkbenchContribution } from './BentoWorkbenchContribution.js';
+import { BentoFormatKeybinding } from './editor/BentoFormatKeybinding.js';
+import { BentoPreferenceDefaults } from './preferences/BentoPreferenceDefaults.js';
 import { bindBentoMarkdown } from './markdown/bindBentoMarkdown.js';
+import { bindBentoImage } from './image/bindBentoImage.js';
 import { bindBentoPdf } from './pdf/bindBentoPdf.js';
 import '../../src/browser/style/bento-soft-rounded.css';
 import '../../src/browser/style/bento-material-icons.css';
@@ -39,8 +44,14 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
   bind(BentoColorContribution).toSelf().inSingletonScope();
   bind(ColorContribution).toService(BentoColorContribution);
 
+  // Cores Dracula nas gramáticas TextMate das extensões embutidas (Vue, TS/TSX, HTML, CSS).
+  rebind(MonacoTextmateService).to(BentoTextmateService).inSingletonScope();
   bind(BentoDraculaSyntaxContribution).toSelf().inSingletonScope();
   bind(FrontendApplicationContribution).toService(BentoDraculaSyntaxContribution);
+  bind(BentoFormatKeybinding).toSelf().inSingletonScope();
+  bind(KeybindingContribution).toService(BentoFormatKeybinding);
+  bind(BentoPreferenceDefaults).toSelf().inSingletonScope();
+  bind(FrontendApplicationContribution).toService(BentoPreferenceDefaults);
   bind(BentoSnippetsContribution).toSelf().inSingletonScope();
   bind(FrontendApplicationContribution).toService(BentoSnippetsContribution);
 
@@ -83,4 +94,5 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
 
   bindBentoMarkdown(bind);
   bindBentoPdf(bind);
+  bindBentoImage(bind);
 });

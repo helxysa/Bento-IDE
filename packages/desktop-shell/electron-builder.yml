@@ -19,6 +19,12 @@ asarUnpack:
 extraResources:
   - from: ../ide-workbench/app-browser/lib
     to: theia/lib
+  # Extensões VS Code embutidas (Vue, TypeScript, Prettier, gramáticas): `yarn build:ide` as baixa.
+  - from: ../ide-workbench/app-browser/plugins
+    to: theia/plugins
+  # TypeScript para o Volar, onde ele procura (`<appRoot>/extensions/node_modules/typescript`).
+  - from: ../ide-workbench/app-browser/plugins/vscode.typescript-language-features/extension/deps/typescript
+    to: theia/extensions/node_modules/typescript
 linux:
   target: AppImage
   category: Development

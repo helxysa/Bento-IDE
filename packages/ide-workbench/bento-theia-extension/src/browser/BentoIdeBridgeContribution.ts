@@ -5,6 +5,8 @@ import { inject, injectable } from '@theia/core/shared/inversify';
 import { EditorManager } from '@theia/editor/lib/browser/editor-manager';
 import { FileNavigatorContribution } from '@theia/navigator/lib/browser/navigator-contribution';
 import { BentoExternalFileLabels } from './BentoExternalFileLabels.js';
+import { BentoImageOpenHandler } from './image/BentoImageOpenHandler.js';
+import { BentoPdfOpenHandler } from './pdf/BentoPdfOpenHandler.js';
 import { BentoIdeDiagnostics } from './BentoIdeDiagnostics.js';
 import { BentoIdeEditProposal, type ProposeEditParams } from './BentoIdeEditProposal.js';
 
@@ -61,6 +63,12 @@ export class BentoIdeBridgeContribution implements FrontendApplicationContributi
   @inject(LabelProvider)
   private readonly labels: LabelProvider;
 
+  @inject(BentoPdfOpenHandler)
+  private readonly pdfs: BentoPdfOpenHandler;
+
+  @inject(BentoImageOpenHandler)
+  private readonly images: BentoImageOpenHandler;
+
   /** Editores de arquivo de fora já ligados ao `forget` (um ouvinte por editor, não por abertura). */
   private readonly trackedEditors = new WeakSet<object>();
 
@@ -92,7 +100,11 @@ export class BentoIdeBridgeContribution implements FrontendApplicationContributi
     if (origin) {
       this.externalLabels.remember(uri, origin);
     }
-    const widget = await this.editors.open(uri, { mode: 'activate', selection: { start, end: start } });
+    // PDF e imagem vão para o visualizador (linha/coluna não se aplicam); o resto, para o editor.
+    const viewer = [this.pdfs, this.images].find((handler) => handler.canHandle(uri) > 0);
+    const widget = viewer
+      ? await viewer.open(uri, { mode: 'activate' })
+      : await this.editors.open(uri, { mode: 'activate', selection: { start, end: start } });
     if (origin) {
       // Editor que já estava aberto não recalcula o nome sozinho.
       widget.title.label = this.labels.getName(uri);

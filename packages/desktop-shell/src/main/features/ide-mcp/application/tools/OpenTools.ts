@@ -69,7 +69,7 @@ export const OPEN_TOOLS: ReadonlyArray<McpTool> = [
   {
     name: 'open_file',
     description:
-      'Abre um arquivo no editor do IDE, opcionalmente numa linha e coluna. Aceita arquivos da pasta vinculada ao projeto fora da aba (só para ver).',
+      'Abre um arquivo no editor do IDE, opcionalmente numa linha e coluna. PDF e imagem (png, jpg, gif, webp, svg) abrem no visualizador. Aceita arquivos da pasta vinculada ao projeto fora da aba (só para ver).',
     inputSchema: { type: 'object', properties: OPEN_PROPERTIES, required: ['path'] },
     run: (args, context) => openFile(openSchema.parse(args), context)
   },

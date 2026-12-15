@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { findBackendEntry } from './TheiaBackendProcessManager';
+import { findBackendEntry, theiaBackendArgs } from './TheiaBackendProcessManager';
 
 const dirs: string[] = [];
 
@@ -35,5 +35,16 @@ describe('findBackendEntry', () => {
 
   it('sem build do Theia explica o que rodar', () => {
     expect(() => findBackendEntry(theiaDir([]))).toThrow(/yarn build:ide/);
+  });
+});
+
+describe('theiaBackendArgs', () => {
+  it('escuta só em 127.0.0.1 e carrega as extensões embutidas de <app>/plugins', () => {
+    expect(theiaBackendArgs('/app/lib/backend/main.js', 4100, '/app')).toEqual([
+      '/app/lib/backend/main.js',
+      '--hostname=127.0.0.1',
+      '--port=4100',
+      '--plugins=local-dir:/app/plugins'
+    ]);
   });
 });
