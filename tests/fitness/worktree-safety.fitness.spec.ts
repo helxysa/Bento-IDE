@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  RemoveWorktreeUseCase,
+  type ProjectResourcesDto,
   CloseTaskTabUseCase,
   DirtyWorktreeOnCloseError,
   LruViewSlotPolicy,
@@ -99,5 +101,19 @@ describe('FF-06: Proteção Obrigatória contra Destruição de Worktree Sujo', 
     // A aba tem duas sessões: o terminal e a do Claude.
     expect(killedCount).toBe(2);
     expect(await repo.findById(second.value.activeTab.id)).toBeNull();
+  });
+});
+
+describe('FF-06: tela Recursos também não apaga worktree suja sem force', () => {
+  it('sem force não chega ao git; com force, sim', async () => {
+    const resources = {
+      worktrees: [{ directory: '/p/worktrees/suja', label: 'worktrees/suja', isRoot: false, branchName: null, tabTitles: [], dirty: true, diskBytes: null, memoryBytes: 0 }]
+    } as unknown as ProjectResourcesDto;
+    const removed: boolean[] = [];
+    const useCase = new RemoveWorktreeUseCase({ execute: async () => resources }, { remove: async (_dir, options) => void removed.push(options.force) });
+    await expect(useCase.execute('t1', '/p/worktrees/suja', false)).rejects.toThrow();
+    expect(removed).toEqual([]);
+    await useCase.execute('t1', '/p/worktrees/suja', true);
+    expect(removed).toEqual([true]);
   });
 });

@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
-import { DockerCliResourcesAdapter, isReadOnlyDockerCommand } from './DockerCliResourcesAdapter';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { DockerCliResourcesAdapter, dockerErrorMessage, isAllowedDockerCommand } from './DockerCliResourcesAdapter';
 import { normalizeImageReference, parseDockerSize, parseImages, parseInspect, parseStats, parseSystemDfVolumes } from './dockerParsers';
 
 // Amostras reais (Docker 29), com caminhos trocados por genéricos.
@@ -103,12 +103,50 @@ describe('DockerCliResourcesAdapter', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-docker-'));
   afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-  it('só aceita os subcomandos de leitura', () => {
-    expect(isReadOnlyDockerCommand(['stats', '--no-stream', '--format', 'x'])).toBe(true);
-    expect(isReadOnlyDockerCommand(['volume', 'ls'])).toBe(true);
-    for (const args of [['stats'], ['rm', 'x'], ['stop', 'x'], ['volume', 'rm', 'x'], ['system', 'prune'], ['compose', 'down']]) {
-      expect(isReadOnlyDockerCommand(args)).toBe(false);
+  it('só aceita a lista fechada de subcomandos', () => {
+    for (const args of [['stats', '--no-stream', '--format', 'x'], ['volume', 'ls'], ['events'], ['start', 'db'], ['stop', 'db'], ['volume', 'rm', 'x']]) {
+      expect(isAllowedDockerCommand(args)).toBe(true);
     }
+    for (const args of [['stats'], ['rm', 'x'], ['kill', 'x'], ['exec', 'x'], ['run', 'x'], ['system', 'prune'], ['compose', 'down'], ['image', 'rm', 'x']]) {
+      expect(isAllowedDockerCommand(args)).toBe(false);
+    }
+  });
+
+  it('ações chamam start, stop e volume rm com o nome; nome que vira opção é recusado', async () => {
+    const log = path.join(dir, 'actions.log');
+    const fake = path.join(dir, 'docker-actions');
+    fs.writeFileSync(fake, `#!/bin/sh\necho "$*" >> "${log}"\n`, { mode: 0o755 });
+    const adapter = new DockerCliResourcesAdapter(fake);
+    await adapter.stop('db');
+    await adapter.start('db');
+    await adapter.removeVolume('dados_1');
+    await expect(adapter.stop('--all')).rejects.toThrow('Nome inválido');
+    await expect(adapter.removeVolume('a b')).rejects.toThrow('Nome inválido');
+    expect(fs.readFileSync(log, 'utf8').trim().split('\n')).toEqual(['stop db', 'start db', 'volume rm dados_1']);
+  });
+
+  it('erro do Docker vira mensagem curta; volume preso a container desligado explica o motivo', async () => {
+    const fake = path.join(dir, 'docker-erro');
+    fs.writeFileSync(fake, '#!/bin/sh\necho "Error response from daemon: remove dados: volume is in use - [abc]" >&2\nexit 1\n', { mode: 0o755 });
+    await expect(new DockerCliResourcesAdapter(fake).removeVolume('dados')).rejects.toThrow('preso a um container desligado');
+    expect(dockerErrorMessage({ stderr: 'Error response from daemon: No such container: x\n' })).toBe('Docker: No such container: x');
+    expect(dockerErrorMessage(new Error('x'))).toBe('O Docker não respondeu.');
+  });
+
+  it('docker events: avisa a cada linha e para o processo no stop', async () => {
+    const log = path.join(dir, 'events.log');
+    const fake = path.join(dir, 'docker-events');
+    fs.writeFileSync(fake, `#!/bin/sh\necho "$*" >> "${log}"\necho '{"Type":"container"}'\nexec sleep 30\n`, { mode: 0o755 });
+    let changes = 0;
+    const watch = new DockerCliResourcesAdapter(fake).watch(() => {
+      changes += 1;
+    });
+    await vi.waitFor(() => expect(changes).toBe(1));
+    watch.stop();
+    const args = fs.readFileSync(log, 'utf8');
+    expect(args).toContain('events --format');
+    expect(args).toContain('type=container');
+    expect(args).not.toContain('health_status');
   });
 
   it('sem Docker (binário inexistente) fica indisponível', async () => {
@@ -133,7 +171,8 @@ describe('DockerCliResourcesAdapter', () => {
     const snapshot = await new DockerCliResourcesAdapter(fake).snapshot();
     expect(snapshot.available && snapshot.containers.map((item) => item.name)).toEqual(['tech-labs-devtools-saml-idp-1', 'solto']);
     const calls = fs.readFileSync(log, 'utf8').trim().split('\n');
-    expect(calls.every((line) => isReadOnlyDockerCommand(line.split(' ')))).toBe(true);
+    expect(calls.every((line) => isAllowedDockerCommand(line.split(' ')))).toBe(true);
+    expect(calls.some((line) => /^(start|stop|volume rm)/.test(line))).toBe(false);
   });
 
   const hasDocker = (() => {

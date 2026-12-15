@@ -83,5 +83,26 @@ export interface DockerGateway {
   snapshot(): Promise<DockerSnapshot>;
 }
 
+/** Ações da tela Recursos: ligar/desligar o mesmo container (sem remover) e apagar volume. */
+export interface DockerControlGateway {
+  start(container: string): Promise<void>;
+  stop(container: string): Promise<void>;
+  removeVolume(volume: string): Promise<void>;
+}
+
+export interface DockerWatch {
+  stop(): void;
+}
+
+export interface DockerEventsGateway {
+  /** `docker events` enquanto observado: `onChange` a cada container ou volume criado, removido, ligado ou desligado. */
+  watch(onChange: () => void): DockerWatch;
+}
+
+export interface WorktreeRemovalGateway {
+  /** `git worktree remove` (com `--force` só se pedido) de cada repositório da pasta; nunca apaga a branch. */
+  remove(directory: string, options: { readonly force: boolean }): Promise<void>;
+}
+
 /** Pasta existe? Para saber se a worktree de origem de um container ainda está no disco. */
 export type DirectoryExists = (directory: string) => Promise<boolean>;

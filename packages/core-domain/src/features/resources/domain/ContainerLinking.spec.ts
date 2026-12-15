@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDockerResources, classifyContainer, type LinkContext, relativeLabel } from './ContainerLinking';
+import { buildDockerResources, classifyContainer, type LinkContext, projectContainer, relativeLabel } from './ContainerLinking';
 import { type ContainerInfo } from './ResourcePorts';
 
 const ROOT = '/p/falcon';
@@ -90,5 +90,35 @@ describe('relativeLabel', () => {
   it('usa "." para a raiz e caminho inteiro fora dela', () => {
     expect(relativeLabel(`${ROOT}/`, ROOT)).toBe('.');
     expect(relativeLabel('/x/y', ROOT)).toBe('/x/y');
+  });
+});
+
+describe('ações: volume em uso e container do projeto', () => {
+  const snapshot = {
+    available: true as const,
+    containers: [
+      container('db', `${ROOT}/worktrees/fl-1`, { volumes: ['dados'] }),
+      container('velho', `${ROOT}/worktrees/fl-1`, { state: 'exited', volumes: ['parado'] }),
+      container('alheio', '/outro', { volumes: [] })
+    ],
+    volumes: [
+      { name: 'dados', composeProject: 'falcon', sizeBytes: 1, inUse: true },
+      { name: 'parado', composeProject: 'falcon', sizeBytes: 1, inUse: true }
+    ],
+    images: []
+  };
+
+  it('marca o volume montado por container ligado', () => {
+    const volumes = buildDockerResources(snapshot, context).volumes;
+    expect(volumes.map((item) => [item.name, item.inUseByRunning])).toEqual([
+      ['dados', true],
+      ['parado', false]
+    ]);
+  });
+
+  it('acha só container do projeto (o de fora não)', () => {
+    const resources = buildDockerResources(snapshot, context);
+    expect(projectContainer(resources, 'velho')?.state).toBe('exited');
+    expect(projectContainer(resources, 'alheio')).toBeNull();
   });
 });

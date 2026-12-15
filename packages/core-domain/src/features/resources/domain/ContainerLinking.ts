@@ -32,9 +32,17 @@ export interface ResourceAlert {
 export interface DockerResources {
   readonly available: boolean;
   readonly groups: ReadonlyArray<ContainerGroup>;
-  readonly volumes: ReadonlyArray<{ readonly name: string; readonly sizeBytes: number | null; readonly inUse: boolean }>;
+  readonly volumes: ReadonlyArray<ProjectVolume>;
   readonly images: ReadonlyArray<{ readonly reference: string; readonly sizeBytes: number | null }>;
   readonly alerts: ReadonlyArray<ResourceAlert>;
+}
+
+export interface ProjectVolume {
+  readonly name: string;
+  readonly sizeBytes: number | null;
+  readonly inUse: boolean;
+  /** Montado por um container ligado: não pode ser apagado (desligar antes). */
+  readonly inUseByRunning: boolean;
 }
 
 export interface LinkContext {
@@ -48,6 +56,10 @@ const GROUP_ORDER: Record<ContainerGroupKind, number> = { environment: 0, root: 
 
 function trimSlash(directory: string): string {
   return directory.length > 1 ? directory.replace(/\/+$/, '') : directory;
+}
+
+export function sameDirectory(left: string, right: string): boolean {
+  return trimSlash(left) === trimSlash(right);
 }
 
 export function isInsideDirectory(child: string, parent: string): boolean {
@@ -162,14 +174,21 @@ export function buildDockerResources(snapshot: DockerSnapshot, context: LinkCont
   const ofProject = snapshot.containers.filter((item) => classifyContainer(item, context).kind !== 'outside');
   const volumes = projectVolumes(snapshot.volumes, ofProject);
   const imageRefs = new Set(ofProject.map((item) => item.image));
+  const mountedByRunning = new Set(snapshot.containers.filter((item) => item.state === 'running').flatMap((item) => item.volumes));
   const orphans = volumes
     .filter((volume) => !volume.inUse)
     .map((volume) => ({ kind: 'orphan-volume' as const, message: `Volume órfão (nenhum container usa): ${volume.name}` }));
   return {
     available: true,
     groups,
-    volumes: volumes.map(({ name, sizeBytes, inUse }) => ({ name, sizeBytes, inUse })),
+    volumes: volumes.map(({ name, sizeBytes, inUse }) => ({ name, sizeBytes, inUse, inUseByRunning: mountedByRunning.has(name) })),
     images: snapshot.images.filter((image) => imageRefs.has(image.reference)),
     alerts: [...duplicateAlerts(groups), ...removedAlerts(groups), ...orphans]
   };
+}
+
+/** Container do projeto (fora de ambiente não conta) pelo nome; null se não for deste projeto. */
+export function projectContainer(resources: DockerResources, name: string): ContainerSummary | null {
+  const own = resources.groups.filter((group) => group.kind !== 'outside').flatMap((group) => group.containers);
+  return own.find((container) => container.name === name) ?? null;
 }

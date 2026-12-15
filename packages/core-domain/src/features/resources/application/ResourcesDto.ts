@@ -2,6 +2,7 @@ import {
   type ContainerGroup,
   type ContainerSummary,
   type DockerResources,
+  type ProjectVolume,
   type ResourceAlert
 } from '../domain/ContainerLinking';
 
@@ -22,6 +23,7 @@ export type ContainerResourceDto = ContainerSummary;
 export type ContainerGroupDto = ContainerGroup;
 export type ResourceAlertDto = ResourceAlert;
 export type DockerResourcesDto = DockerResources;
+export type ProjectVolumeDto = ProjectVolume;
 
 export interface ProjectResourcesDto {
   readonly generatedAt: string;

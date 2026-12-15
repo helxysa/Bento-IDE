@@ -195,7 +195,18 @@ const bentoApi: BentoApi = {
       ipcRenderer.invoke(AGENTS_IPC_CHANNELS.SAVE_BOARD, { workspaceId, scene })
   },
   resources: {
-    get: (tabId) => ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.GET, { tabId })
+    get: (tabId) => ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.GET, { tabId }),
+    setContainerRunning: (tabId, name, running) => ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.SET_CONTAINER_RUNNING, { tabId, name, running }),
+    removeVolume: (tabId, name) => ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.REMOVE_VOLUME, { tabId, name }),
+    removeWorktree: (tabId, directory, force) => ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.REMOVE_WORKTREE, { tabId, directory, force }),
+    watchChanges: (listener) => {
+      const unsubscribe = subscribe<undefined>(RESOURCES_IPC_CHANNELS.CHANGED, () => listener());
+      void ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.WATCH);
+      return () => {
+        unsubscribe();
+        void ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.UNWATCH);
+      };
+    }
   },
   toolsSettings: {
     get: () => ipcRenderer.invoke(TOOLS_SETTINGS_IPC_CHANNELS.GET),

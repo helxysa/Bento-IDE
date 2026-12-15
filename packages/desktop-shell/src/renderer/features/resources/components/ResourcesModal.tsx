@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { type ProjectResourcesDto } from '@bento/core-domain';
 import { useProjectResources } from '../hooks/useProjectResources';
+import { useResourceActions } from '../hooks/useResourceActions';
 import { ContainersSection } from './ContainersSection';
+import { ResourceConfirmModal, type ResourceConfirmation } from './ResourceConfirmModal';
+import { volumeConfirmation, worktreeConfirmation } from './resourceConfirmations';
 import { formatBytes } from './resourceFormat';
 import { WorktreesSection } from './WorktreesSection';
 
@@ -20,13 +23,17 @@ function summaryOf(resources: ProjectResourcesDto | null): string {
   return `${resources.worktrees.length} worktrees · ${disk} · ${formatBytes(resources.memoryBytes)} de RAM`;
 }
 
-/** Tela "Recursos": worktrees e containers do projeto da aba ativa. Só lê; lê só enquanto aberta. */
+/** Tela "Recursos": worktrees e containers do projeto da aba ativa, com ligar/desligar e apagar. Lê só enquanto aberta. */
 export function ResourcesModal({ open, tabId, onClose }: ResourcesModalProps) {
-  const { resources, error } = useProjectResources(open, tabId);
+  const { resources, error, refresh } = useProjectResources(open, tabId);
+  const actions = useResourceActions(tabId, refresh);
+  const [confirmation, setConfirmation] = useState<ResourceConfirmation | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const cancelConfirmation = useCallback(() => setConfirmation(null), []);
 
   useEffect(() => {
     if (!open) {
+      setConfirmation(null);
       return undefined;
     }
     setNow(Date.now());
@@ -42,6 +49,15 @@ export function ResourcesModal({ open, tabId, onClose }: ResourcesModalProps) {
   if (!open) {
     return null;
   }
+  const confirmThen = (next: ResourceConfirmation) =>
+    setConfirmation({
+      ...next,
+      onConfirm: () => {
+        setConfirmation(null);
+        next.onConfirm();
+      }
+    });
+  const message = error ?? actions.actionError;
 
   return (
     <div
@@ -72,15 +88,26 @@ export function ResourcesModal({ open, tabId, onClose }: ResourcesModalProps) {
         </header>
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
-          {error ? <p role="alert" className="text-rose-300">{error}</p> : null}
+          {message ? <p role="alert" className="text-rose-300">{message}</p> : null}
           {resources ? (
             <>
-              <WorktreesSection worktrees={resources.worktrees} />
-              <ContainersSection docker={resources.docker} now={now} />
+              <WorktreesSection
+                worktrees={resources.worktrees}
+                pending={actions.pending}
+                onRemove={(worktree) => confirmThen(worktreeConfirmation(worktree, (force) => actions.removeWorktree(worktree.directory, force)))}
+              />
+              <ContainersSection
+                docker={resources.docker}
+                now={now}
+                pending={actions.pending}
+                onToggle={actions.setContainerRunning}
+                onRemoveVolume={(volume) => confirmThen(volumeConfirmation(volume, () => actions.removeVolume(volume.name)))}
+              />
             </>
           ) : null}
         </div>
       </div>
+      <ResourceConfirmModal confirmation={confirmation} onCancel={cancelConfirmation} />
     </div>
   );
 }

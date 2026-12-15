@@ -1,5 +1,5 @@
 import { sessionsOfTab, type TaskTab, type TaskTabRepository } from '../../task-tabs';
-import { buildDockerResources, isInsideDirectory, relativeLabel } from '../domain/ContainerLinking';
+import { buildDockerResources, isInsideDirectory, relativeLabel, sameDirectory } from '../domain/ContainerLinking';
 import {
   type DirectoryExists,
   type DiskUsageGateway,
@@ -19,10 +19,6 @@ export interface ProjectResourcesDeps {
   readonly docker: DockerGateway;
   readonly directoryExists: DirectoryExists;
   readonly now?: () => Date;
-}
-
-function sameDirectory(left: string, right: string): boolean {
-  return left.replace(/\/+$/, '') === right.replace(/\/+$/, '');
 }
 
 /** A raiz não conta o que é de outro ambiente dentro dela (ex.: `<raiz>/worktrees/<ambiente>`). */
@@ -49,9 +45,12 @@ async function missingDirectories(snapshot: DockerSnapshot, exists: DirectoryExi
   return new Set(checked.filter((dir): dir is string => dir !== null));
 }
 
+/** Leitura usada pelas ações para conferir que o alvo é do projeto da aba (sem medir disco). */
+export type ProjectResourcesReader = Pick<GetProjectResourcesUseCase, 'execute'>;
+
 /**
  * Tela "Recursos" e ferramenta `list_environment_resources`: worktrees do projeto da aba (disco e RAM)
- * e os containers ligados a cada uma. Só lê; nada aqui muda worktree ou container.
+ * e os containers ligados a cada uma. Só lê; as ações ficam nos use cases de container, volume e worktree.
  */
 export class GetProjectResourcesUseCase {
   public constructor(private readonly deps: ProjectResourcesDeps) {}

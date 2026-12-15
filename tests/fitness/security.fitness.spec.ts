@@ -125,11 +125,25 @@ describe('FF-31: lista "Modificados" de uma aba nunca mostra o que outra aba mex
   });
 });
 
-describe('FF-32: tela Recursos (fase 1) só lê Docker, git e disco', () => {
+describe('FF-32: tela Recursos age só pela lista fechada; MCP só lê', () => {
   const RESOURCES_DIRS = [path.join(MAIN_DIR, 'features/resources'), path.join(REPO_ROOT, 'packages/core-domain/src/features/resources')];
   const ADAPTER = path.join(MAIN_DIR, 'features/resources/infrastructure/DockerCliResourcesAdapter.ts');
-  const ALLOWED = ['ps', 'inspect', 'stats --no-stream', 'system df', 'volume ls', 'volume inspect', 'image ls'];
+  const REMOVAL = path.join(MAIN_DIR, 'features/resources/infrastructure/GitWorktreeRemovalAdapter.ts');
+  const ALLOWED = [
+    'ps',
+    'inspect',
+    'stats --no-stream',
+    'system df',
+    'volume ls',
+    'volume inspect',
+    'image ls',
+    'events',
+    'start',
+    'stop',
+    'volume rm'
+  ];
   const resourceFiles = RESOURCES_DIRS.flatMap((dir) => collectFiles(dir, ['.ts'])).filter((file) => !file.endsWith('.spec.ts'));
+  const argsOf = (raw: string) => [...raw.matchAll(/'([^']+)'/g)].map((part) => part[1]).join(' ');
 
   it('só o adaptador do Docker chama o binário docker', () => {
     const callers = PRODUCTION_DIRS.flatMap((dir) => collectFiles(dir, ['.ts', '.tsx']))
@@ -138,19 +152,32 @@ describe('FF-32: tela Recursos (fase 1) só lê Docker, git e disco', () => {
     expect(callers).toEqual([]);
   });
 
-  it('a lista de subcomandos é fechada e toda chamada começa por um deles', () => {
+  it('a lista de subcomandos é fechada, toda chamada começa por um deles e nada usa shell', () => {
     const content = read(ADAPTER);
-    const list = /READ_ONLY_DOCKER_COMMANDS[^=]*=\s*\[([\s\S]*?)\n\];/.exec(content)?.[1] ?? '';
-    const declared = [...list.matchAll(/\[([^\]]*)\]/g)].map((match) => [...(match[1] ?? '').matchAll(/'([^']+)'/g)].map((part) => part[1]).join(' '));
-    expect(declared).toEqual(ALLOWED);
-    const calls = [...content.matchAll(/this\.docker\(\[([^\]]*)\]/g)].map((match) => [...(match[1] ?? '').matchAll(/'([^']+)'/g)].map((part) => part[1]).join(' '));
+    const list = /DOCKER_COMMANDS[^=]*=\s*\[([\s\S]*?)\n\];/.exec(content)?.[1] ?? '';
+    expect([...list.matchAll(/\[([^\]]*)\]/g)].map((match) => argsOf(match[1] ?? ''))).toEqual(ALLOWED);
+    const calls = [...content.matchAll(/this\.(?:docker|act|dockerStream)\(\[([^\]]*)\]/g)].map((match) => argsOf(match[1] ?? ''));
     expect(calls.length).toBeGreaterThan(0);
     expect(calls.filter((call) => !ALLOWED.some((allowed) => call === allowed || call.startsWith(`${allowed} `)))).toEqual([]);
+    expect(content).not.toMatch(/shell:\s*true|\bexec\(|execSync/);
   });
 
-  it('nada da feature apaga, grava ou muda worktree, container ou volume', () => {
-    const forbidden = /\b(?:fs\.(?:rm|rmdir|unlink|writeFile|rename)|rmSync|unlinkSync)\b|'(?:remove|prune|add|rm|stop|kill|down|restart|exec|run|create)'/;
-    const violations = resourceFiles.filter((file) => forbidden.test(read(file))).map(toRelativeRepoPath);
+  it('nada da feature remove container ou imagem, roda algo em container ou apaga pasta com rm', () => {
+    const forbidden = /\b(?:fs\.(?:rm|rmdir|unlink|writeFile|rename)|rmSync|unlinkSync)\b|'(?:prune|add|rm|kill|down|restart|exec|run|create)'/;
+    // `volume rm` é a única remoção do Docker permitida; EVENT_FILTERS são nomes de eventos do `docker events`, não comandos.
+    const clean = (content: string) => content.replace(/'volume',\s*'rm'/g, '').replace(/EVENT_FILTERS = \[[^\]]*\]/, '');
+    const violations = resourceFiles.filter((file) => forbidden.test(clean(read(file)))).map(toRelativeRepoPath);
     expect(violations).toEqual([]);
+  });
+
+  it('worktree só sai por `git worktree remove`, no adaptador de remoção', () => {
+    const withRemove = resourceFiles.filter((file) => /'remove'/.test(read(file))).map(toRelativeRepoPath);
+    expect(withRemove).toEqual([toRelativeRepoPath(REMOVAL)]);
+    expect(read(REMOVAL)).toMatch(/\['worktree', 'remove', \.\.\.\(force \? \['--force'\] : \[\]\)/);
+  });
+
+  it('ferramenta da IA continua só a leitura `list_environment_resources`', () => {
+    const tools = read(path.join(MAIN_DIR, 'features/ide-mcp/application/tools/ResourceTools.ts'));
+    expect([...tools.matchAll(/name: '([^']+)'/g)].map((match) => match[1])).toEqual(['list_environment_resources']);
   });
 });

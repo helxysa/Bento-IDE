@@ -1,6 +1,8 @@
 import { type WorktreeResourceDto } from '@bento/core-domain';
-import { SectionTitle } from './ContainersSection';
+import { Trash2 } from 'lucide-react';
 import { formatBytes } from './resourceFormat';
+import { ResourceIconButton } from './ResourceIconButton';
+import { SectionTitle } from './SectionTitle';
 
 /** Worktree fora da pasta vinculada vem com o caminho inteiro: mostra só o fim (o inteiro fica no hover). */
 function shortLabel(worktree: WorktreeResourceDto): string {
@@ -10,7 +12,18 @@ function shortLabel(worktree: WorktreeResourceDto): string {
   return worktree.label.startsWith('/') ? worktree.label.split('/').slice(-2).join('/') : worktree.label;
 }
 
-function WorktreeRow({ worktree }: { readonly worktree: WorktreeResourceDto }) {
+/** Pela tela só sai worktree sem aba (com aba, o caminho é o X) e nunca a raiz. */
+function canRemoveWorktree(worktree: WorktreeResourceDto): boolean {
+  return !worktree.isRoot && worktree.tabTitles.length === 0;
+}
+
+interface WorktreeRowProps {
+  readonly worktree: WorktreeResourceDto;
+  readonly busy: boolean;
+  readonly onRemove: (worktree: WorktreeResourceDto) => void;
+}
+
+function WorktreeRow({ worktree, busy, onRemove }: WorktreeRowProps) {
   const tabs = worktree.tabTitles.length > 0 ? worktree.tabTitles.join(', ') : 'Sem aba';
   return (
     <li data-testid="resources-worktree" className="flex items-center gap-3 px-2.5 py-1.5">
@@ -26,12 +39,23 @@ function WorktreeRow({ worktree }: { readonly worktree: WorktreeResourceDto }) {
       <span className="w-20 shrink-0 text-right text-zinc-300" title="RAM dos processos da aba (terminal, Claude e navegador)">
         {worktree.tabTitles.length > 0 ? formatBytes(worktree.memoryBytes) : ''}
       </span>
+      <span className="flex w-6 shrink-0 justify-end">
+        {canRemoveWorktree(worktree) ? (
+          <ResourceIconButton icon={Trash2} label={`Apagar worktree ${shortLabel(worktree)}`} disabled={busy} onClick={() => onRemove(worktree)} />
+        ) : null}
+      </span>
     </li>
   );
 }
 
-/** Worktrees do projeto: branch, aba, pendência, disco e RAM. */
-export function WorktreesSection({ worktrees }: { readonly worktrees: ReadonlyArray<WorktreeResourceDto> }) {
+export interface WorktreesSectionProps {
+  readonly worktrees: ReadonlyArray<WorktreeResourceDto>;
+  readonly pending: ReadonlySet<string>;
+  readonly onRemove: (worktree: WorktreeResourceDto) => void;
+}
+
+/** Worktrees do projeto: branch, aba, pendência, disco e RAM; as sem aba podem ser apagadas. */
+export function WorktreesSection({ worktrees, pending, onRemove }: WorktreesSectionProps) {
   return (
     <div className="space-y-2">
       <SectionTitle
@@ -45,10 +69,11 @@ export function WorktreesSection({ worktrees }: { readonly worktrees: ReadonlyAr
           <span className="w-28 shrink-0" />
           <span className="w-20 shrink-0 text-right">Disco</span>
           <span className="w-20 shrink-0 text-right">RAM</span>
+          <span className="w-6 shrink-0" />
         </div>
         <ul className="divide-y divide-white/[0.08]">
           {worktrees.map((worktree) => (
-            <WorktreeRow key={worktree.directory} worktree={worktree} />
+            <WorktreeRow key={worktree.directory} worktree={worktree} busy={pending.has(worktree.directory)} onRemove={onRemove} />
           ))}
         </ul>
       </section>
