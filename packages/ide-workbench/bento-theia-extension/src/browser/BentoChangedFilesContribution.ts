@@ -1,10 +1,10 @@
+import { open, OpenerService } from '@theia/core/lib/browser';
 import { type FrontendApplicationContribution } from '@theia/core/lib/browser/frontend-application-contribution';
 import { LabelProvider } from '@theia/core/lib/browser/label-provider';
 import { WidgetManager } from '@theia/core/lib/browser/widget-manager';
 import { ViewContainer } from '@theia/core/lib/browser/view-container';
 import URI from '@theia/core/lib/common/uri';
 import { inject, injectable } from '@theia/core/shared/inversify';
-import { EditorManager } from '@theia/editor/lib/browser/editor-manager';
 import { EXPLORER_VIEW_CONTAINER_ID } from '@theia/navigator/lib/browser/navigator-widget-factory';
 import { BentoChangedFilesWidget } from './BentoChangedFilesWidget.js';
 import { type ChangedFile, filesToAutoOpen, isChangedFileList } from './changedFiles.js';
@@ -20,11 +20,12 @@ const fileUri = (absolutePath: string): URI => new URI().withScheme('file').with
  * Arquivos que o Claude altera na sessão: lista "Modificados" no explorador e, a cada arquivo que
  * entra no diff, abre no editor em segundo plano (sem tirar o foco do terminal).
  * A lista vem do main a cada 2 s, só para a aba à vista.
+ * Abre pelo OpenerService (como o explorador): imagem e PDF no visualizador, Markdown renderizado.
  */
 @injectable()
 export class BentoChangedFilesContribution implements FrontendApplicationContribution {
-  @inject(EditorManager)
-  private readonly editors!: EditorManager;
+  @inject(OpenerService)
+  private readonly openers!: OpenerService;
 
   @inject(LabelProvider)
   private readonly labels!: LabelProvider;
@@ -37,7 +38,7 @@ export class BentoChangedFilesContribution implements FrontendApplicationContrib
 
   public get widget(): BentoChangedFilesWidget {
     this.widgetInstance ??= new BentoChangedFilesWidget({
-      open: (path) => void this.editors.open(fileUri(path), { mode: 'activate' }),
+      open: (path) => void open(this.openers, fileUri(path), { mode: 'activate' }).catch(() => undefined),
       iconOf: (path) => this.labels.getIcon(fileUri(path))
     });
     return this.widgetInstance;
@@ -64,7 +65,7 @@ export class BentoChangedFilesContribution implements FrontendApplicationContrib
     const toOpen = filesToAutoOpen(this.known, files);
     this.known = new Set(files.map((file) => file.path));
     for (const path of toOpen) {
-      void this.editors.open(fileUri(path), { mode: 'open' }).catch(() => undefined);
+      void open(this.openers, fileUri(path), { mode: 'open' }).catch(() => undefined);
     }
   }
 }
