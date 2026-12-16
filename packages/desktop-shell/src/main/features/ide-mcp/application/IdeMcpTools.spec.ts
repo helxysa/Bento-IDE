@@ -42,10 +42,23 @@ const resources = {
   })
 };
 
+const gifCalls: Array<{ video: string; output: string }> = [];
+const flows: unknown[] = [];
+const recordings = {
+  toGif: async (video: string, output: string) => {
+    gifCalls.push({ video, output });
+    return { frames: 3, bytes: 10 };
+  },
+  addFlow: async (_tabId: string, diagram: unknown) => {
+    flows.push(diagram);
+    return { workspaceId: 'w', elements: 7 };
+  }
+};
+
 async function tool(name: string, args: unknown): Promise<{ text: string; isError: boolean }> {
   const reply = await handleRpcMessage(
     { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
-    { tabId: 't', workspaceDirectory: root, projectDirectory: root, bridge, fileOrigin: { describe: async () => 'x' }, resources }
+    { tabId: 't', workspaceDirectory: root, projectDirectory: root, bridge, fileOrigin: { describe: async () => 'x' }, resources, recordings }
   );
   const result = (reply as { result: { content: Array<{ text: string }>; isError?: boolean } }).result;
   return { text: result.content[0]!.text, isError: result.isError === true };
@@ -169,5 +182,36 @@ describe('list_environment_resources', () => {
       alerts: ['Volume órfão (nenhum container usa): p_cache'],
       recommendation: REUSE_RECOMMENDATION
     });
+  });
+});
+
+describe('gravações: GIF e fluxo no Quadro', () => {
+  it('convert_video_to_gif só aceita vídeo e saída dentro da pasta da aba', async () => {
+    fs.mkdirSync(path.join(root, '.bento', 'gravacoes'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.bento', 'gravacoes', 'fluxo.webm'), 'x');
+    const ok = await tool('convert_video_to_gif', { video: '.bento/gravacoes/fluxo.webm' });
+    expect(ok.isError).toBe(false);
+    expect(JSON.parse(ok.text)).toMatchObject({ gif: path.join('.bento', 'gravacoes', 'fluxo.gif'), frames: 3 });
+    expect((await tool('convert_video_to_gif', { video: '/etc/passwd' })).isError).toBe(true);
+    expect((await tool('convert_video_to_gif', { video: '.bento/gravacoes/fluxo.webm', output: 'a.png' })).isError).toBe(true);
+    expect(gifCalls).toHaveLength(1);
+  });
+
+  it('draw_flow_on_board lê o print (PNG pelo conteúdo) e manda o fluxo para o quadro', async () => {
+    const png = Buffer.alloc(33);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png);
+    png.writeUInt32BE(1280, 16);
+    png.writeUInt32BE(720, 20);
+    fs.writeFileSync(path.join(root, 'login.png'), png);
+    const reply = await tool('draw_flow_on_board', {
+      title: 'Login',
+      steps: [{ id: 'a', label: 'Login', image: 'login.png' }, { id: 'b', label: 'Painel' }]
+    });
+    expect(reply.isError).toBe(false);
+    const [diagram] = flows as Array<{ steps: Array<{ image?: { width: number; mimeType: string } }>; links: unknown[] }>;
+    expect(diagram?.steps[0]?.image).toMatchObject({ width: 1280, mimeType: 'image/png' });
+    expect(diagram?.links).toEqual([]);
+    fs.writeFileSync(path.join(root, 'falso.png'), 'não é imagem');
+    expect((await tool('draw_flow_on_board', { title: 'x', steps: [{ id: 'a', label: 'A', image: 'falso.png' }] })).isError).toBe(true);
   });
 });

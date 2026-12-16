@@ -27,7 +27,8 @@ async function tool(name: string, args: unknown): Promise<{ text: string; isErro
       projectDirectory: linked,
       bridge,
       fileOrigin: { describe: async (file) => `origem de ${path.basename(file)}` },
-      resources: { forTab: () => Promise.reject(new Error('sem recursos')) }
+      resources: { forTab: () => Promise.reject(new Error('sem recursos')) },
+      recordings: { toGif: () => Promise.reject(new Error('sem gif')), addFlow: () => Promise.reject(new Error('sem quadro')) }
     }
   );
   const result = (reply as { result: { content: Array<{ text: string }>; isError?: boolean } }).result;

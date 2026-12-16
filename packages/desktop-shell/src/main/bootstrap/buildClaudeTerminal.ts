@@ -20,6 +20,7 @@ import {
 } from '../features/task-tabs';
 import { resolveEnvOrConfigFile } from './bentoPaths';
 import { type BrowserPreviewWiring, buildBrowserPreview } from './buildBrowserPreview';
+import { buildRecordings } from './buildRecordings';
 import { buildResources } from './buildResources';
 
 export interface ClaudeTerminalWiringDeps {
@@ -100,7 +101,8 @@ function buildIdeTools(deps: ClaudeTerminalWiringDeps, toolsSettings: JsonFileTo
       return tab ? { workspaceDirectory: tab.workspaceDirectory, projectDirectory: await projectRootOf(tab.workspaceDirectory) } : null;
     },
     fileOrigin: new GitFileOriginAdapter(),
-    resources: { forTab: (tabId) => resources.execute(tabId, { measureDisk: false }) }
+    resources: { forTab: (tabId) => resources.execute(tabId, { measureDisk: false }) },
+    recordings: buildRecordings({ taskTabRepo: deps.taskTabRepo, sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload) })
   });
   const browserPreview = buildBrowserPreview({
     taskTabRepo: deps.taskTabRepo,

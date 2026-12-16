@@ -10,7 +10,7 @@ import {
   type ActiveClaudeSessionSelection,
   CLAUDE_ACCOUNT_IPC_CHANNELS
 } from '../shared/contracts/claude-accounts-ipc';
-import { AGENTS_IPC_CHANNELS } from '../shared/contracts/agents-ipc';
+import { AGENTS_IPC_CHANNELS, type BoardFlowAddedDto } from '../shared/contracts/agents-ipc';
 import { RESOURCES_IPC_CHANNELS } from '../shared/contracts/resources-ipc';
 import { BROWSER_ACTIVITY_IPC_CHANNELS, type BrowserActivityDto } from '../shared/contracts/browser-activity-ipc';
 import { TOOLS_SETTINGS_IPC_CHANNELS } from '../shared/contracts/tools-settings-ipc';
@@ -191,8 +191,8 @@ const bentoApi: BentoApi = {
   agents: {
     list: () => ipcRenderer.invoke(AGENTS_IPC_CHANNELS.LIST),
     loadBoard: (workspaceId) => ipcRenderer.invoke(AGENTS_IPC_CHANNELS.LOAD_BOARD, { workspaceId }),
-    saveBoard: (workspaceId, scene) =>
-      ipcRenderer.invoke(AGENTS_IPC_CHANNELS.SAVE_BOARD, { workspaceId, scene })
+    saveBoard: (workspaceId, scene) => ipcRenderer.invoke(AGENTS_IPC_CHANNELS.SAVE_BOARD, { workspaceId, scene }),
+    onFlowAdded: (listener) => subscribe<BoardFlowAddedDto>(AGENTS_IPC_CHANNELS.FLOW_ADDED, listener)
   },
   resources: {
     get: (tabId) => ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.GET, { tabId }),

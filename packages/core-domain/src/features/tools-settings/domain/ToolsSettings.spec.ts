@@ -28,6 +28,8 @@ describe('buildIdeGuidance', () => {
     expect(text).toContain('de uma vez');
     expect(text).toContain('bento-browser');
     expect(text).toContain('curl -sI');
+    expect(text).toContain('browser_start_video');
+    expect(text).toContain('draw_flow_on_board');
   });
 
   it('sem o navegador: não menciona bento-browser', () => {

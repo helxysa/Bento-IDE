@@ -2,6 +2,7 @@ import { COMMAND_TOOLS } from './tools/CommandTools';
 import { EDIT_TOOLS } from './tools/EditTools';
 import { OPEN_TOOLS } from './tools/OpenTools';
 import { READ_TOOLS } from './tools/ReadTools';
+import { RECORDING_TOOLS } from './tools/RecordingTools';
 import { RESOURCE_TOOLS } from './tools/ResourceTools';
 import { type McpTool } from './ToolTypes';
 
@@ -12,5 +13,6 @@ export const IDE_MCP_TOOLS: ReadonlyArray<McpTool> = [
   ...READ_TOOLS,
   ...EDIT_TOOLS,
   ...COMMAND_TOOLS,
-  ...RESOURCE_TOOLS
+  ...RESOURCE_TOOLS,
+  ...RECORDING_TOOLS
 ];

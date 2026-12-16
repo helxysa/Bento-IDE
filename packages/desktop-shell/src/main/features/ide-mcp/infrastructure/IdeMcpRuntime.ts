@@ -2,7 +2,8 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { resolveNodeRuntime, toUnpackedPath } from '../../../shared/nodeRuntime';
 import { type BrowserMcpLaunch, resolveBrowserMcpLaunch } from './browserMcpLaunch';
-import { type FileOriginGateway, type IdeBridge, type ResourcesGateway, type TabScope } from '../application/ToolTypes';
+import { type FileOriginGateway, type IdeBridge, type RecordingsGateway, type ResourcesGateway, type TabScope } from '../application/ToolTypes';
+import { ensureRecordingsFolder } from '../../recordings';
 import { IdeMcpHttpServer } from './IdeMcpHttpServer';
 import { McpIdentity } from './McpIdentity';
 
@@ -14,6 +15,7 @@ export interface IdeMcpRuntimeDeps {
   /** Origem (checkout e branch) de arquivo aberto fora da pasta da aba. */
   readonly fileOrigin: FileOriginGateway;
   readonly resources: ResourcesGateway;
+  readonly recordings: RecordingsGateway;
 }
 
 export const MCP_SERVER_NAME = 'bento-ide';
@@ -24,8 +26,11 @@ export const BROWSER_MCP_SERVER_NAME = 'bento-browser';
  * (flag --cdp-endpoint). Roda direto com Node: sem npx, é um processo por aba em vez de três, e
  * sem consulta à rede a cada Claude aberto. No executável, ver `resolveBrowserMcpLaunch`.
  */
-export function browserMcpServer(cdpEndpoint: string, launch: BrowserMcpLaunch) {
-  const server = { type: 'stdio', command: launch.command, args: [...launch.args, '--cdp-endpoint', cdpEndpoint] };
+export function browserMcpServer(cdpEndpoint: string, launch: BrowserMcpLaunch, recordingsDir: string | null = null) {
+  // `devtools` liga a gravação de vídeo (browser_start_video e as marcações de ação); vídeo e print
+  // sem nome vão para `<aba>/.bento/gravacoes`, que o git ignora.
+  const recording = ['--caps', 'devtools', ...(recordingsDir ? ['--output-dir', recordingsDir] : [])];
+  const server = { type: 'stdio', command: launch.command, args: [...launch.args, ...recording, '--cdp-endpoint', cdpEndpoint] };
   return Object.keys(launch.env).length > 0 ? { ...server, env: launch.env } : server;
 }
 
@@ -46,6 +51,7 @@ export class IdeMcpRuntime {
       resolveTab: deps.resolveTab,
       fileOrigin: deps.fileOrigin,
       resources: deps.resources,
+      recordings: deps.recordings,
       portFile: path.join(deps.directory, 'port')
     });
   }
@@ -61,7 +67,7 @@ export class IdeMcpRuntime {
           url: await this.server.url(),
           headers: { Authorization: `Bearer ${await this.identity.issueToken(tabId)}` }
         },
-        ...(cdpEndpoint ? { [BROWSER_MCP_SERVER_NAME]: browserMcpServer(cdpEndpoint, await this.browserLaunch()) } : {})
+        ...(cdpEndpoint ? { [BROWSER_MCP_SERVER_NAME]: browserMcpServer(cdpEndpoint, await this.browserLaunch(), await this.recordingsDir(tabId)) } : {})
       }
     };
     await fs.writeFile(file, JSON.stringify(config), { mode: 0o600 });
@@ -94,6 +100,12 @@ export class IdeMcpRuntime {
       await fs.writeFile(launcherPath, launch.launcher, { mode: 0o600 });
     }
     return launch;
+  }
+
+  /** Pasta das gravações da aba; sem aba conhecida (ou pasta sem permissão), o padrão do Playwright. */
+  private async recordingsDir(tabId: string): Promise<string | null> {
+    const scope = await this.deps.resolveTab(tabId);
+    return scope ? ensureRecordingsFolder(scope.workspaceDirectory).catch(() => null) : null;
   }
 
   private configPath(tabId: string): string {

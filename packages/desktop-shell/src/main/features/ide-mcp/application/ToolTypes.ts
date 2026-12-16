@@ -1,4 +1,4 @@
-import { type ProjectResourcesDto } from '@bento/core-domain';
+import { type FlowDiagram, type ProjectResourcesDto } from '@bento/core-domain';
 import { type IdeBridgeMethod } from './IdeBridgeMethods';
 
 export interface IdeBridge {
@@ -15,6 +15,12 @@ export interface ResourcesGateway {
   forTab(tabId: string): Promise<ProjectResourcesDto>;
 }
 
+/** Gravações do navegador da aba: vídeo → GIF e fluxo desenhado no Quadro do workspace. */
+export interface RecordingsGateway {
+  toGif(video: string, output: string, options: { readonly fps: number; readonly width: number }): Promise<{ readonly frames: number; readonly bytes: number }>;
+  addFlow(tabId: string, diagram: FlowDiagram): Promise<{ readonly workspaceId: string; readonly elements: number }>;
+}
+
 /** Pastas da aba: escrever só em `workspaceDirectory`; ver também em `projectDirectory`. */
 export interface TabScope {
   readonly workspaceDirectory: string;
@@ -27,6 +33,7 @@ export interface ToolContext extends TabScope {
   readonly bridge: IdeBridge;
   readonly fileOrigin: FileOriginGateway;
   readonly resources: ResourcesGateway;
+  readonly recordings: RecordingsGateway;
 }
 
 export interface McpTool {

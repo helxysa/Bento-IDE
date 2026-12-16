@@ -10,7 +10,9 @@ const ENTRY_POINTS = [
   /main\/bootstrap\/index\.ts$/,
   /preload\/(index|ideView)\.ts$/,
   /renderer\/main\.tsx$/,
-  /bento-theia-extension\/src\/(browser|node)\/[\w-]+-(frontend|backend)-module\.ts$/
+  /bento-theia-extension\/src\/(browser|node)\/[\w-]+-(frontend|backend)-module\.ts$/,
+  // Tipos de pacote que não traz os seus (`declare module`): o tsconfig carrega, ninguém importa.
+  /desktop-shell\/src\/types\/[\w-]+\.d\.ts$/
 ];
 
 function importedFiles(sources: SourceFile[]): Set<string> {

@@ -47,3 +47,17 @@ O Claude CLI de cada aba testa páginas num Chromium do próprio Bento, **sem ja
 - `BrowserPreviewRegistry.spec.ts` (offset 2010-2012, sem Chromium): porta gravada reaberta no `restore`, reserva simultânea sem 2º proxy, aviso de conexão da IA. `BrowserTabEntries.spec.ts`: escolha da porta.
 - `ScreencastRecovery.integration.spec.ts` (offset 2020): uma falha ao começar a transmissão não deixa o painel sem imagem; cada comando do Claude avisa a aba, no máximo 1 vez a cada 3 s.
 - `BrowserMcpFlow.integration.spec.ts`: caminho completo (config da aba → proxy da aba → MCP do Playwright → clique → quadros na aba Navegador). Fica fora do `check:all`; rode com `BENTO_MCP_FLOW=1 npx vitest run packages/desktop-shell/src/main/features/browser-preview`.
+
+## Gravar fluxos (v0.1.10)
+
+O bento-browser sobe com `--caps devtools`, que liga as ferramentas de vídeo do `@playwright/mcp`. As gravações ficam em `<pasta da aba>/.bento/gravacoes/`, e o `.gitignore` dessa pasta tira tudo do git.
+
+1. Vídeo, no bento-browser:
+   - `browser_start_video`, com `size` igual à janela e `cursor: true` (ponteiro animado entre as ações);
+   - `browser_video_show_actions`, que marca cada ação com um círculo no ponto do clique, um contorno no elemento e um balão com o nome da ação;
+   - `browser_video_chapter`, que mostra um cartão de título para cada etapa;
+   - `browser_stop_video`, que salva o `.webm`.
+2. GIF, no bento-ide: `convert_video_to_gif` com o caminho do vídeo. Usa o ffmpeg que o Playwright baixa (`~/.cache/ms-playwright/ffmpeg-*`), que só gera PNG; o `gifenc` monta o GIF.
+3. Quadro, no bento-ide: `draw_flow_on_board` com título, passos (id, nome, descrição e print opcional) e ligações. O fluxo entra no Quadro do workspace da aba, abaixo do que já existe. Se o Quadro estiver aberto, os elementos aparecem na hora, sem recarregar.
+
+O Claude da aba recebe essas orientações no prompt do sistema. Elas valem para um Claude aberto depois da atualização: use ↺ na aba.
