@@ -2,7 +2,6 @@
   "packages/desktop-shell/src/renderer/features/chat-ux/components/BentoChatDrawer.tsx max-lines-per-function BentoChatDrawer",
   "packages/desktop-shell/src/renderer/features/chat-ux/components/ChatModelPickerPopover.tsx max-lines-per-function ChatModelPickerPopover",
   "packages/desktop-shell/src/renderer/features/chat-ux/components/MultimodalContextComposer.tsx max-lines-per-function MultimodalContextComposer",
-  "packages/desktop-shell/src/renderer/features/chat-ux/hooks/useBentoChatController.ts max-lines-per-function useBentoChatController",
   "packages/desktop-shell/src/renderer/features/claude-accounts/hooks/useClaudeAccountsController.ts max-lines-per-function useClaudeAccountsController",
   "packages/desktop-shell/src/renderer/features/code-review/hooks/useCodeReviewController.ts max-lines-per-function useCodeReviewController",
   "packages/desktop-shell/src/renderer/features/code-review/hooks/useInlineDiscussions.ts max-lines-per-function useInlineDiscussions",
