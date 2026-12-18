@@ -1,5 +1,1 @@
-[
-  "packages/desktop-shell/src/main/features/claude-accounts/infrastructure/ClaudeAccountRuntimeService.ts 231",
-  "packages/desktop-shell/src/main/features/claude-accounts/infrastructure/ClaudeStreamParser.ts 229",
-  "packages/desktop-shell/src/renderer/features/chat-ux/components/ChatMarkdownRenderer.tsx 222"
-]
+[]

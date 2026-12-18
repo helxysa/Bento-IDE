@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ClaudeStreamParser, describeToolUse, parseFinalOutput, redactSecrets } from './ClaudeStreamParser';
+import { ClaudeStreamParser, parseFinalOutput } from './ClaudeStreamParser';
+import { describeToolUse, redactSecrets } from './ClaudeToolDescriptions';
 
 const line = (value: unknown): string => JSON.stringify(value);
 const toolUse = (id: string, name: string, input: unknown, parent: string | null = null) =>

@@ -49,6 +49,10 @@ export interface ClaudeAccountRuntimeDeps {
   readonly logger?: Pick<BentoDiagnosticsLogger, 'info' | 'warn' | 'error'>;
 }
 
+function fail(code: string, message: string): { readonly ok: false; readonly error: { readonly code: string; readonly message: string } } {
+  return { ok: false, error: { code, message } };
+}
+
 export class ClaudeAccountRuntimeService {
   private readonly strategies = new Map<ClaudeAuthKind, ClaudeExecutionStrategy>();
 
@@ -68,14 +72,10 @@ export class ClaudeAccountRuntimeService {
         message: 'Tentativa de execução sem conta Claude selecionada.',
         details: { workingDirectory: request.workingDirectory, model: request.model }
       });
-      return {
-        ok: false,
-        error: {
-          code: 'NO_CLAUDE_ACCOUNT_SELECTED',
-          message:
-            'Nenhuma conta Claude selecionada. Abra Configurações (⚙) → Contas Claude para cadastrar e conectar uma conta.'
-        }
-      };
+      return fail(
+        'NO_CLAUDE_ACCOUNT_SELECTED',
+        'Nenhuma conta Claude selecionada. Abra Configurações (⚙) → Contas Claude para cadastrar e conectar uma conta.'
+      );
     }
 
     const credentialsResult = await this.deps.resolveCredentials.execute({
@@ -94,13 +94,7 @@ export class ClaudeAccountRuntimeService {
           workingDirectory: request.workingDirectory
         }
       });
-      return {
-        ok: false,
-        error: {
-          code: credentialsResult.error.code,
-          message: credentialsResult.error.message
-        }
-      };
+      return fail(credentialsResult.error.code, credentialsResult.error.message);
     }
 
     const strategy = this.strategies.get(credentialsResult.value.account.authKind);
@@ -110,13 +104,7 @@ export class ClaudeAccountRuntimeService {
         event: 'claude.strategy.unsupported',
         message: `Tipo de conta não suportado: ${credentialsResult.value.account.authKind}`
       });
-      return {
-        ok: false,
-        error: {
-          code: 'UNSUPPORTED_AUTH_KIND',
-          message: 'Tipo de conta Claude não suportado para execução.'
-        }
-      };
+      return fail('UNSUPPORTED_AUTH_KIND', 'Tipo de conta Claude não suportado para execução.');
     }
 
     return this.runWithStrategy(strategy, credentialsResult.value, request);
@@ -150,10 +138,7 @@ export class ClaudeAccountRuntimeService {
           workingDirectory: request.workingDirectory
         }
       });
-      return {
-        ok: true,
-        data: { reply, model: credentials.model, accountLabel: credentials.account.label }
-      };
+      return { ok: true, data: { reply, model: credentials.model, accountLabel: credentials.account.label } };
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : 'Erro inesperado ao executar o Claude.';
@@ -170,10 +155,7 @@ export class ClaudeAccountRuntimeService {
         },
         error
       });
-      return {
-        ok: false,
-        error: { code: 'CLAUDE_EXECUTION_ERROR', message }
-      };
+      return fail('CLAUDE_EXECUTION_ERROR', message);
     }
   }
 
@@ -219,26 +201,14 @@ export class ClaudeAccountRuntimeService {
     workingDirectory: string
   ): Promise<ClaudeRuntimeResult<string>> {
     if (!accountId) {
-      return {
-        ok: false,
-        error: {
-          code: 'NO_CLAUDE_ACCOUNT_SELECTED',
-          message: 'Selecione uma conta Claude para consultar o uso (/usage).'
-        }
-      };
+      return fail('NO_CLAUDE_ACCOUNT_SELECTED', 'Selecione uma conta Claude para consultar o uso (/usage).');
     }
     const credentialsResult = await this.deps.resolveCredentials.execute({
       accountId,
       baseEnv: process.env
     });
     if (!credentialsResult.ok) {
-      return {
-        ok: false,
-        error: {
-          code: credentialsResult.error.code,
-          message: credentialsResult.error.message
-        }
-      };
+      return fail(credentialsResult.error.code, credentialsResult.error.message);
     }
 
     const summary = await formatAccountUsageSummary(credentialsResult.value, workingDirectory);
