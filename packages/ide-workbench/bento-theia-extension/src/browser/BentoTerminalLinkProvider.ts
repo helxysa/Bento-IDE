@@ -8,6 +8,7 @@ import type { TerminalLink } from '@theia/terminal/lib/browser/terminal-link-pro
 import type { TerminalWidget } from '@theia/terminal/lib/browser/base/terminal-widget';
 
 import { type LinkTarget, parseTerminalLink, resolveTerminalFile, type TerminalFileSystem } from './terminalFileResolution.js';
+import { findRescueSources, looksLikeFile } from './terminalFileRescue.js';
 import { bareFileNames, directoryEndingWith, normalizeRelativeTerm } from './terminalLinkPaths.js';
 
 const MAX_CANDIDATES = 200;
@@ -92,8 +93,42 @@ export class BentoTerminalLinkProvider extends LocalFileLinkProvider {
       await this.navigator.openView({ activate: false, reveal: true });
       return;
     }
-    // Antes caía no "abrir rápido" do Theia com o nome digitado, sem abrir nada.
-    void this.messages.warn(`Arquivo não encontrado: ${target?.path ?? searchTerm}. Procurei na pasta da aba, no workspace e nas worktrees git do projeto.`);
+    const path = target?.path ?? searchTerm;
+    const rescue = 'Trazer para a worktree';
+    const answer = await this.messages.warn(
+      `Arquivo não encontrado: ${path}. Procurei na pasta da aba, no workspace e nas worktrees git do projeto.`,
+      ...(looksLikeFile(path) ? [rescue] : [])
+    );
+    if (answer === rescue) {
+      await this.bringToWorktree(path, terminal);
+    }
+  }
+
+  /** Copia um arquivo de mesmo nome de outra worktree/raiz para a pasta da aba, no mesmo caminho relativo. */
+  private async bringToWorktree(path: string, terminal: TerminalWidget): Promise<void> {
+    const cwd = (await this.getCwd(terminal)).path.toString();
+    const sources = await findRescueSources(
+      { path, cwd, workspaceRoots: this.workspaceService.tryGetRoots().map((root) => root.resource.path.toString()), home: new URI(await this.env.getHomeDirUri()).path.toString() },
+      this.diskPort()
+    );
+    if (sources.length === 0) {
+      void this.messages.info(`Não achei "${path.split('/').pop()}" em nenhuma worktree ou na raiz do projeto, ou ele já existe na aba.`);
+      return;
+    }
+    const chosen =
+      sources.length > 1
+        ? (await this.quickInputService.showQuickPick(
+            sources.map((item) => ({ label: item.source.split('/').pop() ?? item.source, description: item.source, item })),
+            { placeholder: 'De onde trazer o arquivo (mais recente primeiro)' }
+          ))?.item
+        : sources[0];
+    if (!chosen) {
+      return;
+    }
+    await this.fileService.createFolder(fileUri(chosen.destination).parent);
+    await this.fileService.copy(fileUri(chosen.source), fileUri(chosen.destination), { overwrite: false });
+    void this.messages.info(`Copiado para ${chosen.destination}`);
+    await this.openURI(fileUri(chosen.destination));
   }
 
   /** Abre o arquivo (na linha/coluna, se houver); com vários candidatos, a pessoa escolhe. */
