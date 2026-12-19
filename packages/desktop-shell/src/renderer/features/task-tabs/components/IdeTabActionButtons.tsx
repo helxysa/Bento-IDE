@@ -13,10 +13,6 @@ export function IdeTabActionButtons({
   onToggleTerminal,
   onToggleChat
 }: IdeTabActionButtonsProps) {
-  const chatTone = chatOpen
-    ? 'border-sky-400/35 bg-sky-500/15 text-sky-300'
-    : 'border-white/[0.08] bg-white/[0.04] text-zinc-300 hover:bg-white/[0.09] hover:text-zinc-100';
-
   return (
     <>
       <ToolbarButton
@@ -30,15 +26,13 @@ export function IdeTabActionButtons({
           em chat-ux/hooks/chatFlags.ts) e o Claude CLI no terminal é o caminho ativo. Ao religar a
           flag, o botão volta sozinho. */}
       {BENTO_CHAT_ENABLED ? (
-        <button
-          type="button"
+        <ToolbarButton
+          icon={<MessageSquare size={12} strokeWidth={1.6} />}
+          label="Chat"
           onClick={onToggleChat}
-          data-testid="open-bento-chat-button"
-          className={`inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border px-2 text-[11px] font-medium ${chatTone}`}
-        >
-          <MessageSquare size={11} strokeWidth={1.6} />
-          <span>Chat</span>
-        </button>
+          active={chatOpen}
+          testId="open-bento-chat-button"
+        />
       ) : null}
     </>
   );

@@ -1,34 +1,37 @@
 import { type ReactNode } from 'react';
-import { FOCUS_RING, HIT_AREA_SMALL } from './hitArea';
+import { BAR_SEGMENT, BAR_SEGMENT_TONES, type BarSegmentTone } from './barSegment';
+import { FOCUS_RING } from './hitArea';
 
 export interface ToolbarButtonProps {
   readonly icon: ReactNode;
-  readonly label: string;
+  /** Nome ao lado do ícone; sem ele, botão só de ícone (o `title` vira o nome acessível). */
+  readonly label?: string;
   readonly onClick: () => void;
   readonly testId: string;
   readonly title?: string;
   /** Tela do botão aberta (ex.: Quadro): fica marcado em violeta. */
   readonly active?: boolean;
+  /** Cor de estado que vence `active` (ex.: CLI ligado em verde, erro em vermelho). */
+  readonly tone?: BarSegmentTone;
   /** Extra no canto do botão (ex.: bolinha de novidade do navegador). */
   readonly badge?: ReactNode;
 }
 
-const IDLE = 'border-white/[0.08] bg-white/[0.04] text-zinc-300 hover:bg-white/[0.09] hover:text-zinc-100';
-const ACTIVE = 'border-violet-300/40 bg-violet-400/15 text-violet-200 hover:bg-violet-400/25';
-
-/** Botão da barra de abas com ícone + nome: o nome dá uma área de clique maior que só o ícone. */
-export function ToolbarButton({ icon, label, onClick, testId, title, active, badge }: ToolbarButtonProps) {
+/** Botão da barra de abas: segmento da altura toda da barra, como as abas, com ícone + nome. */
+export function ToolbarButton({ icon, label, onClick, testId, title, active, tone, badge }: ToolbarButtonProps) {
+  const resolvedTone = tone ?? (active ? 'active' : 'idle');
   return (
     <button
       type="button"
       onClick={onClick}
       title={title ?? label}
+      aria-label={label ? undefined : title}
       aria-pressed={active}
       data-testid={testId}
-      className={`${HIT_AREA_SMALL} ${FOCUS_RING} inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium ${active ? ACTIVE : IDLE}`}
+      className={`${BAR_SEGMENT} ${BAR_SEGMENT_TONES[resolvedTone]} ${FOCUS_RING}`}
     >
       {icon}
-      <span>{label}</span>
+      {label ? <span className="max-w-[180px] truncate">{label}</span> : null}
       {badge}
     </button>
   );

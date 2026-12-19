@@ -168,8 +168,9 @@ export function ProjectIdeShellPage({
           onOpenNewTab={(choice) => void controller.openNewTab(choice)}
           newTabSource={{ workspaceId: workspace.id, project }}
           onMenuOpenChange={handleOverlayToggle}
+          creatingTabs={controller.creatingTabs}
           reviewSlot={
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex h-full shrink-0 items-stretch">
               <FilesChangedReviewCard
                 summary={codeReview.summary}
                 onOpenReview={() => void codeReview.openReview()}

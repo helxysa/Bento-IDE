@@ -37,11 +37,18 @@ export interface CloseTaskTabGateways {
   readonly environment?: EnvironmentGateway;
 }
 
+/**
+ * Roda a limpeza pesada (tmux e `git worktree remove`) depois que a aba já saiu da lista: o X fecha
+ * na hora. Quem monta decide onde vai o erro; sem ele, a limpeza roda antes e falha sobe na resposta.
+ */
+export type TeardownRunner = (teardown: () => Promise<void>) => void;
+
 export class CloseTaskTabUseCase {
   public constructor(
     private readonly repository: TaskTabRepository,
     private readonly gateways: CloseTaskTabGateways,
-    private readonly lruPolicy: LruViewSlotPolicy
+    private readonly lruPolicy: LruViewSlotPolicy,
+    private readonly runInBackground?: TeardownRunner
   ) {}
 
   public async execute(
@@ -59,11 +66,21 @@ export class CloseTaskTabUseCase {
       }
     }
 
-    for (const session of sessionsOfTab(targetTab.tmuxSessionName)) {
+    if (this.runInBackground) {
+      const output = await this.forget(targetTab);
+      this.runInBackground(() => this.teardown(targetTab));
+      return ok(output);
+    }
+    await this.teardown(targetTab);
+    return ok(await this.forget(targetTab));
+  }
+
+  /** Mata o tmux antes: processo com a pasta aberta atrapalharia apagar a worktree. */
+  private async teardown(tab: TaskTab): Promise<void> {
+    for (const session of sessionsOfTab(tab.tmuxSessionName)) {
       await this.gateways.terminal.killSession(session);
     }
-    await this.removeWorktrees(targetTab);
-    return ok(await this.forget(targetTab));
+    await this.removeWorktrees(tab);
   }
 
   /** Trabalho que o X apagaria: alteração não commitada (R20) ou commit só na `bento/...`. */

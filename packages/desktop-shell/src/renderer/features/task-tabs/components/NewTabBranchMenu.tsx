@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { GitBranch, Plus } from 'lucide-react';
 import { type NewTabChoice } from '../../../../shared/contracts/task-tabs-ipc';
 import { type NewTabSource, useEnvironmentRepositories } from '../hooks/useEnvironmentRepositories';
+import { FOCUS_RING } from '../../../shared/ui';
 import { NewEnvironmentPanel } from './NewEnvironmentPanel';
 
 export interface NewTabBranchMenuProps {
@@ -64,15 +65,15 @@ export function NewTabBranchMenu({ source, onOpenNewTab, onMenuOpenChange }: New
   };
 
   return (
-    <div ref={rootRef} className="relative shrink-0">
+    <div ref={rootRef} className="relative flex h-full shrink-0">
       <button
         type="button"
         onClick={handleClick}
         aria-label="Abrir nova aba"
         data-testid="new-task-tab-button"
-        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-100"
+        className={`inline-flex h-full w-9 cursor-pointer items-center justify-center border-r border-white/[0.08] text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100 ${FOCUS_RING}`}
       >
-        <Plus size={13} strokeWidth={1.7} />
+        <Plus size={14} strokeWidth={1.7} />
       </button>
 
       {open

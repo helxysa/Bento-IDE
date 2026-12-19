@@ -54,7 +54,8 @@ export {
   type CloseTaskTabInput,
   type CloseTaskTabOutput,
   type CloseTaskTabError,
-  type CloseTaskTabGateways
+  type CloseTaskTabGateways,
+  type TeardownRunner
 } from './application/CloseTaskTabUseCase';
 export {
   RenameTaskTabUseCase,

@@ -75,6 +75,13 @@ export function originBelow(existing: ReadonlyArray<SceneElement>): { x: number;
   return { x: left, y: bottom + 160 };
 }
 
+/** Caixa alta o bastante para o texto (~28 caracteres por linha a 16 px); nunca menor que a padrão. */
+export function boxHeightOf(step: FlowStep): number {
+  const text = step.description ? `${step.label}\n${step.description}` : step.label;
+  const lines = text.split('\n').reduce((total, paragraph) => total + Math.max(1, Math.ceil(paragraph.length / 28)), 0);
+  return Math.max(FLOW_BOX.height, lines * 20 + 28);
+}
+
 function imageHeightOf(step: FlowStep): number {
   return step.image ? Math.round((FLOW_IMAGE_WIDTH * step.image.height) / Math.max(1, step.image.width)) : 0;
 }
@@ -88,13 +95,14 @@ export function placeSteps(steps: ReadonlyArray<FlowStep>, origin: { x: number; 
   for (let start = 0; start < steps.length; start += PER_ROW) {
     const row = steps.slice(start, start + PER_ROW);
     const tallestImage = Math.max(0, ...row.map(imageHeightOf));
+    const tallestBox = Math.max(...row.map(boxHeightOf));
     row.forEach((step, at) => {
       const imageHeight = imageHeightOf(step);
       const boxY = rowTop + (tallestImage > 0 ? tallestImage + IMAGE_GAP : 0);
       const x = origin.x + at * column;
-      placed.push({ step, box: { x, y: boxY, width, height: FLOW_BOX.height }, top: boxY - (imageHeight > 0 ? imageHeight + IMAGE_GAP : 0), imageHeight });
+      placed.push({ step, box: { x, y: boxY, width, height: boxHeightOf(step) }, top: boxY - (imageHeight > 0 ? imageHeight + IMAGE_GAP : 0), imageHeight });
     });
-    rowTop += tallestImage + (tallestImage > 0 ? IMAGE_GAP : 0) + FLOW_BOX.height + GAP_Y;
+    rowTop += tallestImage + (tallestImage > 0 ? IMAGE_GAP : 0) + tallestBox + GAP_Y;
   }
   return placed;
 }

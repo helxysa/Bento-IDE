@@ -26,7 +26,7 @@ export function BrowserButton({ onOpen, tabId }: BrowserButtonProps) {
           <span
             data-testid="browser-activity-dot"
             aria-hidden="true"
-            className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-violet-300"
+            className="absolute right-1.5 top-2 h-1.5 w-1.5 rounded-full bg-violet-300"
           />
         ) : null
       }

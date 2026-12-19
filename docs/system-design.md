@@ -27,7 +27,8 @@ Regras visuais que a Heloysa aprovou. Vale para telas, modais e botões novos.
 
 ## Controles
 - Botões de ícone `h-6 w-6`, `rounded-md`, borda `white/[0.08]`, fundo `white/[0.04]`, hover `white/[0.09]`; ícones lucide em `size 12`, `strokeWidth 1.6`.
-- Botões da barra de abas (Terminal, Navegador, Agentes, Quadro): ícone + nome (`ToolbarButton` em `shared/ui`), `h-6`, `px-2`, `text-[11px] font-medium`, mesmas cores; o nome dá a área de clique. Tela aberta pelo botão fica marcada em violeta e o botão alterna (Quadro).
+- Barra de abas: abas, "+" e botões (Terminal, Navegador, Agentes, Recursos, Quadro, CLI, Modificados, branches) são segmentos retos da altura toda da barra (`h-9`), separados por linha fina `white/[0.08]` (`BAR_SEGMENT` e `BAR_SEGMENT_TONES` em `shared/ui/barSegment.ts`, `ToolbarButton` para ícone + nome). A altura inteira é a área de clique. Aba ativa: fundo `#181a1f` com linha violeta de 2px no topo; tela aberta pelo botão: violeta com a mesma linha (o botão alterna, ex.: Quadro). → FF-15
+- Bloco das branches da aba: com várias worktrees ou texto comprido começa recolhido (só o ícone); clicar abre e fecha.
 - Alvo de clique de ~32 px sem aumentar o visual: área transparente em volta (`HIT_AREA_ICON`/`HIT_AREA_SMALL`/`HIT_AREA_GUTTER` em `shared/ui/hitArea.ts`) e `gap-2` entre botões vizinhos para não clicar no errado; foco por teclado com `FOCUS_RING` (violeta). Linha de lista clicável inteira; botões dentro dela não propagam o clique.
 - Hover instantâneo: realce de fundo/cor/opacidade sem `transition-*` (a animação de 150 ms parece atraso). Só movimento de estado (chave, seta que gira) pode animar. → FF-27
 - Chave liga/desliga pequena (`h-4 w-7`), sem texto "ligado/desligado" ao lado.

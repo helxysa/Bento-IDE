@@ -1,4 +1,5 @@
 import { RefreshCw, UserRound } from 'lucide-react';
+import { BAR_SEGMENT, ToolbarButton } from '../../../shared/ui';
 
 export interface ClaudeAccountIndicatorProps {
   readonly activeAccountLabel: string | null;
@@ -23,22 +24,20 @@ export function ClaudeAccountIndicator({
       <span
         data-testid="active-claude-account"
         title="Conta do Claude ativa (usada pelo chat e por novos terminais)"
-        className="inline-flex h-6 items-center gap-1 rounded-md border border-white/[0.08] px-2 text-[11px] text-zinc-400"
+        className={`${BAR_SEGMENT} text-zinc-500`}
       >
-        <UserRound size={11} strokeWidth={1.6} />
+        <UserRound size={12} strokeWidth={1.6} />
         <span className="max-w-[110px] truncate">{activeAccountLabel}</span>
       </span>
       {mismatch ? (
-        <button
-          type="button"
+        <ToolbarButton
+          icon={<RefreshCw size={12} strokeWidth={1.6} />}
+          label={`Terminal usa "${terminalAccountLabel ?? ''}" · reiniciar`}
+          title={`O terminal aberto usa a conta "${terminalAccountLabel ?? ''}". Reiniciar encerra a sessão atual do Claude e abre outra com "${activeAccountLabel}".`}
           onClick={onRestart}
-          data-testid="restart-claude-terminal-button"
-          title={`O terminal aberto usa a conta "${terminalAccountLabel}". Reiniciar encerra a sessão atual do Claude e abre outra com "${activeAccountLabel}".`}
-          className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-amber-400/35 bg-amber-500/10 px-2 text-[11px] font-medium text-amber-300 hover:bg-amber-500/20"
-        >
-          <RefreshCw size={11} strokeWidth={1.6} />
-          <span>Terminal usa &quot;{terminalAccountLabel}&quot; · reiniciar</span>
-        </button>
+          tone="warning"
+          testId="restart-claude-terminal-button"
+        />
       ) : null}
     </>
   );

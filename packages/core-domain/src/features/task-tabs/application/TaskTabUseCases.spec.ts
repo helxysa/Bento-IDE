@@ -201,6 +201,27 @@ describe('TaskTab Use Cases', () => {
     }
   });
 
+  it('com limpeza em segundo plano, a aba sai da lista antes do tmux e da worktree', async () => {
+    const h = createHarness();
+    const base = { workspaceId: 'ws-1', projectId: 'proj-1', projectName: 'Projeto X', projectRootPath: '/home/dev/projeto-x' };
+    await h.open.execute(base);
+    const tab2 = await h.open.execute(base);
+    if (!tab2.ok) {
+      throw new Error('aba do teste não abriu');
+    }
+    const pending: Array<() => Promise<void>> = [];
+    const close = new CloseTaskTabUseCase(h.repo, { worktree: h.worktree, terminal: h.terminal }, new LruViewSlotPolicy(3), (work) => pending.push(work));
+
+    const closed = await close.execute({ tabId: tab2.value.activeTab.id });
+    expect(closed.ok && closed.value.remainingTabs).toHaveLength(1);
+    expect(h.worktree.removedDirs).toEqual([]);
+    expect(h.terminal.killedSessions).toEqual([]);
+
+    await Promise.all(pending.map((work) => work()));
+    expect(h.worktree.removedDirs).toEqual([tab2.value.activeTab.workspaceDirectory]);
+    expect(h.terminal.killedSessions).toContain(tab2.value.activeTab.tmuxSessionName);
+  });
+
   it('remover workspace/projeto fecha as abas dele: worktree, branch e tmux saem; raiz fica', async () => {
     const h = createHarness();
     const base = { workspaceId: 'ws-1', projectId: 'proj-1', projectName: 'Projeto X', projectRootPath: '/home/dev/projeto-x' };

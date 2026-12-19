@@ -132,7 +132,8 @@ describe('IdeMcpHttpServer', () => {
       'execute_ide_command',
       'list_environment_resources',
       'convert_video_to_gif',
-      'draw_flow_on_board'
+      'draw_flow_on_board',
+      'write_on_board'
     ]);
     expect((await rpc({ jsonrpc: '2.0', method: 'notifications/initialized' })).status).toBe(202);
   });

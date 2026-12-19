@@ -32,7 +32,9 @@ const RECORDING_PART =
 const FLOW_PART =
   'Quando a pessoa pedir para pôr um fluxo no quadro (por exemplo, um fluxo que você explicou), use ' +
   'draw_flow_on_board do bento-ide: passos com id e nome curtos e, se houver, o print de cada tela ' +
-  '(browser_take_screenshot salvo em .bento/gravacoes/). O fluxo entra no Quadro do workspace da aba.';
+  '(browser_take_screenshot salvo em .bento/gravacoes/). O fluxo entra no Quadro do workspace da aba. ' +
+  'Para ideias, listas ou fluxos sem prints, use write_on_board só com o texto (lista, "A -> B", "# Título"): ' +
+  'o Bento monta caixas e setas, sem você escrever ids nem posições.';
 
 const RESOURCES_PART =
   'Antes de subir containers (docker compose up, docker run), consulte list_environment_resources ' +

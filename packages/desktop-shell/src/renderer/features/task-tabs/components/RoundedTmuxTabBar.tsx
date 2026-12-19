@@ -1,8 +1,9 @@
 import { type ReactNode } from 'react';
-import { ArrowRight, FolderGit2, GitBranch } from 'lucide-react';
 import { type TaskTabDto } from '@bento/core-domain';
 import { type NewTabChoice } from '../../../../shared/contracts/task-tabs-ipc';
 import { type NewTabSource } from '../hooks/useEnvironmentRepositories';
+import { BranchMetaSegment } from './BranchMetaSegment';
+import { CreatingTabSegment } from './CreatingTabSegment';
 import { NewTabBranchMenu } from './NewTabBranchMenu';
 import { PillTabItem } from './PillTabItem';
 
@@ -16,16 +17,11 @@ export interface RoundedTmuxTabBarProps {
   readonly newTabSource: NewTabSource;
   readonly onMenuOpenChange: (isOpen: boolean) => void;
   readonly reviewSlot?: ReactNode;
+  /** Abas sendo criadas no main: um segmento "Criando…" por aba, até ela chegar. */
+  readonly creatingTabs?: number;
 }
 
-/** Ambiente da pasta mãe mostra quantos repositórios; o resto, a branch de origem como sempre. */
-function originOf(tab: TaskTabDto): string {
-  if (tab.checkouts.length > 0) {
-    return tab.checkouts.map((checkout) => `${checkout.repositoryPath}: ${checkout.baseBranch ?? 'HEAD'}`).join(' · ');
-  }
-  return tab.isRootTab ? 'raiz' : (tab.baseBranch ?? 'HEAD');
-}
-
+/** Barra de abas estilo tmux: abas e botões são segmentos da altura toda, separados por linha fina. */
 export function RoundedTmuxTabBar({
   tabs,
   activeTab,
@@ -35,15 +31,16 @@ export function RoundedTmuxTabBar({
   onOpenNewTab,
   newTabSource,
   onMenuOpenChange,
-  reviewSlot
+  reviewSlot,
+  creatingTabs = 0
 }: RoundedTmuxTabBarProps) {
   return (
     <div
       role="tablist"
       aria-label="Abas da sessão"
-      className="flex h-9 items-center justify-between gap-2 border-b border-white/[0.07] bg-[#16181d] px-2.5"
+      className="flex h-9 items-stretch justify-between border-b border-white/[0.07] bg-[#16181d]"
     >
-      <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+      <div className="flex min-w-0 items-stretch overflow-x-auto">
         {tabs.map((tab) => (
           <PillTabItem
             key={tab.id}
@@ -54,6 +51,9 @@ export function RoundedTmuxTabBar({
             onRename={(title) => onRenameTab(tab.id, title)}
           />
         ))}
+        {Array.from({ length: creatingTabs }, (_, index) => (
+          <CreatingTabSegment key={`creating-${index}`} />
+        ))}
 
         <NewTabBranchMenu
           source={newTabSource}
@@ -62,32 +62,9 @@ export function RoundedTmuxTabBar({
         />
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-stretch">
         {reviewSlot}
-        {activeTab ? (
-          <div
-            data-testid="active-tab-meta"
-            className="hidden shrink-0 items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.03] px-2.5 py-0.5 text-[10px] text-zinc-400 md:flex"
-          >
-            <GitBranch size={11} strokeWidth={1.6} className="text-zinc-500" />
-            <span data-testid="active-tab-origin" title="Branch de origem">
-              {originOf(activeTab)}
-            </span>
-            {activeTab.branchName ? (
-              <>
-                <ArrowRight size={11} strokeWidth={1.6} className="text-zinc-600" />
-                <FolderGit2 size={11} strokeWidth={1.6} className="text-zinc-500" />
-                <span
-                  data-testid="active-tab-worktree"
-                  title={activeTab.workspaceDirectory}
-                  className="max-w-[180px] truncate"
-                >
-                  {activeTab.branchName}
-                </span>
-              </>
-            ) : null}
-          </div>
-        ) : null}
+        {activeTab ? <BranchMetaSegment tab={activeTab} /> : null}
       </div>
     </div>
   );

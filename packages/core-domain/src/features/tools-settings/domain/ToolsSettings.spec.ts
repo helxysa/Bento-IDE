@@ -30,6 +30,7 @@ describe('buildIdeGuidance', () => {
     expect(text).toContain('curl -sI');
     expect(text).toContain('browser_start_video');
     expect(text).toContain('draw_flow_on_board');
+    expect(text).toContain('write_on_board');
   });
 
   it('sem o navegador: não menciona bento-browser', () => {

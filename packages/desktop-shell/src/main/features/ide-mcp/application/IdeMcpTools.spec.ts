@@ -214,4 +214,13 @@ describe('gravações: GIF e fluxo no Quadro', () => {
     fs.writeFileSync(path.join(root, 'falso.png'), 'não é imagem');
     expect((await tool('draw_flow_on_board', { title: 'x', steps: [{ id: 'a', label: 'A', image: 'falso.png' }] })).isError).toBe(true);
   });
+
+  it('write_on_board: só o texto vem da IA; o Bento monta os passos e as setas', async () => {
+    const reply = await tool('write_on_board', { text: '# Deploy\n- Build\n- Testes\n- Publicar' });
+    expect(reply.isError).toBe(false);
+    const diagram = flows[flows.length - 1] as { title: string; steps: Array<{ label: string }> } | undefined;
+    expect(diagram?.title).toBe('Deploy');
+    expect(diagram?.steps.map((step) => step.label)).toEqual(['Build', 'Testes', 'Publicar']);
+    expect((await tool('write_on_board', { text: '' })).isError).toBe(true);
+  });
 });

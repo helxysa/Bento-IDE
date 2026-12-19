@@ -58,6 +58,6 @@ O bento-browser sobe com `--caps devtools`, que liga as ferramentas de vídeo do
    - `browser_video_chapter`, que mostra um cartão de título para cada etapa;
    - `browser_stop_video`, que salva o `.webm`.
 2. GIF, no bento-ide: `convert_video_to_gif` com o caminho do vídeo. Usa o ffmpeg que o Playwright baixa (`~/.cache/ms-playwright/ffmpeg-*`), que só gera PNG; o `gifenc` monta o GIF.
-3. Quadro, no bento-ide: `draw_flow_on_board` com título, passos (id, nome, descrição e print opcional) e ligações. O fluxo entra no Quadro do workspace da aba, abaixo do que já existe. Se o Quadro estiver aberto, os elementos aparecem na hora, sem recarregar.
+3. Quadro, no bento-ide: `draw_flow_on_board` com título, passos (id, nome, descrição e print opcional) e ligações. O fluxo entra no Quadro do workspace da aba, abaixo do que já existe. Se o Quadro estiver aberto, os elementos aparecem na hora, sem recarregar. Para ideias e listas sem print, `write_on_board` recebe só o texto (lista, `A -> B`, `# Título`) e o Bento monta caixas e setas.
 
 O Claude da aba recebe essas orientações no prompt do sistema. Elas valem para um Claude aberto depois da atualização: use ↺ na aba.
