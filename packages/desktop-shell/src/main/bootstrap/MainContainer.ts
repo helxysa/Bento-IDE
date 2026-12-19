@@ -33,7 +33,7 @@ import { buildAgents } from './buildAgents';
 import { type BrowserPreviewWiring } from './buildBrowserPreview';
 import { buildClaudeAccounts } from './buildClaudeAccounts';
 import { buildClaudeTerminal } from './buildClaudeTerminal';
-import { buildChangedFilesFeed, buildCodeReview } from './buildCodeReview';
+import { buildChangedFileBaseIpc, buildChangedFilesFeed, buildCodeReview } from './buildCodeReview';
 import { buildTaskTabs, type TaskTabsIpc } from './buildTaskTabs';
 import { buildWorkspaces } from './buildWorkspaces';
 
@@ -124,6 +124,7 @@ export class MainContainer {
     this.taskTabIpcController.register();
     this.claudeAccountIpcController.register();
     this.codeReviewIpcController.register();
+    buildChangedFileBaseIpc(this.changedFiles, this.viewPool).register();
     this.chatIpcController.register();
     this.diagnosticsIpcController.register();
     this.agentsIpcController.register();

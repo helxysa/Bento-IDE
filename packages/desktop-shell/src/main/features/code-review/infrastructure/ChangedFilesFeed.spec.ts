@@ -17,6 +17,9 @@ describe('ChangedFilesFeed', () => {
 
     expect(scan).toHaveBeenCalledWith({ tabId: 't1', workspaceDirectory: '/p', projectDirectory: '/p', claimed: new Map() });
     expect(publish).toHaveBeenCalledWith('t1', [FILE]);
+    expect(feed.sentFile('t1', '/p/a.ts')).toEqual(FILE);
+    expect(feed.sentFile('t1', '/etc/passwd')).toBeNull();
+    expect(feed.sentFile('t2', '/p/a.ts')).toBeNull();
   });
 
   it('sem aba ativa ou com falha de leitura, não manda nada', async () => {

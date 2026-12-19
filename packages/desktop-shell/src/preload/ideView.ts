@@ -38,7 +38,11 @@ const bentoClaudePanel: IdeClaudePanelBridgeApi = {
 };
 
 const bentoChangedFiles: IdeChangedFilesBridgeApi = {
-  onChange: (listener) => subscribe<ReadonlyArray<ChangedFileDto>>(CHANGED_FILES_IPC_CHANNELS.CHANGED_EVENT, listener)
+  onChange: (listener) => subscribe<ReadonlyArray<ChangedFileDto>>(CHANGED_FILES_IPC_CHANNELS.CHANGED_EVENT, listener),
+  baseContent: async (path) => {
+    const response = (await ipcRenderer.invoke(CHANGED_FILES_IPC_CHANNELS.BASE_CONTENT, path)) as { ok: boolean; data?: string | null };
+    return response.ok ? (response.data ?? null) : null;
+  }
 };
 
 contextBridge.exposeInMainWorld('bentoBrowser', bentoBrowser);

@@ -22,6 +22,7 @@ export interface ChangedFilesFeedDeps {
 export class ChangedFilesFeed {
   private timer: ReturnType<typeof setInterval> | null = null;
   private running = false;
+  private readonly lastSent = new Map<string, ReadonlyArray<ChangedFileDto>>();
 
   public constructor(private readonly deps: ChangedFilesFeedDeps) {}
 
@@ -37,6 +38,11 @@ export class ChangedFilesFeed {
     }
   }
 
+  /** Arquivo da última lista mandada para a aba; fora dela, null (a view só lê o que a lista mostrou). */
+  public sentFile(tabId: string, path: string): ChangedFileDto | null {
+    return this.lastSent.get(tabId)?.find((file) => file.path === path) ?? null;
+  }
+
   public async tick(): Promise<void> {
     if (this.running) {
       return;
@@ -45,7 +51,9 @@ export class ChangedFilesFeed {
     try {
       const target = await this.deps.activeTarget();
       if (target) {
-        this.deps.publish(target.tabId, await this.deps.scan(target));
+        const files = await this.deps.scan(target);
+        this.lastSent.set(target.tabId, files);
+        this.deps.publish(target.tabId, files);
       }
     } catch {
       // Falha de leitura (git, disco) só pula este ciclo.

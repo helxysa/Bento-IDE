@@ -1,10 +1,12 @@
 import { ApplyFileReviewDecisionUseCase, BuildTurnDiffSummaryUseCase, type TaskTabRepository } from '@bento/core-domain';
 import { CHANGED_FILES_IPC_CHANNELS } from '../../shared/contracts/changed-files-ipc';
 import {
+  ChangedFileBaseIpcController,
   ChangedFilesFeed,
   CodeReviewIpcController,
   EnvironmentDiffAdapter,
   type FileTouchLogAdapter,
+  GitHeadContentAdapter,
   GitWorktreeDiffAdapter,
   JsDiffLineCalculatorAdapter,
   SessionChangedFilesScanner,
@@ -54,5 +56,15 @@ export function buildChangedFilesFeed(deps: ChangedFilesFeedWiring): ChangedFile
     },
     scan: (scope) => scanner.scan(scope),
     publish: (tabId, files) => deps.viewPool.sendToTab(tabId, CHANGED_FILES_IPC_CHANNELS.CHANGED_EVENT, files)
+  });
+}
+
+/** Verde e vermelho no editor: conteúdo no último commit, só de arquivo da lista da aba que pede. */
+export function buildChangedFileBaseIpc(feed: ChangedFilesFeed, viewPool: LruWebContentsViewPool): ChangedFileBaseIpcController {
+  const head = new GitHeadContentAdapter();
+  return new ChangedFileBaseIpcController({
+    tabIdForWebContents: (id) => viewPool.tabIdForWebContents(id),
+    sentFile: (tabId, path) => feed.sentFile(tabId, path),
+    readBase: (file) => head.read(file)
   });
 }

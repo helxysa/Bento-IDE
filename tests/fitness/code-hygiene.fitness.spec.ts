@@ -76,7 +76,9 @@ describe('FF-35: arquivo aberto pelo usuário passa pelo OpenerService', () => {
     'BentoIdeBridgeContribution.ts',
     'BentoIdeEditProposal.ts',
     'markdown/BentoMarkdownContribution.ts',
-    'image/bindBentoImage.ts'
+    'image/bindBentoImage.ts',
+    // Não abre nada: só observa os editores já abertos para pintar verde e vermelho.
+    'BentoChangedLinesContribution.ts'
   ];
 
   it('EditorManager só abre arquivo onde o texto é intencional (imagem, PDF e Markdown têm visualizador)', () => {
