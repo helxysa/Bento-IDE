@@ -11,6 +11,7 @@ export const taskTabSnapshotSchema = z.object({
   branchName: z.string().nullable(),
   baseBranch: z.string().nullable().default(null),
   isRootTab: z.boolean(),
+  keepsWorktree: z.boolean().optional(),
   tmuxSessionName: z.string().min(1),
   portOffset: z.number().int().nonnegative(),
   createdAt: z.string().min(1),

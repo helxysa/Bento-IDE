@@ -3,13 +3,14 @@ import path from 'node:path';
 import { DEFAULT_MAX_ACTIVE_VIEWS, LOW_MEMORY_MAX_ACTIVE_VIEWS, LruViewSlotPolicy } from '@bento/core-domain';
 import { type BrowserWindow } from 'electron';
 import { type AgentsIpcController } from '../features/agents';
+import { type ResourcesIpcController } from '../features/resources';
 import { BentoChatIpcController } from '../features/chat-ux';
 import {
   type ClaudeAccountIpcController,
   ClaudeBinaryResolver,
   JsonFileClaudeAccountRepository
 } from '../features/claude-accounts';
-import { type CodeReviewIpcController } from '../features/code-review';
+import { type ChangedFilesFeed, type CodeReviewIpcController } from '../features/code-review';
 import { BentoDiagnosticsLogger, DiagnosticsIpcController } from '../features/diagnostics';
 import { type IdeMcpRuntime } from '../features/ide-mcp';
 import {
@@ -32,7 +33,8 @@ import { buildAgents } from './buildAgents';
 import { type BrowserPreviewWiring } from './buildBrowserPreview';
 import { buildClaudeAccounts } from './buildClaudeAccounts';
 import { buildClaudeTerminal } from './buildClaudeTerminal';
-import { buildCodeReview } from './buildCodeReview';
+import { type CommandMirrorIpcController } from '../features/command-mirror';
+import { buildChangedFileBaseIpc, buildChangedFilesFeed, buildCodeReview } from './buildCodeReview';
 import { buildTaskTabs, type TaskTabsIpc } from './buildTaskTabs';
 import { buildWorkspaces } from './buildWorkspaces';
 
@@ -43,9 +45,12 @@ export class MainContainer {
   private readonly taskTabIpcController: TaskTabsIpc;
   private readonly claudeAccountIpcController: ClaudeAccountIpcController;
   private readonly codeReviewIpcController: CodeReviewIpcController;
+  private readonly changedFiles: ChangedFilesFeed;
   private readonly chatIpcController: BentoChatIpcController;
   private readonly diagnosticsIpcController: DiagnosticsIpcController;
   private readonly agentsIpcController: AgentsIpcController;
+  private readonly resourcesIpcController: ResourcesIpcController;
+  private readonly commandMirrorIpc: CommandMirrorIpcController;
   private readonly browserPreview: BrowserPreviewWiring;
   private readonly toolsSettingsIpc: ToolsSettingsIpcController;
   private readonly theiaBackend: TheiaBackendProcessManager;
@@ -68,7 +73,7 @@ export class MainContainer {
 
     const claudeRepo = new JsonFileClaudeAccountRepository(paths.claudeAccountsPath);
     const binaryResolver = new ClaudeBinaryResolver();
-    const { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, claudeHibernation } = buildClaudeTerminal({
+    const { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc } = buildClaudeTerminal({
       terminalGateway,
       tmuxSocketPath,
       binaryResolver,
@@ -83,6 +88,8 @@ export class MainContainer {
     this.browserPreview = browserPreview;
     this.toolsSettingsIpc = toolsSettingsIpc;
     this.ideMcp = ideMcp;
+    this.resourcesIpcController = resourcesIpc;
+    this.commandMirrorIpc = commandMirrorIpc;
     this.claudeHibernation = claudeHibernation;
 
     const taskTabs = buildTaskTabs({
@@ -110,6 +117,7 @@ export class MainContainer {
     });
     this.claudeAccountIpcController = claudeAccounts.ipc;
     this.codeReviewIpcController = buildCodeReview(touchLog);
+    this.changedFiles = buildChangedFilesFeed({ taskTabRepo, tabClaims, viewPool: this.viewPool });
     this.chatIpcController = new BentoChatIpcController(claudeAccounts.runtime, this.logger);
     this.agentsIpcController = buildAgents({ workspaceRepo, taskTabRepo, tmuxSocketPath });
   }
@@ -119,20 +127,25 @@ export class MainContainer {
     this.taskTabIpcController.register();
     this.claudeAccountIpcController.register();
     this.codeReviewIpcController.register();
+    buildChangedFileBaseIpc(this.changedFiles, this.viewPool).register();
     this.chatIpcController.register();
     this.diagnosticsIpcController.register();
     this.agentsIpcController.register();
+    this.resourcesIpcController.register();
     this.browserPreview.ipc.register();
     this.toolsSettingsIpc.register();
+    this.commandMirrorIpc.register();
   }
 
   public attachWindow(window: BrowserWindow): void {
     this.viewPool.attachToWindow(window);
     this.claudeHibernation.start();
+    this.changedFiles.start();
   }
 
   public shutdown(): void {
     this.claudeHibernation.stop();
+    this.changedFiles.stop();
     this.viewPool.disposeAll();
     void this.ideMcp.stop();
     this.browserPreview.registry.killAllNow();

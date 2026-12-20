@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { type TaskTabDto } from '@bento/core-domain';
-import { IconCloseButton } from '../../../shared/ui';
+import { FOCUS_RING, IconCloseButton } from '../../../shared/ui';
 import { renamedTitle } from '../model/tabShortcuts';
 
 /** Mesmo limite do domínio (`TaskTabTitle`). */
@@ -51,9 +51,10 @@ function TabTitleInput({ tab, onDone }: { readonly tab: TaskTabDto; readonly onD
 
 export function PillTabItem({ tab, isActive, onSelect, onClose, onRename }: PillTabItemProps) {
   const [editing, setEditing] = useState(false);
-  const pillStyle = isActive
-    ? 'border-white/[0.14] bg-[#22252d] text-zinc-100'
-    : 'border-transparent bg-transparent text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200';
+  // Aba ativa com o fundo da área de baixo e linha violeta no topo: parece "ligada" ao conteúdo.
+  const tabStyle = isActive
+    ? "bg-[#181a1f] text-zinc-100 before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-violet-300/80 before:content-['']"
+    : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200';
 
   const dotStyle =
     tab.status === 'active'
@@ -87,13 +88,13 @@ export function PillTabItem({ tab, isActive, onSelect, onClose, onRename }: Pill
           onSelect();
         }
       }}
-      className={`flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border pl-2.5 pr-1 text-[11px] font-medium ${pillStyle}`}
+      className={`relative flex h-full shrink-0 cursor-pointer items-center gap-2 border-r border-white/[0.08] pl-3 pr-1.5 text-[11px] font-medium ${FOCUS_RING} ${tabStyle}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${dotStyle}`} />
       {editing ? (
         <TabTitleInput tab={tab} onDone={finishEditing} />
       ) : (
-        <span className="max-w-[130px] truncate">{tab.title}</span>
+        <span className="max-w-[160px] truncate">{tab.title}</span>
       )}
       <IconCloseButton
         size="sm"

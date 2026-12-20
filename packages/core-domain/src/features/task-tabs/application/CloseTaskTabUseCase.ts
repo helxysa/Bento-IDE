@@ -1,7 +1,7 @@
 import { err, ok, type Result } from '../../../shared';
 import { type EnvironmentGateway } from '../domain/EnvironmentGateway';
 import { type LruViewSlotPolicy } from '../domain/LruViewSlotPolicy';
-import { sessionsOfTab } from '../domain/TabSessions';
+import { isCommandSessionOf, sessionsOfTab } from '../domain/TabSessions';
 import { type TaskTab } from '../domain/TaskTab';
 import {
   DirtyWorktreeOnCloseError,
@@ -37,11 +37,18 @@ export interface CloseTaskTabGateways {
   readonly environment?: EnvironmentGateway;
 }
 
+/**
+ * Roda a limpeza pesada (tmux e `git worktree remove`) depois que a aba já saiu da lista: o X fecha
+ * na hora. Quem monta decide onde vai o erro; sem ele, a limpeza roda antes e falha sobe na resposta.
+ */
+export type TeardownRunner = (teardown: () => Promise<void>) => void;
+
 export class CloseTaskTabUseCase {
   public constructor(
     private readonly repository: TaskTabRepository,
     private readonly gateways: CloseTaskTabGateways,
-    private readonly lruPolicy: LruViewSlotPolicy
+    private readonly lruPolicy: LruViewSlotPolicy,
+    private readonly runInBackground?: TeardownRunner
   ) {}
 
   public async execute(
@@ -52,18 +59,30 @@ export class CloseTaskTabUseCase {
       return err(new TaskTabNotFoundError(input.tabId));
     }
 
-    if (!input.force) {
+    if (!input.force && !targetTab.keepsWorktree) {
       const blocked = await this.workAtRisk(targetTab);
       if (blocked) {
         return err(blocked);
       }
     }
 
-    for (const session of sessionsOfTab(targetTab.tmuxSessionName)) {
+    if (this.runInBackground) {
+      const output = await this.forget(targetTab);
+      this.runInBackground(() => this.teardown(targetTab));
+      return ok(output);
+    }
+    await this.teardown(targetTab);
+    return ok(await this.forget(targetTab));
+  }
+
+  /** Mata o tmux antes: processo com a pasta aberta atrapalharia apagar a worktree. */
+  private async teardown(tab: TaskTab): Promise<void> {
+    const listed = await this.gateways.terminal.listSessions().catch(() => []);
+    const commands = listed.filter((name) => isCommandSessionOf(tab.tmuxSessionName, name));
+    for (const session of [...sessionsOfTab(tab.tmuxSessionName), ...commands]) {
       await this.gateways.terminal.killSession(session);
     }
-    await this.removeWorktrees(targetTab);
-    return ok(await this.forget(targetTab));
+    await this.removeWorktrees(tab);
   }
 
   /** Trabalho que o X apagaria: alteração não commitada (R20) ou commit só na `bento/...`. */
@@ -85,6 +104,9 @@ export class CloseTaskTabUseCase {
    * registrada: fechar de novo tenta só o que sobrou.
    */
   private async removeWorktrees(tab: TaskTab): Promise<void> {
+    if (tab.keepsWorktree) {
+      return;
+    }
     if (tab.checkouts.length === 0) {
       if (!tab.isRootTab && tab.branchName !== null) {
         await this.gateways.worktree.remove(tab.workspaceDirectory, tab.branchName);

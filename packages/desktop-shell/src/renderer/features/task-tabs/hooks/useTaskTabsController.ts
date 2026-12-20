@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { type ProjectDto, type TaskTabDto, type WorkspaceDto } from '@bento/core-domain';
 import { type NewTabChoice } from '../../../../shared/contracts/task-tabs-ipc';
-import { CONFIRM_CLOSE_CODES } from '../model/tabShortcuts';
+import { rememberProjectTabs } from '../model/projectTabsMemory';
+import { useProjectTabsBootstrap } from './useProjectTabsBootstrap';
+import { useTabClosing } from './useTabClosing';
 import { useTabShortcuts } from './useTabShortcuts';
-
 
 export interface TaskTabsControllerState {
   readonly tabs: ReadonlyArray<TaskTabDto>;
@@ -12,6 +13,8 @@ export interface TaskTabsControllerState {
   readonly activeFileName: string | null;
   readonly dirtyTabPendingClose: TaskTabDto | null;
   readonly loading: boolean;
+  /** Abas pedidas no "+" que o main ainda está criando (worktree, tmux): a barra mostra na hora. */
+  readonly creatingTabs: number;
   readonly error: string | null;
   readonly clearError: () => void;
   readonly openNewTab: (choice?: NewTabChoice) => Promise<void>;
@@ -32,23 +35,25 @@ export function useTaskTabsController(
   workspace: WorkspaceDto,
   project: ProjectDto
 ): TaskTabsControllerState {
-  const [tabs, setTabs] = useState<ReadonlyArray<TaskTabDto>>([]);
+  const [allTabs, setTabs] = useState<ReadonlyArray<TaskTabDto>>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [activeFileName, setActiveFileName] = useState<string | null>(null);
-  const [dirtyTabPendingClose, setDirtyTabPendingClose] = useState<TaskTabDto | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [creatingTabs, setCreatingTabs] = useState(0);
 
   const openNewTab = useCallback(async (choice?: NewTabChoice) => {
     setError(null);
-    const response = await window.bentoApi.taskTabs.open({
-      workspaceId: workspace.id,
-      projectId: project.id,
-      projectName: project.name,
-      projectRootPath: project.path,
-      ...choice,
-      sharedPaths: project.sharedPaths
-    });
+    setCreatingTabs((count) => count + 1);
+    const response = await window.bentoApi.taskTabs
+      .open({
+        workspaceId: workspace.id,
+        projectId: project.id,
+        projectName: project.name,
+        projectRootPath: project.path,
+        ...choice,
+        sharedPaths: project.sharedPaths
+      })
+      .finally(() => setCreatingTabs((count) => count - 1));
     if (!response.ok) {
       setError(response.error.message);
       return;
@@ -68,44 +73,8 @@ export function useTaskTabsController(
     setActiveTabId(response.data.activeTab.id);
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    const bootstrapProjectTabs = async () => {
-      setLoading(true);
-      setError(null);
-      const listResponse = await window.bentoApi.taskTabs.list(project.id);
-      if (cancelled) {
-        return;
-      }
-      if (!listResponse.ok) {
-        setError(listResponse.error.message);
-        setLoading(false);
-        return;
-      }
-      if (listResponse.data.length === 0) {
-        await openNewTab();
-        if (!cancelled) {
-          setLoading(false);
-        }
-        return;
-      }
-
-      setTabs(listResponse.data);
-      const preferred =
-        listResponse.data.find((tab) => tab.status === 'active') ?? listResponse.data[0];
-      if (preferred) {
-        await switchTab(preferred.id);
-      }
-      if (!cancelled) {
-        setLoading(false);
-      }
-    };
-
-    void bootstrapProjectTabs();
-    return () => {
-      cancelled = true;
-    };
-  }, [project.id, openNewTab, switchTab]);
+  const loading = useProjectTabsBootstrap({ projectId: project.id, setTabs, setActiveTabId, setError, openNewTab, switchTab });
+  useEffect(() => rememberProjectTabs(allTabs, activeTabId), [allTabs, activeTabId]);
 
   useEffect(() => {
     setActiveFileName(null);
@@ -121,46 +90,11 @@ export function useTaskTabsController(
     await window.bentoApi.taskTabs.openBrowser();
   }, []);
 
+  const closing = useTabClosing({ activeTabId, setTabs, setActiveTabId, setError });
+  const { closingTabIds } = closing;
+  const tabs = useMemo(() => allTabs.filter((tab) => !closingTabIds.has(tab.id)), [allTabs, closingTabIds]);
   useTabShortcuts(tabs, switchTab, openNewTab, toggleTerminal);
 
-  const executeClose = useCallback(async (tab: TaskTabDto, force: boolean) => {
-    setError(null);
-    const response = await window.bentoApi.taskTabs.close(tab.id, force);
-    if (!response.ok) {
-      if (CONFIRM_CLOSE_CODES.has(response.error.code)) {
-        await window.bentoApi.taskTabs.hideViews();
-        setDirtyTabPendingClose(tab);
-        return;
-      }
-      setError(response.error.message);
-      return;
-    }
-    setTabs(response.data.remainingTabs);
-    setActiveTabId(response.data.nextActiveTabId);
-  }, []);
-
-  const requestCloseTab = useCallback(
-    async (tab: TaskTabDto) => {
-      await executeClose(tab, false);
-    },
-    [executeClose]
-  );
-
-  const confirmForceClose = useCallback(async () => {
-    if (!dirtyTabPendingClose) {
-      return;
-    }
-    const target = dirtyTabPendingClose;
-    setDirtyTabPendingClose(null);
-    await executeClose(target, true);
-  }, [dirtyTabPendingClose, executeClose]);
-
-  const cancelForceClose = useCallback(() => {
-    setDirtyTabPendingClose(null);
-    if (activeTabId) {
-      void window.bentoApi.taskTabs.switch(activeTabId);
-    }
-  }, [activeTabId]);
   const clearError = useCallback(() => setError(null), []);
   const renameTab = useCallback(async (tabId: string, title: string) => {
     const response = await window.bentoApi.taskTabs.rename(tabId, title);
@@ -177,23 +111,22 @@ export function useTaskTabsController(
     await window.bentoApi.taskTabs.setRightInset(widthPx);
   }, []);
 
-  const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
-
   return {
     tabs,
     activeTabId,
-    activeTab,
+    activeTab: tabs.find((tab) => tab.id === activeTabId) ?? null,
     activeFileName,
-    dirtyTabPendingClose,
+    dirtyTabPendingClose: closing.dirtyTabPendingClose,
     loading,
+    creatingTabs,
     error,
     clearError,
     openNewTab,
     switchTab,
-    requestCloseTab,
+    requestCloseTab: closing.requestCloseTab,
     renameTab,
-    confirmForceClose,
-    cancelForceClose,
+    confirmForceClose: closing.confirmForceClose,
+    cancelForceClose: closing.cancelForceClose,
     hideViews,
     setRightInset,
     toggleTerminal,

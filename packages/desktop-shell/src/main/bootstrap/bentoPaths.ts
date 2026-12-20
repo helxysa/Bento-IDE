@@ -1,5 +1,6 @@
 import os from 'node:os';
 import path from 'node:path';
+import { isPackagedApp } from '../shared/nodeRuntime';
 
 function resolveBentoConfigDir(): string {
   const xdgConfigHome = process.env['XDG_CONFIG_HOME']?.trim();
@@ -22,6 +23,10 @@ export function resolveTheiaAppDir(): string {
   const overrideDir = process.env['BENTO_THEIA_APP_DIR']?.trim();
   if (overrideDir && overrideDir.length > 0) {
     return overrideDir;
+  }
+  if (isPackagedApp()) {
+    // electron-builder copia o `lib/` do Theia (backend empacotado + frontend) para resources/theia.
+    return path.join(process.resourcesPath, 'theia');
   }
   return path.resolve(__dirname, '../../../ide-workbench/app-browser');
 }

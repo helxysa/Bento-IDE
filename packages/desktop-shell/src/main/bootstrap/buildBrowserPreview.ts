@@ -46,7 +46,7 @@ export function buildBrowserPreview(deps: BrowserPreviewWiringDeps): BrowserPrev
     isEnabled: deps.isEnabled,
     resolvePortOffset: async (tabId) => (await deps.taskTabRepo.findById(tabId))?.portOffset ?? null,
     storedPort: deps.storedPort,
-    livePorts: livePortsOfTab(),
+    ...livePortsByTab(),
     onAgentConnect: (tabId) => void views.openBrowserTab(tabId, true),
     emitState: (state) => views.sendToTab(state.tabId, BROWSER_PREVIEW_IPC_CHANNELS.STATE_EVENT, state),
     emitFrame: (tabId, frame) => views.sendToTab(tabId, BROWSER_PREVIEW_IPC_CHANNELS.FRAME_EVENT, { tabId, ...frame }),
@@ -56,13 +56,22 @@ export function buildBrowserPreview(deps: BrowserPreviewWiringDeps): BrowserPrev
   return { registry, ipc };
 }
 
-/** Uma leitura de `/proc` vale por alguns segundos: a abertura do Bento reserva várias abas seguidas. */
-function livePortsOfTab(): (tabId: string) => Promise<ReadonlyArray<number>> {
+/**
+ * Portas que os MCPs `bento-browser` vivos chamam: as da aba e as das outras (que ela nunca toma).
+ * Uma leitura de `/proc` vale por alguns segundos: a abertura do Bento reserva várias abas seguidas.
+ */
+function livePortsByTab() {
   let scan: { readonly at: number; readonly ports: Promise<Map<string, number[]>> } | null = null;
-  return async (tabId) => {
+  const current = async (): Promise<Map<string, number[]>> => {
     if (!scan || Date.now() - scan.at > 5000) {
       scan = { at: Date.now(), ports: findLiveMcpPorts() };
     }
-    return (await scan.ports).get(tabId.replace(/[^A-Za-z0-9_-]/g, '_')) ?? [];
+    return scan.ports;
+  };
+  const key = (tabId: string) => tabId.replace(/[^A-Za-z0-9_-]/g, '_');
+  return {
+    livePorts: async (tabId: string): Promise<ReadonlyArray<number>> => (await current()).get(key(tabId)) ?? [],
+    livePortsOfOtherTabs: async (tabId: string): Promise<ReadonlyArray<number>> =>
+      [...(await current())].flatMap(([tab, ports]) => (tab === key(tabId) ? [] : ports))
   };
 }

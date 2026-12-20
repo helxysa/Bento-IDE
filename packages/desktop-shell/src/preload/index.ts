@@ -10,7 +10,8 @@ import {
   type ActiveClaudeSessionSelection,
   CLAUDE_ACCOUNT_IPC_CHANNELS
 } from '../shared/contracts/claude-accounts-ipc';
-import { AGENTS_IPC_CHANNELS } from '../shared/contracts/agents-ipc';
+import { AGENTS_IPC_CHANNELS, type BoardFlowAddedDto } from '../shared/contracts/agents-ipc';
+import { RESOURCES_IPC_CHANNELS } from '../shared/contracts/resources-ipc';
 import { BROWSER_ACTIVITY_IPC_CHANNELS, type BrowserActivityDto } from '../shared/contracts/browser-activity-ipc';
 import { TOOLS_SETTINGS_IPC_CHANNELS } from '../shared/contracts/tools-settings-ipc';
 import { CODE_REVIEW_IPC_CHANNELS } from '../shared/contracts/code-review-ipc';
@@ -190,8 +191,22 @@ const bentoApi: BentoApi = {
   agents: {
     list: () => ipcRenderer.invoke(AGENTS_IPC_CHANNELS.LIST),
     loadBoard: (workspaceId) => ipcRenderer.invoke(AGENTS_IPC_CHANNELS.LOAD_BOARD, { workspaceId }),
-    saveBoard: (workspaceId, scene) =>
-      ipcRenderer.invoke(AGENTS_IPC_CHANNELS.SAVE_BOARD, { workspaceId, scene })
+    saveBoard: (workspaceId, scene) => ipcRenderer.invoke(AGENTS_IPC_CHANNELS.SAVE_BOARD, { workspaceId, scene }),
+    onFlowAdded: (listener) => subscribe<BoardFlowAddedDto>(AGENTS_IPC_CHANNELS.FLOW_ADDED, listener)
+  },
+  resources: {
+    get: (tabId) => ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.GET, { tabId }),
+    setContainerRunning: (tabId, name, running) => ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.SET_CONTAINER_RUNNING, { tabId, name, running }),
+    removeVolume: (tabId, name) => ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.REMOVE_VOLUME, { tabId, name }),
+    removeWorktree: (tabId, directory, force) => ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.REMOVE_WORKTREE, { tabId, directory, force }),
+    watchChanges: (listener) => {
+      const unsubscribe = subscribe<undefined>(RESOURCES_IPC_CHANNELS.CHANGED, () => listener());
+      void ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.WATCH);
+      return () => {
+        unsubscribe();
+        void ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.UNWATCH);
+      };
+    }
   },
   toolsSettings: {
     get: () => ipcRenderer.invoke(TOOLS_SETTINGS_IPC_CHANNELS.GET),

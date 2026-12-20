@@ -1,0 +1,106 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { collectFiles, REPO_ROOT, toRelativeRepoPath } from './fitness-helpers';
+
+const MAIN_DIR = path.join(REPO_ROOT, 'packages/desktop-shell/src/main');
+const NODE_RUNTIME = path.join(MAIN_DIR, 'shared', 'nodeRuntime.ts');
+/** `spawn('node'`, `command: 'node'`, `|| 'node'`: o executável não garante `node` na máquina. */
+const HARDCODED_NODE = /(?:spawn|execFile|fork)\(\s*['"]node['"]|command:\s*['"]node['"]|\|\|\s*['"]node['"]/;
+
+describe('FF-28: processo Node filho usa resolveNodeRuntime', () => {
+  it('nenhum arquivo do main roda `node` fixo (no AppImage o Node é o próprio Electron)', () => {
+    const violations = collectFiles(MAIN_DIR, ['.ts'])
+      .filter((file) => file !== NODE_RUNTIME && HARDCODED_NODE.test(fs.readFileSync(file, 'utf-8')))
+      .map(toRelativeRepoPath);
+    expect(violations).toEqual([]);
+  });
+});
+
+describe('FF-29: o executável fecha com o que o electron-builder precisa', () => {
+  const shellDir = path.join(REPO_ROOT, 'packages/desktop-shell');
+  const pkg = JSON.parse(fs.readFileSync(path.join(shellDir, 'package.json'), 'utf-8')) as {
+    devDependencies: Record<string, string>;
+  };
+  const builderConfig = fs.readFileSync(path.join(shellDir, 'electron-builder.yml'), 'utf-8');
+
+  it('Electron em versão exata (o electron-builder baixa o binário dessa versão)', () => {
+    expect(pkg.devDependencies['electron']).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
+  it('o Theia empacotado vai para resources/theia/lib, onde o main procura', () => {
+    expect(builderConfig).toContain('from: ../ide-workbench/app-browser/lib');
+    expect(builderConfig).toContain('to: theia/lib');
+    expect(fs.readFileSync(path.join(MAIN_DIR, 'bootstrap', 'bentoPaths.ts'), 'utf-8')).toContain(
+      "path.join(process.resourcesPath, 'theia')"
+    );
+  });
+});
+
+const APP_BROWSER_DIR = path.join(REPO_ROOT, 'packages/ide-workbench/app-browser');
+const THEIA_EXTENSION_DIR = path.join(REPO_ROOT, 'packages/ide-workbench/bento-theia-extension');
+const readJson = <T>(file: string): T => JSON.parse(fs.readFileSync(file, 'utf-8')) as T;
+
+describe('FF-33: extensões VS Code embutidas, com versão fixa, vão no executável', () => {
+  const app = readJson<{ theiaPluginsDir?: string; theiaPlugins?: Record<string, string> }>(
+    path.join(APP_BROWSER_DIR, 'package.json')
+  );
+  const plugins = app.theiaPlugins ?? {};
+
+  it('Vue (Volar), TypeScript, Prettier e as gramáticas de TS, JS, HTML, CSS, SCSS e XML (código do SVG)', () => {
+    expect(Object.keys(plugins).sort()).toEqual(
+      [
+        'Vue.volar',
+        'esbenp.prettier-vscode',
+        'vscode.css',
+        'vscode.html',
+        'vscode.javascript',
+        'vscode.scss',
+        'vscode.typescript',
+        'vscode.typescript-language-features',
+        'vscode.xml'
+      ].sort()
+    );
+  });
+
+  it('cada uma do Open VSX com versão exata no endereço (o build é reproduzível)', () => {
+    for (const [id, url] of Object.entries(plugins)) {
+      const [namespace, name] = id.split('.', 2) as [string, string];
+      expect(url).toMatch(
+        new RegExp(`^https://open-vsx\\.org/api/${namespace}/${name}/(\\d+\\.\\d+\\.\\d+)/file/${namespace}\\.${name}-\\1\\.vsix$`)
+      );
+    }
+  });
+
+  it('o build:ide baixa, o electron-builder leva e o backend carrega de <app>/plugins', () => {
+    const root = readJson<{ scripts: Record<string, string> }>(path.join(REPO_ROOT, 'package.json'));
+    expect(app.theiaPluginsDir).toBe('plugins');
+    expect(root.scripts['build:ide']).toContain('download:plugins');
+    const builderConfig = fs.readFileSync(path.join(REPO_ROOT, 'packages/desktop-shell/electron-builder.yml'), 'utf-8');
+    expect(builderConfig).toContain('from: ../ide-workbench/app-browser/plugins');
+    expect(builderConfig).toContain('to: theia/plugins');
+  });
+
+  it('o Volar acha o TypeScript em <app>/extensions/node_modules/typescript (dev e executável)', () => {
+    const builderConfig = fs.readFileSync(path.join(REPO_ROOT, 'packages/desktop-shell/electron-builder.yml'), 'utf-8');
+    expect(builderConfig).toContain('to: theia/extensions/node_modules/typescript');
+    expect((app as { scripts?: Record<string, string> }).scripts?.['download:plugins']).toContain('bundled-typescript.mjs');
+  });
+});
+
+describe('FF-34: a fonte do código (JetBrains Mono) vai embutida no app', () => {
+  it('pacote da fonte em versão exata na extensão do Theia', () => {
+    const ext = readJson<{ dependencies: Record<string, string> }>(path.join(THEIA_EXTENSION_DIR, 'package.json'));
+    expect(ext.dependencies['@fontsource/jetbrains-mono']).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
+  it('o CSS da fonte é importado e o woff2 entra no bundle (dataurl), sem depender da máquina', () => {
+    const contribution = fs.readFileSync(
+      path.join(THEIA_EXTENSION_DIR, 'src/browser/preferences/BentoPreferenceDefaults.ts'),
+      'utf-8'
+    );
+    expect(contribution).toContain("import '@fontsource/jetbrains-mono/400.css'");
+    const esbuild = fs.readFileSync(path.join(APP_BROWSER_DIR, 'gen-esbuild.browser.mjs'), 'utf-8');
+    expect(esbuild).toMatch(/'\.woff2':\s*'dataurl'/);
+  });
+});

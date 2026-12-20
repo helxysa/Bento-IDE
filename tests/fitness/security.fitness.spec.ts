@@ -87,3 +87,115 @@ describe('FF-10: nenhum segredo ou dado pessoal no código', () => {
     expect(violations).toEqual([]);
   });
 });
+
+describe('FF-30: MCP do IDE abre fora da aba, mas só escreve dentro dela', () => {
+  const TOOLS_DIR = path.join(MAIN_DIR, 'features/ide-mcp/application/tools');
+  const THEIA_DIR = path.join(REPO_ROOT, 'packages/ide-workbench/bento-theia-extension/src');
+
+  it('só as ferramentas de abrir usam o acesso de leitura (pasta vinculada)', () => {
+    const allowed = new Set(['OpenTools.ts', 'ToolHelpers.ts']);
+    const violations = collectFiles(TOOLS_DIR, ['.ts'])
+      .filter((file) => !file.endsWith('.spec.ts') && !allowed.has(path.basename(file)))
+      .filter((file) => /'view'|resolveForViewing/.test(read(file)))
+      .map(toRelativeRepoPath);
+    expect(violations).toEqual([]);
+  });
+
+  it('abrir arquivo de fora não vira pasta do workspace do Theia (sem watcher nem indexação)', () => {
+    const violations = collectFiles(THEIA_DIR, ['.ts', '.tsx'])
+      .filter((file) => /\b(addRoot|spliceRoots)\s*\(/.test(read(file)))
+      .map(toRelativeRepoPath);
+    expect(violations).toEqual([]);
+  });
+});
+
+describe('FF-31: lista "Modificados" de uma aba nunca mostra o que outra aba mexeu', () => {
+  const REVIEW_DIR = path.join(MAIN_DIR, 'features/code-review/infrastructure');
+
+  it('fora da pasta da aba, só o registro da aba decide (sem varrer worktrees do repositório nem usar a data)', () => {
+    const files = ['SessionChangedFiles.ts', 'OutsideTabChanges.ts'].map((name) => path.join(REVIEW_DIR, name));
+    const violations = files.filter((file) => /'worktree',\s*'list'|sessionStartedAtMs/.test(read(file))).map(toRelativeRepoPath);
+    expect(violations).toEqual([]);
+  });
+
+  it('o hook do Bash nunca grava o comando, só caminhos que existem e sem URL/credencial', () => {
+    const hook = read(path.join(REVIEW_DIR, 'TabClaimsLogAdapter.ts'));
+    expect(hook).toContain("grep -v -E '://|@'");
+    expect(hook).toContain('[ -e "$p" ]');
+  });
+});
+
+describe('FF-32: tela Recursos age só pela lista fechada; MCP só lê', () => {
+  const RESOURCES_DIRS = [path.join(MAIN_DIR, 'features/resources'), path.join(REPO_ROOT, 'packages/core-domain/src/features/resources')];
+  const ADAPTER = path.join(MAIN_DIR, 'features/resources/infrastructure/DockerCliResourcesAdapter.ts');
+  const REMOVAL = path.join(MAIN_DIR, 'features/resources/infrastructure/GitWorktreeRemovalAdapter.ts');
+  const ALLOWED = [
+    'ps',
+    'inspect',
+    'stats --no-stream',
+    'system df',
+    'volume ls',
+    'volume inspect',
+    'image ls',
+    'events',
+    'start',
+    'stop',
+    'volume rm'
+  ];
+  const resourceFiles = RESOURCES_DIRS.flatMap((dir) => collectFiles(dir, ['.ts'])).filter((file) => !file.endsWith('.spec.ts'));
+  const argsOf = (raw: string) => [...raw.matchAll(/'([^']+)'/g)].map((part) => part[1]).join(' ');
+
+  it('só o adaptador do Docker chama o binário docker', () => {
+    const callers = PRODUCTION_DIRS.flatMap((dir) => collectFiles(dir, ['.ts', '.tsx']))
+      .filter((file) => !/\.spec\.tsx?$/.test(file) && file !== ADAPTER && /['"`]docker['"`]/.test(read(file)))
+      .map(toRelativeRepoPath);
+    expect(callers).toEqual([]);
+  });
+
+  it('a lista de subcomandos é fechada, toda chamada começa por um deles e nada usa shell', () => {
+    const content = read(ADAPTER);
+    const list = /DOCKER_COMMANDS[^=]*=\s*\[([\s\S]*?)\n\];/.exec(content)?.[1] ?? '';
+    expect([...list.matchAll(/\[([^\]]*)\]/g)].map((match) => argsOf(match[1] ?? ''))).toEqual(ALLOWED);
+    const calls = [...content.matchAll(/this\.(?:docker|act|dockerStream)\(\[([^\]]*)\]/g)].map((match) => argsOf(match[1] ?? ''));
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.filter((call) => !ALLOWED.some((allowed) => call === allowed || call.startsWith(`${allowed} `)))).toEqual([]);
+    expect(content).not.toMatch(/shell:\s*true|\bexec\(|execSync/);
+  });
+
+  it('nada da feature remove container ou imagem, roda algo em container ou apaga pasta com rm', () => {
+    const forbidden = /\b(?:fs\.(?:rm|rmdir|unlink|writeFile|rename)|rmSync|unlinkSync)\b|'(?:prune|add|rm|kill|down|restart|exec|run|create)'/;
+    // `volume rm` é a única remoção do Docker permitida; EVENT_FILTERS são nomes de eventos do `docker events`, não comandos.
+    const clean = (content: string) => content.replace(/'volume',\s*'rm'/g, '').replace(/EVENT_FILTERS = \[[^\]]*\]/, '');
+    const violations = resourceFiles.filter((file) => forbidden.test(clean(read(file)))).map(toRelativeRepoPath);
+    expect(violations).toEqual([]);
+  });
+
+  it('worktree só sai por `git worktree remove`, no adaptador de remoção', () => {
+    const withRemove = resourceFiles.filter((file) => /'remove'/.test(read(file))).map(toRelativeRepoPath);
+    expect(withRemove).toEqual([toRelativeRepoPath(REMOVAL)]);
+    expect(read(REMOVAL)).toMatch(/\['worktree', 'remove', \.\.\.\(force \? \['--force'\] : \[\]\)/);
+  });
+
+  it('ferramenta da IA continua só a leitura `list_environment_resources`', () => {
+    const tools = read(path.join(MAIN_DIR, 'features/ide-mcp/application/tools/ResourceTools.ts'));
+    expect([...tools.matchAll(/name: '([^']+)'/g)].map((match) => match[1])).toEqual(['list_environment_resources']);
+  });
+});
+
+describe('FF-36: espelho de comandos só observa o Claude', () => {
+  const MIRROR_DIR = path.join(MAIN_DIR, 'features/command-mirror/infrastructure');
+  const sources = ['CommandMirrorHooks.ts', 'CommandMirror.ts', 'MirrorRun.ts', 'OutputPump.ts', 'ClaudeTaskOutputs.ts'].map((name) => read(path.join(MIRROR_DIR, name)));
+
+  it('o hook nunca reescreve o comando nem decide permissão, e a rota responde sem corpo', () => {
+    expect(sources.join('\n')).not.toMatch(/updatedInput|permissionDecision|hookSpecificOutput/);
+    const server = read(path.join(MAIN_DIR, 'features/ide-mcp/infrastructure/IdeMcpHttpServer.ts'));
+    expect(server).toMatch(/commandHooks\?\.\(session\.tabId, message\);\s*return send\(response, 204\);/);
+  });
+
+  it('a saída do Claude só é lida: nada grava, move ou apaga na pasta dele', () => {
+    const outputs = read(path.join(MIRROR_DIR, 'ClaudeTaskOutputs.ts'));
+    expect(outputs).not.toMatch(/writeFile|appendFile|rm\(|unlink|rename/);
+    const pump = read(path.join(MIRROR_DIR, 'OutputPump.ts'));
+    expect(pump).toContain("fs.open(sourcePath, 'r')");
+  });
+});

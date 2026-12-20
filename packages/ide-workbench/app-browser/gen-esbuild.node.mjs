@@ -50,15 +50,16 @@ export const nodeOptions = {
         'main': './src-gen/backend/main',
         'ipc-bootstrap': '@theia/core/lib/node/messaging/ipc-bootstrap',
         
-        
+        // VS Code extension support:
+        'plugin-host': '@theia/plugin-ext/lib/hosted/node/plugin-host',
         
         // Make sure the node-pty thread workers can be executed:
         'worker/conoutSocketWorker': 'node-pty/lib/worker/conoutSocketWorker',
         'conpty_console_list_agent': 'node-pty/lib/conpty_console_list_agent',
         
-        
+        'backend-init-theia': '@theia/plugin-ext/lib/hosted/node/scanners/backend-init-theia',
         'parcel-watcher': '@theia/filesystem/lib/node/parcel-watcher',
-        
+        'plugin-vscode-init': '@theia/plugin-ext-vscode/lib/node/plugin-vscode-init',
         
         
     },

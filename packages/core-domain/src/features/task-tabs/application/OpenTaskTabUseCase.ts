@@ -6,7 +6,7 @@ import { type InvalidTaskTabTitleError } from '../domain/TaskTabErrors';
 import { type TaskTabRepository } from '../domain/TaskTabRepository';
 import { TaskTabTitle } from '../domain/TaskTabTitle';
 import { type TerminalSessionGateway } from '../domain/TerminalSessionGateway';
-import { type ProvisionWorktreeResult, type WorktreeGateway } from '../domain/WorktreeGateway';
+import { type ExistingWorktreeFinder, type ProvisionWorktreeResult, type WorktreeGateway } from '../domain/WorktreeGateway';
 import {
   applyLruStatuses,
   slugifyIdentifier,
@@ -24,6 +24,8 @@ export interface OpenTaskTabInput {
   readonly sharedPaths?: ReadonlyArray<string>;
   /** Pasta mãe: repositórios que entram no ambiente, cada um com a branch de origem. */
   readonly repositories?: ReadonlyArray<EnvironmentRepositoryChoice>;
+  /** Abre a aba numa worktree que já existe (sem criar outra); fechar a aba não a apaga. */
+  readonly existingWorktreeDirectory?: string;
 }
 
 interface ProvisionedWorkspace extends ProvisionWorktreeResult {
@@ -37,6 +39,7 @@ export class OpenTaskTabUseCase {
       readonly worktree: WorktreeGateway;
       readonly terminal: TerminalSessionGateway;
       readonly environment?: EnvironmentGateway;
+      readonly existingWorktrees?: ExistingWorktreeFinder;
     },
     private readonly lruPolicy: LruViewSlotPolicy,
     private readonly idGenerator: IdGenerator
@@ -47,8 +50,9 @@ export class OpenTaskTabUseCase {
   ): Promise<Result<TabActivationResult, InvalidTaskTabTitleError>> {
     const existingTabs = await this.repository.findByProject(input.projectId);
     const nextIndex = this.computeNextIndex(existingTabs);
-    const isRootTab = existingTabs.length === 0;
-    const rawTitle = input.title ?? `Aba ${nextIndex}`;
+    const adopted = await this.adoptedWorktree(input, existingTabs);
+    const isRootTab = existingTabs.length === 0 && adopted === null;
+    const rawTitle = input.title ?? adopted?.title ?? `Aba ${nextIndex}`;
 
     const titleResult = TaskTabTitle.create(rawTitle);
     if (!titleResult.ok) {
@@ -61,7 +65,7 @@ export class OpenTaskTabUseCase {
     const portOffset = (nextIndex - 1) * 20;
     const tmuxSessionName = `bento_${projectSlug}_${nextIndex}_${tabId.slice(0, 4)}`;
 
-    const provisioned = await this.provisionWorkspace(input, { projectSlug, tabSlug, isRootTab });
+    const provisioned = adopted?.provisioned ?? (await this.provisionWorkspace(input, { projectSlug, tabSlug, isRootTab }));
 
     await this.gateways.terminal.ensureSession({
       sessionName: tmuxSessionName,
@@ -82,7 +86,8 @@ export class OpenTaskTabUseCase {
       isRootTab,
       tmuxSessionName,
       portOffset,
-      checkouts: provisioned.checkouts
+      checkouts: provisioned.checkouts,
+      keepsWorktree: adopted !== null
     });
 
     const allTabs = [...existingTabs, newTab];
@@ -95,6 +100,25 @@ export class OpenTaskTabUseCase {
       tabs: allTabs.map(toTaskTabDto),
       lru: lruDecision
     });
+  }
+
+  /** Worktree existente pedida: precisa ser do projeto e não ter aba; senão o pedido falha. */
+  private async adoptedWorktree(
+    input: OpenTaskTabInput,
+    existingTabs: ReadonlyArray<TaskTab>
+  ): Promise<{ readonly title: string; readonly provisioned: ProvisionedWorkspace } | null> {
+    if (input.existingWorktreeDirectory === undefined) {
+      return null;
+    }
+    const found = await this.gateways.existingWorktrees?.find(input.projectRootPath, input.existingWorktreeDirectory);
+    if (!found) {
+      throw new Error('Essa pasta não é uma worktree deste projeto.');
+    }
+    if (existingTabs.some((tab) => tab.workspaceDirectory === found.directory)) {
+      throw new Error('Essa worktree já tem uma aba aberta.');
+    }
+    const title = (found.branchName ?? found.directory.split('/').pop() ?? 'Worktree').slice(0, 40);
+    return { title, provisioned: { workspaceDirectory: found.directory, branchName: found.branchName, baseBranch: null, checkouts: [] } };
   }
 
   /** Aba raiz: a própria pasta. Com repositórios: o ambiente. Senão: uma worktree, como sempre. */

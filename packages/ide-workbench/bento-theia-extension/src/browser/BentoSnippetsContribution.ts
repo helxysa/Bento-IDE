@@ -5,10 +5,11 @@ import { PYTHON_SNIPPETS } from './snippets/pythonSnippets.js';
 import { TYPESCRIPT_SNIPPETS } from './snippets/typescriptSnippets.js';
 import { type EditorSnippet, VUE_SNIPPETS } from './snippets/vueSnippets.js';
 
-/** Linguagem do editor → snippets oferecidos (o Bento não tem extensões do VS Code). */
+/** Linguagem do editor → snippets no estilo dos projetos (somam-se aos das extensões embutidas). */
 const SNIPPETS_BY_LANGUAGE: Readonly<Record<string, ReadonlyArray<EditorSnippet>>> = {
   vue: VUE_SNIPPETS,
   typescript: TYPESCRIPT_SNIPPETS,
+  typescriptreact: TYPESCRIPT_SNIPPETS,
   python: PYTHON_SNIPPETS
 };
 

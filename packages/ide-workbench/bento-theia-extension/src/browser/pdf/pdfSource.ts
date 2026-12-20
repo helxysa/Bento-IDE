@@ -10,18 +10,6 @@ export function isPdfPath(scheme: string, extension: string): boolean {
   return scheme === 'file' && extension.toLowerCase() === '.pdf';
 }
 
-/**
- * Endereço que o visualizador do Chromium carrega: o `GET /file?<uri>` do próprio backend do Theia
- * (mesma origem, cookie de conexão `SameSite=Strict`, `sendFile` com Range: não lê o arquivo
- * inteiro no renderer). Só a URI que a pessoa abriu entra no endereço.
- */
-export function pdfSourceUrl(fileUri: string): string {
-  if (!fileUri.startsWith('file:///')) {
-    throw new Error(`Só arquivo local abre como PDF: ${fileUri}`);
-  }
-  return `/file?${encodeURIComponent(fileUri)}`;
-}
-
 export function looksLikePdf(head: Uint8Array): boolean {
   const text = String.fromCharCode(...head.subarray(0, PDF_HEADER_WINDOW));
   return text.includes('%PDF-');

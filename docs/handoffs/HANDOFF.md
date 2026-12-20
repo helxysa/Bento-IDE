@@ -69,13 +69,13 @@ Arquitetura escolhida (derivada dessa investigação):
 
 Esta sessão entregou e validou (`yarn check:all` e e2e 7/7), sem commit: ramos principais por projeto e worktrees a partir da branch; pastas extras compartilhadas entre worktrees; permissões do chat (`--permission-mode auto`); um chat independente por aba; feed de atividade ao vivo do Claude CLI e loader minimalista; correção de pastas e arquivos clicáveis no chat (resolução por sufixo, pasta revelada no explorador do Theia); seletor de modelos (Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5, "Mais modelos", esforço via `--effort`); dica única nos pontos de turno; bullets alinhados; toggle de ações redesenhado; comandos de shell clicáveis que digitam no terminal da aba e botão "Executar" nos blocos bash.
 
-A feature de contas por Workspace: só investigação concluída (acima). Nenhum arquivo foi editado para ela e não há seção dela no `PLANO.md`.
+A feature de contas por Workspace: só investigação concluída (acima). Nenhum arquivo foi editado para ela e não há seção dela no `../planos/PLANO.md`.
 
 Pendências antigas que não são desta feature: causa do atraso ocasional ao abrir pastas no explorador do Theia (precisa da pasta lenta específica), causa de recarga ocasional do renderer, `node_modules` do projeto "boss" fica em `backend/` e `frontend/` (não é ligado automaticamente), `.claude/agents` fora da lista automática de compartilhamento.
 
 ## Próximo passo
 
-1. Abrir uma nova seção no `PLANO.md` para esta feature com tarefas na ordem: contratos e tipos → domínio e casos de uso (com testes) → schema e repositório → verificação de identidade e canal de troca (com testes de falha preservando a conta) → IPC, preload e hook → componente da Navbar → e2e (duas contas fake, dois workspaces isolados, persistência após reiniciar, remoção do vínculo) → teste de que duas execuções simultâneas com contas diferentes recebem `CLAUDE_CONFIG_DIR` diferentes.
+1. Abrir uma nova seção no `../planos/PLANO.md` para esta feature com tarefas na ordem: contratos e tipos → domínio e casos de uso (com testes) → schema e repositório → verificação de identidade e canal de troca (com testes de falha preservando a conta) → IPC, preload e hook → componente da Navbar → e2e (duas contas fake, dois workspaces isolados, persistência após reiniciar, remoção do vínculo) → teste de que duas execuções simultâneas com contas diferentes recebem `CLAUDE_CONFIG_DIR` diferentes.
 2. Executar as tarefas em ordem, validando com `yarn check:all` a cada uma, depois build e e2e.
 3. Ao final, as 3 passadas de validação e a resposta curta no tom dela. Para a verificação real com o Claude CLI, usar um `CLAUDE_CONFIG_DIR` temporário, já que o login real da usuária não deve ser alterado.
 4. Se a usuária disser que algo do desenho acima não é o que ela quer (por exemplo, remover do workspace versus apagar a conta), é decisão dela; o padrão assumido é "remover do workspace só desvincula, apagar a conta continua no modal de contas".

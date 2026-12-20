@@ -26,6 +26,8 @@ export {
 } from './domain/TaskTabErrors';
 export type {
   WorktreeGateway,
+  ExistingWorktree,
+  ExistingWorktreeFinder,
   ProvisionWorktreeRequest,
   ProvisionWorktreeResult
 } from './domain/WorktreeGateway';
@@ -34,7 +36,7 @@ export type {
   EnsureTerminalSessionRequest
 } from './domain/TerminalSessionGateway';
 export type { TaskTabRepository } from './domain/TaskTabRepository';
-export { claudeSessionName } from './domain/TabSessions';
+export { claudeSessionName, commandSessionName, isCommandSessionOf, sessionsOfTab } from './domain/TabSessions';
 
 export { ListProjectTabsUseCase } from './application/ListProjectTabsUseCase';
 export { ReapOrphanSessionsUseCase } from './application/ReapOrphanSessionsUseCase';
@@ -54,7 +56,8 @@ export {
   type CloseTaskTabInput,
   type CloseTaskTabOutput,
   type CloseTaskTabError,
-  type CloseTaskTabGateways
+  type CloseTaskTabGateways,
+  type TeardownRunner
 } from './application/CloseTaskTabUseCase';
 export {
   RenameTaskTabUseCase,

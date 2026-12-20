@@ -1,0 +1,36 @@
+# Executável Linux (AppImage) que se atualiza pelas Releases do GitHub. Ver docs/distribuicao.md.
+appId: dev.bento.ide
+productName: Bento IDE
+executableName: bento-ide
+# Nome sem versão: o updater troca o arquivo no lugar e atalhos para ele continuam valendo.
+artifactName: Bento-IDE.${ext}
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**
+  - package.json
+# O MCP do Playwright roda em outro processo (Node), que lê os arquivos do disco, fora do app.asar.
+asarUnpack:
+  - node_modules/@playwright/mcp/**
+  - node_modules/playwright/**
+  - node_modules/playwright-core/**
+# Theia já empacotado pelo `theia build` (backend + frontend + módulos nativos N-API): roda sozinho.
+extraResources:
+  - from: ../ide-workbench/app-browser/lib
+    to: theia/lib
+  # Extensões VS Code embutidas (Vue, TypeScript, Prettier, gramáticas): `yarn build:ide` as baixa.
+  - from: ../ide-workbench/app-browser/plugins
+    to: theia/plugins
+  # TypeScript para o Volar, onde ele procura (`<appRoot>/extensions/node_modules/typescript`).
+  - from: ../ide-workbench/app-browser/plugins/vscode.typescript-language-features/extension/deps/typescript
+    to: theia/extensions/node_modules/typescript
+linux:
+  target: AppImage
+  category: Development
+  synopsis: IDE com abas por tarefa, Theia e Claude Code
+publish:
+  provider: github
+  owner: helxysa
+  repo: Bento-IDE
+  releaseType: release

@@ -10,3 +10,5 @@ coverage/
 test-results/
 playwright-report/
 .playwright-mcp/
+packages/ide-workbench/app-browser/plugins/
+packages/ide-workbench/app-browser/extensions/

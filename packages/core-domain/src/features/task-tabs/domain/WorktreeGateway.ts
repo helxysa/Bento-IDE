@@ -29,3 +29,14 @@ export interface WorktreeGateway {
     paths: ReadonlyArray<string>
   ): Promise<number>;
 }
+
+/** Worktree que já existe no projeto (aba aberta nela, sem criar outra). */
+export interface ExistingWorktree {
+  readonly directory: string;
+  readonly branchName: string | null;
+}
+
+export interface ExistingWorktreeFinder {
+  /** A worktree do projeto nessa pasta (nunca a raiz); null se não for uma. */
+  find(projectRootPath: string, directory: string): Promise<ExistingWorktree | null>;
+}

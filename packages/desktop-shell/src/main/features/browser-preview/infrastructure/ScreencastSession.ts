@@ -12,6 +12,8 @@ export interface ScreencastSize {
 }
 
 const TARGET_EVENTS = new Set(['Target.targetCreated', 'Target.targetInfoChanged', 'Target.targetDestroyed']);
+/** Transmissão que não começou (página carregando, navegador reiniciando) tenta de novo depois disto. */
+export const SCREENCAST_RETRY_MS = 1000;
 
 /**
  * Transmite a página mais nova do navegador. Só lê: nunca manda input, então não disputa com o
@@ -22,6 +24,8 @@ export class ScreencastSession {
   private current: { readonly targetId: string; readonly sessionId: string } | null = null;
   private unsubscribe: (() => void) | null = null;
   private queue: Promise<void> = Promise.resolve();
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private stopped = false;
 
   public constructor(
     private readonly cdp: CdpConnection,
@@ -49,14 +53,26 @@ export class ScreencastSession {
         const current = this.current;
         if (current) {
           await this.cdp.send('Page.stopScreencast', {}, current.sessionId).catch(() => undefined);
-          await this.startOn(current.targetId, current.sessionId);
+          await this.startOn(current.targetId, current.sessionId).catch(() => this.failed());
         }
       })
       .catch(() => undefined);
     await this.queue;
   }
 
+  /** O painel pediu a transmissão de novo: se nenhuma página está sendo transmitida, procura outra vez. */
+  public refresh(): void {
+    if (!this.current) {
+      this.follow();
+    }
+  }
+
   public async stop(): Promise<void> {
+    this.stopped = true;
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
     this.unsubscribe?.();
     this.unsubscribe = null;
     await this.queue;
@@ -104,11 +120,30 @@ export class ScreencastSession {
     if (!next) {
       return;
     }
-    const { sessionId } = (await this.cdp.send('Target.attachToTarget', { targetId: next.targetId, flatten: true })) as {
-      sessionId: string;
-    };
-    this.current = { targetId: next.targetId, sessionId };
-    await this.startOn(next.targetId, sessionId);
+    try {
+      const { sessionId } = (await this.cdp.send('Target.attachToTarget', { targetId: next.targetId, flatten: true })) as {
+        sessionId: string;
+      };
+      this.current = { targetId: next.targetId, sessionId };
+      await this.startOn(next.targetId, sessionId);
+    } catch {
+      await this.failed();
+    }
+  }
+
+  /**
+   * Não deu para transmitir: solta a página e tenta de novo. Antes ela ficava marcada como
+   * transmitida e o painel ficava sem imagem até a página mudar.
+   */
+  private async failed(): Promise<void> {
+    await this.detach();
+    if (this.stopped || this.retryTimer) {
+      return;
+    }
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      this.follow();
+    }, SCREENCAST_RETRY_MS);
   }
 
   /** A janela headless fica do tamanho da aba: a página se ajusta (responsiva), não só a imagem. */

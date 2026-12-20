@@ -19,6 +19,10 @@ export interface ClaudeTerminalModeState {
   readonly setTerminalMode: (value: boolean) => void;
   /** Recria a sessão do terminal com a conta ativa agora. Só roda por ação explícita. */
   readonly restartTerminal: () => void;
+  /** O Claude aberto usa um navegador de uma versão do Bento que saiu do disco. */
+  readonly browserOutdated: boolean;
+  /** Reabre o Claude na mesma conversa (`--continue`), com a config atual. Só por ação explícita. */
+  readonly reopenTerminalKeepingConversation: () => void;
 }
 
 type TabRef = Parameters<typeof window.bentoApi.taskTabs.setClaudeTerminal>[0]['tab'];
@@ -75,6 +79,34 @@ function usePanelWidthReports(activeTabId: string | null, scope: string | null, 
 }
 
 /**
+ * Pedidos explícitos de reiniciar o Claude (↺ abre conversa nova; reabrir mantém a conversa).
+ * Cada pedido vale uma única vez, mesmo se o efeito que o consome rodar de novo.
+ */
+function useRestartRequests(setTerminalMode: (value: boolean) => void) {
+  const [restartCount, setRestartCount] = useState(0);
+  const handledRef = useRef(0);
+  const keepConversationRef = useRef(false);
+  const request = useCallback(
+    (keepConversation: boolean) => {
+      keepConversationRef.current = keepConversation;
+      setTerminalMode(true);
+      setRestartCount((count) => count + 1);
+    },
+    [setTerminalMode]
+  );
+  const takeRestart = useCallback((count: number): { readonly keepConversation: boolean } | null => {
+    if (count === handledRef.current) {
+      return null;
+    }
+    handledRef.current = count;
+    return { keepConversation: keepConversationRef.current };
+  }, []);
+  const restartTerminal = useCallback(() => request(false), [request]);
+  const reopenTerminalKeepingConversation = useCallback(() => request(true), [request]);
+  return { restartCount, takeRestart, restartTerminal, reopenTerminalKeepingConversation };
+}
+
+/**
  * Alterna o painel do Claude entre o chat e o Claude Code no terminal. O chat não é tocado:
  * este hook só avisa o Theia (via main) para mostrar ou esconder o terminal da aba ativa.
  */
@@ -88,25 +120,19 @@ export function useClaudeTerminalMode(
   const requestedWidthPx = panelWidthToRequest(scope, Math.max(MIN_PANEL_WIDTH_PX, widthPx));
   const [accountLabel, setAccountLabel] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [restartCount, setRestartCount] = useState(0);
-  const handledRestartRef = useRef(0);
+  const [browserOutdated, setBrowserOutdated] = useState(false);
+  const { restartCount, takeRestart, restartTerminal, reopenTerminalKeepingConversation } = useRestartRequests(setTerminalMode);
 
   const tabId = activeTab?.id ?? null;
   // Só muda quando troca a aba: os campos de TabRef são fixos por aba.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const tab = useMemo(() => (activeTab ? toTabRef(activeTab) : null), [tabId]);
-  const restartTerminal = useCallback(() => {
-    setTerminalMode(true);
-    setRestartCount((count) => count + 1);
-  }, [setTerminalMode]);
 
   useEffect(() => {
     if (!tab) {
       return;
     }
-    // Cada clique em "reiniciar" vale uma única vez, mesmo se o efeito rodar de novo.
-    const restart = restartCount !== handledRestartRef.current;
-    handledRestartRef.current = restartCount;
+    const restart = takeRestart(restartCount);
     let cancelled = false;
     const fail = (message: string) => {
       if (!cancelled) {
@@ -119,7 +145,7 @@ export function useClaudeTerminalMode(
         visible: terminalMode,
         widthPx: requestedWidthPx,
         tab,
-        ...(restart ? { restart: true } : {})
+        ...(restart ? { restart: true, resume: restart.keepConversation } : {})
       })
       .then((response) => {
         if (cancelled) {
@@ -129,6 +155,7 @@ export function useClaudeTerminalMode(
           return fail(response.error.message);
         }
         setAccountLabel(response.data.accountLabel);
+        setBrowserOutdated(response.data.browserOutdated);
         setError(null);
       })
       .catch((failure: unknown) =>
@@ -137,7 +164,7 @@ export function useClaudeTerminalMode(
     return () => {
       cancelled = true;
     };
-  }, [terminalMode, tab, requestedWidthPx, restartCount, setTerminalMode]);
+  }, [terminalMode, tab, requestedWidthPx, restartCount, takeRestart, setTerminalMode]);
 
-  return { terminalMode, accountLabel, error, setTerminalMode, restartTerminal };
+  return { terminalMode, accountLabel, error, setTerminalMode, restartTerminal, browserOutdated, reopenTerminalKeepingConversation };
 }

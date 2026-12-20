@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { IconCloseButton, WindowNavbarControls } from '../../../shared/ui';
+import { WindowNavbarControls } from '../../../shared/ui';
 import {
   BentoChatDrawer,
   useBentoChatController,
@@ -12,8 +12,10 @@ import { buildIdePaletteActions } from '../hooks/buildIdePaletteActions';
 import { useAgentsCenter } from '../hooks/useAgentFocus';
 import { useShellOverlays, useUsageOverlay } from '../hooks/useShellOverlays';
 import { useClaudePanelLayout } from '../hooks/useClaudePanelLayout';
+import { useIdeBoard } from '../hooks/useIdeBoard';
 import { useTaskTabsController } from '../hooks/useTaskTabsController';
 import { ChatDrawerSlot } from './ChatDrawerSlot';
+import { IdeMainArea } from './IdeMainArea';
 import { ShellModals } from './ShellModals';
 import { ViewBackdrop } from './ViewBackdrop';
 import { ClaudePanelActions } from './ClaudePanelActions';
@@ -30,10 +32,13 @@ export function ProjectIdeShellPage({
   onFocusHandled,
   onOpenAgent
 }: ProjectIdeShellPageProps) {
-  const controller = useTaskTabsController(workspace, project);
+  const tabsController = useTaskTabsController(workspace, project);
+  const board = useIdeBoard(tabsController);
+  // Com o quadro aberto, fechar um modal não traz a view de volta; trocar de aba fecha o quadro.
+  const controller = useMemo(() => ({ ...tabsController, switchTab: board.switchTab }), [tabsController, board.switchTab]);
   const claudeAccounts = useClaudeAccountsController(workspace.id);
   const [chatWidthPx, setChatWidthPx] = useState(420);
-  const overlays = useShellOverlays(controller);
+  const overlays = useShellOverlays({ ...controller, activeTabId: board.open ? null : controller.activeTabId });
   const { openAccounts, openDiagnostics } = overlays;
   const handleBack = useCallback(async () => {
     await controller.setRightInset(0);
@@ -163,8 +168,9 @@ export function ProjectIdeShellPage({
           onOpenNewTab={(choice) => void controller.openNewTab(choice)}
           newTabSource={{ workspaceId: workspace.id, project }}
           onMenuOpenChange={handleOverlayToggle}
+          creatingTabs={controller.creatingTabs}
           reviewSlot={
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex h-full shrink-0 items-stretch">
               <FilesChangedReviewCard
                 summary={codeReview.summary}
                 onOpenReview={() => void codeReview.openReview()}
@@ -176,7 +182,9 @@ export function ProjectIdeShellPage({
                 claudeCli={claudeCli}
                 onToggleTerminal={() => void controller.toggleTerminal()}
                 onOpenAgents={() => void overlays.openAgents()}
+                onOpenResources={() => void overlays.openResources()}
                 onOpenBrowser={() => void controller.openBrowser()}
+                board={{ open: board.open, onToggle: () => void board.toggle() }}
                 activeTabId={controller.activeTabId}
               />
             </div>
@@ -185,25 +193,16 @@ export function ProjectIdeShellPage({
       </div>
 
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        <ViewBackdrop src={overlays.viewSnapshot} />
-        <main className="relative flex min-w-0 flex-1 items-center justify-center p-6">
-          {controller.error ? (
-            <div
-              role="alert"
-              data-testid="task-tabs-error-banner"
-              className="flex max-w-lg items-center gap-3 rounded-xl border border-rose-400/25 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-300"
-            >
-              <span>{controller.error}</span>
-              <IconCloseButton label="Fechar aviso" size="sm" onClick={controller.clearError} />
-            </div>
-          ) : controller.loading ? (
-            <p className="text-xs text-zinc-500">Iniciando sessão da IDE e tmux...</p>
-          ) : controller.tabs.length === 0 ? (
-            <p className="text-xs text-zinc-500">
-              Nenhuma aba aberta neste projeto. Clique em &ldquo;+&rdquo; para abrir uma nova aba.
-            </p>
-          ) : null}
-        </main>
+        <ViewBackdrop src={board.open ? null : overlays.viewSnapshot} />
+        <IdeMainArea
+          workspace={workspace}
+          boardOpen={board.open}
+          onSelectAgent={onOpenAgent}
+          error={controller.error}
+          onClearError={controller.clearError}
+          loading={controller.loading}
+          hasTabs={controller.tabs.length > 0}
+        />
 
         <ChatDrawerSlot hidden={claudeCli.chatSlotHidden}>
           <BentoChatDrawer

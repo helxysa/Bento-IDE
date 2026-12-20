@@ -1,18 +1,9 @@
-import { BaseWidget } from '@theia/core/lib/browser/widgets/widget';
-import { type Navigatable } from '@theia/core/lib/browser/navigatable-types';
-import { type Message } from '@theia/core/shared/@lumino/messaging';
 import type URI from '@theia/core/lib/common/uri';
-import { type FileService } from '@theia/filesystem/lib/browser/file-service';
-import { looksLikePdf, PDF_HEADER_WINDOW, type PdfProblem, pdfProblemMessage, pdfSourceUrl } from './pdfSource.js';
+import { BentoFileViewerWidget, type FileViewerDeps } from '../files/BentoFileViewerWidget.js';
+import { localFileUrl } from '../files/localFileUrl.js';
+import { looksLikePdf, PDF_HEADER_WINDOW, type PdfProblem, pdfProblemMessage } from './pdfSource.js';
 
 export const BENTO_PDF_VIEWER_ID = 'bento-pdf-viewer';
-
-export interface PdfViewerDeps {
-  readonly files: FileService;
-  readonly iconFor: (uri: URI) => string;
-}
-
-const RELOAD_DEBOUNCE_MS = 300;
 
 /**
  * PDF como aba do editor, no visualizador nativo do Chromium (zoom, busca, páginas): zero
@@ -20,53 +11,20 @@ const RELOAD_DEBOUNCE_MS = 300;
  * não é lido inteiro no renderer; aqui só se confere o primeiro KB (existe? é PDF?).
  * Recarrega quando o arquivo muda no disco.
  */
-export class BentoPdfViewerWidget extends BaseWidget implements Navigatable {
+export class BentoPdfViewerWidget extends BentoFileViewerWidget {
   private readonly frameHost: HTMLDivElement;
-  private reloadTimer: number | undefined;
   private checkToken = 0;
 
   public constructor(
-    public readonly uri: URI,
-    private readonly deps: PdfViewerDeps
+    uri: URI,
+    private readonly deps: FileViewerDeps
   ) {
-    super();
-    this.id = `${BENTO_PDF_VIEWER_ID}:${uri.toString()}`;
-    this.title.label = uri.path.base;
-    this.title.caption = uri.path.fsPath();
-    this.title.iconClass = deps.iconFor(uri);
-    this.title.closable = true;
+    super(uri, BENTO_PDF_VIEWER_ID, deps);
     this.addClass('bento-pdf');
-    this.node.tabIndex = -1;
     this.frameHost = document.createElement('div');
     this.frameHost.className = 'bento-pdf-host';
     this.node.appendChild(this.frameHost);
-    this.toDispose.push(
-      deps.files.onDidFilesChange((event) => {
-        if (event.contains(this.uri)) {
-          this.scheduleReload();
-        }
-      })
-    );
-    this.toDispose.push({ dispose: () => window.clearTimeout(this.reloadTimer) });
     void this.reload();
-  }
-
-  public getResourceUri(): URI {
-    return this.uri;
-  }
-
-  public createMoveToUri(resourceUri: URI): URI {
-    return resourceUri;
-  }
-
-  protected override onActivateRequest(msg: Message): void {
-    super.onActivateRequest(msg);
-    this.node.focus();
-  }
-
-  private scheduleReload(): void {
-    window.clearTimeout(this.reloadTimer);
-    this.reloadTimer = window.setTimeout(() => void this.reload(), RELOAD_DEBOUNCE_MS);
   }
 
   /** Confere o arquivo e troca o iframe (um novo iframe revalida no servidor: `max-age=0`). */
@@ -99,7 +57,7 @@ export class BentoPdfViewerWidget extends BaseWidget implements Navigatable {
     const frame = document.createElement('iframe');
     frame.className = 'bento-pdf-frame';
     frame.title = this.uri.path.base;
-    frame.src = pdfSourceUrl(this.uri.toString());
+    frame.src = localFileUrl(this.uri.toString());
     return frame;
   }
 

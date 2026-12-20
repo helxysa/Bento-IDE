@@ -6,7 +6,7 @@ export interface FileChangeSnapshot {
   readonly beforeContent: string;
   readonly afterContent: string;
   readonly modifiedAtMs: number;
-  /** Binário ou grande demais: entra na lista, sem diff de texto. */
+  /** Binário (fica fora da Revisão) ou grande demais (entra na lista, sem diff de texto). */
   readonly unreviewable?: UnreviewableReason | null;
 }
 

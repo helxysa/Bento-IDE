@@ -5,6 +5,7 @@ import { DiffReviewModal, type useCodeReviewController } from '../../code-review
 import { SearchEverywhereModal, type useCommandPalette } from '../../command-palette';
 import { DiagnosticsLogsModal } from '../../diagnostics';
 import { AgentsCenterModal, type AgentTarget } from '../../agents';
+import { ResourcesModal } from '../../resources';
 import { ToolsSettingsModal } from '../../tools-settings';
 import { type useShellOverlays } from '../hooks/useShellOverlays';
 import { type useTaskTabsController } from '../hooks/useTaskTabsController';
@@ -19,6 +20,12 @@ export interface ShellModalsProps {
   readonly codeReview: ReturnType<typeof useCodeReviewController>;
   readonly bentoChat: ReturnType<typeof useBentoChatController>;
   readonly onSelectAgent: (target: AgentTarget) => void;
+}
+
+/** Aba que já está na pasta ganha o foco; sem aba, abre uma nova na worktree que já existe. */
+function enterWorktree(controller: ReturnType<typeof useTaskTabsController>, directory: string): void {
+  const existing = controller.tabs.find((tab) => tab.workspaceDirectory === directory);
+  void (existing ? controller.switchTab(existing.id) : controller.openNewTab({ existingWorktreeDirectory: directory }));
 }
 
 /** Todos os modais que ficam por cima da IDE. */
@@ -44,6 +51,12 @@ export function ShellModals(props: ShellModalsProps) {
         onDispatchPromptToChat={(prompt) => bentoChat.dispatchPrompt(prompt)}
       />
       <AgentsCenterModal open={overlays.agentsOpen} onClose={overlays.closeAgents} onSelect={props.onSelectAgent} />
+      <ResourcesModal
+        open={overlays.resourcesOpen}
+        tabId={controller.activeTabId}
+        onClose={overlays.closeResources}
+        onEnterWorktree={(worktree) => enterWorktree(controller, worktree.directory)}
+      />
       <ToolsSettingsModal open={overlays.toolsOpen} onClose={overlays.closeTools} />
       <DiagnosticsLogsModal open={overlays.diagnosticsOpen} onClose={overlays.closeDiagnostics} />
       <UsageModal state={bentoChat.usageModal} onClose={bentoChat.closeUsageModal} />

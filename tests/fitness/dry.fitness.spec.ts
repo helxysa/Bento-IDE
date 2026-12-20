@@ -36,7 +36,7 @@ describe('FF-17: DRY — sem blocos de código copiados', () => {
 const PALETTE = new Set(['#181a1f', '#1b1d23', '#1e2026', '#22252d', '#1f2229', '#16181d', '#14161b', '#1a1c22', '#44475a']);
 
 /** Cores de código (tema Dracula) e de ícones de linguagem: são do conteúdo, não da interface. */
-const CODE_COLOR_FILES = /(DraculaCodeBlock|LanguageFileIcon|ChatMarkdownRenderer)\.tsx$/;
+const CODE_COLOR_FILES = /(DraculaCodeBlock|LanguageFileIcon|ChatMarkdownRenderer|ChatInlineChips)\.tsx$/;
 
 describe('FF-18: paleta fechada do system design', () => {
   it('cores #hex do renderer vêm só da paleta', () => {

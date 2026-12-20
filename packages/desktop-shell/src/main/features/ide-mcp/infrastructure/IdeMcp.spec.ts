@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type IdeBridge } from '../application/IdeMcpTools';
 import { buildIdeCallScript } from './IdeBridgeScript';
 import { IdeMcpHttpServer } from './IdeMcpHttpServer';
-import { IdeMcpRuntime } from './IdeMcpRuntime';
+import { browserMcpServer, IdeMcpRuntime } from './IdeMcpRuntime';
 import { McpIdentity } from './McpIdentity';
 import { resolveInsideWorkspace, toWorkspaceRelative } from '../application/WorkspacePathGuard';
 
@@ -89,7 +89,10 @@ describe('IdeMcpHttpServer', () => {
       identity,
       bridge,
       portFile: path.join(path.dirname(root), 'port'),
-      resolveTab: async (id) => (id === 'tab-1' ? { workspaceDirectory: root } : null)
+      resolveTab: async (id) => (id === 'tab-1' ? { workspaceDirectory: root, projectDirectory: root } : null),
+      fileOrigin: { describe: async () => 'x' },
+      resources: { forTab: () => Promise.reject(new Error('sem recursos')) },
+      recordings: { toGif: () => Promise.reject(new Error('sem gif')), addFlow: () => Promise.reject(new Error('sem quadro')) }
     });
     url = await server.url();
   });
@@ -126,7 +129,13 @@ describe('IdeMcpHttpServer', () => {
       'show_diff',
       'apply_edit',
       'check_edit',
-      'execute_ide_command'
+      'execute_ide_command',
+      'list_environment_resources',
+      'convert_video_to_gif',
+      'draw_flow_on_board',
+      'finish_recording',
+      'open_local_app',
+      'write_on_board'
     ]);
     expect((await rpc({ jsonrpc: '2.0', method: 'notifications/initialized' })).status).toBe(202);
   });
@@ -134,7 +143,7 @@ describe('IdeMcpHttpServer', () => {
   it('open_file_at_line valida o caminho e chama o IDE com caminho absoluto resolvido', async () => {
     const ok = await (await rpc({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'open_file_at_line', arguments: { path: 'src/a.ts', line: 7 } } })).json();
     expect(ok.result.isError).toBeUndefined();
-    expect(calls.at(-1)).toEqual({ method: 'openFile', params: { absolutePath: fs.realpathSync(path.join(root, 'src', 'a.ts')), line: 7, column: 1 } });
+    expect(calls.at(-1)).toEqual({ method: 'openFile', params: { absolutePath: fs.realpathSync(path.join(root, 'src', 'a.ts')), line: 7, column: 1, origin: null } });
 
     const before = calls.length;
     for (const bad of ['../fora/segredo.txt', 'atalho/segredo.txt', '/etc/passwd']) {
@@ -163,14 +172,18 @@ describe('IdeMcpRuntime.writeConfigForTab', () => {
     const runtime = new IdeMcpRuntime({
       directory: dir,
       bridge: { call: async () => null },
-      resolveTab: async () => null
+      resolveTab: async () => null,
+      fileOrigin: { describe: async () => 'x' },
+      resources: { forTab: () => Promise.reject(new Error('sem recursos')) },
+      recordings: { toGif: () => Promise.reject(new Error('sem gif')), addFlow: () => Promise.reject(new Error('sem quadro')) }
     });
     const withFile = await runtime.writeConfigForTab('t1', 'http://127.0.0.1:39300');
     const withBrowser = JSON.parse(fs.readFileSync(withFile, 'utf8'));
     const browser = withBrowser.mcpServers['bento-browser'];
-    // Versão fixa do package.json, direto no node: nada de npx nem @latest.
+    // Versão fixa do package.json, direto no node: nada de npx nem @latest; em dev, sem env extra.
     expect(browser.command).toBe('node');
-    expect(browser.args).toEqual([expect.stringMatching(/@playwright\/mcp\/cli\.js$/), '--cdp-endpoint', 'http://127.0.0.1:39300']);
+    expect(browser.env).toBeUndefined();
+    expect(browser.args).toEqual([expect.stringMatching(/@playwright\/mcp\/cli\.js$/), '--caps', 'devtools', '--cdp-endpoint', 'http://127.0.0.1:39300']);
     expect(fs.existsSync(browser.args[0])).toBe(true);
     expect(fs.statSync(withFile).mode & 0o777).toBe(0o600);
     const without = JSON.parse(fs.readFileSync(await runtime.writeConfigForTab('t2'), 'utf8'));
@@ -184,5 +197,29 @@ describe('IdeMcpRuntime.writeConfigForTab', () => {
     expect(await runtime.readBrowserPort('t3')).toBeNull();
     await runtime.stop();
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('browserMcpServer', () => {
+  it('monta o comando com os argumentos do lançamento antes do --cdp-endpoint e o ambiente dele', () => {
+    const server = browserMcpServer('http://127.0.0.1:39300', {
+      command: '/home/u/Applications/Bento-IDE.AppImage',
+      args: ['/home/u/.config/bento/mcp/bento-browser-mcp.cjs'],
+      env: { ELECTRON_RUN_AS_NODE: '1' },
+      launcher: 'x'
+    });
+    expect(server).toEqual({
+      type: 'stdio',
+      command: '/home/u/Applications/Bento-IDE.AppImage',
+      args: ['/home/u/.config/bento/mcp/bento-browser-mcp.cjs', '--caps', 'devtools', '--cdp-endpoint', 'http://127.0.0.1:39300'],
+      env: { ELECTRON_RUN_AS_NODE: '1' }
+    });
+  });
+
+  it('sem variáveis extras não grava env', () => {
+    const server = browserMcpServer('http://127.0.0.1:39300', { command: 'node', args: ['/r/cli.js'], env: {}, launcher: null });
+    expect(server).toEqual({ type: 'stdio', command: 'node', args: ['/r/cli.js', '--caps', 'devtools', '--cdp-endpoint', 'http://127.0.0.1:39300'] });
+    const recording = browserMcpServer('http://x:1', { command: 'node', args: ['/r/cli.js'], env: {}, launcher: null }, '/ws/.bento/gravacoes');
+    expect(recording.args).toEqual(['/r/cli.js', '--caps', 'devtools', '--output-dir', '/ws/.bento/gravacoes', '--cdp-endpoint', 'http://x:1']);
   });
 });

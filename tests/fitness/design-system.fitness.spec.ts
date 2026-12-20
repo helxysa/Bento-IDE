@@ -29,6 +29,31 @@ describe('FF-15: system design (docs/system-design.md)', () => {
   });
 });
 
+describe('FF-15: barra de abas em segmentos da altura toda (docs/system-design.md, Controles)', () => {
+  const RENDERER = path.join(REPO_ROOT, 'packages/desktop-shell/src/renderer');
+  const BAR_FILES = [
+    'shared/ui/ToolbarButton.tsx',
+    'features/task-tabs/components/PillTabItem.tsx',
+    'features/task-tabs/components/NewTabBranchMenu.tsx',
+    'features/task-tabs/components/BranchMetaSegment.tsx',
+    'features/task-tabs/components/ClaudeCliToggleButton.tsx',
+    'features/task-tabs/components/ClaudeRestartButton.tsx',
+    'features/task-tabs/components/ClaudeAccountIndicator.tsx',
+    'features/task-tabs/components/IdeTabActionButtons.tsx',
+    'features/code-review/components/FilesChangedReviewCard.tsx'
+  ];
+
+  it('abas e botões da barra não voltam a ser caixinhas h-6 arredondadas', () => {
+    const violations = BAR_FILES.filter((rel) => {
+      const content = fs.readFileSync(path.join(RENDERER, rel), 'utf-8');
+      return ['button', 'div', 'span'].some((tag) =>
+        classNamesOf(content, tag).some((name) => /\bh-6\b/.test(name) && /\brounded-(md|full)\b/.test(name))
+      );
+    });
+    expect(violations).toEqual([]);
+  });
+});
+
 describe('FF-26: alvo de clique na Revisão (docs/system-design.md, Controles)', () => {
   const REVIEW_DIR = path.join(REPO_ROOT, 'packages/desktop-shell/src/renderer/features/code-review/components');
   const SMALL_BUTTON = /\bh-(4|5|6)\b/;

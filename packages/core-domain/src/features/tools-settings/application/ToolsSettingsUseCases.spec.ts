@@ -23,7 +23,7 @@ describe('use cases da tela Ferramentas', () => {
     const seen: ToolsSettingsDto[] = [];
     const update = new UpdateToolsSettingsUseCase(memoryRepo(), async (settings) => void seen.push(settings));
     const saved = await update.execute({ browserEnabled: false });
-    expect(saved).toEqual({ browserEnabled: false, blockCompetingBrowsers: true });
+    expect(saved).toEqual({ ...DEFAULT_TOOLS_SETTINGS, browserEnabled: false });
     expect(seen).toEqual([saved]);
   });
 });

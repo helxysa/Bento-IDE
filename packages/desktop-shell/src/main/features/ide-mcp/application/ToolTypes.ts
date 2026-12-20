@@ -1,13 +1,50 @@
+import { type FlowDiagram, type ProjectResourcesDto } from '@bento/core-domain';
 import { type IdeBridgeMethod } from './IdeBridgeMethods';
 
 export interface IdeBridge {
   call(tabId: string, method: IdeBridgeMethod, params: unknown): Promise<unknown>;
 }
 
-export interface ToolContext {
-  readonly tabId: string;
+/** De onde vem um arquivo fora da pasta da aba (ex.: "worktrees/FL-1 · branch fix/x"). */
+export interface FileOriginGateway {
+  describe(absolutePath: string, projectDirectory: string): Promise<string>;
+}
+
+/** Worktrees e containers do projeto da aba (só leitura). */
+export interface ResourcesGateway {
+  forTab(tabId: string): Promise<ProjectResourcesDto>;
+}
+
+/** Gravações do navegador da aba: vídeo → GIF e fluxo desenhado no Quadro do workspace. */
+export interface RecordingsGateway {
+  toGif(video: string, output: string, options: { readonly fps: number; readonly width: number }): Promise<{ readonly frames: number; readonly bytes: number }>;
+  addFlow(tabId: string, diagram: FlowDiagram): Promise<{ readonly workspaceId: string; readonly elements: number }>;
+}
+
+/** App local da aba: confere se o servidor responde e abre no navegador da aba (aba Navegador). */
+export interface LocalAppGateway {
+  open(tabId: string, url: string): Promise<{ readonly reachable: boolean; readonly status: number | null }>;
+}
+
+/** Pastas da aba: escrever só em `workspaceDirectory`; ver também em `projectDirectory`. */
+export interface TabScope {
   readonly workspaceDirectory: string;
+  /** Pasta vinculada ao projeto (mãe das worktrees); igual à da aba quando não há outra. */
+  readonly projectDirectory: string;
+}
+
+export interface ToolContext extends TabScope {
+  readonly tabId: string;
   readonly bridge: IdeBridge;
+  readonly fileOrigin: FileOriginGateway;
+  readonly resources: ResourcesGateway;
+  readonly recordings: RecordingsGateway;
+  /** Ausente quando o navegador da aba está desligado em Ferramentas. */
+  readonly localApp?: LocalAppGateway;
+  /** Conta o nome de cada ferramenta chamada (sem argumentos). */
+  readonly usage?: { record(tabId: string, name: string): void };
+  /** Espera antes de ler os problemas de um arquivo editado (testes usam 0). */
+  readonly settleMs?: number;
 }
 
 export interface McpTool {

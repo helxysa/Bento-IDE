@@ -7,3 +7,5 @@ export * from './features/code-review';
 export * from './features/agents';
 export * from './features/browser-preview';
 export * from './features/tools-settings';
+export * from './features/resources';
+export * from './features/command-mirror';

@@ -1,6 +1,6 @@
 # Plano — tela "Ferramentas" (bento-ide / bento-browser)
 
-Base: `HANDOFF-ferramentas.md`. Fluxo dev-workflow; ela pediu para executar até o fim (sem parar para aprovação).
+Base: `../handoffs/HANDOFF-ferramentas.md`. Fluxo dev-workflow; ela pediu para executar até o fim (sem parar para aprovação).
 
 ## Fase 1 — Pedido
 

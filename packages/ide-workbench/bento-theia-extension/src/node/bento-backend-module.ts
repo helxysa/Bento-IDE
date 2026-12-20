@@ -22,13 +22,13 @@ function applyClaudeRoutingEnv(
   return nextEnv;
 }
 
-/** O terminal do Claude já chega com o `tmux attach` da sessão `*_claude`: não reescrever. */
+/** Terminais do Claude (`*_claude`) e dos comandos dele (`*_cmd<n>`) já chegam com o `tmux attach`: não reescrever. */
 function isClaudeSessionAttach(options: ShellProcessOptions): boolean {
   const args = Array.isArray(options.args) ? options.args : [];
   return (
     options.shell?.endsWith('/tmux') === true &&
     args.includes('attach-session') &&
-    args.some((arg) => arg.endsWith('_claude'))
+    args.some((arg) => /_(claude|cmd\d+)$/.test(arg))
   );
 }
 

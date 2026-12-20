@@ -1,6 +1,9 @@
 import { type ChildProcess, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { cdpPortOfMcpArgs, findLiveMcpPorts, mcpConfigNameOfArgs } from './liveMcpPorts';
+import { cdpPortOfMcpArgs, findLiveMcpPorts, findTabsWithStaleBrowserMcp, mcpConfigNameOfArgs } from './liveMcpPorts';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -10,6 +13,8 @@ describe('portas dos MCPs bento-browser vivos', () => {
     expect(cdpPortOfMcpArgs(['node', 'outro.js', '--cdp-endpoint', 'http://127.0.0.1:39321'])).toBeNull();
     expect(cdpPortOfMcpArgs(['node', '/x/@playwright/mcp/cli.js', '--cdp-endpoint', 'http://10.0.0.1:39321'])).toBeNull();
     expect(cdpPortOfMcpArgs(['node', '/x/@playwright/mcp/cli.js'])).toBeNull();
+    // Executável: o AppImage roda o lançador estável da pasta de config.
+    expect(cdpPortOfMcpArgs(['/tmp/.mount_x/bento-ide', '/h/.config/bento/mcp/bento-browser-mcp.cjs', '--cdp-endpoint', 'http://127.0.0.1:39360'])).toBe(39360);
   });
 
   it('a aba vem do arquivo --mcp-config do Claude pai', () => {
@@ -39,6 +44,31 @@ describe('portas dos MCPs bento-browser vivos', () => {
         ports = (await findLiveMcpPorts()).get('aba-viva');
       }
       expect(ports).toEqual([41999]);
+      expect((await findTabsWithStaleBrowserMcp()).has('aba-viva')).toBe(false);
+    });
+
+    it('marca a aba cujo MCP roda de arquivos que sumiram (AppImage antigo desmontado)', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-stale-'));
+      const cli = path.join(dir, '@playwright', 'mcp', 'cli.js');
+      fs.mkdirSync(path.dirname(cli), { recursive: true });
+      fs.writeFileSync(cli, 'setTimeout(() => {}, 20000);');
+      const old = spawn('bash', ['-c', `node ${cli} --cdp-endpoint http://127.0.0.1:41998; :`, 'claude-falso', '--mcp-config', '/tmp/bento-spec/aba-velha.json'], {
+        detached: true,
+        stdio: 'ignore'
+      });
+      try {
+        let live = false;
+        for (let attempt = 0; attempt < 40 && !live; attempt += 1) {
+          await sleep(50);
+          live = (await findLiveMcpPorts()).has('aba-velha');
+        }
+        expect((await findTabsWithStaleBrowserMcp()).has('aba-velha')).toBe(false);
+        fs.rmSync(dir, { recursive: true, force: true });
+        expect((await findTabsWithStaleBrowserMcp()).has('aba-velha')).toBe(true);
+      } finally {
+        process.kill(-(old.pid ?? 0), 'SIGKILL');
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
     });
   });
 });

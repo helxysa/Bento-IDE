@@ -1,4 +1,5 @@
 import { Bot } from 'lucide-react';
+import { ToolbarButton } from '../../../shared/ui';
 
 export interface ClaudeCliToggleButtonProps {
   readonly active: boolean;
@@ -14,11 +15,7 @@ export function ClaudeCliToggleButton({
   error,
   onToggle
 }: ClaudeCliToggleButtonProps) {
-  const tone = error
-    ? 'border-rose-400/35 bg-rose-500/10 text-rose-300'
-    : active
-      ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-300'
-      : 'border-white/[0.08] bg-white/[0.04] text-zinc-300 hover:bg-white/[0.09] hover:text-zinc-100';
+  const tone = error ? 'danger' : active ? 'success' : 'idle';
   const title = error
     ? error
     : active
@@ -26,16 +23,14 @@ export function ClaudeCliToggleButton({
       : 'Abrir o Claude Code no terminal (no lugar do chat)';
 
   return (
-    <button
-      type="button"
-      onClick={onToggle}
+    <ToolbarButton
+      icon={<Bot size={12} strokeWidth={1.6} />}
+      label="CLI"
       title={title}
-      aria-pressed={active}
-      data-testid="toggle-claude-cli-button"
-      className={`inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border px-2 text-[11px] font-medium ${tone}`}
-    >
-      <Bot size={11} strokeWidth={1.6} />
-      <span>CLI</span>
-    </button>
+      onClick={onToggle}
+      active={active}
+      tone={tone}
+      testId="toggle-claude-cli-button"
+    />
   );
 }

@@ -105,25 +105,26 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     targetDir: string,
     branchName: string
   ): Promise<ProvisionWorktreeResult> {
+    // A branch atual não depende dos arquivos: sai junto. `.env` antes dos links (um `.env`
+    // compartilhado vira link; a cópia não pode escrever através dele).
+    const baseBranchPromise = request.baseBranch ?? currentBranchName(this.gitBinary, request.projectRootPath);
     await this.copyEnvFiles(request.projectRootPath, targetDir);
-    const dependencySource = await resolveDependencySource(
-      this.gitBinary,
-      request.projectRootPath,
-      request.baseBranch
-    );
-    const report = await linkSharedDependencies(dependencySource, targetDir);
-    const shared = await linkProjectSharedPaths(
-      request.projectRootPath,
-      targetDir,
-      [...AUTOMATIC_CLAUDE_PATHS, ...(request.sharedPaths ?? [])]
-    );
-    const toExclude = [...report.linked, ...shared.linked.map((item) => `/${item}`)];
+    const toExclude = await this.linkShared(request, targetDir);
     if (toExclude.length > 0) {
       await this.excludeLocalEntries(targetDir, toExclude);
     }
-    const baseBranch =
-      request.baseBranch ?? (await currentBranchName(this.gitBinary, request.projectRootPath));
-    return { workspaceDirectory: targetDir, branchName, baseBranch };
+    return { workspaceDirectory: targetDir, branchName, baseBranch: await baseBranchPromise };
+  }
+
+  /** Dependências antes das pastas compartilhadas: as duas criam links na raiz da worktree. */
+  private async linkShared(request: ProvisionWorktreeRequest, targetDir: string): Promise<string[]> {
+    const dependencySource = await resolveDependencySource(this.gitBinary, request.projectRootPath, request.baseBranch);
+    const report = await linkSharedDependencies(dependencySource, targetDir);
+    const shared = await linkProjectSharedPaths(request.projectRootPath, targetDir, [
+      ...AUTOMATIC_CLAUDE_PATHS,
+      ...(request.sharedPaths ?? [])
+    ]);
+    return [...report.linked, ...shared.linked.map((item) => `/${item}`)];
   }
 
   public async hasUncommittedChanges(workspaceDirectory: string): Promise<boolean> {

@@ -26,6 +26,8 @@ interface BentoBrowserApi {
 const STOPPED: BrowserState = { status: 'stopped', url: null, error: null };
 const MIN_SIZE = 100;
 const RESIZE_DEBOUNCE_MS = 120;
+/** Rodando, à vista e sem nenhuma imagem depois disto: pede a transmissão de novo. */
+const NO_FRAME_RETRY_MS = 4000;
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, parent?: HTMLElement): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -50,6 +52,7 @@ export class BentoBrowserWidget extends BaseWidget {
   private readonly message: HTMLParagraphElement;
   private watchedSize: string | null = null;
   private resizeTimer: number | undefined;
+  private healTimer: number | undefined;
 
   public constructor() {
     super();
@@ -109,6 +112,7 @@ export class BentoBrowserWidget extends BaseWidget {
   public override dispose(): void {
     if (!this.isDisposed) {
       window.clearTimeout(this.resizeTimer);
+      window.clearTimeout(this.healTimer);
       this.stopWatching();
     }
     super.dispose();
@@ -158,6 +162,22 @@ export class BentoBrowserWidget extends BaseWidget {
     }
     this.watchedSize = size;
     void this.api.watch({ width: Math.min(width, 4000), height: Math.min(height, 4000) });
+    this.scheduleHeal();
+  }
+
+  /**
+   * Navegador rodando e nenhuma imagem: o pedido de transmissão pode ter se perdido (navegador
+   * reiniciando). Pede de novo até chegar a primeira imagem, enquanto a aba estiver à vista.
+   */
+  private scheduleHeal(): void {
+    window.clearTimeout(this.healTimer);
+    this.healTimer = window.setTimeout(() => {
+      const hasFrame = this.image.classList.contains('bento-browser-frame-visible');
+      if (!hasFrame && this.isVisible && this.state.status === 'running') {
+        this.watchedSize = null;
+        this.syncWatch();
+      }
+    }, NO_FRAME_RETRY_MS);
   }
 
   private stopWatching(): void {

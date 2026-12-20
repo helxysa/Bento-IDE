@@ -63,6 +63,8 @@ export class LruWebContentsViewPool {
     this.emitActiveFileName(extractFileNameFromTheiaTitle(view.webContents.getTitle()));
   }
 
+  public get activeTab(): string | null { return this.activeTabId; }
+
   public remove(tabId: string): void {
     this.destroyView(tabId);
     if (this.activeTabId === tabId) {

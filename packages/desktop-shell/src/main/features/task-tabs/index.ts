@@ -1,10 +1,11 @@
 export { GitCliWorktreeAdapter } from './infrastructure/GitCliWorktreeAdapter';
+export { GitExistingWorktreeFinder } from './infrastructure/GitExistingWorktreeFinder';
 export { GitCliEnvironmentAdapter } from './infrastructure/GitCliEnvironmentAdapter';
 export { TmuxCliSessionAdapter, resolveDefaultTmuxSocketPath } from './infrastructure/TmuxCliSessionAdapter';
 export { ClaudeTerminalLauncher } from './infrastructure/ClaudeTerminalLauncher';
 export { ClaudeHibernation } from './infrastructure/ClaudeHibernation';
 export { JsonFileTaskTabRepository } from './infrastructure/JsonFileTaskTabRepository';
-export { type MemorySource, SharedProjectMemory } from './infrastructure/SharedProjectMemory';
+export { type MemorySource, projectRootOf, SharedProjectMemory } from './infrastructure/SharedProjectMemory';
 export { TheiaBackendProcessManager } from './infrastructure/TheiaBackendProcessManager';
 export { LruWebContentsViewPool } from './infrastructure/LruWebContentsViewPool';
 export { TaskTabIpcController } from './ipc/TaskTabIpcController';

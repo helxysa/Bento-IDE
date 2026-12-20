@@ -27,6 +27,7 @@ async function callTool(params: unknown, context: ToolContext): Promise<unknown>
   if (!tool) {
     throw new Error('Ferramenta desconhecida.');
   }
+  context.usage?.record(context.tabId, tool.name);
   try {
     return { content: [{ type: 'text', text: await tool.run(parsed.arguments ?? {}, context) }] };
   } catch (error: unknown) {

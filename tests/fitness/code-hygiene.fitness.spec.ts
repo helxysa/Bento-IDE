@@ -68,3 +68,24 @@ describe('FF-14: preloads com sandbox não compartilham módulos', () => {
     expect(shared).toEqual([]);
   });
 });
+
+describe('FF-35: arquivo aberto pelo usuário passa pelo OpenerService', () => {
+  const EXTENSION_DIR = path.join(REPO_ROOT, 'packages/ide-workbench/bento-theia-extension/src/browser');
+  /** Só onde o alvo é texto de propósito: edição proposta, "editar" do Markdown, "ver código" do SVG, e o open_file já desviado para os visualizadores. */
+  const TEXT_ON_PURPOSE = [
+    'BentoIdeBridgeContribution.ts',
+    'BentoIdeEditProposal.ts',
+    'markdown/BentoMarkdownContribution.ts',
+    'image/bindBentoImage.ts',
+    // Não abre nada: só observa os editores já abertos para pintar verde e vermelho.
+    'BentoChangedLinesContribution.ts'
+  ];
+
+  it('EditorManager só abre arquivo onde o texto é intencional (imagem, PDF e Markdown têm visualizador)', () => {
+    const violations = collectFiles(EXTENSION_DIR, ['.ts'])
+      .filter((file) => read(file).includes('EditorManager'))
+      .map((file) => path.relative(EXTENSION_DIR, file))
+      .filter((file) => !TEXT_ON_PURPOSE.includes(file));
+    expect(violations).toEqual([]);
+  });
+});

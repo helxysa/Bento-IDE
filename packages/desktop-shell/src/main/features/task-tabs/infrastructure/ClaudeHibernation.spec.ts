@@ -80,7 +80,7 @@ describe('ClaudeHibernation', () => {
 });
 
 describe('retomada com --continue', () => {
-  const ON = { browserEnabled: true, blockCompetingBrowsers: false };
+  const ON = { browserEnabled: true, blockCompetingBrowsers: false, commandMirror: true, mirrorReadOnlyCommands: false };
 
   it('buildClaudeCommand com resume tenta --continue e, sem conversa, abre uma nova', () => {
     const command = buildClaudeCommand('/usr/bin/claude', null, ON, { resume: true });

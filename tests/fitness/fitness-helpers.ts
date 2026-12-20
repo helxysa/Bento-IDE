@@ -4,6 +4,8 @@ import path from 'node:path';
 export const REPO_ROOT = path.resolve(__dirname, '../..');
 
 const IGNORED_DIRS = new Set(['node_modules', 'dist', 'out', 'lib', 'src-gen']);
+/** Extensões VS Code baixadas pelo `yarn build:ide` (código de terceiros, como o node_modules). */
+const IGNORED_PATHS = new Set([path.join(REPO_ROOT, 'packages/ide-workbench/app-browser/plugins')]);
 
 function shouldIncludeFile(
   fileName: string,
@@ -33,11 +35,11 @@ export function collectFiles(
 
   const results: string[] = [];
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-    if (IGNORED_DIRS.has(entry.name)) {
+    const fullPath = path.join(directory, entry.name);
+    if (IGNORED_DIRS.has(entry.name) || IGNORED_PATHS.has(fullPath)) {
       continue;
     }
 
-    const fullPath = path.join(directory, entry.name);
     if (entry.isDirectory()) {
       results.push(...collectFiles(fullPath, extensions, excludeSpecs));
       continue;

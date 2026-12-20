@@ -3,7 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { handleRpcMessage } from './McpProtocol';
+import { type ProjectResourcesDto } from '@bento/core-domain';
 import { type IdeBridge } from './ToolTypes';
+import { REUSE_RECOMMENDATION } from './tools/ResourceTools';
 import { applyTextEdits } from './tools/EditTools';
 
 let base: string;
@@ -19,10 +21,44 @@ const bridge: IdeBridge = {
   }
 };
 
+const container = { image: 'api:dev', health: null, startedAt: null, restartCount: 0, cpuPercent: null, memoryBytes: null };
+const resources = {
+  forTab: async (): Promise<ProjectResourcesDto> => ({
+    generatedAt: '2026-12-14T00:00:00Z',
+    projectRoot: root,
+    worktrees: [{ directory: root, label: '.', isRoot: true, branchName: 'main', tabTitles: ['Aba 1'], dirty: false, diskBytes: null, memoryBytes: 0 }],
+    diskBytes: null,
+    memoryBytes: 0,
+    docker: {
+      available: true,
+      groups: [
+        { kind: 'root', label: '.', containers: [{ ...container, name: 'p-api-1', service: 'api', state: 'running', ports: ['8000→8000/tcp'] }] },
+        { kind: 'environment', label: 'worktrees/fl-1', containers: [{ ...container, name: 'fl1-api-1', service: 'api', state: 'exited', ports: [] }] }
+      ],
+      volumes: [],
+      images: [],
+      alerts: [{ kind: 'orphan-volume', message: 'Volume órfão (nenhum container usa): p_cache' }]
+    }
+  })
+};
+
+const gifCalls: Array<{ video: string; output: string }> = [];
+const flows: unknown[] = [];
+const recordings = {
+  toGif: async (video: string, output: string) => {
+    gifCalls.push({ video, output });
+    return { frames: 3, bytes: 10 };
+  },
+  addFlow: async (_tabId: string, diagram: unknown) => {
+    flows.push(diagram);
+    return { workspaceId: 'w', elements: 7 };
+  }
+};
+
 async function tool(name: string, args: unknown): Promise<{ text: string; isError: boolean }> {
   const reply = await handleRpcMessage(
     { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
-    { tabId: 't', workspaceDirectory: root, bridge }
+    { tabId: 't', workspaceDirectory: root, projectDirectory: root, bridge, fileOrigin: { describe: async () => 'x' }, resources, recordings, settleMs: 0 }
   );
   const result = (reply as { result: { content: Array<{ text: string }>; isError?: boolean } }).result;
   return { text: result.content[0]!.text, isError: result.isError === true };
@@ -96,7 +132,7 @@ describe('apply_edit', () => {
     const first = JSON.parse((await tool('apply_edit', { path: 'a.ts', edits: [{ old_text: 'a = 1', new_text: 'a = 10' }] })).text);
     expect(first).toMatchObject({ pending: true, edit_id: 'e2' });
     responses = { awaitEdit: { status: 'applied' } };
-    expect(JSON.parse((await tool('check_edit', { edit_id: 'e2' })).text)).toEqual({ applied: true });
+    expect(JSON.parse((await tool('check_edit', { edit_id: 'e2' })).text)).toEqual({ applied: true, problems: [] });
   });
 
   it('recusa fora da pasta, arquivo inexistente e trecho ambíguo sem consultar o IDE', async () => {
@@ -130,5 +166,61 @@ describe('reveal_file', () => {
   it('valida o caminho antes de chamar o IDE', async () => {
     expect((await tool('reveal_file', { path: '../fora.ts' })).isError).toBe(true);
     expect((await tool('reveal_file', { path: 'a.ts' })).isError).toBe(false);
+  });
+});
+
+describe('list_environment_resources', () => {
+  it('diz o que já está up, de onde subiu, o parado e os alertas, e só recomenda reaproveitar', async () => {
+    const { text, isError } = await tool('list_environment_resources', {});
+    expect(isError).toBe(false);
+    expect(JSON.parse(text)).toEqual({
+      project: root,
+      yourEnvironment: '.',
+      dockerAvailable: true,
+      running: [{ service: 'api', container: 'p-api-1', environment: 'raiz do projeto', ports: ['8000→8000/tcp'], health: null }],
+      stoppedInProject: ['fl1-api-1'],
+      alerts: ['Volume órfão (nenhum container usa): p_cache'],
+      recommendation: REUSE_RECOMMENDATION
+    });
+  });
+});
+
+describe('gravações: GIF e fluxo no Quadro', () => {
+  it('convert_video_to_gif só aceita vídeo e saída dentro da pasta da aba', async () => {
+    fs.mkdirSync(path.join(root, '.bento', 'gravacoes'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.bento', 'gravacoes', 'fluxo.webm'), 'x');
+    const ok = await tool('convert_video_to_gif', { video: '.bento/gravacoes/fluxo.webm' });
+    expect(ok.isError).toBe(false);
+    expect(JSON.parse(ok.text)).toMatchObject({ gif: path.join('.bento', 'gravacoes', 'fluxo.gif'), frames: 3 });
+    expect((await tool('convert_video_to_gif', { video: '/etc/passwd' })).isError).toBe(true);
+    expect((await tool('convert_video_to_gif', { video: '.bento/gravacoes/fluxo.webm', output: 'a.png' })).isError).toBe(true);
+    expect(gifCalls).toHaveLength(1);
+  });
+
+  it('draw_flow_on_board lê o print (PNG pelo conteúdo) e manda o fluxo para o quadro', async () => {
+    const png = Buffer.alloc(33);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png);
+    png.writeUInt32BE(1280, 16);
+    png.writeUInt32BE(720, 20);
+    fs.writeFileSync(path.join(root, 'login.png'), png);
+    const reply = await tool('draw_flow_on_board', {
+      title: 'Login',
+      steps: [{ id: 'a', label: 'Login', image: 'login.png' }, { id: 'b', label: 'Painel' }]
+    });
+    expect(reply.isError).toBe(false);
+    const [diagram] = flows as Array<{ steps: Array<{ image?: { width: number; mimeType: string } }>; links: unknown[] }>;
+    expect(diagram?.steps[0]?.image).toMatchObject({ width: 1280, mimeType: 'image/png' });
+    expect(diagram?.links).toEqual([]);
+    fs.writeFileSync(path.join(root, 'falso.png'), 'não é imagem');
+    expect((await tool('draw_flow_on_board', { title: 'x', steps: [{ id: 'a', label: 'A', image: 'falso.png' }] })).isError).toBe(true);
+  });
+
+  it('write_on_board: só o texto vem da IA; o Bento monta os passos e as setas', async () => {
+    const reply = await tool('write_on_board', { text: '# Deploy\n- Build\n- Testes\n- Publicar' });
+    expect(reply.isError).toBe(false);
+    const diagram = flows[flows.length - 1] as { title: string; steps: Array<{ label: string }> } | undefined;
+    expect(diagram?.title).toBe('Deploy');
+    expect(diagram?.steps.map((step) => step.label)).toEqual(['Build', 'Testes', 'Publicar']);
+    expect((await tool('write_on_board', { text: '' })).isError).toBe(true);
   });
 });

@@ -7,12 +7,15 @@ export interface LazyCdpProxyOptions {
   readonly ensureTarget: () => Promise<number>;
   /** Chamado uma vez por período sem tráfego (quem chama decide se para o navegador). */
   readonly onIdle: () => void;
+  /** O cliente (MCP do Claude) mandou um comando; no máximo um aviso a cada `ACTIVITY_NOTICE_MS`. */
+  readonly onClientActivity?: () => void;
   readonly idleMs?: number;
   readonly checkEveryMs?: number;
 }
 
 export const DEFAULT_IDLE_MS = 15 * 60 * 1000;
 const DEFAULT_CHECK_MS = 60 * 1000;
+export const ACTIVITY_NOTICE_MS = 3000;
 
 /**
  * Porta fixa da aba que só sobe o Chromium na primeira conexão (HTTP `/json/*` e o WebSocket do CDP
@@ -22,6 +25,7 @@ export class LazyCdpProxy {
   private readonly server: net.Server;
   private readonly sockets = new Set<net.Socket>();
   private lastTrafficAt = Date.now();
+  private lastActivityNoticeAt = 0;
   private timer: NodeJS.Timeout | null = null;
 
   public constructor(private readonly options: LazyCdpProxyOptions) {
@@ -89,8 +93,18 @@ export class LazyCdpProxy {
           this.lastTrafficAt = Date.now();
         });
       }
+      client.on('data', () => this.noticeActivity());
     } catch {
       client.destroy();
+    }
+  }
+
+  /** Cada ferramenta do navegador chamada pelo Claude passa aqui (abre o Navegador da aba se fechado). */
+  private noticeActivity(): void {
+    const now = Date.now();
+    if (now - this.lastActivityNoticeAt >= ACTIVITY_NOTICE_MS) {
+      this.lastActivityNoticeAt = now;
+      this.options.onClientActivity?.();
     }
   }
 

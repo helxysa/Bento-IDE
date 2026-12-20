@@ -57,10 +57,14 @@ async function listOpenFiles(context: ToolContext) {
   });
 }
 
-async function getEditorSelection(context: ToolContext): Promise<string> {
+async function selectionOf(context: ToolContext) {
   const selection = selectionSchema.parse(await context.bridge.call(context.tabId, 'getSelection', {}));
   const relative = selection ? relativeOrNull(context, selection.path) : null;
-  return asJson(selection && relative ? { ...selection, path: relative } : { active: false });
+  return selection && relative ? { ...selection, path: relative } : null;
+}
+
+async function getEditorSelection(context: ToolContext): Promise<string> {
+  return asJson((await selectionOf(context)) ?? { active: false });
 }
 
 async function getActiveFileContent(context: ToolContext): Promise<string> {
@@ -72,7 +76,7 @@ async function getActiveFileContent(context: ToolContext): Promise<string> {
   return asJson({ ...file, path: relative });
 }
 
-async function listDiagnostics(context: ToolContext, filterPath?: string) {
+export async function listDiagnostics(context: ToolContext, filterPath?: string) {
   const all = diagnosticsSchema.parse(await context.bridge.call(context.tabId, 'getDiagnostics', {}));
   return all.flatMap((item) => {
     const relative = relativeOrNull(context, item.path);
@@ -81,16 +85,19 @@ async function listDiagnostics(context: ToolContext, filterPath?: string) {
 }
 
 async function getWorkspaceContext(context: ToolContext): Promise<string> {
-  const [editor, files, diagnostics] = await Promise.all([
+  const [editor, files, diagnostics, selection] = await Promise.all([
     activeEditor(context),
     listOpenFiles(context),
-    listDiagnostics(context)
+    listDiagnostics(context),
+    selectionOf(context).catch(() => null)
   ]);
   const counts = { error: 0, warning: 0, information: 0, hint: 0 };
   diagnostics.forEach((item) => (counts[item.severity] += 1));
   return asJson({
     workspaceName: context.workspaceDirectory.split('/').filter(Boolean).pop() ?? '',
     activeFile: editor?.path ?? null,
+    cursor: editor ? { line: editor.line, column: editor.column } : null,
+    selection: selection && selection.text.length > 0 ? selection : null,
     openFiles: files,
     diagnostics: counts
   });
@@ -129,7 +136,7 @@ export const READ_TOOLS: ReadonlyArray<McpTool> = [
   },
   {
     name: 'get_workspace_context',
-    description: 'Resumo do IDE: nome da pasta, arquivo ativo, arquivos abertos e contagem de diagnósticos.',
+    description: 'O que a pessoa está vendo, numa chamada só: arquivo ativo, cursor, texto selecionado, arquivos abertos e contagem de erros. Use antes das ferramentas avulsas de editor.',
     inputSchema: NO_ARGS_SCHEMA,
     run: (_args, context) => getWorkspaceContext(context)
   },

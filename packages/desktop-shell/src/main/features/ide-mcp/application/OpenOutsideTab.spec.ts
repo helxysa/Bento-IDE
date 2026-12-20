@@ -1,0 +1,97 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { handleRpcMessage } from './McpProtocol';
+import { type IdeBridge } from './ToolTypes';
+import { resolveForViewing } from './WorkspacePathGuard';
+
+let base: string;
+let linked: string;
+let tab: string;
+let neighbor: string;
+const calls: Array<{ method: string; params: unknown }> = [];
+const bridge: IdeBridge = {
+  call: async (_tab, method, params) => {
+    calls.push({ method, params });
+    return null;
+  }
+};
+
+async function tool(name: string, args: unknown): Promise<{ text: string; isError: boolean }> {
+  const reply = await handleRpcMessage(
+    { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
+    {
+      tabId: 't',
+      workspaceDirectory: tab,
+      projectDirectory: linked,
+      bridge,
+      fileOrigin: { describe: async (file) => `origem de ${path.basename(file)}` },
+      resources: { forTab: () => Promise.reject(new Error('sem recursos')) },
+      recordings: { toGif: () => Promise.reject(new Error('sem gif')), addFlow: () => Promise.reject(new Error('sem quadro')) }
+    }
+  );
+  const result = (reply as { result: { content: Array<{ text: string }>; isError?: boolean } }).result;
+  return { text: result.content[0]!.text, isError: result.isError === true };
+}
+
+beforeAll(() => {
+  base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-open-')));
+  linked = path.join(base, 'FLAKE-IA');
+  tab = path.join(linked, 'worktrees', 'aba-4');
+  neighbor = path.join(linked, 'worktrees', 'FL-1', 'chat', 'tasks.py');
+  fs.mkdirSync(tab, { recursive: true });
+  fs.mkdirSync(path.dirname(neighbor), { recursive: true });
+  fs.writeFileSync(path.join(tab, 'a.ts'), 'a');
+  fs.writeFileSync(neighbor, 'x = 1\n');
+  fs.writeFileSync(path.join(linked, 'CLAUDE.md'), '# raiz');
+  fs.writeFileSync(path.join(base, 'segredo.txt'), 'x');
+  fs.symlinkSync(base, path.join(tab, 'atalho'));
+});
+afterAll(() => fs.rmSync(base, { recursive: true, force: true }));
+
+describe('resolveForViewing', () => {
+  it('aceita a aba, worktree vizinha e raiz da pasta vinculada; relativo parte da aba', async () => {
+    expect(await resolveForViewing(tab, linked, 'a.ts')).toBe(path.join(tab, 'a.ts'));
+    expect(await resolveForViewing(tab, linked, '../FL-1/chat/tasks.py')).toBe(neighbor);
+    expect(await resolveForViewing(tab, linked, path.join(linked, 'CLAUDE.md'))).toBe(path.join(linked, 'CLAUDE.md'));
+  });
+
+  it('recusa fora da pasta vinculada, mesmo por link simbólico', async () => {
+    await expect(resolveForViewing(tab, linked, path.join(base, 'segredo.txt'))).rejects.toThrow('fora');
+    await expect(resolveForViewing(tab, linked, 'atalho/segredo.txt')).rejects.toThrow('fora');
+    await expect(resolveForViewing(tab, linked, '/etc/passwd')).rejects.toThrow('fora');
+  });
+});
+
+describe('abrir fora da pasta da aba', () => {
+  it('open_file abre a worktree vizinha e diz a origem', async () => {
+    const result = await tool('open_file_at_line', { path: neighbor, line: 3 });
+    expect(result).toEqual({ text: 'Aberto worktrees/FL-1/chat/tasks.py:3 (fora da pasta da aba: origem de tasks.py)', isError: false });
+    expect(calls.at(-1)).toEqual({ method: 'openFile', params: { absolutePath: neighbor, line: 3, column: 1, origin: 'origem de tasks.py' } });
+  });
+
+  it('arquivo da aba continua sem origem', async () => {
+    expect((await tool('open_file', { path: 'a.ts' })).text).toBe('Aberto a.ts');
+    expect(calls.at(-1)?.params).toMatchObject({ origin: null });
+  });
+
+  it('reveal_file fora da aba não mexe na árvore', async () => {
+    const before = calls.length;
+    const result = JSON.parse((await tool('reveal_file', { path: path.join(linked, 'CLAUDE.md') })).text);
+    expect(result).toEqual({ revealed: null, outsideTab: 'CLAUDE.md', origin: 'origem de CLAUDE.md' });
+    expect(calls.length).toBe(before);
+  });
+
+  it('fora da pasta vinculada continua recusado', async () => {
+    expect((await tool('open_file', { path: path.join(base, 'segredo.txt') })).isError).toBe(true);
+  });
+
+  it('editar continua só dentro da aba', async () => {
+    const before = calls.length;
+    const edit = await tool('apply_edit', { path: neighbor, edits: [{ old_text: 'x', new_text: 'y' }] });
+    expect(edit.isError).toBe(true);
+    expect(fs.readFileSync(neighbor, 'utf-8')).toBe('x = 1\n');
+    expect(calls.length).toBe(before);
+  });
+});

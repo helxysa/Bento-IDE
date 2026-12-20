@@ -10,6 +10,7 @@ import {
   RenameTaskTabUseCase,
   SwitchActiveTabUseCase,
   type TaskTabRepository,
+  type TeardownRunner,
   type TerminalSessionGateway,
   UnlinkSharedPathsUseCase,
   type WorktreeGateway
@@ -18,6 +19,7 @@ import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import {
   ClaudePanelWidthIpcController,
   GitCliEnvironmentAdapter,
+  GitExistingWorktreeFinder,
   type ClaudeTerminalLauncher,
   type LruWebContentsViewPool,
   TaskTabIpcController,
@@ -58,8 +60,8 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
   reapOrphanSessions(deps);
   const environment = new GitCliEnvironmentAdapter(worktreeGateway);
   reapOrphanEnvironments(deps, environment);
-  const gateways = { worktree: worktreeGateway, terminal: terminalGateway, environment };
-  const closeTaskTab = new CloseTaskTabUseCase(taskTabRepo, gateways, lruPolicy);
+  const gateways = { worktree: worktreeGateway, terminal: terminalGateway, environment, existingWorktrees: new GitExistingWorktreeFinder() };
+  const closeTaskTab = new CloseTaskTabUseCase(taskTabRepo, gateways, lruPolicy, teardownInBackground(deps));
   const releaseUseCase = new ReleaseProjectTabsUseCase(taskTabRepo, worktreeGateway, closeTaskTab);
   const projectTabs: ProjectTabsReleaser = {
     release: async (projectIds) => {
@@ -95,6 +97,18 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
     }
   };
   return { ipc, projectTabs };
+}
+
+/**
+ * O X fecha na hora: tmux e `git worktree remove` rodam depois. Se falhar, a worktree fica sem aba
+ * (sai pela tela Recursos ou na limpeza de órfãos da próxima abertura).
+ */
+function teardownInBackground(deps: TaskTabsWiringDeps): TeardownRunner {
+  return (teardown) => {
+    teardown().catch((error: unknown) => {
+      deps.logger.error({ scope: 'task-tabs', event: 'tab.teardown_failed', message: 'Falha ao limpar a aba fechada', error });
+    });
+  };
 }
 
 /** Na abertura: apaga ambientes da pasta mãe que ficaram sem aba (o app caiu no meio da criação). */

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
+import { resolveNodeRuntime } from '../../../shared/nodeRuntime';
 
 function findFreePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -44,6 +45,35 @@ async function waitForServer(url: string, timeoutMs: number): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   throw new Error(`Timeout aguardando backend do Eclipse Theia em ${url}.`);
+}
+
+/**
+ * Em dev o Theia roda de `src-gen` (usa o node_modules do repositório); no executável só existe o
+ * `lib/` empacotado pelo `theia build`, que roda sozinho.
+ */
+export function findBackendEntry(theiaAppDir: string): string {
+  const candidates = [
+    path.join(theiaAppDir, 'src-gen', 'backend', 'main.js'),
+    path.join(theiaAppDir, 'lib', 'backend', 'main.js')
+  ];
+  const entry = candidates.find((candidate) => fs.existsSync(candidate));
+  if (!entry) {
+    throw new Error(`Backend do Eclipse Theia não encontrado em "${theiaAppDir}". Execute yarn build:ide.`);
+  }
+  return entry;
+}
+
+/**
+ * Argumentos do backend do Theia. As extensões VS Code embutidas (Vue, TypeScript, Prettier,
+ * gramáticas) ficam em `<app do Theia>/plugins`, ao lado do `lib/`, em dev e no executável.
+ */
+export function theiaBackendArgs(backendEntry: string, port: number, theiaAppDir: string): string[] {
+  return [
+    backendEntry,
+    '--hostname=127.0.0.1',
+    `--port=${port}`,
+    `--plugins=local-dir:${path.join(theiaAppDir, 'plugins')}`
+  ];
 }
 
 export class TheiaBackendProcessManager {
@@ -96,25 +126,20 @@ export class TheiaBackendProcessManager {
   }
 
   private async startInternal(): Promise<string> {
-    const backendEntry = path.join(this.theiaAppDir, 'src-gen', 'backend', 'main.js');
-    if (!fs.existsSync(backendEntry)) {
-      throw new Error(
-        `Backend do Eclipse Theia não encontrado em "${backendEntry}". Execute yarn build:ide.`
-      );
-    }
-
+    const backendEntry = findBackendEntry(this.theiaAppDir);
     const port = await findFreePort();
     const url = `http://127.0.0.1:${port}`;
-    const nodeBinary = process.env['BENTO_NODE_BINARY']?.trim() || 'node';
+    const node = resolveNodeRuntime();
 
     this.childProcess = spawn(
-      nodeBinary,
-      [backendEntry, '--hostname=127.0.0.1', `--port=${port}`],
+      node.command,
+      theiaBackendArgs(backendEntry, port, this.theiaAppDir),
       {
         cwd: this.theiaAppDir,
         detached: true,
         env: {
           ...process.env,
+          ...node.env,
           BENTO_TABS_PATH: this.tabsFilePath,
           BENTO_TMUX_SOCKET: this.tmuxSocketPath,
           BENTO_CLAUDE_ACCOUNTS_PATH: this.claudeAccountsPath
