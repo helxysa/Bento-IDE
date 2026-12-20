@@ -2,7 +2,15 @@ import fs from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import { type AddressInfo } from 'node:net';
 import { handleRpcMessage } from '../application/McpProtocol';
-import { type FileOriginGateway, type IdeBridge, type RecordingsGateway, type ResourcesGateway, type TabScope } from '../application/ToolTypes';
+import {
+  type FileOriginGateway,
+  type IdeBridge,
+  type LocalAppGateway,
+  type RecordingsGateway,
+  type ResourcesGateway,
+  type TabScope,
+  type ToolContext
+} from '../application/ToolTypes';
 import { type McpIdentity } from './McpIdentity';
 
 const MAX_BODY_BYTES = 1_000_000;
@@ -19,6 +27,8 @@ export interface IdeMcpServerDeps {
   readonly portFile: string;
   /** Corpo do hook do Bash da aba (espelho de comandos); a resposta é sempre vazia. */
   readonly commandHooks?: (tabId: string, body: unknown) => void;
+  readonly localApp?: LocalAppGateway;
+  readonly usage?: { record(tabId: string, name: string): void };
 }
 
 export const COMMAND_HOOK_PATH = '/hooks/bash';
@@ -141,7 +151,13 @@ export class IdeMcpHttpServer {
     if (message === undefined) {
       return send(response, 400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON inválido.' } });
     }
-    const reply = await handleRpcMessage(message, { ...session, bridge: this.deps.bridge, fileOrigin: this.deps.fileOrigin, resources: this.deps.resources, recordings: this.deps.recordings });
+    const reply = await handleRpcMessage(message, this.toolContext(session));
     return reply ? send(response, 200, reply) : send(response, 202);
+  }
+
+  private toolContext(session: TabScope & { tabId: string }): ToolContext {
+    const { bridge, fileOrigin, resources, recordings, localApp, usage } = this.deps;
+    const optional = { ...(localApp ? { localApp } : {}), ...(usage ? { usage } : {}) };
+    return { ...session, bridge, fileOrigin, resources, recordings, ...optional };
   }
 }

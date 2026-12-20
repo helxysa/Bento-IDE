@@ -4,7 +4,7 @@ import { type ClaudeBinaryResolver, type JsonFileClaudeAccountRepository } from 
 import { TmuxAgentProbe } from '../features/agents';
 import { findTabsWithStaleBrowserMcp } from '../features/browser-preview';
 import { FileTouchLogAdapter, TabClaimsLogAdapter } from '../features/code-review';
-import { GitFileOriginAdapter, IdeMcpRuntime } from '../features/ide-mcp';
+import { GitFileOriginAdapter, IdeMcpRuntime, probeLocalUrl } from '../features/ide-mcp';
 import { claudeSessionName, type GetProjectResourcesUseCase, GetToolsSettingsUseCase, UpdateToolsSettingsUseCase } from '@bento/core-domain';
 import { type ResourcesIpcController } from '../features/resources';
 import { JsonFileToolsSettingsRepository, ToolsSettingsIpcController } from '../features/tools-settings';
@@ -112,7 +112,19 @@ function buildIdeTools(
   resources: GetProjectResourcesUseCase,
   commandMirror: CommandMirror
 ) {
+  // O navegador nasce depois do MCP (lê a porta que o MCP guardou); a ferramenta o acha na hora da chamada.
+  let registry: BrowserPreviewWiring['registry'] | null = null;
   const ideMcp = new IdeMcpRuntime({
+    localApp: {
+      open: async (tabId, url) => {
+        const status = await probeLocalUrl(url);
+        if (status !== null && registry) {
+          await registry.navigate(tabId, url);
+          await deps.viewPool.openBrowserTab(tabId, true);
+        }
+        return { reachable: status !== null, status };
+      }
+    },
     directory: deps.mcpDirectory,
     bridge: { call: (tabId, method, params) => deps.viewPool.callIde(tabId, method, params) },
     resolveTab: async (tabId) => {
@@ -133,6 +145,7 @@ function buildIdeTools(
     storedPort: (tabId) => ideMcp.readBrowserPort(tabId)
   });
   const browser = browserPreview.registry;
+  registry = browser;
   void restoreBrowserPorts(deps, browser);
   // Desligar o navegador fecha os que estão abertos; o Claude de cada aba deixa de usá-lo no ↺.
   const toolsSettingsIpc = new ToolsSettingsIpcController(

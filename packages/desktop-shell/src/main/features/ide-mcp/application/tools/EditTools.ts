@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import { z } from 'zod';
 import { type McpTool, type ToolContext } from '../ToolTypes';
+import { listDiagnostics } from './ReadTools';
 import { asJson, MAX_FILE_BYTES, relativeOrNull, resolveExistingFile } from './ToolHelpers';
 
 const showDiffSchema = z.object({
@@ -22,6 +23,11 @@ const statusSchema = z.object({
 const checkSchema = z.object({ edit_id: z.string().min(1).max(100) });
 /** Quanto cada chamada espera pela pessoa; abaixo dos limites de tempo dos clientes MCP. */
 const WAIT_MS = 25_000;
+/** Tempo para o editor reanalisar o arquivo gravado antes de ler os problemas dele. */
+const SETTLE_MS = 1200;
+const MAX_PROBLEMS = 20;
+/** Arquivo de cada edição pendente: ao aprovar, a resposta já leva os problemas dele. */
+const pendingPaths = new Map<string, string>();
 
 function countOccurrences(text: string, needle: string): number {
   let count = 0;
@@ -63,7 +69,22 @@ async function applyEdit(input: z.infer<typeof editsSchema>, context: ToolContex
   const started = startResultSchema.parse(
     await context.bridge.call(context.tabId, 'startEdit', { absolutePath, original, proposed })
   );
+  pendingPaths.set(started.id, absolutePath);
   return awaitEdit(started.id, context);
+}
+
+/** Erros e avisos do arquivo depois da edição (poupa uma chamada a get_diagnostics). */
+async function problemsAfterEdit(context: ToolContext, absolutePath: string | undefined, settleMs: number) {
+  const relative = absolutePath ? relativeOrNull(context, absolutePath) : null;
+  if (!relative) {
+    return [];
+  }
+  await new Promise((resolve) => setTimeout(resolve, settleMs));
+  const problems = await listDiagnostics(context, relative).catch(() => []);
+  return problems
+    .filter((item) => item.severity === 'error' || item.severity === 'warning')
+    .slice(0, MAX_PROBLEMS)
+    .map(({ severity, message, line, column }) => ({ severity, message, line, column }));
 }
 
 async function awaitEdit(id: string, context: ToolContext): Promise<string> {
@@ -76,7 +97,12 @@ async function awaitEdit(id: string, context: ToolContext): Promise<string> {
       message: 'Aguardando a pessoa aprovar no editor. Chame check_edit com este edit_id para continuar esperando.'
     });
   }
-  return asJson(status.status === 'applied' ? { applied: true } : { applied: false, reason: status.reason });
+  const absolutePath = pendingPaths.get(id);
+  pendingPaths.delete(id);
+  if (status.status !== 'applied') {
+    return asJson({ applied: false, reason: status.reason });
+  }
+  return asJson({ applied: true, problems: await problemsAfterEdit(context, absolutePath, context.settleMs ?? SETTLE_MS) });
 }
 
 export const EDIT_TOOLS: ReadonlyArray<McpTool> = [
@@ -97,7 +123,9 @@ export const EDIT_TOOLS: ReadonlyArray<McpTool> = [
   {
     name: 'apply_edit',
     description:
-      'Propõe edições num arquivo existente. A mudança aparece no próprio editor, com ✓/✕ para a pessoa aprovar; só grava se ela aprovar. Se responder pending, chame check_edit com o edit_id até ter o resultado; não repita a edição.',
+      'Propõe edições num arquivo existente. A mudança aparece no próprio editor, com ✓/✕ para a pessoa aprovar; só grava se ela aprovar. ' +
+      'Aprovada, a resposta já traz os erros e avisos do arquivo (problems), sem precisar de get_diagnostics. ' +
+      'Se responder pending, chame check_edit com o edit_id até ter o resultado; não repita a edição.',
     inputSchema: {
       type: 'object',
       properties: {

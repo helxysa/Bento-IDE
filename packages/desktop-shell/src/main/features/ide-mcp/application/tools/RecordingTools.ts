@@ -15,7 +15,7 @@ const gifSchema = z
   })
   .strict();
 
-const stepSchema = z
+export const stepSchema = z
   .object({
     id: z.string().min(1).max(64),
     label: z.string().min(1).max(80),
@@ -34,7 +34,11 @@ const flowSchema = z
 
 /** Vídeo (na pasta da aba) → GIF ao lado, ou em `output` (também na pasta da aba). */
 async function convertVideoToGif(args: unknown, context: ToolContext): Promise<string> {
-  const input = gifSchema.parse(args);
+  return asJson(await gifFromVideo(gifSchema.parse(args), context));
+}
+
+/** Converte o vídeo (pasta da aba) e devolve o GIF relativo à aba. */
+export async function gifFromVideo(input: z.infer<typeof gifSchema>, context: ToolContext) {
   const video = await resolveInsideWorkspace(context.workspaceDirectory, input.video);
   if (!(await fs.stat(video).catch(() => null))?.isFile()) {
     throw new Error('Vídeo não encontrado.');
@@ -44,7 +48,7 @@ async function convertVideoToGif(args: unknown, context: ToolContext): Promise<s
     throw new Error('O arquivo de saída precisa terminar em .gif.');
   }
   const result = await context.recordings.toGif(video, output, { fps: input.fps ?? 8, width: input.width ?? 960 });
-  return asJson({ gif: relativeOrNull(context, output), frames: result.frames, bytes: result.bytes });
+  return { gif: relativeOrNull(context, output), frames: result.frames, bytes: result.bytes };
 }
 
 async function toStep(step: z.infer<typeof stepSchema>, context: ToolContext): Promise<FlowStep> {
@@ -58,12 +62,16 @@ async function toStep(step: z.infer<typeof stepSchema>, context: ToolContext): P
 }
 
 async function drawFlowOnBoard(args: unknown, context: ToolContext): Promise<string> {
-  const input = flowSchema.parse(args);
+  return asJson(await drawFlow(flowSchema.parse(args), context));
+}
+
+/** Acrescenta o fluxo ao Quadro do workspace da aba. */
+export async function drawFlow(input: z.infer<typeof flowSchema>, context: ToolContext) {
   const steps = await Promise.all(input.steps.map((step) => toStep(step, context)));
   const links = (input.links ?? []).map((link) => ({ from: link.from, to: link.to, ...(link.label ? { label: link.label } : {}) }));
   const diagram: FlowDiagram = { title: input.title, steps, links };
   const result = await context.recordings.addFlow(context.tabId, diagram);
-  return asJson({ board: 'Quadro do workspace da aba', elements: result.elements });
+  return { board: 'Quadro do workspace da aba', elements: result.elements };
 }
 
 export const RECORDING_TOOLS: ReadonlyArray<McpTool> = [

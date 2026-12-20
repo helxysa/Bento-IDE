@@ -2,10 +2,18 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { resolveNodeRuntime, toUnpackedPath } from '../../../shared/nodeRuntime';
 import { type BrowserMcpLaunch, resolveBrowserMcpLaunch } from './browserMcpLaunch';
-import { type FileOriginGateway, type IdeBridge, type RecordingsGateway, type ResourcesGateway, type TabScope } from '../application/ToolTypes';
+import {
+  type FileOriginGateway,
+  type IdeBridge,
+  type LocalAppGateway,
+  type RecordingsGateway,
+  type ResourcesGateway,
+  type TabScope
+} from '../application/ToolTypes';
 import { ensureRecordingsFolder } from '../../recordings';
 import { COMMAND_HOOK_PATH, IdeMcpHttpServer } from './IdeMcpHttpServer';
 import { McpIdentity } from './McpIdentity';
+import { ToolUsageLog } from './ToolUsageLog';
 
 export interface IdeMcpRuntimeDeps {
   /** Pasta (privada) onde ficam o segredo, a porta e os arquivos de config por aba. */
@@ -18,6 +26,7 @@ export interface IdeMcpRuntimeDeps {
   readonly recordings: RecordingsGateway;
   /** Corpo do hook do Bash de cada aba (espelho de comandos). */
   readonly commandHooks?: (tabId: string, body: unknown) => void;
+  readonly localApp?: LocalAppGateway;
 }
 
 export const MCP_SERVER_NAME = 'bento-ide';
@@ -55,7 +64,9 @@ export class IdeMcpRuntime {
       resources: deps.resources,
       recordings: deps.recordings,
       portFile: path.join(deps.directory, 'port'),
-      ...(deps.commandHooks ? { commandHooks: deps.commandHooks } : {})
+      ...(deps.commandHooks ? { commandHooks: deps.commandHooks } : {}),
+      ...(deps.localApp ? { localApp: deps.localApp } : {}),
+      usage: new ToolUsageLog(path.join(deps.directory, 'tool-usage.json'))
     });
   }
 

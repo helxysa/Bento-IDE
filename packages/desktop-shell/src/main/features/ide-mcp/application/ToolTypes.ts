@@ -21,6 +21,11 @@ export interface RecordingsGateway {
   addFlow(tabId: string, diagram: FlowDiagram): Promise<{ readonly workspaceId: string; readonly elements: number }>;
 }
 
+/** App local da aba: confere se o servidor responde e abre no navegador da aba (aba Navegador). */
+export interface LocalAppGateway {
+  open(tabId: string, url: string): Promise<{ readonly reachable: boolean; readonly status: number | null }>;
+}
+
 /** Pastas da aba: escrever só em `workspaceDirectory`; ver também em `projectDirectory`. */
 export interface TabScope {
   readonly workspaceDirectory: string;
@@ -34,6 +39,12 @@ export interface ToolContext extends TabScope {
   readonly fileOrigin: FileOriginGateway;
   readonly resources: ResourcesGateway;
   readonly recordings: RecordingsGateway;
+  /** Ausente quando o navegador da aba está desligado em Ferramentas. */
+  readonly localApp?: LocalAppGateway;
+  /** Conta o nome de cada ferramenta chamada (sem argumentos). */
+  readonly usage?: { record(tabId: string, name: string): void };
+  /** Espera antes de ler os problemas de um arquivo editado (testes usam 0). */
+  readonly settleMs?: number;
 }
 
 export interface McpTool {

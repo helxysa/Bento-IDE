@@ -58,7 +58,7 @@ const recordings = {
 async function tool(name: string, args: unknown): Promise<{ text: string; isError: boolean }> {
   const reply = await handleRpcMessage(
     { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
-    { tabId: 't', workspaceDirectory: root, projectDirectory: root, bridge, fileOrigin: { describe: async () => 'x' }, resources, recordings }
+    { tabId: 't', workspaceDirectory: root, projectDirectory: root, bridge, fileOrigin: { describe: async () => 'x' }, resources, recordings, settleMs: 0 }
   );
   const result = (reply as { result: { content: Array<{ text: string }>; isError?: boolean } }).result;
   return { text: result.content[0]!.text, isError: result.isError === true };
@@ -132,7 +132,7 @@ describe('apply_edit', () => {
     const first = JSON.parse((await tool('apply_edit', { path: 'a.ts', edits: [{ old_text: 'a = 1', new_text: 'a = 10' }] })).text);
     expect(first).toMatchObject({ pending: true, edit_id: 'e2' });
     responses = { awaitEdit: { status: 'applied' } };
-    expect(JSON.parse((await tool('check_edit', { edit_id: 'e2' })).text)).toEqual({ applied: true });
+    expect(JSON.parse((await tool('check_edit', { edit_id: 'e2' })).text)).toEqual({ applied: true, problems: [] });
   });
 
   it('recusa fora da pasta, arquivo inexistente e trecho ambíguo sem consultar o IDE', async () => {

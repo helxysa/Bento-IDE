@@ -13,7 +13,13 @@ export const IDE_TOOLS = [
   'show_diff',
   'apply_edit',
   'check_edit',
-  'execute_ide_command'
+  'execute_ide_command',
+  'list_environment_resources',
+  'open_local_app',
+  'finish_recording',
+  'convert_video_to_gif',
+  'draw_flow_on_board',
+  'write_on_board'
 ] as const;
 
 export const BROWSER_TOOLS = [

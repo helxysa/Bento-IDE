@@ -1,40 +1,29 @@
 import { type ToolsSettingsDto } from './ToolsSettings';
 
 const IDE_PART =
-  'Você está dentro do Bento IDE, com o servidor MCP bento-ide conectado. Use as ferramentas ' +
-  'bento-ide em vez de adivinhar: get_active_editor, get_editor_selection e get_active_file_content ' +
-  'para saber o que a pessoa está vendo; get_diagnostics para erros do editor; open_file_at_line ' +
-  'para mostrar um trecho; apply_edit para propor uma edição no arquivo (a pessoa aprova no editor; ' +
-  'se vier pending, use check_edit com o edit_id, sem repetir a edição). ' +
-  'Quando ela disser "este arquivo", "isto" ou "o que selecionei", consulte o editor primeiro.';
+  'Você está no Bento IDE, com o MCP bento-ide. Para saber o que a pessoa está vendo ("este arquivo", ' +
+  '"isto", "o que selecionei"), chame get_workspace_context: arquivo ativo, cursor, seleção e erros numa ' +
+  'chamada só. Para propor edição, apply_edit: ela aprova no editor e a resposta já traz os erros do ' +
+  'arquivo; se vier pending, check_edit com o edit_id, sem repetir a edição.';
 
 const EFFICIENCY_PART =
-  'Para gastar menos chamadas: na primeira vez que precisar de um servidor do Bento, carregue todas ' +
-  'as ferramentas dele de uma vez (uma busca de ferramentas pelo nome do servidor), não uma por uma; ' +
-  'junte ações numa chamada só quando a ferramenta aceitar (por exemplo, preencher o formulário ' +
-  'inteiro de uma vez) e faça em paralelo as chamadas que não dependem uma da outra.';
+  'Para gastar menos chamadas: carregue as ferramentas de um servidor do Bento de uma vez (uma busca ' +
+  'pelo nome do servidor), prefira as ferramentas que fazem várias etapas numa chamada e faça em ' +
+  'paralelo o que não depende de outra chamada.';
 
 const BROWSER_PART =
-  'Para abrir e testar páginas, use só o servidor bento-browser (o navegador da IDE, que a pessoa ' +
-  'assiste ao vivo na aba Navegador); não use outros navegadores, como o servidor playwright ou o ' +
-  'Claude in Chrome. Antes de abrir um endereço localhost, confira com um curl rápido ' +
-  '(curl -sI --max-time 3 http://localhost:PORTA) se o servidor está de pé; se não estiver, ' +
-  'suba o servidor ou avise, em vez de tentar abrir a página.';
+  'Para abrir e testar páginas, use só o bento-browser (a pessoa assiste na aba Navegador), nunca o ' +
+  'playwright nem o Claude in Chrome. Para começar num app local, chame open_local_app com a porta: ' +
+  'confere se o servidor está de pé e já abre a página; se não estiver, suba o servidor ou avise.';
 
 const RECORDING_PART =
-  'Para gravar um fluxo em vídeo, no bento-browser: browser_start_video com size igual à janela ' +
-  '(leia innerWidth e innerHeight com browser_evaluate) e cursor true, depois browser_video_show_actions ' +
-  'com style { point: "width:22px;height:22px;border-radius:50%;border:3px solid #a78bfa", highlight: ' +
-  '"outline:2px solid #a78bfa" }, browser_video_chapter para marcar cada etapa, faça os passos e termine ' +
-  'com browser_stop_video. Salve em .bento/gravacoes/ (o git ignora). Para GIF, use convert_video_to_gif ' +
-  'do bento-ide com o vídeo.';
+  'Para gravar um fluxo: browser_start_video (size = innerWidth x innerHeight da página, cursor true), ' +
+  'browser_video_show_actions, browser_video_chapter a cada etapa e browser_stop_video; depois ' +
+  'finish_recording do bento-ide com o título e os passos, que gera o GIF e desenha o fluxo no Quadro.';
 
 const FLOW_PART =
-  'Quando a pessoa pedir para pôr um fluxo no quadro (por exemplo, um fluxo que você explicou), use ' +
-  'draw_flow_on_board do bento-ide: passos com id e nome curtos e, se houver, o print de cada tela ' +
-  '(browser_take_screenshot salvo em .bento/gravacoes/). O fluxo entra no Quadro do workspace da aba. ' +
-  'Para ideias, listas ou fluxos sem prints, use write_on_board só com o texto (lista, "A -> B", "# Título"): ' +
-  'o Bento monta caixas e setas, sem você escrever ids nem posições.';
+  'Para pôr um fluxo no Quadro do workspace: write_on_board só com o texto (lista, "A -> B", "# Título"), ' +
+  'e o Bento monta caixas e setas; com prints de tela, draw_flow_on_board.';
 
 const RESOURCES_PART =
   'Antes de subir containers (docker compose up, docker run), consulte list_environment_resources ' +
