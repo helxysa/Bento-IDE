@@ -1,5 +1,5 @@
 import { type WorktreeResourceDto } from '@bento/core-domain';
-import { Trash2 } from 'lucide-react';
+import { LogIn, Trash2 } from 'lucide-react';
 import { formatBytes } from './resourceFormat';
 import { ResourceIconButton } from './ResourceIconButton';
 import { SectionTitle } from './SectionTitle';
@@ -21,9 +21,10 @@ interface WorktreeRowProps {
   readonly worktree: WorktreeResourceDto;
   readonly busy: boolean;
   readonly onRemove: (worktree: WorktreeResourceDto) => void;
+  readonly onEnter: (worktree: WorktreeResourceDto) => void;
 }
 
-function WorktreeRow({ worktree, busy, onRemove }: WorktreeRowProps) {
+function WorktreeRow({ worktree, busy, onRemove, onEnter }: WorktreeRowProps) {
   const tabs = worktree.tabTitles.length > 0 ? worktree.tabTitles.join(', ') : 'Sem aba';
   return (
     <li data-testid="resources-worktree" className="flex items-center gap-3 px-2.5 py-1.5">
@@ -40,6 +41,14 @@ function WorktreeRow({ worktree, busy, onRemove }: WorktreeRowProps) {
         {worktree.tabTitles.length > 0 ? formatBytes(worktree.memoryBytes) : ''}
       </span>
       <span className="flex w-6 shrink-0 justify-end">
+        <ResourceIconButton
+          icon={LogIn}
+          label={worktree.tabTitles.length > 0 ? `Ir para a aba de ${shortLabel(worktree)}` : `Abrir uma aba em ${shortLabel(worktree)}`}
+          disabled={busy}
+          onClick={() => onEnter(worktree)}
+        />
+      </span>
+      <span className="flex w-6 shrink-0 justify-end">
         {canRemoveWorktree(worktree) ? (
           <ResourceIconButton icon={Trash2} label={`Apagar worktree ${shortLabel(worktree)}`} disabled={busy} onClick={() => onRemove(worktree)} />
         ) : null}
@@ -52,10 +61,12 @@ export interface WorktreesSectionProps {
   readonly worktrees: ReadonlyArray<WorktreeResourceDto>;
   readonly pending: ReadonlySet<string>;
   readonly onRemove: (worktree: WorktreeResourceDto) => void;
+  /** Vai para a aba da worktree; sem aba, abre uma nela (sem criar outra worktree). */
+  readonly onEnter: (worktree: WorktreeResourceDto) => void;
 }
 
 /** Worktrees do projeto: branch, aba, pendência, disco e RAM; as sem aba podem ser apagadas. */
-export function WorktreesSection({ worktrees, pending, onRemove }: WorktreesSectionProps) {
+export function WorktreesSection({ worktrees, pending, onRemove, onEnter }: WorktreesSectionProps) {
   return (
     <div className="space-y-2">
       <SectionTitle
@@ -70,10 +81,11 @@ export function WorktreesSection({ worktrees, pending, onRemove }: WorktreesSect
           <span className="w-20 shrink-0 text-right">Disco</span>
           <span className="w-20 shrink-0 text-right">RAM</span>
           <span className="w-6 shrink-0" />
+          <span className="w-6 shrink-0" />
         </div>
         <ul className="divide-y divide-white/[0.08]">
           {worktrees.map((worktree) => (
-            <WorktreeRow key={worktree.directory} worktree={worktree} busy={pending.has(worktree.directory)} onRemove={onRemove} />
+            <WorktreeRow key={worktree.directory} worktree={worktree} busy={pending.has(worktree.directory)} onRemove={onRemove} onEnter={onEnter} />
           ))}
         </ul>
       </section>

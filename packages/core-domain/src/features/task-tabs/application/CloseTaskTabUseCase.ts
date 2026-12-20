@@ -59,7 +59,7 @@ export class CloseTaskTabUseCase {
       return err(new TaskTabNotFoundError(input.tabId));
     }
 
-    if (!input.force) {
+    if (!input.force && !targetTab.keepsWorktree) {
       const blocked = await this.workAtRisk(targetTab);
       if (blocked) {
         return err(blocked);
@@ -104,6 +104,9 @@ export class CloseTaskTabUseCase {
    * registrada: fechar de novo tenta só o que sobrou.
    */
   private async removeWorktrees(tab: TaskTab): Promise<void> {
+    if (tab.keepsWorktree) {
+      return;
+    }
     if (tab.checkouts.length === 0) {
       if (!tab.isRootTab && tab.branchName !== null) {
         await this.gateways.worktree.remove(tab.workspaceDirectory, tab.branchName);

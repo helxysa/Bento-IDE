@@ -26,6 +26,8 @@ export {
 } from './domain/TaskTabErrors';
 export type {
   WorktreeGateway,
+  ExistingWorktree,
+  ExistingWorktreeFinder,
   ProvisionWorktreeRequest,
   ProvisionWorktreeResult
 } from './domain/WorktreeGateway';

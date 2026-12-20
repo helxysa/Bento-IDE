@@ -41,7 +41,7 @@ export interface AutomaticShare {
 export type OpenTabRequest = OpenTaskTabInput;
 
 /** Escolha do "+": branch de origem (repositório único) ou repositórios do ambiente (pasta mãe). */
-export type NewTabChoice = Pick<OpenTabRequest, 'baseBranch' | 'repositories'>;
+export type NewTabChoice = Pick<OpenTabRequest, 'baseBranch' | 'repositories' | 'existingWorktreeDirectory'>;
 
 /** Aba que hospeda o terminal do Claude Code (o main só aceita sessões `bento_*` existentes). */
 export interface ClaudeTerminalTabRef {

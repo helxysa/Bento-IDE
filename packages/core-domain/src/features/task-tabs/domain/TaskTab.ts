@@ -27,6 +27,8 @@ export interface TaskTabSnapshot {
   /** Branch de onde a worktree foi criada; null na aba raiz e em abas antigas. */
   readonly baseBranch: string | null;
   readonly isRootTab: boolean;
+  /** Aba aberta numa worktree que já existia: fechar a aba não apaga a worktree nem a branch. */
+  readonly keepsWorktree?: boolean | undefined;
   readonly tmuxSessionName: string;
   readonly portOffset: number;
   readonly createdAt: string;
@@ -49,6 +51,7 @@ export interface CreateTaskTabParams {
   readonly portOffset: number;
   readonly createdAt?: string;
   readonly checkouts?: ReadonlyArray<TaskTabCheckout>;
+  readonly keepsWorktree?: boolean;
 }
 
 export class TaskTab extends Entity<string> {
@@ -65,6 +68,7 @@ export class TaskTab extends Entity<string> {
   private readonly _portOffset: number;
   private readonly _createdAt: string;
   private readonly _checkouts: ReadonlyArray<TaskTabCheckout>;
+  private readonly _keepsWorktree: boolean;
 
   private constructor(params: CreateTaskTabParams) {
     super(params.id);
@@ -81,6 +85,7 @@ export class TaskTab extends Entity<string> {
     this._portOffset = params.portOffset;
     this._createdAt = params.createdAt ?? new Date().toISOString();
     this._checkouts = params.checkouts ?? [];
+    this._keepsWorktree = params.keepsWorktree === true;
   }
 
   public static create(params: CreateTaskTabParams): TaskTab {
@@ -110,7 +115,8 @@ export class TaskTab extends Entity<string> {
         tmuxSessionName: snapshot.tmuxSessionName,
         portOffset: snapshot.portOffset,
         createdAt: snapshot.createdAt,
-        checkouts: snapshot.checkouts ?? []
+        checkouts: snapshot.checkouts ?? [],
+        keepsWorktree: snapshot.keepsWorktree === true
       })
     );
   }
@@ -159,6 +165,10 @@ export class TaskTab extends Entity<string> {
     return this._portOffset;
   }
 
+  public get keepsWorktree(): boolean {
+    return this._keepsWorktree;
+  }
+
   public get checkouts(): ReadonlyArray<TaskTabCheckout> {
     return this._checkouts;
   }
@@ -201,7 +211,8 @@ export class TaskTab extends Entity<string> {
       tmuxSessionName: this._tmuxSessionName,
       portOffset: this._portOffset,
       createdAt: this._createdAt,
-      checkouts: this._checkouts
+      checkouts: this._checkouts,
+      ...(this._keepsWorktree ? { keepsWorktree: true } : {})
     };
   }
 }

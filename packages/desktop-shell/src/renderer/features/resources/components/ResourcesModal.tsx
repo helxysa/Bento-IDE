@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { type ProjectResourcesDto } from '@bento/core-domain';
+import { type ProjectResourcesDto, type WorktreeResourceDto } from '@bento/core-domain';
 import { useProjectResources } from '../hooks/useProjectResources';
 import { useResourceActions } from '../hooks/useResourceActions';
 import { ContainersSection } from './ContainersSection';
@@ -13,6 +13,8 @@ export interface ResourcesModalProps {
   /** Aba ativa: a tela mostra o projeto dela. */
   readonly tabId: string | null;
   readonly onClose: () => void;
+  /** Entrar numa worktree da lista (aba dela ou aba nova nela). */
+  readonly onEnterWorktree: (worktree: WorktreeResourceDto) => void;
 }
 
 function summaryOf(resources: ProjectResourcesDto | null): string {
@@ -24,7 +26,7 @@ function summaryOf(resources: ProjectResourcesDto | null): string {
 }
 
 /** Tela "Recursos": worktrees e containers do projeto da aba ativa, com ligar/desligar e apagar. Lê só enquanto aberta. */
-export function ResourcesModal({ open, tabId, onClose }: ResourcesModalProps) {
+export function ResourcesModal({ open, tabId, onClose, onEnterWorktree }: ResourcesModalProps) {
   const { resources, error, refresh } = useProjectResources(open, tabId);
   const actions = useResourceActions(tabId, refresh);
   const [confirmation, setConfirmation] = useState<ResourceConfirmation | null>(null);
@@ -94,6 +96,10 @@ export function ResourcesModal({ open, tabId, onClose }: ResourcesModalProps) {
               <WorktreesSection
                 worktrees={resources.worktrees}
                 pending={actions.pending}
+                onEnter={(worktree) => {
+                  onClose();
+                  onEnterWorktree(worktree);
+                }}
                 onRemove={(worktree) => confirmThen(worktreeConfirmation(worktree, (force) => actions.removeWorktree(worktree.directory, force)))}
               />
               <ContainersSection

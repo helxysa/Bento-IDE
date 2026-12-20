@@ -13,14 +13,16 @@ export const openSchema = z.object({
   repositories: z
     .array(z.object({ repositoryPath: z.string().min(1).max(1024), baseBranch: z.string().min(1).optional() }))
     .max(50)
-    .optional()
+    .optional(),
+  existingWorktreeDirectory: z.string().min(2).max(4096).startsWith('/').optional()
 });
 
 /** Pedido validado → entrada do use case, sem campos `undefined` (exactOptionalPropertyTypes). */
 export function toOpenTaskTabInput(parsed: z.infer<typeof openSchema>): OpenTaskTabInput {
-  const { title, baseBranch, sharedPaths, repositories, ...required } = parsed;
+  const { title, baseBranch, sharedPaths, repositories, existingWorktreeDirectory, ...required } = parsed;
   return {
     ...required,
+    ...(existingWorktreeDirectory !== undefined ? { existingWorktreeDirectory } : {}),
     ...(title !== undefined ? { title } : {}),
     ...(baseBranch !== undefined ? { baseBranch } : {}),
     ...(sharedPaths !== undefined ? { sharedPaths } : {}),

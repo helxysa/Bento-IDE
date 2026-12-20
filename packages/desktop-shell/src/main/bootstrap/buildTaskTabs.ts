@@ -19,6 +19,7 @@ import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import {
   ClaudePanelWidthIpcController,
   GitCliEnvironmentAdapter,
+  GitExistingWorktreeFinder,
   type ClaudeTerminalLauncher,
   type LruWebContentsViewPool,
   TaskTabIpcController,
@@ -59,7 +60,7 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
   reapOrphanSessions(deps);
   const environment = new GitCliEnvironmentAdapter(worktreeGateway);
   reapOrphanEnvironments(deps, environment);
-  const gateways = { worktree: worktreeGateway, terminal: terminalGateway, environment };
+  const gateways = { worktree: worktreeGateway, terminal: terminalGateway, environment, existingWorktrees: new GitExistingWorktreeFinder() };
   const closeTaskTab = new CloseTaskTabUseCase(taskTabRepo, gateways, lruPolicy, teardownInBackground(deps));
   const releaseUseCase = new ReleaseProjectTabsUseCase(taskTabRepo, worktreeGateway, closeTaskTab);
   const projectTabs: ProjectTabsReleaser = {
