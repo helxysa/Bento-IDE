@@ -20,6 +20,8 @@ import {
 } from '../features/task-tabs';
 import { resolveEnvOrConfigFile } from './bentoPaths';
 import { type BrowserPreviewWiring, buildBrowserPreview } from './buildBrowserPreview';
+import { buildCommandMirror } from './buildCommandMirror';
+import { type CommandMirror, commandMirrorHookEntries, type CommandMirrorIpcController, type HookEntries, mergeHookEntries } from '../features/command-mirror';
 import { buildRecordings } from './buildRecordings';
 import { buildResources } from './buildResources';
 
@@ -53,13 +55,16 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
   readonly claudeHibernation: ClaudeHibernation;
   /** Tela "Recursos" (o mesmo use case atende a ferramenta `list_environment_resources`). */
   readonly resourcesIpc: ResourcesIpcController;
+  /** Terminais que espelham os comandos do Claude de cada aba. */
+  readonly commandMirrorIpc: CommandMirrorIpcController;
 } {
   const touchDir = resolveEnvOrConfigFile('BENTO_REVIEW_TOUCH_DIR', 'review-touches');
   const touchLog = new FileTouchLogAdapter(touchDir);
   const tabClaims = new TabClaimsLogAdapter(touchDir);
   const toolsSettings = new JsonFileToolsSettingsRepository(deps.toolsSettingsPath);
   const resources = buildResources(deps);
-  const { ideMcp, browserPreview, toolsSettingsIpc } = buildIdeTools(deps, toolsSettings, resources.useCase);
+  const commandMirror = buildCommandMirror({ ...deps, settings: () => toolsSettings.readOrDefault() });
+  const { ideMcp, browserPreview, toolsSettingsIpc } = buildIdeTools(deps, toolsSettings, resources.useCase, commandMirror.mirror);
   const browser = browserPreview.registry;
   const probe = new TmuxAgentProbe(deps.tmuxSocketPath);
   const claudeHibernation = new ClaudeHibernation({
@@ -74,7 +79,7 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
   });
   const claudeTerminal = new ClaudeTerminalLauncher({
     prepareMemoryDirectory: (workspaceDirectory) => sharedMemory.prepare(workspaceDirectory),
-    prepareHooks: async (workspaceDirectory) => touchLog.hookSettings(workspaceDirectory, await tabClaims.hookEntries(workspaceDirectory)),
+    prepareHooks: tabHooks(touchLog, tabClaims, ideMcp),
     takeResume: (tabSessionName) => claudeHibernation.takeResume(tabSessionName),
     resumeLinks: { mark: (name) => claudeHibernation.markLinked(name), isLinked: (name) => claudeHibernation.isLinked(name) },
     terminalGateway: deps.terminalGateway,
@@ -87,11 +92,26 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
     prepareMcpConfig: mcpConfigPreparer(browser, ideMcp),
     findTabsWithStaleBrowser: findTabsWithStaleBrowserMcp
   });
-  return { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc: resources.ipc };
+  const resourcesIpc = resources.ipc;
+  return { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc: commandMirror.ipc };
+}
+
+/** Hooks do Claude da aba: registro da Revisão (arquivos tocados) e espelho de comandos no terminal. */
+function tabHooks(touchLog: FileTouchLogAdapter, tabClaims: TabClaimsLogAdapter, ideMcp: IdeMcpRuntime) {
+  return async (workspaceDirectory: string, tabId: string): Promise<HookEntries> => {
+    const review = (await touchLog.hookSettings(workspaceDirectory, await tabClaims.hookEntries(workspaceDirectory))) as HookEntries;
+    const auth = await ideMcp.writeHookAuth(tabId).catch(() => null);
+    return mergeHookEntries(review, auth ? commandMirrorHookEntries(auth.url, auth.headerFile) : null);
+  };
 }
 
 /** MCP do IDE, navegador da aba e tela Ferramentas (desligar o navegador fecha os abertos). */
-function buildIdeTools(deps: ClaudeTerminalWiringDeps, toolsSettings: JsonFileToolsSettingsRepository, resources: GetProjectResourcesUseCase) {
+function buildIdeTools(
+  deps: ClaudeTerminalWiringDeps,
+  toolsSettings: JsonFileToolsSettingsRepository,
+  resources: GetProjectResourcesUseCase,
+  commandMirror: CommandMirror
+) {
   const ideMcp = new IdeMcpRuntime({
     directory: deps.mcpDirectory,
     bridge: { call: (tabId, method, params) => deps.viewPool.callIde(tabId, method, params) },
@@ -102,6 +122,7 @@ function buildIdeTools(deps: ClaudeTerminalWiringDeps, toolsSettings: JsonFileTo
     },
     fileOrigin: new GitFileOriginAdapter(),
     resources: { forTab: (tabId) => resources.execute(tabId, { measureDisk: false }) },
+    commandHooks: (tabId, body) => commandMirror.handle(tabId, body),
     recordings: buildRecordings({ taskTabRepo: deps.taskTabRepo, sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload) })
   });
   const browserPreview = buildBrowserPreview({

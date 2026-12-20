@@ -4,11 +4,17 @@ export interface ToolsSettingsDto {
   readonly browserEnabled: boolean;
   /** Tira do Claude do Bento os navegadores que disputam com o bento-browser. */
   readonly blockCompetingBrowsers: boolean;
+  /** Cada comando que o Claude roda abre um terminal no Code com a saída ao vivo, na pasta dele. */
+  readonly commandMirror: boolean;
+  /** Espelha também comandos que só leem (ls, cat, grep, git status...). */
+  readonly mirrorReadOnlyCommands: boolean;
 }
 
 export const DEFAULT_TOOLS_SETTINGS: ToolsSettingsDto = {
   browserEnabled: true,
-  blockCompetingBrowsers: true
+  blockCompetingBrowsers: true,
+  commandMirror: true,
+  mirrorReadOnlyCommands: false
 };
 
 /** Servidores MCP de navegador que competem com o bento-browser (nomes como o Claude Code os registra). */

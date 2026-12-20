@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type EnsureTerminalSessionRequest } from '@bento/core-domain';
+import { type EnsureTerminalSessionRequest, type ToolsSettingsDto } from '@bento/core-domain';
 import { buildClaudeCommand, ClaudeTerminalLauncher } from './ClaudeTerminalLauncher';
 import { buildNewSessionArgs } from './TmuxCliSessionAdapter';
 
@@ -122,9 +122,9 @@ describe('conta da sessão do Claude', () => {
 });
 
 describe('ferramentas do Claude do Bento', () => {
-  const ON = { browserEnabled: true, blockCompetingBrowsers: true };
+  const ON = { browserEnabled: true, blockCompetingBrowsers: true, commandMirror: true, mirrorReadOnlyCommands: false };
 
-  function launcherWith(settings: { browserEnabled: boolean; blockCompetingBrowsers: boolean }) {
+  function launcherWith(settings: ToolsSettingsDto) {
     const calls: EnsureTerminalSessionRequest[] = [];
     const mcpOptions: Array<{ browser: boolean }> = [];
     const launcher = new ClaudeTerminalLauncher({
@@ -208,7 +208,7 @@ describe('memória compartilhada do projeto', () => {
     const failing = makeLauncher({ memory: async () => Promise.reject(new Error('EACCES')) });
     await failing.launcher.prepare(TAB);
     expect(failing.calls[0]?.command).not.toContain('--settings');
-    expect(buildClaudeCommand('/usr/bin/claude', null, { browserEnabled: true, blockCompetingBrowsers: true })).not.toContain('--settings');
+    expect(buildClaudeCommand('/usr/bin/claude', null, { browserEnabled: true, blockCompetingBrowsers: true, commandMirror: true, mirrorReadOnlyCommands: false })).not.toContain('--settings');
   });
 });
 

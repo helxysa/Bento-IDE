@@ -1,7 +1,7 @@
 import { err, ok, type Result } from '../../../shared';
 import { type EnvironmentGateway } from '../domain/EnvironmentGateway';
 import { type LruViewSlotPolicy } from '../domain/LruViewSlotPolicy';
-import { sessionsOfTab } from '../domain/TabSessions';
+import { isCommandSessionOf, sessionsOfTab } from '../domain/TabSessions';
 import { type TaskTab } from '../domain/TaskTab';
 import {
   DirtyWorktreeOnCloseError,
@@ -77,7 +77,9 @@ export class CloseTaskTabUseCase {
 
   /** Mata o tmux antes: processo com a pasta aberta atrapalharia apagar a worktree. */
   private async teardown(tab: TaskTab): Promise<void> {
-    for (const session of sessionsOfTab(tab.tmuxSessionName)) {
+    const listed = await this.gateways.terminal.listSessions().catch(() => []);
+    const commands = listed.filter((name) => isCommandSessionOf(tab.tmuxSessionName, name));
+    for (const session of [...sessionsOfTab(tab.tmuxSessionName), ...commands]) {
       await this.gateways.terminal.killSession(session);
     }
     await this.removeWorktrees(tab);

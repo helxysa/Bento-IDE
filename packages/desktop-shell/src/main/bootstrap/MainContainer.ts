@@ -33,6 +33,7 @@ import { buildAgents } from './buildAgents';
 import { type BrowserPreviewWiring } from './buildBrowserPreview';
 import { buildClaudeAccounts } from './buildClaudeAccounts';
 import { buildClaudeTerminal } from './buildClaudeTerminal';
+import { type CommandMirrorIpcController } from '../features/command-mirror';
 import { buildChangedFileBaseIpc, buildChangedFilesFeed, buildCodeReview } from './buildCodeReview';
 import { buildTaskTabs, type TaskTabsIpc } from './buildTaskTabs';
 import { buildWorkspaces } from './buildWorkspaces';
@@ -49,6 +50,7 @@ export class MainContainer {
   private readonly diagnosticsIpcController: DiagnosticsIpcController;
   private readonly agentsIpcController: AgentsIpcController;
   private readonly resourcesIpcController: ResourcesIpcController;
+  private readonly commandMirrorIpc: CommandMirrorIpcController;
   private readonly browserPreview: BrowserPreviewWiring;
   private readonly toolsSettingsIpc: ToolsSettingsIpcController;
   private readonly theiaBackend: TheiaBackendProcessManager;
@@ -71,7 +73,7 @@ export class MainContainer {
 
     const claudeRepo = new JsonFileClaudeAccountRepository(paths.claudeAccountsPath);
     const binaryResolver = new ClaudeBinaryResolver();
-    const { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc } = buildClaudeTerminal({
+    const { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc } = buildClaudeTerminal({
       terminalGateway,
       tmuxSocketPath,
       binaryResolver,
@@ -87,6 +89,7 @@ export class MainContainer {
     this.toolsSettingsIpc = toolsSettingsIpc;
     this.ideMcp = ideMcp;
     this.resourcesIpcController = resourcesIpc;
+    this.commandMirrorIpc = commandMirrorIpc;
     this.claudeHibernation = claudeHibernation;
 
     const taskTabs = buildTaskTabs({
@@ -131,6 +134,7 @@ export class MainContainer {
     this.resourcesIpcController.register();
     this.browserPreview.ipc.register();
     this.toolsSettingsIpc.register();
+    this.commandMirrorIpc.register();
   }
 
   public attachWindow(window: BrowserWindow): void {

@@ -51,7 +51,7 @@ export interface ClaudeTerminalLauncherDeps {
   /** Pasta de memória do Claude compartilhada pelo projeto (todas as abas e contas); null = a padrão. */
   readonly prepareMemoryDirectory?: (workspaceDirectory: string) => Promise<string | null>;
   /** Hooks oficiais da aba (registro dos arquivos tocados, para a ordem da Revisão); null = sem. */
-  readonly prepareHooks?: (workspaceDirectory: string) => Promise<Record<string, unknown> | null>;
+  readonly prepareHooks?: (workspaceDirectory: string, tabId: string) => Promise<Record<string, unknown> | null>;
   /** Diz (uma vez) se o Claude da aba foi encerrado por ociosidade: reabre com `--continue`. */
   readonly takeResume?: (tabSessionName: string) => Promise<boolean>;
   /** Abas cujo MCP do navegador roda de arquivos que sumiram (Bento atualizado com o Claude aberto). */
@@ -85,7 +85,7 @@ export class ClaudeTerminalLauncher {
     const settings = (await this.deps.getToolsSettings?.()) ?? DEFAULT_TOOLS_SETTINGS;
     const mcpConfig = (await this.deps.prepareMcpConfig?.(tab.tabId, { browser: settings.browserEnabled })) ?? null;
     const claudeCommand = buildClaudeCommand(claudeBin, mcpConfig, settings, {
-      cliSettings: await this.cliSettings(tab.workspaceDirectory),
+      cliSettings: await this.cliSettings(tab),
       resume: await this.shouldResume(tab.tmuxSessionName, sessionName, { relaunch, keepConversation: resume === true })
     });
 
@@ -122,10 +122,10 @@ export class ClaudeTerminalLauncher {
    * Um só `--settings`: memória do projeto e hooks da aba. O que falhar fica de fora (sem a pasta
    * compartilhada, memória padrão da conta; sem hook, a Revisão ordena pela data do arquivo).
    */
-  private async cliSettings(workspaceDirectory: string): Promise<Record<string, unknown> | null> {
+  private async cliSettings({ workspaceDirectory, tabId }: ClaudeTerminalTab): Promise<Record<string, unknown> | null> {
     const [memoryDir, hooks] = await Promise.all([
       this.deps.prepareMemoryDirectory?.(workspaceDirectory).catch(() => null) ?? null,
-      this.deps.prepareHooks?.(workspaceDirectory).catch(() => null) ?? null
+      this.deps.prepareHooks?.(workspaceDirectory, tabId).catch(() => null) ?? null
     ]);
     const settings = { ...(memoryDir ? { autoMemoryDirectory: memoryDir } : {}), ...(hooks ? { hooks } : {}) };
     return Object.keys(settings).length > 0 ? settings : null;

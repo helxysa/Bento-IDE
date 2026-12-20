@@ -7,7 +7,9 @@ import { TOOLS_SETTINGS_IPC_CHANNELS } from '../../../../shared/contracts/tools-
 const patchSchema = z
   .object({
     browserEnabled: z.boolean().optional(),
-    blockCompetingBrowsers: z.boolean().optional()
+    blockCompetingBrowsers: z.boolean().optional(),
+    commandMirror: z.boolean().optional(),
+    mirrorReadOnlyCommands: z.boolean().optional()
   })
   .strict();
 

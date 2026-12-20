@@ -41,3 +41,9 @@ export const BROWSER_DESCRIPTION =
 export const BLOCK_DESCRIPTION =
   'Tira do Claude do Bento o servidor playwright e o Claude in Chrome, para ele não abrir páginas fora ' +
   'do navegador da aba. Só vale para o Claude aberto pelo Bento; no seu terminal nada muda.';
+
+export const MIRROR_DESCRIPTION =
+  'Cada comando que o Claude roda (npm install, uv, pip, migrations...) abre uma aba de terminal no Code, na pasta onde ele roda, com a saída ao vivo. O comando não muda: o Bento só lê a saída que o próprio Claude grava. Vale na hora para o Claude aberto depois desta versão (↺ no anterior).';
+
+export const READ_ONLY_DESCRIPTION =
+  'Também abre terminal para comandos que só leem, como ls, cat, grep e git status. Desligado, eles não poluem o painel.';

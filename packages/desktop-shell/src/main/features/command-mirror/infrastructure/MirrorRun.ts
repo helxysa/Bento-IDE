@@ -1,0 +1,131 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { type TerminalSessionGateway } from '@bento/core-domain';
+import { singleQuote } from '../../code-review';
+import { type CommandHookEvent } from './CommandHookEvent';
+import { OutputPump } from './OutputPump';
+
+export interface MirrorTab {
+  readonly tmuxSessionName: string;
+  readonly workspaceDirectory: string;
+  readonly index: number;
+  readonly portOffset: number;
+}
+
+export interface MirrorRunOptions {
+  readonly tab: MirrorTab;
+  readonly event: CommandHookEvent;
+  readonly sessionName: string;
+  /** Arquivo de saída do Claude; null quando ele já sumiu (o fim usa o que o Claude recebeu). */
+  readonly claudeFile: string | null;
+  readonly file: string;
+  readonly scriptPath: string;
+  readonly terminals: Pick<TerminalSessionGateway, 'ensureSession'>;
+  readonly onFinished: () => void;
+  readonly now?: () => number;
+  readonly graceMs?: number;
+}
+
+const DIM = '\x1b[2m';
+/** O Claude apaga a saída um pouco antes de o hook de fim chegar: espera por ele antes de fechar sem status. */
+const HOOK_GRACE_MS = 1500;
+const RESET = '\x1b[0m';
+
+/** Cabeçalho do terminal: pasta onde o comando roda e o comando. */
+export function mirrorHeader(cwd: string, command: string): string {
+  return `${DIM}${cwd}${RESET}\n\x1b[1;35m❯${RESET} ${command}\n\n`;
+}
+
+/** Rodapé: como o comando terminou e quanto levou. */
+export function mirrorFooter(event: CommandHookEvent | null, elapsedMs: number): string {
+  const seconds = `${DIM}(${(elapsedMs / 1000).toFixed(1).replace('.', ',')} s)${RESET}`;
+  if (event?.interrupted) {
+    return `\n\x1b[33m■ interrompido${RESET} ${seconds}\n`;
+  }
+  if (event?.phase === 'failed') {
+    return `\n\x1b[31m✗ terminou com erro${RESET} ${seconds}\n`;
+  }
+  if (event === null) {
+    return `\n${DIM}● fim${RESET} ${seconds}\n`;
+  }
+  return `\n\x1b[32m✓ terminou${RESET} ${seconds}\n`;
+}
+
+/** Um comando espelhado: arquivo do terminal, sessão tmux e a cópia ao vivo da saída. */
+export class MirrorRun {
+  private pump: OutputPump | null = null;
+  private finished = false;
+  private graceTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly startedAt: number;
+
+  private constructor(private readonly options: MirrorRunOptions) {
+    this.startedAt = this.now();
+  }
+
+  public static async open(options: MirrorRunOptions): Promise<MirrorRun> {
+    const run = new MirrorRun(options);
+    const { tab, event, file } = options;
+    await fs.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+    await fs.writeFile(file, mirrorHeader(event.cwd, event.command), { mode: 0o600 });
+    if (options.claudeFile) {
+      run.pump = await OutputPump.start(options.claudeFile, file, { onSourceEnded: () => run.endSoon() });
+    }
+    const cwdExists = (await fs.stat(event.cwd).catch(() => null))?.isDirectory() === true;
+    await options.terminals.ensureSession({
+      sessionName: options.sessionName,
+      workingDirectory: cwdExists ? event.cwd : tab.workspaceDirectory,
+      tabIndex: tab.index,
+      portOffset: tab.portOffset,
+      command: `sh ${singleQuote(options.scriptPath)} ${singleQuote(file)}`
+    });
+    return run;
+  }
+
+  public get toolUseId(): string {
+    return this.options.event.toolUseId;
+  }
+
+  /** Fim do comando (null: o Claude apagou a saída sem o hook avisar). Em segundo plano, segue lendo. */
+  public async end(event: CommandHookEvent | null): Promise<void> {
+    if (this.finished) {
+      return;
+    }
+    if (event?.background && this.pump) {
+      await fs.appendFile(this.options.file, `\n${DIM}↻ segue em segundo plano; feche este terminal para parar de acompanhar${RESET}\n`);
+      return;
+    }
+    this.finished = true;
+    if (this.graceTimer) {
+      clearTimeout(this.graceTimer);
+    }
+    await this.pump?.stop();
+    await this.finish(event);
+  }
+
+  /** Sem nada lido ao vivo, mostra o que o Claude recebeu; depois o rodapé, que fecha o terminal. */
+  private async finish(event: CommandHookEvent | null): Promise<void> {
+    const output = event?.output ?? '';
+    if ((this.pump?.bytes ?? 0) === 0 && output.length > 0) {
+      await fs.appendFile(this.options.file, output.endsWith('\n') ? output : `${output}\n`);
+    }
+    await fs.writeFile(`${this.options.file}.done`, mirrorFooter(event, this.now() - this.startedAt), { mode: 0o600 });
+    this.options.onFinished();
+  }
+
+  /** A saída sumiu: fecha sem status se o hook de fim não chegar logo. */
+  public endSoon(): void {
+    this.graceTimer ??= setTimeout(() => void this.end(null), this.options.graceMs ?? HOOK_GRACE_MS);
+  }
+
+  /** Terminal fechado pela pessoa: para de ler e apaga os arquivos. */
+  public async discard(): Promise<void> {
+    this.finished = true;
+    await this.pump?.stop();
+    await fs.rm(this.options.file, { force: true });
+    await fs.rm(`${this.options.file}.done`, { force: true });
+  }
+
+  private now(): number {
+    return this.options.now?.() ?? Date.now();
+  }
+}

@@ -181,3 +181,21 @@ describe('FF-32: tela Recursos age só pela lista fechada; MCP só lê', () => {
     expect([...tools.matchAll(/name: '([^']+)'/g)].map((match) => match[1])).toEqual(['list_environment_resources']);
   });
 });
+
+describe('FF-36: espelho de comandos só observa o Claude', () => {
+  const MIRROR_DIR = path.join(MAIN_DIR, 'features/command-mirror/infrastructure');
+  const sources = ['CommandMirrorHooks.ts', 'CommandMirror.ts', 'MirrorRun.ts', 'OutputPump.ts', 'ClaudeTaskOutputs.ts'].map((name) => read(path.join(MIRROR_DIR, name)));
+
+  it('o hook nunca reescreve o comando nem decide permissão, e a rota responde sem corpo', () => {
+    expect(sources.join('\n')).not.toMatch(/updatedInput|permissionDecision|hookSpecificOutput/);
+    const server = read(path.join(MAIN_DIR, 'features/ide-mcp/infrastructure/IdeMcpHttpServer.ts'));
+    expect(server).toMatch(/commandHooks\?\.\(session\.tabId, message\);\s*return send\(response, 204\);/);
+  });
+
+  it('a saída do Claude só é lida: nada grava, move ou apaga na pasta dele', () => {
+    const outputs = read(path.join(MIRROR_DIR, 'ClaudeTaskOutputs.ts'));
+    expect(outputs).not.toMatch(/writeFile|appendFile|rm\(|unlink|rename/);
+    const pump = read(path.join(MIRROR_DIR, 'OutputPump.ts'));
+    expect(pump).toContain("fs.open(sourcePath, 'r')");
+  });
+});

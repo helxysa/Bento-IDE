@@ -27,7 +27,7 @@ describe('JsonFileToolsSettingsRepository', () => {
   it('grava só o campo pedido, em arquivo 0600, e a próxima leitura já vê', async () => {
     const { repo, file } = makeRepo();
     const saved = await repo.update({ browserEnabled: false });
-    expect(saved).toEqual({ browserEnabled: false, blockCompetingBrowsers: true });
+    expect(saved).toEqual({ ...DEFAULT_TOOLS_SETTINGS, browserEnabled: false });
     expect(await repo.read()).toEqual(saved);
     expect(fs.statSync(file).mode & 0o777).toBe(0o600);
   });
@@ -36,7 +36,7 @@ describe('JsonFileToolsSettingsRepository', () => {
     const { repo, file } = makeRepo();
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify({ version: 1, blockCompetingBrowsers: false }));
-    expect(await repo.read()).toEqual({ browserEnabled: true, blockCompetingBrowsers: false });
+    expect(await repo.read()).toEqual({ ...DEFAULT_TOOLS_SETTINGS, blockCompetingBrowsers: false });
   });
 
   it('arquivo inválido: read avisa, readOrDefault usa o padrão', async () => {

@@ -6,6 +6,12 @@ import {
 } from '../shared/contracts/browser-preview-ipc';
 import { CHANGED_FILES_IPC_CHANNELS, type ChangedFileDto, type IdeChangedFilesBridgeApi } from '../shared/contracts/changed-files-ipc';
 import { CLAUDE_PANEL_IPC_CHANNELS, type IdeClaudePanelBridgeApi } from '../shared/contracts/claude-panel-ipc';
+import {
+  COMMAND_MIRROR_IPC_CHANNELS,
+  type CommandMirrorSessionDto,
+  type CommandMirrorStateDto,
+  type IdeCommandMirrorBridgeApi
+} from '../shared/contracts/command-mirror-ipc';
 
 /**
  * Preload da view do Theia de cada aba: a ponte do navegador da aba (a aba "Navegador") e o aviso
@@ -45,6 +51,18 @@ const bentoChangedFiles: IdeChangedFilesBridgeApi = {
   }
 };
 
+const bentoCommandMirror: IdeCommandMirrorBridgeApi = {
+  onOpened: (listener) => subscribe<CommandMirrorSessionDto>(COMMAND_MIRROR_IPC_CHANNELS.OPENED_EVENT, listener),
+  list: async () => {
+    const response = (await ipcRenderer.invoke(COMMAND_MIRROR_IPC_CHANNELS.LIST)) as { ok: boolean; data?: CommandMirrorStateDto | null };
+    return response.ok ? (response.data ?? null) : null;
+  },
+  close: async (sessionName) => {
+    await ipcRenderer.invoke(COMMAND_MIRROR_IPC_CHANNELS.CLOSE, sessionName);
+  }
+};
+
 contextBridge.exposeInMainWorld('bentoBrowser', bentoBrowser);
+contextBridge.exposeInMainWorld('bentoCommandMirror', bentoCommandMirror);
 contextBridge.exposeInMainWorld('bentoClaudePanel', bentoClaudePanel);
 contextBridge.exposeInMainWorld('bentoChangedFiles', bentoChangedFiles);

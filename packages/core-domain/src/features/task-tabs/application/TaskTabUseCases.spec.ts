@@ -209,6 +209,7 @@ describe('TaskTab Use Cases', () => {
     if (!tab2.ok) {
       throw new Error('aba do teste não abriu');
     }
+    h.terminal.ensuredSessions.push(`${tab2.value.activeTab.tmuxSessionName}_cmd2`, `${tab2.value.activeTab.tmuxSessionName}_cmd2x`);
     const pending: Array<() => Promise<void>> = [];
     const close = new CloseTaskTabUseCase(h.repo, { worktree: h.worktree, terminal: h.terminal }, new LruViewSlotPolicy(3), (work) => pending.push(work));
 
@@ -220,6 +221,9 @@ describe('TaskTab Use Cases', () => {
     await Promise.all(pending.map((work) => work()));
     expect(h.worktree.removedDirs).toEqual([tab2.value.activeTab.workspaceDirectory]);
     expect(h.terminal.killedSessions).toContain(tab2.value.activeTab.tmuxSessionName);
+    // Terminais que espelham comandos do Claude saem junto; nome parecido de outra coisa fica.
+    expect(h.terminal.killedSessions).toContain(`${tab2.value.activeTab.tmuxSessionName}_cmd2`);
+    expect(h.terminal.killedSessions).not.toContain(`${tab2.value.activeTab.tmuxSessionName}_cmd2x`);
   });
 
   it('remover workspace/projeto fecha as abas dele: worktree, branch e tmux saem; raiz fica', async () => {
@@ -271,10 +275,10 @@ describe('TaskTab Use Cases', () => {
       throw new Error('aba do teste não abriu');
     }
     const own = tab.value.activeTab.tmuxSessionName;
-    h.terminal.ensuredSessions.push(`${own}_claude`, 'bento_velha_1_abcd', 'bento_velha_1_abcd_claude', 'pessoal');
+    h.terminal.ensuredSessions.push(`${own}_claude`, `${own}_cmd4`, 'bento_velha_1_abcd', 'bento_velha_1_abcd_claude', 'bento_velha_1_abcd_cmd1', 'pessoal');
 
     const reaped = await new ReapOrphanSessionsUseCase(h.repo, h.terminal).execute();
-    expect(reaped).toEqual(['bento_velha_1_abcd', 'bento_velha_1_abcd_claude']);
-    expect(await h.terminal.listSessions()).toEqual([own, `${own}_claude`, 'pessoal']);
+    expect(reaped).toEqual(['bento_velha_1_abcd', 'bento_velha_1_abcd_claude', 'bento_velha_1_abcd_cmd1']);
+    expect(await h.terminal.listSessions()).toEqual([own, `${own}_claude`, `${own}_cmd4`, 'pessoal']);
   });
 });

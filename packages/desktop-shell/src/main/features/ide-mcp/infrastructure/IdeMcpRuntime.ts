@@ -4,7 +4,7 @@ import { resolveNodeRuntime, toUnpackedPath } from '../../../shared/nodeRuntime'
 import { type BrowserMcpLaunch, resolveBrowserMcpLaunch } from './browserMcpLaunch';
 import { type FileOriginGateway, type IdeBridge, type RecordingsGateway, type ResourcesGateway, type TabScope } from '../application/ToolTypes';
 import { ensureRecordingsFolder } from '../../recordings';
-import { IdeMcpHttpServer } from './IdeMcpHttpServer';
+import { COMMAND_HOOK_PATH, IdeMcpHttpServer } from './IdeMcpHttpServer';
 import { McpIdentity } from './McpIdentity';
 
 export interface IdeMcpRuntimeDeps {
@@ -16,6 +16,8 @@ export interface IdeMcpRuntimeDeps {
   readonly fileOrigin: FileOriginGateway;
   readonly resources: ResourcesGateway;
   readonly recordings: RecordingsGateway;
+  /** Corpo do hook do Bash de cada aba (espelho de comandos). */
+  readonly commandHooks?: (tabId: string, body: unknown) => void;
 }
 
 export const MCP_SERVER_NAME = 'bento-ide';
@@ -52,7 +54,8 @@ export class IdeMcpRuntime {
       fileOrigin: deps.fileOrigin,
       resources: deps.resources,
       recordings: deps.recordings,
-      portFile: path.join(deps.directory, 'port')
+      portFile: path.join(deps.directory, 'port'),
+      ...(deps.commandHooks ? { commandHooks: deps.commandHooks } : {})
     });
   }
 
@@ -72,6 +75,17 @@ export class IdeMcpRuntime {
     };
     await fs.writeFile(file, JSON.stringify(config), { mode: 0o600 });
     return file;
+  }
+
+  /**
+   * Endereço do hook do Bash e o arquivo (0600) com o cabeçalho do token da aba: o `curl` do hook lê
+   * o token dali, fora da linha de comando e do ambiente.
+   */
+  public async writeHookAuth(tabId: string): Promise<{ readonly url: string; readonly headerFile: string }> {
+    await fs.mkdir(this.deps.directory, { recursive: true, mode: 0o700 });
+    const headerFile = this.configPath(tabId).replace(/\.json$/, '.hook-auth');
+    await fs.writeFile(headerFile, `Authorization: Bearer ${await this.identity.issueToken(tabId)}\n`, { mode: 0o600 });
+    return { url: (await this.server.url()).replace(/\/mcp$/, COMMAND_HOOK_PATH), headerFile };
   }
 
   /**

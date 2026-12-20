@@ -24,6 +24,9 @@ import { BentoTerminalLinkProvider } from './BentoTerminalLinkProvider.js';
 import { BentoUrlLinkProvider } from './BentoUrlLinkProvider.js';
 import { BentoBottomTerminal } from './BentoBottomTerminal.js';
 import { BentoTerminalCommandRunner } from './BentoTerminalCommandRunner.js';
+import { BentoCommandMirrorContribution } from './BentoCommandMirrorContribution.js';
+import { CommandContribution } from '@theia/core/lib/common/command';
+import { TabBarToolbarContribution } from '@theia/core/lib/browser/shell/tab-bar-toolbar';
 import { BentoWorkbenchContribution } from './BentoWorkbenchContribution.js';
 import { BentoFormatKeybinding } from './editor/BentoFormatKeybinding.js';
 import { BentoPreferenceDefaults } from './preferences/BentoPreferenceDefaults.js';
@@ -91,6 +94,12 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
   // Verde e vermelho dentro do editor nos arquivos da lista (sem abrir antes e depois lado a lado).
   bind(BentoChangedLinesContribution).toSelf().inSingletonScope();
   bind(FrontendApplicationContribution).toService(BentoChangedLinesContribution);
+
+  // Cada comando do Claude numa aba de terminal (saída ao vivo) + "Fechar todos os terminais".
+  bind(BentoCommandMirrorContribution).toSelf().inSingletonScope();
+  bind(FrontendApplicationContribution).toService(BentoCommandMirrorContribution);
+  bind(CommandContribution).toService(BentoCommandMirrorContribution);
+  bind(TabBarToolbarContribution).toService(BentoCommandMirrorContribution);
 
   bind(BentoTerminalCommandRunner).toSelf().inSingletonScope();
   bind(BentoBottomTerminal).toSelf().inSingletonScope();

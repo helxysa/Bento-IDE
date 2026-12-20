@@ -17,7 +17,11 @@ export interface IdeMcpServerDeps {
   readonly recordings: RecordingsGateway;
   /** Arquivo onde a porta é lembrada para continuar a mesma entre execuções. */
   readonly portFile: string;
+  /** Corpo do hook do Bash da aba (espelho de comandos); a resposta é sempre vazia. */
+  readonly commandHooks?: (tabId: string, body: unknown) => void;
 }
+
+export const COMMAND_HOOK_PATH = '/hooks/bash';
 
 function readBody(request: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -118,7 +122,7 @@ export class IdeMcpHttpServer {
   }
 
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    if (!this.isAllowedRequest(request) || request.url !== '/mcp') {
+    if (!this.isAllowedRequest(request) || (request.url !== '/mcp' && request.url !== COMMAND_HOOK_PATH)) {
       return send(response, 403);
     }
     const session = await this.authenticate(request);
@@ -129,6 +133,11 @@ export class IdeMcpHttpServer {
       return send(response, 405);
     }
     const message = await this.parseBody(request);
+    if (request.url === COMMAND_HOOK_PATH) {
+      // Nunca devolve corpo: o hook não pode mudar nem bloquear o comando.
+      this.deps.commandHooks?.(session.tabId, message);
+      return send(response, 204);
+    }
     if (message === undefined) {
       return send(response, 400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON inválido.' } });
     }

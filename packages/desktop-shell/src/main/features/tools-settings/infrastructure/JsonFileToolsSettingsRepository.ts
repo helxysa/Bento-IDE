@@ -8,9 +8,10 @@ import { writeJsonAtomically } from '../../../shared/jsonFile';
 const toolsSettingsFileSchema = z.object({
   version: z.literal(1).default(1),
   browserEnabled: z.boolean().default(DEFAULT_TOOLS_SETTINGS.browserEnabled),
-  blockCompetingBrowsers: z.boolean().default(DEFAULT_TOOLS_SETTINGS.blockCompetingBrowsers)
+  blockCompetingBrowsers: z.boolean().default(DEFAULT_TOOLS_SETTINGS.blockCompetingBrowsers),
+  commandMirror: z.boolean().default(DEFAULT_TOOLS_SETTINGS.commandMirror),
+  mirrorReadOnlyCommands: z.boolean().default(DEFAULT_TOOLS_SETTINGS.mirrorReadOnlyCommands)
 });
-
 
 /** `tools-settings.json` lido a cada uso: a próxima abertura do Claude já pega a mudança. */
 export class JsonFileToolsSettingsRepository implements ToolsSettingsRepository {
@@ -19,8 +20,8 @@ export class JsonFileToolsSettingsRepository implements ToolsSettingsRepository 
   public async read(): Promise<ToolsSettingsDto> {
     try {
       const raw = await fs.readFile(this.filePath, 'utf-8');
-      const { browserEnabled, blockCompetingBrowsers } = toolsSettingsFileSchema.parse(JSON.parse(raw));
-      return { browserEnabled, blockCompetingBrowsers };
+      const { version: _version, ...settings } = toolsSettingsFileSchema.parse(JSON.parse(raw));
+      return settings;
     } catch (error: unknown) {
       if (isFileNotFound(error)) {
         return DEFAULT_TOOLS_SETTINGS;

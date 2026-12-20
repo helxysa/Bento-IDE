@@ -34,7 +34,7 @@ export type {
   EnsureTerminalSessionRequest
 } from './domain/TerminalSessionGateway';
 export type { TaskTabRepository } from './domain/TaskTabRepository';
-export { claudeSessionName, sessionsOfTab } from './domain/TabSessions';
+export { claudeSessionName, commandSessionName, isCommandSessionOf, sessionsOfTab } from './domain/TabSessions';
 
 export { ListProjectTabsUseCase } from './application/ListProjectTabsUseCase';
 export { ReapOrphanSessionsUseCase } from './application/ReapOrphanSessionsUseCase';

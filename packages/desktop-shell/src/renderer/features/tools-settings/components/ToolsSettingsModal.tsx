@@ -8,6 +8,7 @@ import {
   IDE_DESCRIPTION,
   IDE_TOOLS
 } from './toolsCatalog';
+import { CommandMirrorBlocks } from './CommandMirrorBlocks';
 import { SwitchToggle } from '../../../shared/ui';
 import { ToolBlock } from './ToolsSettingsParts';
 
@@ -99,6 +100,7 @@ export function ToolsSettingsModal({ open, onClose }: ToolsSettingsModalProps) {
               />
             }
           />
+          <CommandMirrorBlocks settings={settings} onChange={(patch) => void change(patch)} />
           {error ? <p role="alert" className="px-1 text-[11px] text-rose-300">{error}</p> : null}
         </div>
 
