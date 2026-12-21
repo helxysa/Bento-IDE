@@ -48,20 +48,25 @@ export const IDE_TOOL_GROUPS: ReadonlyArray<McpToolGroup> = [
     title: 'Ambiente',
     tools: [
       { name: 'open_local_app', summary: 'Confere se o app local está no ar e já abre no Navegador.', composite: true },
+      { name: 'click_smart', summary: 'Clica e, se o clique normal falhar, diz por quê (animação, algo por cima, fora da tela) e contorna.', composite: true },
       { name: 'list_environment_resources', summary: 'Worktrees, containers, volumes e imagens do projeto (só leitura).' }
     ]
   },
   {
     title: 'Fluxos salvos (repetir sem IA)',
     tools: [
-      { name: 'save_flow', summary: 'Salva como script os passos feitos no navegador, com as asserções do resultado final.', composite: true },
-      { name: 'run_saved_flow', summary: 'Repete um fluxo salvo sem IA e diz só o passo que falhou, com print.', composite: true }
+      { name: 'save_flow', summary: 'Salva como script os passos do navegador, com asserções finais; senha vira segredo local, nunca fica no arquivo.', composite: true },
+      { name: 'run_saved_flow', summary: 'Repete um fluxo salvo sem IA, com parâmetros, e diz só o passo que falhou, com print.', composite: true },
+      { name: 'save_session', summary: 'Guarda o login do navegador da aba como perfil (ex.: qa.autora), fora do git.', composite: true },
+      { name: 'use_session', summary: 'Troca de papel numa chamada; se a sessão venceu, refaz o login sozinho pelo fluxo salvo.', composite: true }
     ]
   },
   {
     title: 'Gravação e Quadro',
     tools: [
-      { name: 'finish_recording', summary: 'Depois de gravar: gera o GIF e desenha os passos no Quadro.', composite: true },
+      { name: 'prepare_recording', summary: 'Lê o tamanho real da janela da aba e devolve o tamanho certo para gravar.', composite: true },
+      { name: 'finish_recording', summary: 'Depois de gravar: confere o vídeo (vazio não vira GIF), gera o GIF e desenha os passos no Quadro.', composite: true },
+      { name: 'check_video', summary: 'Confere um vídeo: duração, quadros, resolução, imagem parada e página menor que o vídeo.', composite: true },
       { name: 'convert_video_to_gif', summary: 'Converte um vídeo gravado em GIF.' },
       { name: 'write_on_board', summary: 'Escreve um fluxo em texto e o Bento monta caixas e setas no Quadro.' },
       { name: 'draw_flow_on_board', summary: 'Desenha um fluxo no Quadro com o print de cada tela.' }

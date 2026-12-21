@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { BrowserToolTap, FlowRecorder, FlowRunner, FlowStore } from '../features/browser-flows';
+import { BrowserToolTap, FlowRecorder, FlowRunner, FlowStore, PageProbe, SessionStore } from '../features/browser-flows';
 import { probeLocalUrl, ToolUsageLog } from '../features/ide-mcp';
 import { resolveNodeRuntime, toUnpackedPath } from '../shared/nodeRuntime';
 
@@ -23,7 +23,7 @@ export interface BrowserFlowsDeps {
 
 /**
  * Ferramentas do bento-ide que mexem no navegador da aba: abrir o app local e os fluxos (o hook mede e
- * captura cada passo; `save_flow`/`run_saved_flow` guardam e repetem).
+ * captura cada passo; `save_flow`/`run_saved_flow` guardam e repetem; `save_session`/`use_session` trocam de perfil).
  */
 export function buildBrowserFlows(deps: BrowserFlowsDeps) {
   const endpointFor = async (tabId: string): Promise<string> => {
@@ -56,5 +56,13 @@ export function buildBrowserFlows(deps: BrowserFlowsDeps) {
     node: resolveNodeRuntime()
   });
   const flows = new FlowStore({ recorder, runner, endpointFor });
-  return { browserHooks: (tabId: string, body: unknown) => tap.handle(tabId, body), flows, localApp };
+  // Perfis de login: restaura a sessão e, se venceu, refaz o login pelo fluxo salvo (sem IA).
+  const sessions = new SessionStore({ runner, flows, endpointFor });
+  // Clique com diagnóstico e leitura da janela, num processo à parte (nunca no main).
+  const probe = new PageProbe({ runtimeDirectory: deps.directory, playwrightCorePath: fromBrowserMcp('playwright-core'), node: resolveNodeRuntime() });
+  const page = {
+    click: async (tabId: string, request: Parameters<PageProbe['click']>[1]) => probe.click(await endpointFor(tabId), request),
+    viewport: async (tabId: string) => probe.viewport(await endpointFor(tabId))
+  };
+  return { browserHooks: (tabId: string, body: unknown) => tap.handle(tabId, body), flows, sessions, localApp, page };
 }

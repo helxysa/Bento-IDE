@@ -42,6 +42,11 @@ export class OutputPump {
     return this.copied;
   }
 
+  /** O Claude ainda não apagou o arquivo: o comando segue rodando. */
+  public async sourceAlive(): Promise<boolean> {
+    return (await this.source.stat().catch(() => null))?.nlink !== 0;
+  }
+
   /** Lê o que falta e solta o arquivo. */
   public async stop(): Promise<void> {
     if (this.timer) {

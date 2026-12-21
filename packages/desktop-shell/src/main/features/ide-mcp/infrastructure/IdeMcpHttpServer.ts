@@ -3,10 +3,9 @@ import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import { type AddressInfo } from 'node:net';
 import { handleRpcMessage } from '../application/McpProtocol';
 import {
+  type BrowserGateways,
   type FileOriginGateway,
-  type FlowsGateway,
   type IdeBridge,
-  type LocalAppGateway,
   type RecordingsGateway,
   type ResourcesGateway,
   type TabScope,
@@ -17,7 +16,7 @@ import { type McpIdentity } from './McpIdentity';
 const MAX_BODY_BYTES = 1_000_000;
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost']);
 
-export interface IdeMcpServerDeps {
+export interface IdeMcpServerDeps extends BrowserGateways {
   readonly identity: McpIdentity;
   readonly bridge: IdeBridge;
   readonly resolveTab: (tabId: string) => Promise<TabScope | null>;
@@ -30,8 +29,6 @@ export interface IdeMcpServerDeps {
   readonly commandHooks?: (tabId: string, body: unknown) => void;
   /** Depois de cada ferramenta do bento-browser: mede a resposta e guarda o código do passo. */
   readonly browserHooks?: (tabId: string, body: unknown) => void;
-  readonly localApp?: LocalAppGateway;
-  readonly flows?: FlowsGateway;
   readonly usage?: { record(tabId: string, name: string): void };
 }
 
@@ -166,8 +163,8 @@ export class IdeMcpHttpServer {
   }
 
   private toolContext(session: TabScope & { tabId: string }): ToolContext {
-    const { bridge, fileOrigin, resources, recordings, localApp, usage, flows } = this.deps;
-    const optional = { ...(localApp ? { localApp } : {}), ...(usage ? { usage } : {}), ...(flows ? { flows } : {}) };
+    const { bridge, fileOrigin, resources, recordings, localApp, usage, flows, sessions, page } = this.deps;
+    const optional = { ...(localApp ? { localApp } : {}), ...(usage ? { usage } : {}), ...(flows ? { flows } : {}), ...(sessions ? { sessions } : {}), ...(page ? { page } : {}) };
     return { ...session, bridge, fileOrigin, resources, recordings, ...optional };
   }
 }

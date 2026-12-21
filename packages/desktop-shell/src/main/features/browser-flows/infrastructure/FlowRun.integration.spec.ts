@@ -54,7 +54,9 @@ describe.skipIf(!binary)('fluxo salvo repetido no navegador da aba', () => {
     expect(await store.save('t', { workspaceDirectory: workspace, name: 'login', drop: [2], checks })).toEqual({
       file: path.join('.bento', 'fluxos', 'login.flow.js'),
       steps: 6,
-      verified: true
+      verified: true,
+      params: [],
+      secrets: []
     });
     expect(fs.statSync(path.join(workspace, '.bento', 'fluxos', 'login.flow.js')).mode & 0o777).toBe(0o600);
     expect(fs.readFileSync(path.join(workspace, '.bento', '.gitignore'), 'utf8')).toBe('*\n');

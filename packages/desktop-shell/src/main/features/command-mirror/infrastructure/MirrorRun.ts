@@ -56,6 +56,8 @@ export class MirrorRun {
   private pump: OutputPump | null = null;
   private finished = false;
   private graceTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Fim que chegou vazio com o comando ainda rodando: vale quando a saída acabar de verdade. */
+  private deferred: CommandHookEvent | null = null;
   private readonly startedAt: number;
 
   private constructor(private readonly options: MirrorRunOptions) {
@@ -94,12 +96,25 @@ export class MirrorRun {
       await fs.appendFile(this.options.file, `\n${DIM}↻ segue em segundo plano; feche este terminal para parar de acompanhar${RESET}\n`);
       return;
     }
+    if (await this.endedTooSoon(event)) {
+      this.deferred = event;
+      return;
+    }
     this.finished = true;
     if (this.graceTimer) {
       clearTimeout(this.graceTimer);
     }
     await this.pump?.stop();
-    await this.finish(event);
+    await this.finish(event ?? this.deferred);
+  }
+
+  /**
+   * O Claude Code às vezes manda o PostToolUse sem saída quando o comando passa para segundo plano
+   * (sem `backgroundTaskId`). Se o arquivo de saída ainda existe, o comando não acabou: segue lendo.
+   */
+  private async endedTooSoon(event: CommandHookEvent | null): Promise<boolean> {
+    const empty = event?.phase === 'done' && !event.interrupted && (event.output ?? '') === '';
+    return empty && this.pump !== null && (await this.pump.sourceAlive());
   }
 
   /** Sem nada lido ao vivo, mostra o que o Claude recebeu; depois o rodapé, que fecha o terminal. */
@@ -114,7 +129,8 @@ export class MirrorRun {
 
   /** A saída sumiu: fecha sem status se o hook de fim não chegar logo. */
   public endSoon(): void {
-    this.graceTimer ??= setTimeout(() => void this.end(null), this.options.graceMs ?? HOOK_GRACE_MS);
+    // O terminal pode ter sido fechado nesse meio tempo (arquivos apagados): nada a fazer.
+    this.graceTimer ??= setTimeout(() => void this.end(null).catch(() => undefined), this.options.graceMs ?? HOOK_GRACE_MS);
   }
 
   /** Terminal fechado pela pessoa: para de ler e apaga os arquivos. */

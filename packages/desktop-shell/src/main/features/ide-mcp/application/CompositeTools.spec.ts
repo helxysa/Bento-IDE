@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { handleRpcMessage } from './McpProtocol';
-import { type FlowsGateway, type LocalAppGateway, type ToolContext } from './ToolTypes';
+import { type FlowsGateway, type LocalAppGateway, type SessionsGateway, type ToolContext } from './ToolTypes';
 
 /** Ferramentas que fazem várias etapas numa chamada (menos idas e voltas do Claude). */
 let root: string;
@@ -121,15 +121,19 @@ describe('finish_recording', () => {
 });
 
 describe('save_flow e run_saved_flow', () => {
-  const saved: Array<{ name: string; drop: ReadonlyArray<number>; checks: ReadonlyArray<unknown> }> = [];
+  const saved: Array<{ name: string; drop: ReadonlyArray<number>; checks: ReadonlyArray<unknown>; params?: unknown }> = [];
+  const runs: unknown[] = [];
   const flows: FlowsGateway = {
     preview: () => [{ tool: 'browser_navigate', code: "await page.goto('http://localhost:3000/');" }, { tool: 'browser_click', code: 'await a();\nawait b();' }],
-    save: async (_tab, { name, drop, checks }) => {
-      saved.push({ name, drop, checks });
-      return { file: `.bento/fluxos/${name}.flow.js`, steps: 1, verified: checks.length > 0 };
+    save: async (_tab, { name, drop, checks, params }) => {
+      saved.push({ name, drop, checks, ...(params && Object.keys(params).length > 0 ? { params } : {}) });
+      return { file: `.bento/fluxos/${name}.flow.js`, steps: 1, verified: checks.length > 0, params: Object.keys(params ?? {}), secrets: [] };
     },
     list: async () => ['login'],
-    run: async (_tab, _dir, name) => ({ ok: name === 'login', steps: 3 })
+    run: async (_tab, _dir, name, params) => {
+      runs.push(params);
+      return { ok: name === 'login', steps: 3 };
+    }
   };
   const withFlows = (): ToolContext => ({ ...context(), flows });
 
@@ -153,5 +157,53 @@ describe('save_flow e run_saved_flow', () => {
     expect((await tool('run_saved_flow', {}, withFlows())).json).toEqual({ flows: ['login'] });
     expect((await tool('run_saved_flow', { name: 'login' }, withFlows())).json).toEqual({ ok: true, steps: 3 });
     expect((await tool('run_saved_flow', { name: 'login' })).text).toContain('desligado');
+  });
+
+  it('params: nome seguro e só texto; chegam ao salvar e ao repetir', async () => {
+    expect((await tool('save_flow', { name: 'login', params: { email: 'qa@x.dev' } }, withFlows())).json).toMatchObject({ params: ['email'], secrets: [] });
+    expect(saved.at(-1)?.params).toEqual({ email: 'qa@x.dev' });
+    expect((await tool('save_flow', { name: 'login', params: { 'Email-1': 'x' } }, withFlows())).isError).toBe(true);
+    expect((await tool('save_flow', { name: 'login', params: { email: 1 } }, withFlows())).isError).toBe(true);
+    expect((await tool('run_saved_flow', { name: 'login', params: { email: 'qa@x.dev' } }, withFlows())).json).toEqual({ ok: true, steps: 3 });
+    expect(runs.at(-1)).toEqual({ email: 'qa@x.dev' });
+    expect((await tool('run_saved_flow', { name: 'login', params: JSON.parse('{"__proto__":"x"}') as unknown }, withFlows())).isError).toBe(true);
+  });
+});
+
+describe('save_session e use_session', () => {
+  const calls: Array<[string, unknown]> = [];
+  const sessions: SessionsGateway = {
+    save: async (_tab, _dir, request) => {
+      calls.push(['save', request]);
+      return { profile: request.profile, file: `.bento/sessoes/${request.profile}.json`, cookies: 2, origins: 1 };
+    },
+    use: async (_tab, _dir, request) => {
+      calls.push(['use', request]);
+      return { profile: request.profile, restored: true, renewed: false, ok: true };
+    }
+  };
+  const withSessions = (): ToolContext => ({ ...context(), sessions });
+
+  it('perfil com ponto; check e login_flow passam adiante; resposta sem cookie', async () => {
+    expect((await tool('save_session', { profile: 'qa.autora', login_flow: 'login-autora' }, withSessions())).json).toEqual({
+      profile: 'qa.autora',
+      file: '.bento/sessoes/qa.autora.json',
+      cookies: 2,
+      origins: 1
+    });
+    const use = await tool('use_session', { profile: 'qa.autora', check: { text_visible: 'Painel' } }, withSessions());
+    expect(use.json).toEqual({ profile: 'qa.autora', restored: true, renewed: false, ok: true });
+    expect(calls).toEqual([
+      ['save', { profile: 'qa.autora', check: undefined, loginFlow: 'login-autora' }],
+      ['use', { profile: 'qa.autora', check: { text_visible: 'Painel' }, loginFlow: undefined }]
+    ]);
+  });
+
+  it('nome sem caminho, asserção de uma chave e erro claro sem navegador', async () => {
+    expect((await tool('use_session', { profile: '../x' }, withSessions())).isError).toBe(true);
+    expect((await tool('use_session', { profile: 'x.meta' }, withSessions())).isError).toBe(true);
+    expect((await tool('use_session', { profile: 'qa', check: { script: 'x' } }, withSessions())).isError).toBe(true);
+    expect((await tool('use_session', { profile: 'qa', login_flow: 'a/b' }, withSessions())).isError).toBe(true);
+    expect((await tool('save_session', { profile: 'qa' })).text).toContain('desligado');
   });
 });

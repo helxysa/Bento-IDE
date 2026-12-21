@@ -137,6 +137,11 @@ describe('IdeMcpHttpServer', () => {
       'open_local_app',
       'save_flow',
       'run_saved_flow',
+      'save_session',
+      'use_session',
+      'click_smart',
+      'prepare_recording',
+      'check_video',
       'write_on_board'
     ]);
     expect((await rpc({ jsonrpc: '2.0', method: 'notifications/initialized' })).status).toBe(202);

@@ -1,5 +1,8 @@
 import { type FlowDiagram, type ProjectResourcesDto } from '@bento/core-domain';
 import { type IdeBridgeMethod } from './IdeBridgeMethods';
+import { type PageGateway, type VideoFacts } from './PageTypes';
+
+export type { PageGateway } from './PageTypes';
 
 export interface IdeBridge {
   call(tabId: string, method: IdeBridgeMethod, params: unknown): Promise<unknown>;
@@ -19,6 +22,8 @@ export interface ResourcesGateway {
 export interface RecordingsGateway {
   toGif(video: string, output: string, options: { readonly fps: number; readonly width: number }): Promise<{ readonly frames: number; readonly bytes: number }>;
   addFlow(tabId: string, diagram: FlowDiagram): Promise<{ readonly workspaceId: string; readonly elements: number }>;
+  /** Fatos do vídeo pelo ffmpeg do Playwright, para conferir antes de virar GIF. */
+  inspectVideo?(video: string): Promise<VideoFacts>;
 }
 
 /** App local da aba: confere se o servidor responde e abre no navegador da aba (aba Navegador). */
@@ -46,14 +51,43 @@ export interface FlowSaveRequest {
   readonly name: string;
   readonly drop: ReadonlyArray<number>;
   readonly checks: ReadonlyArray<FlowCheckRequest>;
+  /** Parâmetro → valor digitado na exploração (vira `params.<nome>` no arquivo). */
+  readonly params?: Readonly<Record<string, string>>;
+}
+
+export interface FlowSaveOutcome {
+  readonly file: string;
+  readonly steps: number;
+  readonly verified: boolean;
+  /** Só nomes de parâmetros e segredos aplicados, nunca valores. */
+  readonly params: ReadonlyArray<string>;
+  readonly secrets: ReadonlyArray<string>;
+  readonly unmatched?: ReadonlyArray<string>;
 }
 
 /** Fluxos do navegador gravados e repetidos sem IA (`.bento/fluxos` da aba). */
 export interface FlowsGateway {
   preview(tabId: string): ReadonlyArray<{ readonly tool: string; readonly code: string }>;
-  save(tabId: string, input: FlowSaveRequest): Promise<{ file: string; steps: number; verified: boolean }>;
+  save(tabId: string, input: FlowSaveRequest): Promise<FlowSaveOutcome>;
   list(workspaceDirectory: string): Promise<string[]>;
-  run(tabId: string, workspaceDirectory: string, name: string): Promise<FlowRunOutcome>;
+  run(tabId: string, workspaceDirectory: string, name: string, params?: Readonly<Record<string, string>>): Promise<FlowRunOutcome>;
+}
+
+/** Perfil de login: asserção que diz se a sessão vale e fluxo salvo que refaz o login. */
+export interface SessionRequest {
+  readonly profile: string;
+  readonly check?: FlowCheckRequest | undefined;
+  readonly loginFlow?: string | undefined;
+}
+
+/** Sessões nomeadas do navegador da aba (`.bento/sessoes`); nada de cookie volta para a IA. */
+export interface SessionsGateway {
+  save(tabId: string, workspaceDirectory: string, request: SessionRequest): Promise<{ profile: string; file: string; cookies: number; origins: number }>;
+  use(
+    tabId: string,
+    workspaceDirectory: string,
+    request: SessionRequest
+  ): Promise<{ readonly profile: string; readonly restored: boolean; readonly renewed: boolean; readonly ok: boolean; readonly reason?: string }>;
 }
 
 /** Pastas da aba: escrever só em `workspaceDirectory`; ver também em `projectDirectory`. */
@@ -73,6 +107,10 @@ export interface ToolContext extends TabScope {
   readonly localApp?: LocalAppGateway;
   /** Ausente quando o navegador da aba está desligado em Ferramentas. */
   readonly flows?: FlowsGateway;
+  /** Ausente quando o navegador da aba está desligado em Ferramentas. */
+  readonly sessions?: SessionsGateway;
+  /** Ausente quando o navegador da aba está desligado em Ferramentas. */
+  readonly page?: PageGateway;
   /** Conta o nome de cada ferramenta chamada (sem argumentos). */
   readonly usage?: { record(tabId: string, name: string): void };
   /** Espera antes de ler os problemas de um arquivo editado (testes usam 0). */
@@ -87,3 +125,11 @@ export interface McpTool {
 }
 
 export const NO_ARGS_SCHEMA = { type: 'object', properties: {} } as const;
+
+/** Ferramentas do navegador da aba: ausentes quando ele está desligado em Ferramentas. */
+export interface BrowserGateways {
+  readonly localApp?: LocalAppGateway;
+  readonly flows?: FlowsGateway;
+  readonly sessions?: SessionsGateway;
+  readonly page?: PageGateway;
+}

@@ -1,7 +1,8 @@
 /**
  * Roda um fluxo salvo num processo Node à parte (nunca no main): conecta no navegador da aba pelo
  * CDP, executa cada `// passo N` em ordem e imprime uma linha JSON com o resultado. Na falha, tira
- * um print. Não fecha o navegador: só sai, e a conexão cai.
+ * um print. Não fecha o navegador: só sai, e a conexão cai. `params` e `secrets` chegam pela entrada
+ * padrão (nunca na linha de comando, que outros processos veem).
  */
 export const FLOW_RUNNER_SCRIPT = String.raw`'use strict';
 const fs = require('node:fs');
@@ -25,7 +26,14 @@ function parseSteps(source) {
   return steps;
 }
 
+function readVars() {
+  const raw = fs.readFileSync(0, 'utf8');
+  const vars = raw ? JSON.parse(raw) : {};
+  return { params: Object.freeze({ ...vars.params }), secrets: Object.freeze({ ...vars.secrets }) };
+}
+
 async function main() {
+  const { params, secrets } = readVars();
   const { chromium } = require(corePath);
   const { expect } = require(testPath);
   const steps = parseSteps(fs.readFileSync(flowFile, 'utf8'));
@@ -36,7 +44,7 @@ async function main() {
   const started = Date.now();
   for (const step of steps) {
     try {
-      await new AsyncFunction('page', 'expect', step.code.join('\n'))(page, expect);
+      await new AsyncFunction('page', 'expect', 'params', 'secrets', step.code.join('\n'))(page, expect, params, secrets);
     } catch (error) {
       const screenshot = await page.screenshot({ path: shotFile }).then(() => shotFile, () => null);
       out({ ok: false, steps: steps.length, failedStep: step.n, tool: step.tool, error: firstLine(error), url: page.url(), screenshot });

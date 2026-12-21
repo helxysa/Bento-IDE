@@ -183,6 +183,20 @@ describe('espelho de comandos: casos de borda', () => {
     expect(mirrored(sessions, 0).done).toContain('interrompido');
   });
 
+  it('fim com saída vazia enquanto o comando segue rodando (hook sem saída): continua lendo até o fim real', async () => {
+    const { mirror, sessions } = harness();
+    const command = 'echo antes; sleep 1.5; echo DEPOIS_$((40+2))';
+    mirror.handle('tab-1', hookBody('PreToolUse', 'toolu_vazio', command, tabDir));
+    const running = runLikeClaude(command, tabDir, 300);
+    await until(() => sessions.length === 1 && mirrored(sessions, 0).text.includes('antes'));
+    // Caso raro do Claude Code: PostToolUse chega com stdout/stderr vazios e sem backgroundTaskId.
+    mirror.handle('tab-1', hookBody('PostToolUse', 'toolu_vazio', command, tabDir, { tool_response: { stdout: '', stderr: '', interrupted: false } }));
+    await running;
+    await until(() => mirrored(sessions, 0).text.includes('DEPOIS_42'));
+    // Fecha com o rodapé do fim que chegou vazio (status ok), quando a saída acaba de verdade.
+    await until(() => mirrored(sessions, 0).done !== '');
+  });
+
   it('desligado, ou comando só de leitura, não abre terminal; com a chave, abre', async () => {
     const off = harness({ commandMirror: false });
     await simulate(off.mirror, 'npm --version', tabDir, 300);

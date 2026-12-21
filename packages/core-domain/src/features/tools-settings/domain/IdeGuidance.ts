@@ -28,14 +28,16 @@ const TEST_PLAN_PART =
   'que vai ser verificado de novo: save_flow com checks do resultado final, para repetir sem gastar tokens. ' +
   'Para conferir, browser_verify_text_visible/element_visible/value (passou ou falhou), não evaluate; corpo de ' +
   'resposta: browser_network_request com part response-body; console: browser_console_messages level error; ' +
-  'esperar: browser_wait_for. browser_evaluate e browser_run_code_unsafe executam código livre: só se nada disso servir.';
+  'esperar: browser_wait_for. Clique que falha ou não faz nada: click_smart (diz o motivo e contorna). Trocar de papel: ' +
+  'use_session com check (save_session depois do primeiro login). browser_evaluate e browser_run_code_unsafe executam ' +
+  'código livre: só se nada disso servir.';
 
 const LEAN_PART = 'As ações do navegador não devolvem a página: use browser_find ou browser_snapshot quando precisar ver.';
 
 const RECORDING_PART =
-  'Para gravar um fluxo: browser_start_video (size = innerWidth x innerHeight da página, cursor true), ' +
+  'Para gravar um fluxo: prepare_recording (dá o size certo e avisa de janela errada), browser_start_video com esse size e cursor true, ' +
   'browser_video_show_actions, browser_video_chapter a cada etapa e browser_stop_video; depois ' +
-  'finish_recording do bento-ide com o título e os passos, que gera o GIF e desenha o fluxo no Quadro.';
+  'finish_recording do bento-ide com o título, os passos e o size, que confere o vídeo, gera o GIF e desenha o fluxo no Quadro.';
 
 const FLOW_PART =
   'Para pôr um fluxo no Quadro do workspace: write_on_board só com o texto (lista, "A -> B", "# Título"), ' +
