@@ -13,10 +13,19 @@ const EFFICIENCY_PART =
 
 const BROWSER_PART =
   'Para abrir e testar páginas, use só o bento-browser (a pessoa assiste na aba Navegador), nunca o ' +
-  'playwright nem o Claude in Chrome. Navegar custa caro: antes, leia no código as rotas e os textos ' +
-  'dos botões; para começar num app local, open_local_app com a porta; para achar um elemento, ' +
-  'browser_find em vez de browser_snapshot; print só como prova para a pessoa. Fluxo que deu certo e ' +
-  'vai ser verificado de novo: save_flow; depois, run_saved_flow repete sem IA e só aponta o passo que falhou.';
+  'MCP do playwright nem o Claude in Chrome. Para começar num app local, open_local_app com a porta: ' +
+  'confere se o servidor está de pé e já abre a página; se não estiver, suba o servidor ou avise.';
+
+const TEST_PLAN_PART =
+  'Passo inicial obrigatório, antes de montar cenários de teste ou usar o bento-browser (navegar custa caro): ' +
+  '(1) leia o código antes da página (rotas, componentes, data-testid) para já saber onde clicar; ' +
+  '(2) separe verificar de explorar: fluxo já salvo, run_saved_flow (repete sem IA e só aponta o passo ' +
+  'que falhou); verificação nova, script Playwright headless pelo terminal; explorar, bento-browser; ' +
+  '(3) pergunte em vez de despejar: browser_find no lugar de browser_snapshot; ' +
+  '(4) junte passos: browser_fill_form para formulários, browser_run_code_unsafe para vários de uma vez; ' +
+  '(5) print só como prova para a pessoa, salvo em arquivo, nunca para você ver a tela; ' +
+  '(6) defina um teto de N ações: se não chegou em N, pare e pergunte. Explorou e deu certo um fluxo ' +
+  'que vai ser verificado de novo: save_flow, para repetir depois sem gastar tokens.';
 
 const LEAN_PART = 'As ações do navegador não devolvem a página: use browser_find ou browser_snapshot quando precisar ver.';
 
@@ -36,7 +45,7 @@ const RESOURCES_PART =
 /** Texto do `--append-system-prompt` do Claude do Bento, conforme as ferramentas ligadas. */
 export function buildIdeGuidance(settings: ToolsSettingsDto): string {
   const base = [IDE_PART, RESOURCES_PART, FLOW_PART, EFFICIENCY_PART];
-  const browser = settings.browserLean ? [BROWSER_PART, LEAN_PART, RECORDING_PART] : [BROWSER_PART, RECORDING_PART];
-  const parts = settings.browserEnabled ? [...base, ...browser] : base;
+  const lean = settings.browserLean ? [LEAN_PART] : [];
+  const parts = settings.browserEnabled ? [...base, BROWSER_PART, TEST_PLAN_PART, ...lean, RECORDING_PART] : base;
   return parts.join(' ');
 }

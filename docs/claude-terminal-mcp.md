@@ -30,7 +30,8 @@ Servidor HTTP em `127.0.0.1` dentro do app, ligado ao `claude` pela flag oficial
 Ferramentas: `open_file`, `open_file_at_line`, `reveal_file`, `get_active_editor`, `get_open_files`, `get_editor_selection`, `get_cursor_position`, `get_active_file_content`, `get_workspace_context`, `get_diagnostics`, `show_diff`, `apply_edit`, `check_edit`, `execute_ide_command`.
 
 ## Orientação e ferramentas (Configurações > Ferramentas)
-- O `--append-system-prompt` vem de `buildIdeGuidance` (core-domain `tools-settings`): usar o `bento-ide` em vez de adivinhar; no primeiro uso de um servidor do Bento, carregar todas as ferramentas dele de uma vez; juntar ações numa chamada e paralelizar o que é independente; com o navegador ligado, usar só o `bento-browser` e conferir com `curl -sI --max-time 3` se o `localhost` está de pé antes de abrir.
+- O `--append-system-prompt` vem de `buildIdeGuidance` (core-domain `tools-settings`): usar o `bento-ide` em vez de adivinhar; no primeiro uso de um servidor do Bento, carregar todas as ferramentas dele de uma vez; juntar ações numa chamada e paralelizar o que é independente; com o navegador ligado, usar só o `bento-browser` e abrir o app local com `open_local_app`, que confere se o servidor está de pé.
+- Com o navegador ligado, a orientação traz o planejamento de testes como passo inicial: ler o código, repetir fluxos salvos com `run_saved_flow`, verificar por script Playwright headless no terminal, explorar pelo `bento-browser` (com `browser_find`), juntar passos, print só como prova e teto de ações; fluxo explorado que vai ser verificado de novo vira `save_flow`.
 - A tela **Ferramentas** (menu de Configurações) explica o `bento-ide` (sempre ligado) e o `bento-browser`, e tem os toggles do navegador e do bloqueio de navegadores concorrentes. Detalhes em `navegador-integrado.md`.
 
 ## Segurança
