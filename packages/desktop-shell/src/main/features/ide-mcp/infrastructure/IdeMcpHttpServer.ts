@@ -4,6 +4,7 @@ import { type AddressInfo } from 'node:net';
 import { handleRpcMessage } from '../application/McpProtocol';
 import {
   type FileOriginGateway,
+  type FlowsGateway,
   type IdeBridge,
   type LocalAppGateway,
   type RecordingsGateway,
@@ -27,11 +28,16 @@ export interface IdeMcpServerDeps {
   readonly portFile: string;
   /** Corpo do hook do Bash da aba (espelho de comandos); a resposta é sempre vazia. */
   readonly commandHooks?: (tabId: string, body: unknown) => void;
+  /** Depois de cada ferramenta do bento-browser: mede a resposta e guarda o código do passo. */
+  readonly browserHooks?: (tabId: string, body: unknown) => void;
   readonly localApp?: LocalAppGateway;
+  readonly flows?: FlowsGateway;
   readonly usage?: { record(tabId: string, name: string): void };
 }
 
 export const COMMAND_HOOK_PATH = '/hooks/bash';
+export const BROWSER_HOOK_PATH = '/hooks/browser';
+const ROUTES = new Set(['/mcp', COMMAND_HOOK_PATH, BROWSER_HOOK_PATH]);
 
 function readBody(request: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -132,7 +138,7 @@ export class IdeMcpHttpServer {
   }
 
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    if (!this.isAllowedRequest(request) || (request.url !== '/mcp' && request.url !== COMMAND_HOOK_PATH)) {
+    if (!this.isAllowedRequest(request) || !ROUTES.has(request.url ?? '')) {
       return send(response, 403);
     }
     const session = await this.authenticate(request);
@@ -143,9 +149,9 @@ export class IdeMcpHttpServer {
       return send(response, 405);
     }
     const message = await this.parseBody(request);
-    if (request.url === COMMAND_HOOK_PATH) {
-      // Nunca devolve corpo: o hook não pode mudar nem bloquear o comando.
-      this.deps.commandHooks?.(session.tabId, message);
+    if (request.url !== '/mcp') {
+      // Nunca devolve corpo: o hook não pode mudar nem bloquear o comando ou a ferramenta.
+      this.hookFor(request.url)?.(session.tabId, message);
       return send(response, 204);
     }
     if (message === undefined) {
@@ -155,9 +161,13 @@ export class IdeMcpHttpServer {
     return reply ? send(response, 200, reply) : send(response, 202);
   }
 
+  private hookFor(url: string | undefined): ((tabId: string, body: unknown) => void) | undefined {
+    return url === COMMAND_HOOK_PATH ? this.deps.commandHooks : this.deps.browserHooks;
+  }
+
   private toolContext(session: TabScope & { tabId: string }): ToolContext {
-    const { bridge, fileOrigin, resources, recordings, localApp, usage } = this.deps;
-    const optional = { ...(localApp ? { localApp } : {}), ...(usage ? { usage } : {}) };
+    const { bridge, fileOrigin, resources, recordings, localApp, usage, flows } = this.deps;
+    const optional = { ...(localApp ? { localApp } : {}), ...(usage ? { usage } : {}), ...(flows ? { flows } : {}) };
     return { ...session, bridge, fileOrigin, resources, recordings, ...optional };
   }
 }

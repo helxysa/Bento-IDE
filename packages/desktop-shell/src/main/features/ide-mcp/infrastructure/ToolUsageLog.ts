@@ -9,6 +9,8 @@ export interface ToolUsageSnapshot {
   readonly calls: Readonly<Record<string, number>>;
   /** "a > b": quantas vezes b veio logo depois de a, na mesma aba. */
   readonly sequences: Readonly<Record<string, number>>;
+  /** Caracteres somados das respostas, por ferramenta (~4 por token); só quando medido. */
+  readonly bytes?: Readonly<Record<string, number>>;
 }
 
 /**
@@ -18,6 +20,7 @@ export interface ToolUsageSnapshot {
 export class ToolUsageLog {
   private calls: Record<string, number> = {};
   private sequences: Record<string, number> = {};
+  private bytes: Record<string, number> = {};
   private readonly last = new Map<string, { readonly name: string; readonly at: number }>();
   private loaded: Promise<void> | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -27,10 +30,13 @@ export class ToolUsageLog {
     private readonly now: () => number = Date.now
   ) {}
 
-  public record(tabId: string, name: string): void {
+  public record(tabId: string, name: string, bytes?: number): void {
     const at = this.now();
     void this.load().then(() => {
       this.calls[name] = (this.calls[name] ?? 0) + 1;
+      if (bytes !== undefined) {
+        this.bytes[name] = (this.bytes[name] ?? 0) + bytes;
+      }
       const previous = this.last.get(tabId);
       if (previous && at - previous.at <= SEQUENCE_GAP_MS) {
         const key = `${previous.name} > ${name}`;
@@ -43,7 +49,8 @@ export class ToolUsageLog {
 
   public async snapshot(): Promise<ToolUsageSnapshot> {
     await this.load();
-    return { calls: { ...this.calls }, sequences: { ...this.sequences } };
+    const measured = Object.keys(this.bytes).length > 0 ? { bytes: { ...this.bytes } } : {};
+    return { calls: { ...this.calls }, sequences: { ...this.sequences }, ...measured };
   }
 
   public async flush(): Promise<void> {
@@ -59,6 +66,7 @@ export class ToolUsageLog {
         const saved = JSON.parse(raw) as Partial<ToolUsageSnapshot>;
         this.calls = { ...(saved.calls ?? {}) };
         this.sequences = { ...(saved.sequences ?? {}) };
+        this.bytes = { ...(saved.bytes ?? {}) };
       })
       .catch(() => undefined);
     return this.loaded;

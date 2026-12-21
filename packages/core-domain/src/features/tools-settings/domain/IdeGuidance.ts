@@ -13,8 +13,12 @@ const EFFICIENCY_PART =
 
 const BROWSER_PART =
   'Para abrir e testar páginas, use só o bento-browser (a pessoa assiste na aba Navegador), nunca o ' +
-  'playwright nem o Claude in Chrome. Para começar num app local, chame open_local_app com a porta: ' +
-  'confere se o servidor está de pé e já abre a página; se não estiver, suba o servidor ou avise.';
+  'playwright nem o Claude in Chrome. Navegar custa caro: antes, leia no código as rotas e os textos ' +
+  'dos botões; para começar num app local, open_local_app com a porta; para achar um elemento, ' +
+  'browser_find em vez de browser_snapshot; print só como prova para a pessoa. Fluxo que deu certo e ' +
+  'vai ser verificado de novo: save_flow; depois, run_saved_flow repete sem IA e só aponta o passo que falhou.';
+
+const LEAN_PART = 'As ações do navegador não devolvem a página: use browser_find ou browser_snapshot quando precisar ver.';
 
 const RECORDING_PART =
   'Para gravar um fluxo: browser_start_video (size = innerWidth x innerHeight da página, cursor true), ' +
@@ -32,6 +36,7 @@ const RESOURCES_PART =
 /** Texto do `--append-system-prompt` do Claude do Bento, conforme as ferramentas ligadas. */
 export function buildIdeGuidance(settings: ToolsSettingsDto): string {
   const base = [IDE_PART, RESOURCES_PART, FLOW_PART, EFFICIENCY_PART];
-  const parts = settings.browserEnabled ? [...base, BROWSER_PART, RECORDING_PART] : base;
+  const browser = settings.browserLean ? [BROWSER_PART, LEAN_PART, RECORDING_PART] : [BROWSER_PART, RECORDING_PART];
+  const parts = settings.browserEnabled ? [...base, ...browser] : base;
   return parts.join(' ');
 }

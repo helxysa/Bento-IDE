@@ -50,6 +50,13 @@ export const IDE_TOOL_GROUPS: ReadonlyArray<McpToolGroup> = [
     ]
   },
   {
+    title: 'Fluxos salvos (repetir sem IA)',
+    tools: [
+      { name: 'save_flow', summary: 'Salva como script os passos feitos no navegador; o Bento já capturou o código.', composite: true },
+      { name: 'run_saved_flow', summary: 'Repete um fluxo salvo sem IA e diz só o passo que falhou, com print.', composite: true }
+    ]
+  },
+  {
     title: 'Gravação e Quadro',
     tools: [
       { name: 'finish_recording', summary: 'Depois de gravar: gera o GIF e desenha os passos no Quadro.', composite: true },
@@ -66,7 +73,8 @@ export const BROWSER_TOOL_GROUPS: ReadonlyArray<McpToolGroup> = [
     title: 'Navegar e agir',
     tools: [
       { name: 'browser_navigate', summary: 'Abre um endereço.' },
-      { name: 'browser_snapshot', summary: 'Lê a página como texto, com os elementos clicáveis.' },
+      { name: 'browser_find', summary: 'Acha só os elementos procurados (bem mais barato que ler a página toda).' },
+      { name: 'browser_snapshot', summary: 'Lê a página inteira como texto, com os elementos clicáveis.' },
       { name: 'browser_click', summary: 'Clica num elemento.' },
       { name: 'browser_type', summary: 'Digita num campo.' },
       { name: 'browser_fill_form', summary: 'Preenche vários campos de uma vez.', composite: true },

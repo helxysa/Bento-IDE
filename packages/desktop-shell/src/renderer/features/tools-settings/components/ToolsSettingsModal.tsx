@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { type ToolsSettingsDto } from '@bento/core-domain';
 import { useToolsSettings } from '../hooks/useToolsSettings';
-import { BLOCK_DESCRIPTION, BROWSER_DESCRIPTION, IDE_DESCRIPTION } from './toolsCatalog';
+import { BLOCK_DESCRIPTION, BROWSER_DESCRIPTION, IDE_DESCRIPTION, LEAN_DESCRIPTION } from './toolsCatalog';
 import { BROWSER_TOOL_GROUPS, IDE_TOOL_GROUPS } from './mcpToolCatalog';
 import { CommandMirrorBlocks } from './CommandMirrorBlocks';
 import { SwitchToggle } from '../../../shared/ui';
@@ -83,6 +83,20 @@ export function ToolsSettingsModal({ open, onClose }: ToolsSettingsModalProps) {
               />
             }
           />
+          {settings?.browserEnabled ? (
+            <ToolBlock
+              title="Navegador econômico"
+              description={LEAN_DESCRIPTION}
+              control={
+                <SwitchToggle
+                  label="Navegador econômico"
+                  checked={settings.browserLean}
+                  disabled={false}
+                  onChange={(next) => void change({ browserLean: next })}
+                />
+              }
+            />
+          ) : null}
           <ToolBlock
             title="Bloquear navegadores concorrentes"
             description={BLOCK_DESCRIPTION}

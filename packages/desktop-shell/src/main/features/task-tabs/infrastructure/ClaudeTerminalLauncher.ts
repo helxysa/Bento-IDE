@@ -43,7 +43,7 @@ export interface ClaudeTerminalLauncherDeps {
   readonly findClaudeBinary: () => Promise<string | null>;
   readonly getActiveAccount: () => Promise<ActiveClaudeAccount | null>;
   /** Escreve o arquivo de config MCP da aba e devolve o caminho; null = sem MCP. */
-  readonly prepareMcpConfig?: (tabId: string, options: { readonly browser: boolean }) => Promise<string | null>;
+  readonly prepareMcpConfig?: (tabId: string, options: { readonly browser: boolean; readonly browserLean?: boolean }) => Promise<string | null>;
   /** Escolhas da tela "Ferramentas", lidas a cada abertura do Claude. */
   readonly getToolsSettings?: () => Promise<ToolsSettingsDto>;
   /** Diz se o processo `claude` ainda roda na sessão da aba (nome sem o sufixo _claude). */
@@ -83,7 +83,7 @@ export class ClaudeTerminalLauncher {
     const relaunch = restart || (await this.claudeExited(tab.tmuxSessionName, sessionName));
     const existed = await this.sessionPreexisted(sessionName, relaunch);
     const settings = (await this.deps.getToolsSettings?.()) ?? DEFAULT_TOOLS_SETTINGS;
-    const mcpConfig = (await this.deps.prepareMcpConfig?.(tab.tabId, { browser: settings.browserEnabled })) ?? null;
+    const mcpConfig = (await this.deps.prepareMcpConfig?.(tab.tabId, { browser: settings.browserEnabled, browserLean: settings.browserLean })) ?? null;
     const claudeCommand = buildClaudeCommand(claudeBin, mcpConfig, settings, {
       cliSettings: await this.cliSettings(tab),
       resume: await this.shouldResume(tab.tmuxSessionName, sessionName, { relaunch, keepConversation: resume === true })

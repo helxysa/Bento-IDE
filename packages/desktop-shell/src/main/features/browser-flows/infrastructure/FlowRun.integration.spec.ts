@@ -1,0 +1,69 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import { type AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { HeadlessBrowserProcess } from '../../browser-preview/infrastructure/HeadlessBrowserProcess';
+import { findChromiumBinary } from '../../browser-preview/infrastructure/ChromiumLocator';
+import { FlowRecorder } from './FlowRecorder';
+import { FlowRunner } from './FlowRunner';
+import { FlowStore } from './FlowStore';
+
+const binary = await findChromiumBinary();
+const PAGE = `<!doctype html><title>login</title><input aria-label="Email"><button onclick="document.title='ok:'+document.querySelector('input').value">Entrar</button>`;
+
+// Chromium headless de verdade (sem janela): grava passos como o hook faria e repete sem IA.
+describe.skipIf(!binary)('fluxo salvo repetido no navegador da aba', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-flow-'));
+  const workspace = path.join(root, 'ws');
+  let browser: HeadlessBrowserProcess;
+  let endpoint = '';
+  let url = '';
+  let server: http.Server;
+  const recorder = new FlowRecorder();
+  const store = new FlowStore({
+    recorder,
+    runner: new FlowRunner({ runtimeDirectory: path.join(root, 'mcp'), playwrightCorePath: require.resolve('playwright-core'), node: { command: 'node', env: {} } }),
+    endpointFor: async () => endpoint
+  });
+
+  beforeAll(async () => {
+    fs.mkdirSync(workspace);
+    server = http.createServer((_req, res) => res.end(PAGE));
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+    browser = new HeadlessBrowserProcess({ binary: binary ?? '', port: 0, profileDir: path.join(root, 'profile') });
+    endpoint = (await browser.start(() => undefined)).httpUrl;
+  }, 30_000);
+
+  afterAll(async () => {
+    await browser.stop();
+    server.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it('salva os passos gravados e repete: ok, com o resultado na página', async () => {
+    recorder.append('t', { tool: 'browser_navigate', code: `await page.goto('${url}');` });
+    recorder.append('t', { tool: 'browser_click', code: 'await page.getByRole("button", { name: "Nada" }).click();' });
+    recorder.append('t', { tool: 'browser_type', code: "await page.getByRole('textbox', { name: 'Email' }).fill('a@b.c');" });
+    recorder.append('t', { tool: 'browser_click', code: "await page.getByRole('button', { name: 'Entrar' }).click();\nawait page.waitForFunction(() => document.title === 'ok:a@b.c');" });
+    // O passo 2 foi uma tentativa errada durante a exploração: sai do fluxo.
+    expect(await store.save('t', workspace, 'login', [2])).toEqual({ file: path.join('.bento', 'fluxos', 'login.flow.js'), steps: 3 });
+    expect(fs.statSync(path.join(workspace, '.bento', 'fluxos', 'login.flow.js')).mode & 0o777).toBe(0o600);
+    expect(fs.readFileSync(path.join(workspace, '.bento', '.gitignore'), 'utf8')).toBe('*\n');
+    expect(recorder.recorded('t')).toEqual([]);
+    expect(await store.list(workspace)).toEqual(['login']);
+    expect(await store.run('t', workspace, 'login')).toMatchObject({ ok: true, steps: 3, url });
+  }, 60_000);
+
+  it('passo quebrado: diz qual, com o erro e um print na pasta da aba', async () => {
+    const file = path.join(workspace, '.bento', 'fluxos', 'quebrado.flow.js');
+    fs.writeFileSync(file, `// passo 1 · browser_navigate\nawait page.goto('${url}');\n// passo 2 · browser_click\nawait page.getByRole('button', { name: 'Sumiu' }).click({ timeout: 800 });\n`);
+    const result = await store.run('t', workspace, 'quebrado');
+    expect(result).toMatchObject({ ok: false, failedStep: 2, tool: 'browser_click', screenshot: path.join('.bento', 'gravacoes', 'quebrado-falha.png') });
+    expect(result.error).toMatch(/Timeout|Sumiu/);
+    expect(fs.existsSync(path.join(workspace, '.bento', 'gravacoes', 'quebrado-falha.png'))).toBe(true);
+    await expect(store.run('t', workspace, 'nao-existe')).rejects.toThrow('não existe');
+  }, 60_000);
+});

@@ -26,6 +26,25 @@ export interface LocalAppGateway {
   open(tabId: string, url: string): Promise<{ readonly reachable: boolean; readonly status: number | null }>;
 }
 
+export interface FlowRunOutcome {
+  readonly ok: boolean;
+  readonly steps: number;
+  readonly failedStep?: number | undefined;
+  readonly tool?: string | undefined;
+  readonly error?: string | undefined;
+  readonly url?: string | undefined;
+  readonly screenshot?: string | null | undefined;
+  readonly ms?: number | undefined;
+}
+
+/** Fluxos do navegador gravados e repetidos sem IA (`.bento/fluxos` da aba). */
+export interface FlowsGateway {
+  preview(tabId: string): ReadonlyArray<{ readonly tool: string; readonly code: string }>;
+  save(tabId: string, workspaceDirectory: string, name: string, drop: ReadonlyArray<number>): Promise<{ file: string; steps: number }>;
+  list(workspaceDirectory: string): Promise<string[]>;
+  run(tabId: string, workspaceDirectory: string, name: string): Promise<FlowRunOutcome>;
+}
+
 /** Pastas da aba: escrever só em `workspaceDirectory`; ver também em `projectDirectory`. */
 export interface TabScope {
   readonly workspaceDirectory: string;
@@ -41,6 +60,8 @@ export interface ToolContext extends TabScope {
   readonly recordings: RecordingsGateway;
   /** Ausente quando o navegador da aba está desligado em Ferramentas. */
   readonly localApp?: LocalAppGateway;
+  /** Ausente quando o navegador da aba está desligado em Ferramentas. */
+  readonly flows?: FlowsGateway;
   /** Conta o nome de cada ferramenta chamada (sem argumentos). */
   readonly usage?: { record(tabId: string, name: string): void };
   /** Espera antes de ler os problemas de um arquivo editado (testes usam 0). */

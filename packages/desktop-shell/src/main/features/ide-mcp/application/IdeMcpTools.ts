@@ -6,6 +6,7 @@ import { BOARD_TOOLS } from './tools/BoardTools';
 import { RECORDING_TOOLS } from './tools/RecordingTools';
 import { RECORDING_MACRO_TOOLS } from './tools/RecordingMacroTools';
 import { LOCAL_APP_TOOLS } from './tools/LocalAppTools';
+import { FLOW_TOOLS } from './tools/FlowTools';
 import { RESOURCE_TOOLS } from './tools/ResourceTools';
 import { type McpTool } from './ToolTypes';
 
@@ -20,5 +21,6 @@ export const IDE_MCP_TOOLS: ReadonlyArray<McpTool> = [
   ...RECORDING_TOOLS,
   ...RECORDING_MACRO_TOOLS,
   ...LOCAL_APP_TOOLS,
+  ...FLOW_TOOLS,
   ...BOARD_TOOLS
 ];

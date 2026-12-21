@@ -31,6 +31,11 @@ export function buildCommandHookCommand(url: string, headerFile: string): string
 
 export type HookEntries = Record<string, ReadonlyArray<Record<string, unknown>>>;
 
+/** PostToolUse das ferramentas do bento-browser: medição e captura dos passos para `save_flow`. */
+export function browserToolHookEntries(url: string, headerFile: string): HookEntries {
+  return { PostToolUse: [{ matcher: 'mcp__bento-browser__.*', hooks: [{ type: 'command', command: buildCommandHookCommand(url, headerFile), timeout: 5 }] }] };
+}
+
 /** Entradas do `--settings` (Pre, Post e PostFailure do Bash) que mandam cada comando ao espelho. */
 export function commandMirrorHookEntries(url: string, headerFile: string): HookEntries {
   const entry = { matcher: 'Bash', hooks: [{ type: 'command', command: buildCommandHookCommand(url, headerFile), timeout: 5 }] };

@@ -4,7 +4,8 @@ import { type ClaudeBinaryResolver, type JsonFileClaudeAccountRepository } from 
 import { TmuxAgentProbe } from '../features/agents';
 import { findTabsWithStaleBrowserMcp } from '../features/browser-preview';
 import { FileTouchLogAdapter, TabClaimsLogAdapter } from '../features/code-review';
-import { GitFileOriginAdapter, IdeMcpRuntime, probeLocalUrl } from '../features/ide-mcp';
+import { GitFileOriginAdapter, IdeMcpRuntime } from '../features/ide-mcp';
+import { buildBrowserFlows } from './buildBrowserFlows';
 import { claudeSessionName, type GetProjectResourcesUseCase, GetToolsSettingsUseCase, UpdateToolsSettingsUseCase } from '@bento/core-domain';
 import { type ResourcesIpcController } from '../features/resources';
 import { JsonFileToolsSettingsRepository, ToolsSettingsIpcController } from '../features/tools-settings';
@@ -21,7 +22,7 @@ import {
 import { resolveEnvOrConfigFile } from './bentoPaths';
 import { type BrowserPreviewWiring, buildBrowserPreview } from './buildBrowserPreview';
 import { buildCommandMirror } from './buildCommandMirror';
-import { type CommandMirror, commandMirrorHookEntries, type CommandMirrorIpcController, type HookEntries, mergeHookEntries } from '../features/command-mirror';
+import { browserToolHookEntries, type CommandMirror, commandMirrorHookEntries, type CommandMirrorIpcController, type HookEntries, mergeHookEntries } from '../features/command-mirror';
 import { buildRecordings } from './buildRecordings';
 import { buildResources } from './buildResources';
 
@@ -101,7 +102,8 @@ function tabHooks(touchLog: FileTouchLogAdapter, tabClaims: TabClaimsLogAdapter,
   return async (workspaceDirectory: string, tabId: string): Promise<HookEntries> => {
     const review = (await touchLog.hookSettings(workspaceDirectory, await tabClaims.hookEntries(workspaceDirectory))) as HookEntries;
     const auth = await ideMcp.writeHookAuth(tabId).catch(() => null);
-    return mergeHookEntries(review, auth ? commandMirrorHookEntries(auth.url, auth.headerFile) : null);
+    const mirror = auth ? commandMirrorHookEntries(auth.url, auth.headerFile) : null;
+    return mergeHookEntries(review, mirror, auth ? browserToolHookEntries(auth.browserUrl, auth.headerFile) : null);
   };
 }
 
@@ -115,16 +117,7 @@ function buildIdeTools(
   // O navegador nasce depois do MCP (lê a porta que o MCP guardou); a ferramenta o acha na hora da chamada.
   let registry: BrowserPreviewWiring['registry'] | null = null;
   const ideMcp = new IdeMcpRuntime({
-    localApp: {
-      open: async (tabId, url) => {
-        const status = await probeLocalUrl(url);
-        if (status !== null && registry) {
-          await registry.navigate(tabId, url);
-          await deps.viewPool.openBrowserTab(tabId, true);
-        }
-        return { reachable: status !== null, status };
-      }
-    },
+    ...buildBrowserFlows({ directory: deps.mcpDirectory, registry: () => registry, showBrowser: (tabId) => deps.viewPool.openBrowserTab(tabId, true) }),
     directory: deps.mcpDirectory,
     bridge: { call: (tabId, method, params) => deps.viewPool.callIde(tabId, method, params) },
     resolveTab: async (tabId) => {
@@ -170,14 +163,14 @@ async function restoreBrowserPorts(deps: ClaudeTerminalWiringDeps, browser: Brow
 
 /** Config MCP da aba. Navegador ligado: só reserva a porta (o Chromium sobe quando o MCP conectar). */
 function mcpConfigPreparer(browser: BrowserPreviewWiring['registry'], ideMcp: IdeMcpRuntime) {
-  return async (tabId: string, options: { readonly browser: boolean }): Promise<string> => {
+  return async (tabId: string, options: { readonly browser: boolean; readonly browserLean?: boolean }): Promise<string> => {
     if (!options.browser) {
       await browser.stop(tabId).catch(() => undefined);
       return ideMcp.writeConfigForTab(tabId, null);
     }
     // Porta ocupada: o Claude abre do mesmo jeito, só sem o navegador.
     const endpoint = await browser.reserve(tabId).catch(() => null);
-    return ideMcp.writeConfigForTab(tabId, endpoint);
+    return ideMcp.writeConfigForTab(tabId, endpoint, { lean: options.browserLean === true });
   };
 }
 

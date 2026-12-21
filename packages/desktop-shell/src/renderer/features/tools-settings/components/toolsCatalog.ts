@@ -17,3 +17,8 @@ export const MIRROR_DESCRIPTION =
 
 export const READ_ONLY_DESCRIPTION =
   'Também abre terminal para comandos que só leem, como ls, cat, grep e git status. Desligado, eles não poluem o painel.';
+
+export const LEAN_DESCRIPTION =
+  'Gasta menos tokens por passo: clicar e digitar não devolvem a página inteira ao Claude (ele pede quando ' +
+  'precisa ver) e os prints vão só para arquivo. Em teste: o Bento mede o tamanho de cada resposta do ' +
+  'navegador para comparar com o modo normal.';

@@ -188,8 +188,10 @@ describe('FF-36: espelho de comandos só observa o Claude', () => {
 
   it('o hook nunca reescreve o comando nem decide permissão, e a rota responde sem corpo', () => {
     expect(sources.join('\n')).not.toMatch(/updatedInput|permissionDecision|hookSpecificOutput/);
+    const browserTap = read(path.join(MAIN_DIR, 'features/browser-flows/infrastructure/BrowserToolTap.ts'));
+    expect(browserTap).not.toMatch(/updatedInput|permissionDecision|hookSpecificOutput|updatedMCPToolOutput/);
     const server = read(path.join(MAIN_DIR, 'features/ide-mcp/infrastructure/IdeMcpHttpServer.ts'));
-    expect(server).toMatch(/commandHooks\?\.\(session\.tabId, message\);\s*return send\(response, 204\);/);
+    expect(server).toMatch(/this\.hookFor\(request\.url\)\?\.\(session\.tabId, message\);\s*return send\(response, 204\);/);
   });
 
   it('a saída do Claude só é lida: nada grava, move ou apaga na pasta dele', () => {

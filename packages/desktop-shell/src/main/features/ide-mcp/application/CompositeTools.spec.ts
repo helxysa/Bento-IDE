@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { handleRpcMessage } from './McpProtocol';
-import { type LocalAppGateway, type ToolContext } from './ToolTypes';
+import { type FlowsGateway, type LocalAppGateway, type ToolContext } from './ToolTypes';
 
 /** Ferramentas que fazem várias etapas numa chamada (menos idas e voltas do Claude). */
 let root: string;
@@ -117,5 +117,36 @@ describe('finish_recording', () => {
     expect(flows).toHaveLength(before);
     fs.rmSync(path.join(root, '.bento'), { recursive: true });
     expect((await tool('finish_recording', { title: 'x' })).text).toContain('Nenhum vídeo');
+  });
+});
+
+describe('save_flow e run_saved_flow', () => {
+  const saved: Array<{ name: string; drop: ReadonlyArray<number> }> = [];
+  const flows: FlowsGateway = {
+    preview: () => [{ tool: 'browser_navigate', code: "await page.goto('http://localhost:3000/');" }, { tool: 'browser_click', code: 'await a();\nawait b();' }],
+    save: async (_tab, _dir, name, drop) => {
+      saved.push({ name, drop });
+      return { file: `.bento/fluxos/${name}.flow.js`, steps: 1 };
+    },
+    list: async () => ['login'],
+    run: async (_tab, _dir, name) => ({ ok: name === 'login', steps: 3 })
+  };
+  const withFlows = (): ToolContext => ({ ...context(), flows });
+
+  it('preview numera os passos sem salvar; save passa os descartados', async () => {
+    expect((await tool('save_flow', { name: 'login', preview: true }, withFlows())).json).toEqual({
+      steps: ["1. browser_navigate: await page.goto('http://localhost:3000/');", '2. browser_click: await a();']
+    });
+    expect(saved).toEqual([]);
+    expect((await tool('save_flow', { name: 'login', drop: [2] }, withFlows())).json).toMatchObject({ steps: 1 });
+    expect(saved).toEqual([{ name: 'login', drop: [2] }]);
+  });
+
+  it('nome seguro (nada de caminho), lista sem name e erro claro sem navegador', async () => {
+    expect((await tool('save_flow', { name: '../fora' }, withFlows())).isError).toBe(true);
+    expect((await tool('run_saved_flow', { name: 'a/b' }, withFlows())).isError).toBe(true);
+    expect((await tool('run_saved_flow', {}, withFlows())).json).toEqual({ flows: ['login'] });
+    expect((await tool('run_saved_flow', { name: 'login' }, withFlows())).json).toEqual({ ok: true, steps: 3 });
+    expect((await tool('run_saved_flow', { name: 'login' })).text).toContain('desligado');
   });
 });

@@ -3,3 +3,4 @@ export { buildIdeCallScript, type IdeBridgeMethod } from './infrastructure/IdeBr
 export { GitFileOriginAdapter } from './infrastructure/GitFileOriginAdapter';
 export type { RecordingsGateway } from './application/ToolTypes';
 export { probeLocalUrl } from './infrastructure/LocalAppProbe';
+export { ToolUsageLog } from './infrastructure/ToolUsageLog';

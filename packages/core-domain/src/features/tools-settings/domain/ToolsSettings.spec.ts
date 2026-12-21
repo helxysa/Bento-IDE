@@ -31,6 +31,10 @@ describe('buildIdeGuidance', () => {
     expect(text).toContain('open_local_app');
     expect(text).toContain('finish_recording');
     expect(text).toContain('get_workspace_context');
+    expect(text).toContain('run_saved_flow');
+    expect(text).toContain('browser_find');
+    expect(text).not.toContain('não devolvem a página');
+    expect(buildIdeGuidance({ ...DEFAULT_TOOLS_SETTINGS, browserLean: true })).toContain('não devolvem a página');
     expect(text).toContain('browser_start_video');
     expect(text).toContain('draw_flow_on_board');
     expect(text).toContain('write_on_board');

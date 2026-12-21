@@ -8,13 +8,16 @@ export interface ToolsSettingsDto {
   readonly commandMirror: boolean;
   /** Espelha também comandos que só leem (ls, cat, grep, git status...). */
   readonly mirrorReadOnlyCommands: boolean;
+  /** Navegador econômico: as ações não devolvem a página inteira e prints vão só para arquivo. */
+  readonly browserLean: boolean;
 }
 
 export const DEFAULT_TOOLS_SETTINGS: ToolsSettingsDto = {
   browserEnabled: true,
   blockCompetingBrowsers: true,
   commandMirror: true,
-  mirrorReadOnlyCommands: false
+  mirrorReadOnlyCommands: false,
+  browserLean: false
 };
 
 /** Servidores MCP de navegador que competem com o bento-browser (nomes como o Claude Code os registra). */

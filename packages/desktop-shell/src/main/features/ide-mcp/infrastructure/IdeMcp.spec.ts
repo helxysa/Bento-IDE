@@ -135,6 +135,8 @@ describe('IdeMcpHttpServer', () => {
       'draw_flow_on_board',
       'finish_recording',
       'open_local_app',
+      'save_flow',
+      'run_saved_flow',
       'write_on_board'
     ]);
     expect((await rpc({ jsonrpc: '2.0', method: 'notifications/initialized' })).status).toBe(202);
@@ -183,7 +185,7 @@ describe('IdeMcpRuntime.writeConfigForTab', () => {
     // Versão fixa do package.json, direto no node: nada de npx nem @latest; em dev, sem env extra.
     expect(browser.command).toBe('node');
     expect(browser.env).toBeUndefined();
-    expect(browser.args).toEqual([expect.stringMatching(/@playwright\/mcp\/cli\.js$/), '--caps', 'devtools', '--cdp-endpoint', 'http://127.0.0.1:39300']);
+    expect(browser.args).toEqual([expect.stringMatching(/@playwright\/mcp\/cli\.js$/), '--caps', 'devtools', '--console-level', 'error', '--cdp-endpoint', 'http://127.0.0.1:39300']);
     expect(fs.existsSync(browser.args[0])).toBe(true);
     expect(fs.statSync(withFile).mode & 0o777).toBe(0o600);
     const without = JSON.parse(fs.readFileSync(await runtime.writeConfigForTab('t2'), 'utf8'));
@@ -211,15 +213,20 @@ describe('browserMcpServer', () => {
     expect(server).toEqual({
       type: 'stdio',
       command: '/home/u/Applications/Bento-IDE.AppImage',
-      args: ['/home/u/.config/bento/mcp/bento-browser-mcp.cjs', '--caps', 'devtools', '--cdp-endpoint', 'http://127.0.0.1:39300'],
+      args: ['/home/u/.config/bento/mcp/bento-browser-mcp.cjs', '--caps', 'devtools', '--console-level', 'error', '--cdp-endpoint', 'http://127.0.0.1:39300'],
       env: { ELECTRON_RUN_AS_NODE: '1' }
     });
   });
 
   it('sem variáveis extras não grava env', () => {
     const server = browserMcpServer('http://127.0.0.1:39300', { command: 'node', args: ['/r/cli.js'], env: {}, launcher: null });
-    expect(server).toEqual({ type: 'stdio', command: 'node', args: ['/r/cli.js', '--caps', 'devtools', '--cdp-endpoint', 'http://127.0.0.1:39300'] });
+    expect(server).toEqual({ type: 'stdio', command: 'node', args: ['/r/cli.js', '--caps', 'devtools', '--console-level', 'error', '--cdp-endpoint', 'http://127.0.0.1:39300'] });
     const recording = browserMcpServer('http://x:1', { command: 'node', args: ['/r/cli.js'], env: {}, launcher: null }, '/ws/.bento/gravacoes');
-    expect(recording.args).toEqual(['/r/cli.js', '--caps', 'devtools', '--output-dir', '/ws/.bento/gravacoes', '--cdp-endpoint', 'http://x:1']);
+    expect(recording.args).toEqual(['/r/cli.js', '--caps', 'devtools', '--output-dir', '/ws/.bento/gravacoes', '--console-level', 'error', '--cdp-endpoint', 'http://x:1']);
+  });
+
+  it('modo econômico: ações sem snapshot e prints só em arquivo', () => {
+    const lean = browserMcpServer('http://x:1', { command: 'node', args: ['/r/cli.js'], env: {}, launcher: null }, null, { lean: true });
+    expect(lean.args).toEqual(['/r/cli.js', '--caps', 'devtools', '--console-level', 'error', '--snapshot-mode', 'none', '--image-responses', 'omit', '--cdp-endpoint', 'http://x:1']);
   });
 });

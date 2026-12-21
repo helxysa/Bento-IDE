@@ -122,7 +122,7 @@ describe('conta da sessão do Claude', () => {
 });
 
 describe('ferramentas do Claude do Bento', () => {
-  const ON = { browserEnabled: true, blockCompetingBrowsers: true, commandMirror: true, mirrorReadOnlyCommands: false };
+  const ON = { browserEnabled: true, blockCompetingBrowsers: true, commandMirror: true, mirrorReadOnlyCommands: false, browserLean: false };
 
   function launcherWith(settings: ToolsSettingsDto) {
     const calls: EnsureTerminalSessionRequest[] = [];
@@ -159,7 +159,7 @@ describe('ferramentas do Claude do Bento', () => {
   it('navegador desligado: pede a config MCP sem navegador e a orientação não cita o bento-browser', async () => {
     const { launcher, calls, mcpOptions } = launcherWith({ ...ON, browserEnabled: false });
     await launcher.prepare(TAB);
-    expect(mcpOptions).toEqual([{ browser: false }]);
+    expect(mcpOptions).toEqual([{ browser: false, browserLean: false }]);
     expect(calls[0]?.command).not.toContain('bento-browser');
   });
 
@@ -208,7 +208,7 @@ describe('memória compartilhada do projeto', () => {
     const failing = makeLauncher({ memory: async () => Promise.reject(new Error('EACCES')) });
     await failing.launcher.prepare(TAB);
     expect(failing.calls[0]?.command).not.toContain('--settings');
-    expect(buildClaudeCommand('/usr/bin/claude', null, { browserEnabled: true, blockCompetingBrowsers: true, commandMirror: true, mirrorReadOnlyCommands: false })).not.toContain('--settings');
+    expect(buildClaudeCommand('/usr/bin/claude', null, { browserEnabled: true, blockCompetingBrowsers: true, commandMirror: true, mirrorReadOnlyCommands: false, browserLean: false })).not.toContain('--settings');
   });
 });
 

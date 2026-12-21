@@ -4,6 +4,7 @@ import { resolveNodeRuntime, toUnpackedPath } from '../../../shared/nodeRuntime'
 import { type BrowserMcpLaunch, resolveBrowserMcpLaunch } from './browserMcpLaunch';
 import {
   type FileOriginGateway,
+  type FlowsGateway,
   type IdeBridge,
   type LocalAppGateway,
   type RecordingsGateway,
@@ -11,7 +12,7 @@ import {
   type TabScope
 } from '../application/ToolTypes';
 import { ensureRecordingsFolder } from '../../recordings';
-import { COMMAND_HOOK_PATH, IdeMcpHttpServer } from './IdeMcpHttpServer';
+import { BROWSER_HOOK_PATH, COMMAND_HOOK_PATH, IdeMcpHttpServer } from './IdeMcpHttpServer';
 import { McpIdentity } from './McpIdentity';
 import { ToolUsageLog } from './ToolUsageLog';
 
@@ -26,7 +27,9 @@ export interface IdeMcpRuntimeDeps {
   readonly recordings: RecordingsGateway;
   /** Corpo do hook do Bash de cada aba (espelho de comandos). */
   readonly commandHooks?: (tabId: string, body: unknown) => void;
+  readonly browserHooks?: (tabId: string, body: unknown) => void;
   readonly localApp?: LocalAppGateway;
+  readonly flows?: FlowsGateway;
 }
 
 export const MCP_SERVER_NAME = 'bento-ide';
@@ -37,11 +40,23 @@ export const BROWSER_MCP_SERVER_NAME = 'bento-browser';
  * (flag --cdp-endpoint). Roda direto com Node: sem npx, é um processo por aba em vez de três, e
  * sem consulta à rede a cada Claude aberto. No executável, ver `resolveBrowserMcpLaunch`.
  */
-export function browserMcpServer(cdpEndpoint: string, launch: BrowserMcpLaunch, recordingsDir: string | null = null) {
+export interface BrowserMcpOptions {
+  /** Ações sem a página inteira na resposta e prints só em arquivo (menos tokens por passo). */
+  readonly lean?: boolean;
+}
+
+/** Flags que cortam tokens: console só com erros; no modo econômico, sem snapshot nem imagem na resposta. */
+export function browserEconomyFlags(options: BrowserMcpOptions): string[] {
+  const lean = options.lean ? ['--snapshot-mode', 'none', '--image-responses', 'omit'] : [];
+  return ['--console-level', 'error', ...lean];
+}
+
+export function browserMcpServer(cdpEndpoint: string, launch: BrowserMcpLaunch, recordingsDir: string | null = null, options: BrowserMcpOptions = {}) {
   // `devtools` liga a gravação de vídeo (browser_start_video e as marcações de ação); vídeo e print
   // sem nome vão para `<aba>/.bento/gravacoes`, que o git ignora.
   const recording = ['--caps', 'devtools', ...(recordingsDir ? ['--output-dir', recordingsDir] : [])];
-  const server = { type: 'stdio', command: launch.command, args: [...launch.args, ...recording, '--cdp-endpoint', cdpEndpoint] };
+  const args = [...launch.args, ...recording, ...browserEconomyFlags(options), '--cdp-endpoint', cdpEndpoint];
+  const server = { type: 'stdio', command: launch.command, args };
   return Object.keys(launch.env).length > 0 ? { ...server, env: launch.env } : server;
 }
 
@@ -66,12 +81,14 @@ export class IdeMcpRuntime {
       portFile: path.join(deps.directory, 'port'),
       ...(deps.commandHooks ? { commandHooks: deps.commandHooks } : {}),
       ...(deps.localApp ? { localApp: deps.localApp } : {}),
+      ...(deps.browserHooks ? { browserHooks: deps.browserHooks } : {}),
+      ...(deps.flows ? { flows: deps.flows } : {}),
       usage: new ToolUsageLog(path.join(deps.directory, 'tool-usage.json'))
     });
   }
 
   /** Grava `<pasta>/<tabId>.json` (0600) e devolve o caminho; com endpoint, inclui o navegador da aba. */
-  public async writeConfigForTab(tabId: string, cdpEndpoint: string | null = null): Promise<string> {
+  public async writeConfigForTab(tabId: string, cdpEndpoint: string | null = null, options: BrowserMcpOptions = {}): Promise<string> {
     await fs.mkdir(this.deps.directory, { recursive: true, mode: 0o700 });
     const file = this.configPath(tabId);
     const config = {
@@ -81,7 +98,7 @@ export class IdeMcpRuntime {
           url: await this.server.url(),
           headers: { Authorization: `Bearer ${await this.identity.issueToken(tabId)}` }
         },
-        ...(cdpEndpoint ? { [BROWSER_MCP_SERVER_NAME]: browserMcpServer(cdpEndpoint, await this.browserLaunch(), await this.recordingsDir(tabId)) } : {})
+        ...(cdpEndpoint ? { [BROWSER_MCP_SERVER_NAME]: browserMcpServer(cdpEndpoint, await this.browserLaunch(), await this.recordingsDir(tabId), options) } : {})
       }
     };
     await fs.writeFile(file, JSON.stringify(config), { mode: 0o600 });
@@ -92,11 +109,12 @@ export class IdeMcpRuntime {
    * Endereço do hook do Bash e o arquivo (0600) com o cabeçalho do token da aba: o `curl` do hook lê
    * o token dali, fora da linha de comando e do ambiente.
    */
-  public async writeHookAuth(tabId: string): Promise<{ readonly url: string; readonly headerFile: string }> {
+  public async writeHookAuth(tabId: string): Promise<{ readonly url: string; readonly browserUrl: string; readonly headerFile: string }> {
     await fs.mkdir(this.deps.directory, { recursive: true, mode: 0o700 });
     const headerFile = this.configPath(tabId).replace(/\.json$/, '.hook-auth');
     await fs.writeFile(headerFile, `Authorization: Bearer ${await this.identity.issueToken(tabId)}\n`, { mode: 0o600 });
-    return { url: (await this.server.url()).replace(/\/mcp$/, COMMAND_HOOK_PATH), headerFile };
+    const base = await this.server.url();
+    return { url: base.replace(/\/mcp$/, COMMAND_HOOK_PATH), browserUrl: base.replace(/\/mcp$/, BROWSER_HOOK_PATH), headerFile };
   }
 
   /**
