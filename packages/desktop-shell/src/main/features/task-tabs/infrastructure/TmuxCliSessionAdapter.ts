@@ -8,6 +8,7 @@ import {
   type TerminalSessionGateway
 } from '@bento/core-domain';
 import { descendantsOf, terminateProcesses } from './processTree';
+import { resolvePythonTerminalEnv } from './pythonTerminalEnv';
 
 const execFileAsync = promisify(execFile);
 
@@ -52,7 +53,9 @@ export { shellQuote };
 export class TmuxCliSessionAdapter implements TerminalSessionGateway {
   public constructor(
     private readonly socketPath: string = resolveDefaultTmuxSocketPath(),
-    private readonly tmuxBinary: string = '/usr/bin/tmux'
+    private readonly tmuxBinary: string = '/usr/bin/tmux',
+    /** Ambiente do projeto na pasta da sessão (virtualenv Python, R52); o da chamada vence. */
+    private readonly projectEnvironment: (directory: string) => Promise<Record<string, string>> = resolvePythonTerminalEnv
   ) {}
 
   public getSocketPath(): string {
@@ -75,7 +78,8 @@ export class TmuxCliSessionAdapter implements TerminalSessionGateway {
 
     await fs.mkdir(path.dirname(this.socketPath), { recursive: true, mode: 0o700 });
 
-    await execFileAsync(this.tmuxBinary, buildNewSessionArgs(this.socketPath, request), {
+    const environment = { ...(await this.projectEnvironment(request.workingDirectory)), ...request.environment };
+    await execFileAsync(this.tmuxBinary, buildNewSessionArgs(this.socketPath, { ...request, environment }), {
       env: {
         ...process.env,
         BENTO_TAB_INDEX: String(request.tabIndex),

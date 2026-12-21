@@ -43,3 +43,11 @@ body,
 .lm-SplitPanel-handle {
   border-color: var(--bento-border-hairline) !important;
 }
+
+/*
+ * Com o foco no terminal do Claude (painel direito), o Theia esconde o "…" e os botões de split da
+ * barra de abas dos arquivos. No Bento o Claude fica sempre ao lado: a barra das abas continua completa.
+ */
+#theia-main-content-panel .lm-TabBar:not(.theia-tabBar-active) .lm-TabBar-toolbar {
+  display: flex;
+}

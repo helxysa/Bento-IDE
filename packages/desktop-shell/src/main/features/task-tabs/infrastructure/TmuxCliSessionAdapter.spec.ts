@@ -68,6 +68,19 @@ describe('TmuxCliSessionAdapter (Integração Real tmux)', () => {
     expect(await adapter.listSessions()).toEqual([]);
     expect(sleepPids()).toEqual([]);
   });
+
+  it('sessão nasce com o ambiente do projeto (virtualenv), e o da chamada vence', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-tmux-test-'));
+    const project = async (): Promise<Record<string, string>> => ({ VIRTUAL_ENV: '/proj/.venv', PATH: '/proj/.venv/bin:/usr/bin', FOO: 'projeto' });
+    const adapter = new TmuxCliSessionAdapter(path.join(dir, 'bento.sock'), '/usr/bin/tmux', project);
+    const sessionName = `bento_test_${crypto.randomUUID().slice(0, 8)}`;
+    cleanupItems.push({ adapter, sessionName, dir });
+    await adapter.ensureSession({ sessionName, workingDirectory: dir, tabIndex: 4, portOffset: 40, environment: { FOO: 'chamada' } });
+    const shown = execFileSync('/usr/bin/tmux', ['-S', path.join(dir, 'bento.sock'), 'show-environment', '-t', sessionName], { encoding: 'utf-8' });
+    expect(shown).toContain('VIRTUAL_ENV=/proj/.venv\n');
+    expect(shown).toContain('PATH=/proj/.venv/bin:/usr/bin\n');
+    expect(shown).toContain('FOO=chamada\n');
+  });
 });
 
 /** Pids dos `sleep 6061` deste teste. */

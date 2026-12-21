@@ -5,6 +5,7 @@ import {
   ShellProcessOptions
 } from '@theia/terminal/lib/node/shell-process.js';
 import { BentoClaudeMultiAccountRouter } from './claude-router/BentoClaudeMultiAccountRouter.js';
+import { pythonShellEnv } from './tmux-terminal/PythonShellEnv.js';
 import { TmuxSessionResolver } from './tmux-terminal/TmuxSessionResolver.js';
 
 function applyClaudeRoutingEnv(
@@ -20,6 +21,14 @@ function applyClaudeRoutingEnv(
     nextEnv[key] = value;
   }
   return nextEnv;
+}
+
+/** Shell sem sessão tmux do Bento: o virtualenv do projeto vem daqui (a sessão tmux já nasce com ele, R52). */
+function withPythonEnv(
+  cwd: string | undefined,
+  env: { [key: string]: string | null }
+): { [key: string]: string | null } {
+  return cwd ? { ...env, ...pythonShellEnv(cwd, { ...process.env, ...env }) } : env;
 }
 
 /** Terminais do Claude (`*_claude`) e dos comandos dele (`*_cmd<n>`) já chegam com o `tmux attach`: não reescrever. */
@@ -53,7 +62,7 @@ export default new ContainerModule((_bind, _unbind, _isBound, rebind) => {
           shell: '/usr/bin/tmux',
           args: ['-S', tmuxResolver.getSocketPath(), 'attach-session', '-t', sessionName]
         }
-      : { ...options, env: routedEnv };
+      : { ...options, env: withPythonEnv(cwd, routedEnv) };
 
     const child = ctx.container.createChild();
     child.bind(ShellProcessOptions).toConstantValue(effectiveOptions);

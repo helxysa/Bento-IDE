@@ -6,6 +6,7 @@ import { type TerminalWidget } from '@theia/terminal/lib/browser/base/terminal-w
 import { BentoClaudeTerminalState, CLAUDE_TERMINAL_ID } from './BentoClaudeTerminalState.js';
 import { CLAUDE_IMAGE_PASTE_KEY, shouldForwardImagePaste } from './claudeImagePaste.js';
 import { resolveClaudePanelWidth, widthWorthReporting } from './claudePanelWidth.js';
+import { relayoutShellNow, relayoutWhenSettled, type SidePanelLike } from './luminoRelayout.js';
 
 const TMUX_BINARY = '/usr/bin/tmux';
 
@@ -22,10 +23,10 @@ interface ClaudeTerminalDetail {
   readonly restart?: boolean;
 }
 
-interface PanelHandlerLike {
-  readonly container?: { show?: () => void; hide?: () => void; readonly node?: HTMLElement };
+interface PanelHandlerLike extends SidePanelLike {
+  readonly container?: { show?(): void; hide?(): void; readonly node?: HTMLElement } & SidePanelLike['container'];
   readonly getLayoutData?: () => { readonly size?: number };
-  readonly state?: { readonly expansion?: string };
+  readonly state?: { readonly expansion?: string } & SidePanelLike['state'];
 }
 
 /** Espera o arrasto/animação terminar antes de avisar a largura. */
@@ -129,18 +130,19 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
     this.shell.expandPanel('right');
     await this.shell.revealWidget(terminal.id);
     await this.shell.activateWidget(terminal.id);
-    if (widthPx === null) {
-      return;
+    if (widthPx !== null) {
+      // A largura só vale depois que o painel está visível e com o widget revelado.
+      this.shell.resize(widthPx, 'right');
+      requestAnimationFrame(() => this.shell.resize(widthPx, 'right'));
     }
-    // A largura só vale depois que o painel está visível e com o widget revelado.
-    this.shell.resize(widthPx, 'right');
-    requestAnimationFrame(() => this.shell.resize(widthPx, 'right'));
+    void relayoutWhenSettled(this.shell, this.rightPanel());
   }
 
   private async hide(): Promise<void> {
     this.state.active = false;
     await this.shell.collapsePanel('right');
     this.rightPanel()?.container?.hide?.();
+    this.relayout();
   }
 
   /**
@@ -154,7 +156,10 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
     }
     this.widthObserver = new ResizeObserver(() => {
       window.clearTimeout(this.reportTimer);
-      this.reportTimer = window.setTimeout(() => this.reportWidth(), REPORT_DEBOUNCE_MS);
+      this.reportTimer = window.setTimeout(() => {
+        this.relayout();
+        this.reportWidth();
+      }, REPORT_DEBOUNCE_MS);
     });
     this.widthObserver.observe(node);
   }
@@ -177,6 +182,11 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
       this.lastReportedWidth = width;
       (window as BentoWindow).bentoClaudePanel?.reportWidth(width);
     }
+  }
+
+  /** Sem isso a área principal pode ficar por baixo do painel do Claude (ver `relayoutShell`). */
+  private relayout(): void {
+    relayoutShellNow(this.shell, this.rightPanel());
   }
 
   private rightPanel(): PanelHandlerLike | undefined {
