@@ -12,9 +12,21 @@ const EFFICIENCY_PART =
   'paralelo o que não depende de outra chamada.';
 
 const BROWSER_PART =
-  'Para abrir e testar páginas, use só o bento-browser (a pessoa assiste na aba Navegador), nunca o ' +
-  'playwright nem o Claude in Chrome. Para começar num app local, chame open_local_app com a porta: ' +
-  'confere se o servidor está de pé e já abre a página; se não estiver, suba o servidor ou avise.';
+  'Para abrir e testar páginas no navegador, use o bento-browser (a pessoa assiste na aba Navegador), ' +
+  'nunca o MCP do playwright nem o Claude in Chrome. Para começar num app local, chame open_local_app ' +
+  'com a porta: confere se o servidor está de pé e já abre a página; se não estiver, suba o servidor ou avise.';
+
+const TEST_PLAN_PART =
+  'Passo inicial obrigatório, antes de montar cenários de teste ou usar o bento-browser: ' +
+  '(1) leia o código antes da página (rotas, componentes, data-testid) para já saber onde clicar; ' +
+  '(2) separe verificar de explorar: verificar ("o login funciona?") é um script Playwright headless ' +
+  'rodado pelo terminal, que devolve só passou ou falhou e o erro; explorar ("o que tem nessa tela?") ' +
+  'usa o bento-browser; ' +
+  '(3) pergunte em vez de despejar: browser_find no lugar de browser_snapshot e, se precisar da página ' +
+  'inteira, grave em arquivo; ' +
+  '(4) junte passos: browser_fill_form para formulários, browser_run_code_unsafe para vários de uma vez; ' +
+  '(5) print só como prova para a pessoa, salvo em arquivo, nunca para você ver a tela; ' +
+  '(6) defina antes um teto de N ações: se não chegou em N ações, pare e pergunte em vez de insistir.';
 
 const RECORDING_PART =
   'Para gravar um fluxo: browser_start_video (size = innerWidth x innerHeight da página, cursor true), ' +
@@ -32,6 +44,6 @@ const RESOURCES_PART =
 /** Texto do `--append-system-prompt` do Claude do Bento, conforme as ferramentas ligadas. */
 export function buildIdeGuidance(settings: ToolsSettingsDto): string {
   const base = [IDE_PART, RESOURCES_PART, FLOW_PART, EFFICIENCY_PART];
-  const parts = settings.browserEnabled ? [...base, BROWSER_PART, RECORDING_PART] : base;
+  const parts = settings.browserEnabled ? [...base, BROWSER_PART, TEST_PLAN_PART, RECORDING_PART] : base;
   return parts.join(' ');
 }

@@ -31,6 +31,7 @@ Ferramentas: `open_file`, `open_file_at_line`, `reveal_file`, `get_active_editor
 
 ## Orientação e ferramentas (Configurações > Ferramentas)
 - O `--append-system-prompt` vem de `buildIdeGuidance` (core-domain `tools-settings`): usar o `bento-ide` em vez de adivinhar; no primeiro uso de um servidor do Bento, carregar todas as ferramentas dele de uma vez; juntar ações numa chamada e paralelizar o que é independente; com o navegador ligado, usar só o `bento-browser` e conferir com `curl -sI --max-time 3` se o `localhost` está de pé antes de abrir.
+- Com o navegador ligado, a orientação traz o planejamento de testes como passo inicial: ler o código, verificar por script Playwright headless no terminal e explorar pelo `bento-browser`.
 - A tela **Ferramentas** (menu de Configurações) explica o `bento-ide` (sempre ligado) e o `bento-browser`, e tem os toggles do navegador e do bloqueio de navegadores concorrentes. Detalhes em `navegador-integrado.md`.
 
 ## Segurança
