@@ -4,6 +4,8 @@ export interface McpToolInfo {
   readonly summary: string;
   /** Faz várias etapas numa chamada só (poupa idas e voltas do Claude). */
   readonly composite?: true;
+  /** Executa código livre na página: o Claude pede aprovação antes. */
+  readonly freeCode?: true;
 }
 
 export interface McpToolGroup {
@@ -52,7 +54,7 @@ export const IDE_TOOL_GROUPS: ReadonlyArray<McpToolGroup> = [
   {
     title: 'Fluxos salvos (repetir sem IA)',
     tools: [
-      { name: 'save_flow', summary: 'Salva como script os passos feitos no navegador; o Bento já capturou o código.', composite: true },
+      { name: 'save_flow', summary: 'Salva como script os passos feitos no navegador, com as asserções do resultado final.', composite: true },
       { name: 'run_saved_flow', summary: 'Repete um fluxo salvo sem IA e diz só o passo que falhou, com print.', composite: true }
     ]
   },
@@ -82,12 +84,31 @@ export const BROWSER_TOOL_GROUPS: ReadonlyArray<McpToolGroup> = [
     ]
   },
   {
+    title: 'Conferir (passou ou falhou)',
+    tools: [
+      { name: 'browser_verify_text_visible', summary: 'Confere se um texto está na tela.' },
+      { name: 'browser_verify_element_visible', summary: 'Confere se um elemento está na tela.' },
+      { name: 'browser_verify_value', summary: 'Confere o valor de um campo.' },
+      { name: 'browser_wait_for', summary: 'Espera um texto aparecer ou sumir.' },
+      { name: 'browser_generate_locator', summary: 'Gera um seletor estável (papel e nome) para um elemento.' }
+    ]
+  },
+  {
     title: 'Inspecionar',
     tools: [
       { name: 'browser_take_screenshot', summary: 'Tira um print da página.' },
-      { name: 'browser_console_messages', summary: 'Mensagens do console.' },
+      { name: 'browser_console_messages', summary: 'Mensagens do console, filtráveis por nível.' },
       { name: 'browser_network_requests', summary: 'Requisições feitas pela página.' },
-      { name: 'browser_evaluate', summary: 'Roda JavaScript na página.' }
+      { name: 'browser_network_request', summary: 'Detalhe de uma requisição, inclusive o corpo da resposta.' },
+      { name: 'browser_evaluate', summary: 'Roda JavaScript na página.', freeCode: true },
+      { name: 'browser_run_code_unsafe', summary: 'Roda um script Playwright livre.', freeCode: true }
+    ]
+  },
+  {
+    title: 'Sessão (perfis de login)',
+    tools: [
+      { name: 'browser_storage_state', summary: 'Salva a sessão (cookies e armazenamento) num arquivo.' },
+      { name: 'browser_set_storage_state', summary: 'Restaura uma sessão salva, trocando de usuário de uma vez.' }
     ]
   },
   {

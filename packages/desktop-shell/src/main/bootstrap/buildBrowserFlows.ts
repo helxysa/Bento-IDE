@@ -8,6 +8,11 @@ interface TabBrowsers {
   navigate(tabId: string, url: string): Promise<unknown>;
 }
 
+/** Pacote resolvido a partir do `@playwright/mcp` (fora do `app.asar`). */
+function fromBrowserMcp(specifier: string): string {
+  return toUnpackedPath(require.resolve(specifier, { paths: [path.dirname(require.resolve('@playwright/mcp/package.json'))] }));
+}
+
 export interface BrowserFlowsDeps {
   /** Pasta do MCP (0700): script do executor e medição do bento-browser. */
   readonly directory: string;
@@ -45,8 +50,9 @@ export function buildBrowserFlows(deps: BrowserFlowsDeps) {
   const tap = new BrowserToolTap(recorder, new ToolUsageLog(path.join(deps.directory, 'browser-usage.json')));
   const runner = new FlowRunner({
     runtimeDirectory: deps.directory,
-    // O mesmo playwright-core que o MCP do navegador usa.
-    playwrightCorePath: toUnpackedPath(require.resolve('playwright-core', { paths: [path.dirname(require.resolve('@playwright/mcp/package.json'))] })),
+    // O mesmo Playwright que o MCP do navegador usa.
+    playwrightCorePath: fromBrowserMcp('playwright-core'),
+    playwrightTestPath: fromBrowserMcp('playwright/test'),
     node: resolveNodeRuntime()
   });
   const flows = new FlowStore({ recorder, runner, endpointFor });

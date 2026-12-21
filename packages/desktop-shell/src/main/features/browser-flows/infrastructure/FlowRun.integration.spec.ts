@@ -11,6 +11,7 @@ import { FlowRunner } from './FlowRunner';
 import { FlowStore } from './FlowStore';
 
 const binary = await findChromiumBinary();
+const pwTest = require.resolve('playwright/test', { paths: [path.dirname(require.resolve('@playwright/mcp/package.json'))] });
 const PAGE = `<!doctype html><title>login</title><input aria-label="Email"><button onclick="document.title='ok:'+document.querySelector('input').value">Entrar</button>`;
 
 // Chromium headless de verdade (sem janela): grava passos como o hook faria e repete sem IA.
@@ -24,7 +25,7 @@ describe.skipIf(!binary)('fluxo salvo repetido no navegador da aba', () => {
   const recorder = new FlowRecorder();
   const store = new FlowStore({
     recorder,
-    runner: new FlowRunner({ runtimeDirectory: path.join(root, 'mcp'), playwrightCorePath: require.resolve('playwright-core'), node: { command: 'node', env: {} } }),
+    runner: new FlowRunner({ runtimeDirectory: path.join(root, 'mcp'), playwrightCorePath: require.resolve('playwright-core'), playwrightTestPath: pwTest, node: { command: 'node', env: {} } }),
     endpointFor: async () => endpoint
   });
 
@@ -49,12 +50,35 @@ describe.skipIf(!binary)('fluxo salvo repetido no navegador da aba', () => {
     recorder.append('t', { tool: 'browser_type', code: "await page.getByRole('textbox', { name: 'Email' }).fill('a@b.c');" });
     recorder.append('t', { tool: 'browser_click', code: "await page.getByRole('button', { name: 'Entrar' }).click();\nawait page.waitForFunction(() => document.title === 'ok:a@b.c');" });
     // O passo 2 foi uma tentativa errada durante a exploração: sai do fluxo.
-    expect(await store.save('t', workspace, 'login', [2])).toEqual({ file: path.join('.bento', 'fluxos', 'login.flow.js'), steps: 3 });
+    const checks = [{ text_visible: 'Entrar' }, { text_hidden: 'Erro' }, { url_contains: '127.0.0.1' }];
+    expect(await store.save('t', { workspaceDirectory: workspace, name: 'login', drop: [2], checks })).toEqual({
+      file: path.join('.bento', 'fluxos', 'login.flow.js'),
+      steps: 6,
+      verified: true
+    });
     expect(fs.statSync(path.join(workspace, '.bento', 'fluxos', 'login.flow.js')).mode & 0o777).toBe(0o600);
     expect(fs.readFileSync(path.join(workspace, '.bento', '.gitignore'), 'utf8')).toBe('*\n');
     expect(recorder.recorded('t')).toEqual([]);
     expect(await store.list(workspace)).toEqual(['login']);
-    expect(await store.run('t', workspace, 'login')).toMatchObject({ ok: true, steps: 3, url });
+    const result = await store.run('t', workspace, 'login');
+    expect(result).toMatchObject({ ok: true, steps: 6, url });
+    expect(result).not.toHaveProperty('warning');
+  }, 60_000);
+
+  it('asserção pega o "ok" que mentiria; sem asserção, ok vem com aviso; passo browser_verify_* gravado roda', async () => {
+    recorder.append('t', { tool: 'browser_navigate', code: `await page.goto('${url}');` });
+    await store.save('t', { workspaceDirectory: workspace, name: 'sem-check', drop: [], checks: [] });
+    expect(await store.run('t', workspace, 'sem-check')).toMatchObject({ ok: true, warning: expect.stringContaining('sem asserção') });
+
+    recorder.append('t', { tool: 'browser_navigate', code: `await page.goto('${url}');` });
+    await store.save('t', { workspaceDirectory: workspace, name: 'mentiria', drop: [], checks: [{ text_visible: 'Painel do usuário' }] });
+    expect(await store.run('t', workspace, 'mentiria')).toMatchObject({ ok: false, failedStep: 2, tool: 'verificação' });
+
+    // Código como o Playwright MCP grava para browser_verify_text_visible.
+    recorder.append('t', { tool: 'browser_navigate', code: `await page.goto('${url}');` });
+    recorder.append('t', { tool: 'browser_verify_text_visible', code: "await expect(page.getByText('Entrar')).toBeVisible();" });
+    expect(await store.save('t', { workspaceDirectory: workspace, name: 'gravado', drop: [], checks: [] })).toMatchObject({ verified: true });
+    expect(await store.run('t', workspace, 'gravado')).toEqual(expect.objectContaining({ ok: true, steps: 2 }));
   }, 60_000);
 
   it('passo quebrado: diz qual, com o erro e um print na pasta da aba', async () => {

@@ -5,7 +5,7 @@
  */
 export const FLOW_RUNNER_SCRIPT = String.raw`'use strict';
 const fs = require('node:fs');
-const [corePath, endpoint, flowFile, shotFile, timeoutArg] = process.argv.slice(2);
+const [corePath, testPath, endpoint, flowFile, shotFile, timeoutArg] = process.argv.slice(2);
 const AsyncFunction = (async () => undefined).constructor;
 const out = (result) => { process.stdout.write(JSON.stringify(result) + '\n'); process.exit(0); };
 const firstLine = (error) => String((error && error.message) || error).split('\n')[0].slice(0, 300);
@@ -27,6 +27,7 @@ function parseSteps(source) {
 
 async function main() {
   const { chromium } = require(corePath);
+  const { expect } = require(testPath);
   const steps = parseSteps(fs.readFileSync(flowFile, 'utf8'));
   const browser = await chromium.connectOverCDP(endpoint);
   const context = browser.contexts()[0] || (await browser.newContext());
@@ -35,7 +36,7 @@ async function main() {
   const started = Date.now();
   for (const step of steps) {
     try {
-      await new AsyncFunction('page', step.code.join('\n'))(page);
+      await new AsyncFunction('page', 'expect', step.code.join('\n'))(page, expect);
     } catch (error) {
       const screenshot = await page.screenshot({ path: shotFile }).then(() => shotFile, () => null);
       out({ ok: false, steps: steps.length, failedStep: step.n, tool: step.tool, error: firstLine(error), url: page.url(), screenshot });

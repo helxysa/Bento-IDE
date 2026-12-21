@@ -3,7 +3,15 @@ import { type McpTool, type ToolContext } from '../ToolTypes';
 import { asJson } from './ToolHelpers';
 
 const NAME = z.string().regex(/^[a-z0-9][a-z0-9-]{0,47}$/, 'Use letras minúsculas, números e hífen (ex.: login-admin).');
-const saveSchema = z.object({ name: NAME, drop: z.array(z.number().int().min(1)).max(200).optional(), preview: z.boolean().optional() }).strict();
+const CHECK_TEXT = z.string().min(1).max(300);
+const checkSchema = z.union([
+  z.object({ url_contains: CHECK_TEXT }).strict(),
+  z.object({ text_visible: CHECK_TEXT }).strict(),
+  z.object({ text_hidden: CHECK_TEXT }).strict()
+]);
+const saveSchema = z
+  .object({ name: NAME, drop: z.array(z.number().int().min(1)).max(200).optional(), preview: z.boolean().optional(), checks: z.array(checkSchema).max(5).optional() })
+  .strict();
 const runSchema = z.object({ name: NAME.optional() }).strict();
 const PREVIEW_CHARS = 120;
 
@@ -21,7 +29,8 @@ async function saveFlow(args: unknown, context: ToolContext): Promise<string> {
     const steps = flows.preview(context.tabId).map((step, index) => `${index + 1}. ${step.tool}: ${step.code.split('\n')[0]?.slice(0, PREVIEW_CHARS)}`);
     return asJson({ steps });
   }
-  return asJson(await flows.save(context.tabId, context.workspaceDirectory, input.name, input.drop ?? []));
+  const request = { workspaceDirectory: context.workspaceDirectory, name: input.name, drop: input.drop ?? [], checks: input.checks ?? [] };
+  return asJson(await flows.save(context.tabId, request));
 }
 
 async function runSavedFlow(args: unknown, context: ToolContext): Promise<string> {
@@ -39,13 +48,19 @@ export const FLOW_TOOLS: ReadonlyArray<McpTool> = [
     description:
       'Salva como script os passos feitos no bento-browser desde o último save_flow (o Bento já captura o código ' +
       'Playwright de cada ação; não reenvie código). preview: true lista os passos numerados sem salvar; drop tira ' +
-      'passos errados pelo número. Fica em .bento/fluxos/<name>.flow.js. Depois, run_saved_flow repete sem gastar tokens.',
+      'passos errados pelo número. checks grava asserções finais (url_contains, text_visible, text_hidden): sem elas, ' +
+      'o ok de run_saved_flow só quer dizer que nada deu erro. Fica em .bento/fluxos/<name>.flow.js; run_saved_flow repete sem gastar tokens.',
     inputSchema: {
       type: 'object',
       properties: {
         name: { type: 'string', description: 'Nome curto: minúsculas, números e hífen (ex.: login-admin).' },
         drop: { type: 'array', items: { type: 'integer' }, description: 'Números dos passos a descartar (opcional).' },
-        preview: { type: 'boolean', description: 'Só lista os passos gravados, sem salvar.' }
+        preview: { type: 'boolean', description: 'Só lista os passos gravados, sem salvar.' },
+        checks: {
+          type: 'array',
+          description: 'Asserções do resultado final (até 5), ex.: [{ "url_contains": "/painel" }, { "text_visible": "Bem-vinda" }].',
+          items: { type: 'object', properties: { url_contains: { type: 'string' }, text_visible: { type: 'string' }, text_hidden: { type: 'string' } } }
+        }
       },
       required: ['name']
     },

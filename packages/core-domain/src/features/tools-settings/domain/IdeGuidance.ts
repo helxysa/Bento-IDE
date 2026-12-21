@@ -25,7 +25,10 @@ const TEST_PLAN_PART =
   '(4) junte passos: browser_fill_form para formulários, browser_run_code_unsafe para vários de uma vez; ' +
   '(5) print só como prova para a pessoa, salvo em arquivo, nunca para você ver a tela; ' +
   '(6) defina um teto de N ações: se não chegou em N, pare e pergunte. Explorou e deu certo um fluxo ' +
-  'que vai ser verificado de novo: save_flow, para repetir depois sem gastar tokens.';
+  'que vai ser verificado de novo: save_flow com checks do resultado final, para repetir sem gastar tokens. ' +
+  'Para conferir, browser_verify_text_visible/element_visible/value (passou ou falhou), não evaluate; corpo de ' +
+  'resposta: browser_network_request com part response-body; console: browser_console_messages level error; ' +
+  'esperar: browser_wait_for. browser_evaluate e browser_run_code_unsafe executam código livre: só se nada disso servir.';
 
 const LEAN_PART = 'As ações do navegador não devolvem a página: use browser_find ou browser_snapshot quando precisar ver.';
 

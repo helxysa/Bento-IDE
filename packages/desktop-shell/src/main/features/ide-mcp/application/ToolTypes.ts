@@ -35,12 +35,23 @@ export interface FlowRunOutcome {
   readonly url?: string | undefined;
   readonly screenshot?: string | null | undefined;
   readonly ms?: number | undefined;
+  readonly warning?: string | undefined;
+}
+
+/** Asserção final de um fluxo salvo (uma chave por item). */
+export type FlowCheckRequest = { readonly url_contains: string } | { readonly text_visible: string } | { readonly text_hidden: string };
+
+export interface FlowSaveRequest {
+  readonly workspaceDirectory: string;
+  readonly name: string;
+  readonly drop: ReadonlyArray<number>;
+  readonly checks: ReadonlyArray<FlowCheckRequest>;
 }
 
 /** Fluxos do navegador gravados e repetidos sem IA (`.bento/fluxos` da aba). */
 export interface FlowsGateway {
   preview(tabId: string): ReadonlyArray<{ readonly tool: string; readonly code: string }>;
-  save(tabId: string, workspaceDirectory: string, name: string, drop: ReadonlyArray<number>): Promise<{ file: string; steps: number }>;
+  save(tabId: string, input: FlowSaveRequest): Promise<{ file: string; steps: number; verified: boolean }>;
   list(workspaceDirectory: string): Promise<string[]>;
   run(tabId: string, workspaceDirectory: string, name: string): Promise<FlowRunOutcome>;
 }

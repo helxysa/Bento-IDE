@@ -14,7 +14,8 @@ const resultSchema = z.object({
   error: z.string().optional(),
   url: z.string().optional(),
   screenshot: z.string().nullable().optional(),
-  ms: z.number().optional()
+  ms: z.number().optional(),
+  warning: z.string().optional()
 });
 
 export type FlowRunResult = z.infer<typeof resultSchema>;
@@ -24,6 +25,8 @@ export interface FlowRunnerDeps {
   readonly runtimeDirectory: string;
   /** `playwright-core` fora do `app.asar`. */
   readonly playwrightCorePath: string;
+  /** `playwright/test` (o `expect` dos passos de asserção), fora do `app.asar`. */
+  readonly playwrightTestPath: string;
   readonly node: { readonly command: string; readonly env: Readonly<Record<string, string>> };
 }
 
@@ -42,7 +45,7 @@ export class FlowRunner {
 
   public async run(input: FlowRunInput): Promise<FlowRunResult> {
     const script = await this.ensureScript();
-    const args = [script, this.deps.playwrightCorePath, input.endpoint, input.flowFile, input.screenshotFile, String(input.stepTimeoutMs ?? 15_000)];
+    const args = [script, this.deps.playwrightCorePath, this.deps.playwrightTestPath, input.endpoint, input.flowFile, input.screenshotFile, String(input.stepTimeoutMs ?? 15_000)];
     const stdout = await new Promise<string>((resolve) => {
       execFile(this.deps.node.command, args, { env: { ...process.env, ...this.deps.node.env }, timeout: RUN_TIMEOUT_MS }, (_error, out) => resolve(String(out)));
     });

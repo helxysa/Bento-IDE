@@ -121,12 +121,12 @@ describe('finish_recording', () => {
 });
 
 describe('save_flow e run_saved_flow', () => {
-  const saved: Array<{ name: string; drop: ReadonlyArray<number> }> = [];
+  const saved: Array<{ name: string; drop: ReadonlyArray<number>; checks: ReadonlyArray<unknown> }> = [];
   const flows: FlowsGateway = {
     preview: () => [{ tool: 'browser_navigate', code: "await page.goto('http://localhost:3000/');" }, { tool: 'browser_click', code: 'await a();\nawait b();' }],
-    save: async (_tab, _dir, name, drop) => {
-      saved.push({ name, drop });
-      return { file: `.bento/fluxos/${name}.flow.js`, steps: 1 };
+    save: async (_tab, { name, drop, checks }) => {
+      saved.push({ name, drop, checks });
+      return { file: `.bento/fluxos/${name}.flow.js`, steps: 1, verified: checks.length > 0 };
     },
     list: async () => ['login'],
     run: async (_tab, _dir, name) => ({ ok: name === 'login', steps: 3 })
@@ -139,7 +139,12 @@ describe('save_flow e run_saved_flow', () => {
     });
     expect(saved).toEqual([]);
     expect((await tool('save_flow', { name: 'login', drop: [2] }, withFlows())).json).toMatchObject({ steps: 1 });
-    expect(saved).toEqual([{ name: 'login', drop: [2] }]);
+    expect(saved).toEqual([{ name: 'login', drop: [2], checks: [] }]);
+    const checks = [{ url_contains: '/painel' }, { text_visible: 'Bem-vinda' }];
+    expect((await tool('save_flow', { name: 'login', checks }, withFlows())).json).toMatchObject({ verified: true });
+    expect(saved.at(-1)?.checks).toEqual(checks);
+    expect((await tool('save_flow', { name: 'x', checks: [{ url_contains: '/a', text_visible: 'b' }] }, withFlows())).isError).toBe(true);
+    expect((await tool('save_flow', { name: 'x', checks: [{ script: 'alert(1)' }] }, withFlows())).isError).toBe(true);
   });
 
   it('nome seguro (nada de caminho), lista sem name e erro claro sem navegador', async () => {

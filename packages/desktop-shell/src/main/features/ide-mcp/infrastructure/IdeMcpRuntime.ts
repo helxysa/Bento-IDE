@@ -34,6 +34,7 @@ export interface IdeMcpRuntimeDeps {
 
 export const MCP_SERVER_NAME = 'bento-ide';
 export const BROWSER_MCP_SERVER_NAME = 'bento-browser';
+const BROWSER_CAPS = 'devtools,testing,storage';
 
 /**
  * MCP oficial do Playwright (versão fixa no package.json) apontado para o navegador da aba
@@ -54,7 +55,9 @@ export function browserEconomyFlags(options: BrowserMcpOptions): string[] {
 export function browserMcpServer(cdpEndpoint: string, launch: BrowserMcpLaunch, recordingsDir: string | null = null, options: BrowserMcpOptions = {}) {
   // `devtools` liga a gravação de vídeo (browser_start_video e as marcações de ação); vídeo e print
   // sem nome vão para `<aba>/.bento/gravacoes`, que o git ignora.
-  const recording = ['--caps', 'devtools', ...(recordingsDir ? ['--output-dir', recordingsDir] : [])];
+  // `testing`: asserções (browser_verify_*) e localizador estável; `storage`: sessão e cookies (perfis de
+  // login). `network` fica de fora: nada de resposta de API simulada, os testes usam o backend real.
+  const recording = ['--caps', BROWSER_CAPS, ...(recordingsDir ? ['--output-dir', recordingsDir] : [])];
   const args = [...launch.args, ...recording, ...browserEconomyFlags(options), '--cdp-endpoint', cdpEndpoint];
   const server = { type: 'stdio', command: launch.command, args };
   return Object.keys(launch.env).length > 0 ? { ...server, env: launch.env } : server;

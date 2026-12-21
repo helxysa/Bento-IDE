@@ -6,6 +6,7 @@ import { IdeMcpRuntime } from '../../ide-mcp';
 import { browserToolHookEntries } from '../../command-mirror';
 import { BrowserToolTap } from './BrowserToolTap';
 import { FlowRecorder } from './FlowRecorder';
+import { checkCode, hasVerification } from './flowChecks';
 import { flowSource } from './FlowStore';
 import { extractPlaywrightCode } from './PlaywrightCode';
 
@@ -80,5 +81,21 @@ describe('rota do hook do navegador', () => {
     expect(Object.keys(entries)).toEqual(['PostToolUse']);
     expect(entries['PostToolUse']?.[0]?.['matcher']).toBe('mcp__bento-browser__.*');
     expect(JSON.stringify(entries)).not.toMatch(/updatedInput|permissionDecision/);
+  });
+});
+
+describe('asserções finais do fluxo', () => {
+  it('texto entra como literal (aspas e código não escapam) e a URL vira regex escapada', () => {
+    expect(checkCode({ text_visible: "Olá'); process.exit(1); ('" })).toBe(
+      'await expect(page.getByText("Olá\'); process.exit(1); (\'").first()).toBeVisible();'
+    );
+    expect(checkCode({ url_contains: '/a.b?x=1' })).toBe('await expect(page).toHaveURL(new RegExp("/a\\\\.b\\\\?x=1"));');
+    expect(checkCode({ text_hidden: 'Erro' })).toBe('await expect(page.getByText("Erro")).toHaveCount(0);');
+  });
+
+  it('reconhece fluxo que confere o resultado', () => {
+    expect(hasVerification('// passo 1 · browser_navigate\nawait page.goto("x");')).toBe(false);
+    expect(hasVerification('// passo 2 · verificação\nawait expect(page).toHaveURL(/x/);')).toBe(true);
+    expect(hasVerification('// passo 2 · browser_verify_text_visible\nawait expect(page.getByText("a")).toBeVisible();')).toBe(true);
   });
 });

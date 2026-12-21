@@ -22,6 +22,11 @@ function ToolList({ groups }: { readonly groups: ReadonlyArray<McpToolGroup> }) 
                 <li key={tool.name} data-testid={`mcp-tool-${tool.name}`} className="flex items-baseline gap-2 text-[11px]">
                   <code className="shrink-0 font-mono text-[10.5px] text-zinc-200">{tool.name}</code>
                   <span className="min-w-0 text-zinc-400">{tool.summary}</span>
+                  {tool.freeCode ? (
+                    <span title="Executa código livre na página; o Claude pede aprovação" className="shrink-0 bg-amber-300/15 px-1 text-[10px] text-amber-200">
+                      código livre
+                    </span>
+                  ) : null}
                   {tool.composite ? (
                     <span title="Faz várias etapas numa chamada só" className="shrink-0 bg-violet-300/15 px-1 text-[10px] text-violet-200">
                       várias etapas
