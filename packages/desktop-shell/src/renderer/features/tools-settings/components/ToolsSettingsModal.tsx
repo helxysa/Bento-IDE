@@ -1,13 +1,8 @@
 import { useEffect, useState } from 'react';
 import { type ToolsSettingsDto } from '@bento/core-domain';
 import { useToolsSettings } from '../hooks/useToolsSettings';
-import {
-  BLOCK_DESCRIPTION,
-  BROWSER_DESCRIPTION,
-  BROWSER_TOOLS,
-  IDE_DESCRIPTION,
-  IDE_TOOLS
-} from './toolsCatalog';
+import { BLOCK_DESCRIPTION, BROWSER_DESCRIPTION, IDE_DESCRIPTION } from './toolsCatalog';
+import { BROWSER_TOOL_GROUPS, IDE_TOOL_GROUPS } from './mcpToolCatalog';
 import { CommandMirrorBlocks } from './CommandMirrorBlocks';
 import { SwitchToggle } from '../../../shared/ui';
 import { ToolBlock } from './ToolsSettingsParts';
@@ -53,7 +48,7 @@ export function ToolsSettingsModal({ open, onClose }: ToolsSettingsModalProps) {
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[min(84vh,calc(100vh-2rem))] w-full max-w-xl flex-col overflow-hidden rounded-md border border-white/[0.14] bg-[#181a1f] text-xs shadow-2xl"
+        className="flex max-h-[min(84vh,calc(100vh-2rem))] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-white/[0.14] bg-[#181a1f] text-xs shadow-2xl"
       >
         <header className="flex h-7 shrink-0 items-stretch border-b border-white/[0.08] bg-[#1b1d23] text-[11px]">
           <span className="flex shrink-0 items-center bg-violet-300 px-2.5 font-medium text-zinc-900">Ferramentas</span>
@@ -72,13 +67,13 @@ export function ToolsSettingsModal({ open, onClose }: ToolsSettingsModalProps) {
           <ToolBlock
             title="bento-ide"
             description={IDE_DESCRIPTION}
-            tools={IDE_TOOLS}
+            groups={IDE_TOOL_GROUPS}
             control={<span className="text-[11px] text-zinc-500">sempre ligado</span>}
           />
           <ToolBlock
             title="bento-browser"
             description={BROWSER_DESCRIPTION}
-            tools={BROWSER_TOOLS}
+            groups={BROWSER_TOOL_GROUPS}
             control={
               <SwitchToggle
                 label="Navegador da aba (bento-browser)"

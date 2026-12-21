@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import { type TaskTabDto } from '@bento/core-domain';
+import { type AgentTarget } from '../../agents';
 
 const GIVE_UP_MS = 5000;
 const NOOP = (): void => undefined;
@@ -45,17 +46,20 @@ export interface AgentSelectionOptions {
   readonly dismiss: () => void;
   readonly switchTab: (tabId: string) => Promise<void>;
   readonly showClaudeCli: () => void;
-  readonly onOpenAgent: (target: { workspaceId: string; projectId: string; tabId: string }) => void;
+  readonly onOpenAgent: (target: AgentTarget) => void;
 }
 
 /** Clique num agente: no mesmo projeto, troca de aba aqui; em outro, pede ao App para abri-lo. */
 export function useAgentSelection(options: AgentSelectionOptions) {
   const { projectId, dismiss, switchTab, showClaudeCli, onOpenAgent } = options;
   return useCallback(
-    (target: { workspaceId: string; projectId: string; tabId: string }) => {
+    (target: AgentTarget) => {
       dismiss();
       if (target.projectId === projectId) {
-        void switchTab(target.tabId).then(showClaudeCli);
+        // Já está no projeto: com aba, troca para ela; sem aba, só fecha a Central.
+        if (target.tabId) {
+          void switchTab(target.tabId).then(showClaudeCli);
+        }
         return;
       }
       onOpenAgent(target);

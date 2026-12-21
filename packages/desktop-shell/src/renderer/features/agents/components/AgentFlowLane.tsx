@@ -14,15 +14,33 @@ export interface AgentFlowLaneProps {
 export function AgentFlowLane({ workspace, now, visible, onSelect }: AgentFlowLaneProps) {
   return (
     <section data-testid={`agent-lane-${workspace.workspaceId}`} className="overflow-hidden rounded-md border border-white/[0.08]">
-      <h3 className="border-b border-white/[0.08] bg-[#1b1d23] px-3 py-1 text-[12px] font-medium text-zinc-100">
-        <span className="text-violet-300">▸</span> {workspace.workspaceName}
+      <h3 className="border-b border-white/[0.08] bg-[#1b1d23] text-[12px] font-medium text-zinc-100">
+        <button
+          type="button"
+          title={`Entrar no workspace ${workspace.workspaceName}`}
+          data-testid={`enter-workspace-${workspace.workspaceId}`}
+          disabled={workspace.projects.length === 0}
+          onClick={() => onSelect({ workspaceId: workspace.workspaceId, projectId: null, tabId: null })}
+          className="group/enter flex w-full cursor-pointer items-center gap-1 px-3 py-1 text-left hover:bg-white/[0.05] disabled:cursor-default"
+        >
+          <span className="text-violet-300">▸</span> {workspace.workspaceName}
+          <span className="ml-auto text-[11px] font-normal text-zinc-500 opacity-0 group-hover/enter:opacity-100">Entrar →</span>
+        </button>
       </h3>
       <div className="flex flex-col gap-3 p-3">
         {workspace.projects.map((project) => {
           const agents = project.agents.filter(visible);
           return (
             <div key={project.projectId}>
-              <p className="mb-1.5 text-zinc-500">{project.projectName}</p>
+              <button
+                type="button"
+                title={`Entrar em ${project.projectName}`}
+                data-testid={`enter-project-${project.projectId}`}
+                onClick={() => onSelect({ workspaceId: workspace.workspaceId, projectId: project.projectId, tabId: null })}
+                className="mb-1.5 cursor-pointer text-zinc-500 hover:text-zinc-100 hover:underline"
+              >
+                {project.projectName}
+              </button>
               {agents.length === 0 ? (
                 <p className="text-zinc-600">—</p>
               ) : (

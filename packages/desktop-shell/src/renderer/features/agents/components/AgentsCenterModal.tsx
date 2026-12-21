@@ -24,7 +24,7 @@ function isActive(agent: AgentNodeDto): boolean {
 function EmptyState() {
   return (
     <p className="rounded-md border border-dashed border-white/[0.08] px-4 py-6 text-center text-zinc-500">
-      Nenhum agente ativo; abra o Claude CLI numa aba para ele aparecer aqui
+      Nenhum agente ativo; abra o Claude CLI numa aba para ele aparecer aqui, ou clique num workspace para entrar
     </p>
   );
 }
@@ -87,11 +87,11 @@ export function AgentsCenterModal({ open, onClose, onSelect }: AgentsCenterModal
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
           {error ? <p role="alert" className="text-rose-300">{error}</p> : null}
-          {overview && active > 0
-            ? overview.workspaces.map((workspace) => (
-                <AgentFlowLane key={workspace.workspaceId} workspace={workspace} now={now} visible={isActive} onSelect={onSelect} />
-              ))
-            : <EmptyState />}
+          {overview && active === 0 ? <EmptyState /> : null}
+          {/* Sem agente ativo o workspace continua aqui: clicar no nome dele ou do projeto entra mesmo assim. */}
+          {overview?.workspaces.map((workspace) => (
+            <AgentFlowLane key={workspace.workspaceId} workspace={workspace} now={now} visible={isActive} onSelect={onSelect} />
+          ))}
         </div>
       </div>
     </div>

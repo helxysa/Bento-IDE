@@ -1,40 +1,4 @@
 /** O que cada servidor MCP do Bento entrega ao Claude (texto da tela "Ferramentas"). */
-export const IDE_TOOLS = [
-  'get_active_editor',
-  'get_editor_selection',
-  'get_active_file_content',
-  'get_open_files',
-  'get_cursor_position',
-  'get_workspace_context',
-  'get_diagnostics',
-  'open_file',
-  'open_file_at_line',
-  'reveal_file',
-  'show_diff',
-  'apply_edit',
-  'check_edit',
-  'execute_ide_command',
-  'list_environment_resources',
-  'open_local_app',
-  'finish_recording',
-  'convert_video_to_gif',
-  'draw_flow_on_board',
-  'write_on_board'
-] as const;
-
-export const BROWSER_TOOLS = [
-  'browser_navigate',
-  'browser_snapshot',
-  'browser_click',
-  'browser_type',
-  'browser_fill_form',
-  'browser_take_screenshot',
-  'browser_console_messages',
-  'browser_network_requests',
-  'browser_evaluate',
-  'browser_tabs'
-] as const;
-
 export const IDE_DESCRIPTION =
   'Liga o Claude ao editor: ele vê o arquivo aberto, a seleção e os erros, abre arquivos na linha certa ' +
   'e propõe edições que você aprova no próprio editor.';

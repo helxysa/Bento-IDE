@@ -5,19 +5,21 @@ import { type AgentTarget } from '../types';
 export interface ResolvedAgentTarget {
   readonly workspace: WorkspaceDto;
   readonly project: ProjectDto;
-  readonly tabId: string;
+  readonly tabId: string | null;
+}
+
+/** Workspace e projeto do alvo; sem projeto, o primeiro do workspace. */
+export function resolveAgentTarget(workspaces: ReadonlyArray<WorkspaceDto>, target: AgentTarget): ResolvedAgentTarget | null {
+  const workspace = workspaces.find((item) => item.id === target.workspaceId);
+  const project = target.projectId ? workspace?.projects.find((item) => item.id === target.projectId) : workspace?.projects[0];
+  return workspace && project ? { workspace, project, tabId: target.tabId } : null;
 }
 
 /** Transforma o alvo clicado na Central nos objetos que o shell precisa para abrir o projeto. */
 export function useAgentNavigation(): { resolve: (target: AgentTarget) => Promise<ResolvedAgentTarget | null> } {
   const resolve = useCallback(async (target: AgentTarget): Promise<ResolvedAgentTarget | null> => {
     const response = await window.bentoApi.workspaces.list();
-    if (!response.ok) {
-      return null;
-    }
-    const workspace = response.data.find((item) => item.id === target.workspaceId);
-    const project = workspace?.projects.find((item) => item.id === target.projectId);
-    return workspace && project ? { workspace, project, tabId: target.tabId } : null;
+    return response.ok ? resolveAgentTarget(response.data, target) : null;
   }, []);
   return { resolve };
 }

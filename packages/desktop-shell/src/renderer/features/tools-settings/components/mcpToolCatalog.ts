@@ -1,0 +1,93 @@
+/** Uma ferramenta do MCP como a pessoa a vê em Ferramentas. */
+export interface McpToolInfo {
+  readonly name: string;
+  readonly summary: string;
+  /** Faz várias etapas numa chamada só (poupa idas e voltas do Claude). */
+  readonly composite?: true;
+}
+
+export interface McpToolGroup {
+  readonly title: string;
+  readonly tools: ReadonlyArray<McpToolInfo>;
+}
+
+/** bento-ide: o teste de fitness confere que bate com as ferramentas que o MCP serve. */
+export const IDE_TOOL_GROUPS: ReadonlyArray<McpToolGroup> = [
+  {
+    title: 'Ver o que está no editor',
+    tools: [
+      { name: 'get_workspace_context', summary: 'Arquivo ativo, cursor, seleção, arquivos abertos e erros, de uma vez.', composite: true },
+      { name: 'get_active_editor', summary: 'Arquivo ativo, linguagem e cursor.' },
+      { name: 'get_editor_selection', summary: 'Texto selecionado e onde ele está.' },
+      { name: 'get_cursor_position', summary: 'Linha e coluna do cursor.' },
+      { name: 'get_active_file_content', summary: 'Conteúdo do arquivo como está no editor, mesmo sem salvar.' },
+      { name: 'get_open_files', summary: 'Arquivos abertos e quais têm mudanças não salvas.' },
+      { name: 'get_diagnostics', summary: 'Erros e avisos de um arquivo ou da pasta toda.' }
+    ]
+  },
+  {
+    title: 'Abrir e mostrar',
+    tools: [
+      { name: 'open_file', summary: 'Abre um arquivo no editor.' },
+      { name: 'open_file_at_line', summary: 'Abre um arquivo já na linha certa.' },
+      { name: 'reveal_file', summary: 'Mostra o arquivo no explorador.' },
+      { name: 'show_diff', summary: 'Mostra a diferença entre duas versões lado a lado.' },
+      { name: 'execute_ide_command', summary: 'Roda um comando do IDE (os da paleta de comandos).' }
+    ]
+  },
+  {
+    title: 'Editar',
+    tools: [
+      { name: 'apply_edit', summary: 'Propõe uma edição que você aprova no editor; aprovada, já volta com os erros do arquivo.', composite: true },
+      { name: 'check_edit', summary: 'Confere se a edição pendente foi aprovada.' }
+    ]
+  },
+  {
+    title: 'Ambiente',
+    tools: [
+      { name: 'open_local_app', summary: 'Confere se o app local está no ar e já abre no Navegador.', composite: true },
+      { name: 'list_environment_resources', summary: 'Worktrees, containers, volumes e imagens do projeto (só leitura).' }
+    ]
+  },
+  {
+    title: 'Gravação e Quadro',
+    tools: [
+      { name: 'finish_recording', summary: 'Depois de gravar: gera o GIF e desenha os passos no Quadro.', composite: true },
+      { name: 'convert_video_to_gif', summary: 'Converte um vídeo gravado em GIF.' },
+      { name: 'write_on_board', summary: 'Escreve um fluxo em texto e o Bento monta caixas e setas no Quadro.' },
+      { name: 'draw_flow_on_board', summary: 'Desenha um fluxo no Quadro com o print de cada tela.' }
+    ]
+  }
+];
+
+/** bento-browser (Playwright): as mais usadas. */
+export const BROWSER_TOOL_GROUPS: ReadonlyArray<McpToolGroup> = [
+  {
+    title: 'Navegar e agir',
+    tools: [
+      { name: 'browser_navigate', summary: 'Abre um endereço.' },
+      { name: 'browser_snapshot', summary: 'Lê a página como texto, com os elementos clicáveis.' },
+      { name: 'browser_click', summary: 'Clica num elemento.' },
+      { name: 'browser_type', summary: 'Digita num campo.' },
+      { name: 'browser_fill_form', summary: 'Preenche vários campos de uma vez.', composite: true },
+      { name: 'browser_tabs', summary: 'Lista, abre e troca abas.' }
+    ]
+  },
+  {
+    title: 'Inspecionar',
+    tools: [
+      { name: 'browser_take_screenshot', summary: 'Tira um print da página.' },
+      { name: 'browser_console_messages', summary: 'Mensagens do console.' },
+      { name: 'browser_network_requests', summary: 'Requisições feitas pela página.' },
+      { name: 'browser_evaluate', summary: 'Roda JavaScript na página.' }
+    ]
+  },
+  {
+    title: 'Gravar',
+    tools: [
+      { name: 'browser_start_video', summary: 'Começa a gravar a página em vídeo.' },
+      { name: 'browser_video_chapter', summary: 'Marca uma etapa no vídeo.' },
+      { name: 'browser_stop_video', summary: 'Para a gravação e salva em .bento/gravacoes.' }
+    ]
+  }
+];

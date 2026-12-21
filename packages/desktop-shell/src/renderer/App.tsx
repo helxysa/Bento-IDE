@@ -37,7 +37,7 @@ export function App() {
         return;
       }
       setActiveSession({ workspace: resolved.workspace, project: resolved.project });
-      setFocusRequest({ tabId: resolved.tabId, nonce: Date.now() });
+      setFocusRequest(resolved.tabId ? { tabId: resolved.tabId, nonce: Date.now() } : null);
     },
     [agentNavigation]
   );
