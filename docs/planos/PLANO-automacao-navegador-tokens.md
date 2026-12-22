@@ -87,23 +87,29 @@ Verificado no código e no `@playwright/mcp` 0.0.86 que o Bento usa:
 
 ## Fases e prioridade
 
-**Fase 1, ganho rápido e sem risco** (só ligar e orientar):
-- `--caps devtools,testing,storage` no bento-browser (`network` fica de fora: API sempre real).
-- Orientação: asserção com `browser_verify_*`; corpo de resposta com `browser_network_request part=response-body`; console com `level`; `browser_wait_for` em vez de `evaluate`.
-- Catálogo da tela Ferramentas atualizado com as novas e a marca "executa código livre".
-- Asserções finais no `save_flow`.
+**Fase 1, feita (v0.1.25):** grupos `testing` e `storage` ligados (`network` nunca), asserções finais no `save_flow`, orientação e catálogo com a marca "código livre".
 
-**Fase 2, as compostas que mais poupam chamadas:**
-- `click_smart` (diagnóstico + contorno).
-- `save_session` / `use_session` (perfis de papel).
-- `run_saved_flow` com `params` e segredos fora do arquivo.
-- `start_recording` com viewport certo e validação de vídeo no `finish_recording`.
+**Fase 2, feita (v0.1.26):** `click_smart`, `save_session`/`use_session` com renovação automática, fluxos com `params` e segredos fora do arquivo, `prepare_recording`, `check_video` e `finish_recording` que recusa vídeo vazio.
 
-**Fase 3, fechar o ciclo e medir:**
-- `repair_flow_step` + registro de quebras por fluxo.
-- Aviso de localizador frágil ao salvar.
-- `inspect_request`, `app_state`, `browser_health`, reset de aba preservando login.
-- Painel de economia por fluxo.
+**Fase 2.5, melhorias rápidas do changelog do Claude Code** (`docs/planos/ANALISE-changelog-claude-code.md`), todas 100% script:
+- Metadados nas ferramentas do bento-ide: `readOnlyHint`/`idempotentHint` (paralelo e repetição segura) e `anthropic/alwaysLoad` nas mais usadas; orientação deixa de mandar carregar tudo.
+- Regras por parâmetro no `--disallowedTools` cortando as variantes caras do bento-browser (print de página inteira, lista de requisições estáticas, `file:`), validadas com o Claude real antes (R55).
+- Versão mínima do Claude Code 2.1.353, com aviso, por causa das correções do `browser_wait_for` e da reconexão do MCP.
+
+**Fase 3, verificador por momento + skills que usam os scripts:**
+- Script (zero token, disparado pelo hook do bento-browser conforme o tipo do passo, e também no replay dos fluxos):
+  - envio de formulário: o clique teve efeito, requisição e status, erro de console novo, campos inválidos com a mensagem, tela coerente com a resposta ("API 500 mas tela disse salvo");
+  - papel e permissão: papel lido do estado do app (sem token), ações visíveis, respostas 401/403;
+  - carregamento de tela: página assentou, 4xx/5xx, exceções, imagens quebradas, requisições lentas;
+  - modal/menu: o que ficou por cima depois de fechar, foco, sobreposição.
+  Só fala quando acha problema (uma linha); relatório de evidências no fim da sessão.
+- Skills (método e julgamento, carregadas só quando alguém testa), num plugin do Bento por `--plugin-dir`, chamando as ferramentas acima:
+  - QA de formulário (o que testar, o que é sucesso no projeto, se é bug);
+  - matriz de permissões (papéis, o que cada um deveria ver e fazer);
+  - plano de teste (os 6 passos que hoje ficam sempre no prompt);
+  - relatório de QA (evidência com print, passo e motivo).
+- Plano B (R55): se a organização bloquear `--plugin-dir`, as ferramentas continuam, a orientação mínima volta ao prompt e o Bento avisa que as skills não carregaram.
+- Também nesta fase: `repair_flow_step` com registro de quebras por fluxo, aviso de localizador frágil ao salvar, `browser_health` e reset de aba preservando login, painel de economia por fluxo.
 
 **Fase 4, com as decisões já tomadas:**
 - ffmpeg completo embutido: validação de vídeo completa, cortar, acelerar trecho, juntar capítulos e diff visual.

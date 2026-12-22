@@ -24,12 +24,24 @@ export const DEFAULT_TOOLS_SETTINGS: ToolsSettingsDto = {
 export const COMPETING_BROWSER_MCP_SERVERS = ['playwright', 'claude-in-chrome'] as const;
 
 /**
+ * Variantes caras ou fora do plano do bento-browser, negadas por parâmetro (Claude Code 2.1.352+,
+ * conferido com o Claude real: `true` casa o booleano e `*` casa o resto do texto). O resto da
+ * ferramenta continua liberado: print só da parte visível, requisições sem as estáticas, http(s).
+ */
+export const COSTLY_BROWSER_VARIANTS = [
+  'mcp__bento-browser__browser_take_screenshot(fullPage:true)',
+  'mcp__bento-browser__browser_take_screenshot(scale:device)',
+  'mcp__bento-browser__browser_network_requests(static:true)',
+  'mcp__bento-browser__browser_navigate(url:file:*)'
+] as const;
+
+/**
  * Argumentos extras do `claude` para o bloqueio. `mcp__<servidor>` casa todas as ferramentas do
  * servidor (doc oficial de permissões); `--no-chrome` desliga o Claude in Chrome só nesta sessão.
  */
 export function competingBrowserArgs(settings: ToolsSettingsDto): ReadonlyArray<string> {
-  if (!settings.blockCompetingBrowsers) {
-    return [];
-  }
-  return ['--disallowedTools', ...COMPETING_BROWSER_MCP_SERVERS.map((server) => `mcp__${server}`), '--no-chrome'];
+  const competing = settings.blockCompetingBrowsers ? COMPETING_BROWSER_MCP_SERVERS.map((server) => `mcp__${server}`) : [];
+  const costly = settings.browserEnabled ? COSTLY_BROWSER_VARIANTS : [];
+  const rules = [...competing, ...costly];
+  return [...(rules.length > 0 ? ['--disallowedTools', ...rules] : []), ...(settings.blockCompetingBrowsers ? ['--no-chrome'] : [])];
 }

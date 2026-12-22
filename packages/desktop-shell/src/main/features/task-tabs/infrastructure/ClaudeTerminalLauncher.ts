@@ -1,3 +1,4 @@
+import { cliCapabilities } from './claudeCliVersion';
 import fs from 'node:fs';
 import {
   buildIdeGuidance,
@@ -33,6 +34,8 @@ export interface ClaudeTerminalLaunch {
   readonly accountLabel: string | null;
   /** O Claude que já estava aberto usa um navegador (bento-browser) de uma versão do Bento que saiu do disco. */
   readonly browserOutdated: boolean;
+  /** Versão do Claude Code mais velha que a mínima (`MIN_CLAUDE_VERSION`); null se está em dia ou é desconhecida. */
+  readonly claudeOutdated: string | null;
 }
 
 export interface ClaudeTerminalLauncherDeps {
@@ -41,6 +44,8 @@ export interface ClaudeTerminalLauncherDeps {
   readonly sessionExists?: (sessionName: string) => Promise<boolean>;
   readonly socketPath: string;
   readonly findClaudeBinary: () => Promise<string | null>;
+  /** `claude --version` do binário (null = não deu para ler: sem regras por parâmetro, sem aviso). */
+  readonly readClaudeVersion?: (claudeBin: string) => Promise<string | null>;
   readonly getActiveAccount: () => Promise<ActiveClaudeAccount | null>;
   /** Escreve o arquivo de config MCP da aba e devolve o caminho; null = sem MCP. */
   readonly prepareMcpConfig?: (tabId: string, options: { readonly browser: boolean; readonly browserLean?: boolean }) => Promise<string | null>;
@@ -84,7 +89,9 @@ export class ClaudeTerminalLauncher {
     const existed = await this.sessionPreexisted(sessionName, relaunch);
     const settings = (await this.deps.getToolsSettings?.()) ?? DEFAULT_TOOLS_SETTINGS;
     const mcpConfig = (await this.deps.prepareMcpConfig?.(tab.tabId, { browser: settings.browserEnabled, browserLean: settings.browserLean })) ?? null;
+    const cli = await this.cliOf(claudeBin);
     const claudeCommand = buildClaudeCommand(claudeBin, mcpConfig, settings, {
+      paramRules: cli.paramRules,
       cliSettings: await this.cliSettings(tab),
       resume: await this.shouldResume(tab.tmuxSessionName, sessionName, { relaunch, keepConversation: resume === true })
     });
@@ -105,8 +112,13 @@ export class ClaudeTerminalLauncher {
       sessionName,
       workingDirectory: tab.workspaceDirectory,
       accountLabel: this.rememberAccount(sessionName, existed ? null : (account?.label ?? null)),
-      browserOutdated: await this.browserOutdated(tab.tabId, relaunch)
+      browserOutdated: await this.browserOutdated(tab.tabId, relaunch),
+      claudeOutdated: cli.outdated
     };
+  }
+
+  private async cliOf(claudeBin: string): Promise<ReturnType<typeof cliCapabilities>> {
+    return cliCapabilities((await this.deps.readClaudeVersion?.(claudeBin)) ?? null);
   }
 
   /** Só o Claude que já estava aberto; falha ao varrer os processos não vira aviso. */
@@ -208,14 +220,15 @@ export function buildClaudeCommand(
   claudeBin: string,
   mcpConfig: string | null,
   settings: ToolsSettingsDto,
-  options: { readonly cliSettings?: Record<string, unknown> | null; readonly resume?: boolean } = {}
+  options: { readonly cliSettings?: Record<string, unknown> | null; readonly resume?: boolean; readonly paramRules?: boolean } = {}
 ): string {
-  const { cliSettings = null, resume = false } = options;
+  const { cliSettings = null, resume = false, paramRules = true } = options;
   const flags: string[] = [];
   if (cliSettings) {
     flags.push('--settings', JSON.stringify(cliSettings));
   }
-  flags.push(...competingBrowserArgs(settings));
+  // Sem --mcp-config não há bento-browser; CLI antigo leria a regra por parâmetro como a ferramenta inteira.
+  flags.push(...competingBrowserArgs({ ...settings, browserEnabled: settings.browserEnabled && mcpConfig !== null && paramRules }));
   if (mcpConfig) {
     flags.push('--mcp-config', mcpConfig, '--append-system-prompt', buildIdeGuidance(settings));
   }

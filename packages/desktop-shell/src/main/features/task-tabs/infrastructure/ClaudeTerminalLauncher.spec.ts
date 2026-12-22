@@ -124,13 +124,14 @@ describe('conta da sessão do Claude', () => {
 describe('ferramentas do Claude do Bento', () => {
   const ON = { browserEnabled: true, blockCompetingBrowsers: true, commandMirror: true, mirrorReadOnlyCommands: false, browserLean: false };
 
-  function launcherWith(settings: ToolsSettingsDto) {
+  function launcherWith(settings: ToolsSettingsDto, version: string | null = '2.1.354') {
     const calls: EnsureTerminalSessionRequest[] = [];
     const mcpOptions: Array<{ browser: boolean }> = [];
     const launcher = new ClaudeTerminalLauncher({
       terminalGateway: { ensureSession: async (request) => void calls.push(request), killSession: async () => undefined },
       socketPath: '/run/bento.sock',
       findClaudeBinary: async () => '/usr/bin/claude',
+      readClaudeVersion: async () => version,
       getActiveAccount: async () => null,
       getToolsSettings: async () => settings,
       prepareMcpConfig: async (_tabId, options) => {
@@ -141,18 +142,31 @@ describe('ferramentas do Claude do Bento', () => {
     return { launcher, calls, mcpOptions };
   }
 
+  it('Claude Code antigo ou de versão desconhecida: sem regras por parâmetro (leria como a ferramenta inteira); antigo avisa', async () => {
+    for (const [version, outdated] of [['2.1.300', '2.1.300'], [null, null]] as const) {
+      const { launcher, calls } = launcherWith(ON, version);
+      const launch = await launcher.prepare(TAB);
+      expect(calls[0]?.command).not.toContain('mcp__bento-browser__');
+      expect(calls[0]?.command).toContain(`'mcp__playwright' 'mcp__claude-in-chrome' '--no-chrome'`);
+      expect(launch.claudeOutdated).toBe(outdated);
+    }
+    expect((await launcherWith(ON, '2.1.353').launcher.prepare(TAB)).claudeOutdated).toBeNull();
+  });
+
   it('bloqueio ligado: nega playwright e Claude in Chrome e desliga o Chrome, antes do --mcp-config', async () => {
     const { launcher, calls } = launcherWith(ON);
     await launcher.prepare(TAB);
     const command = calls[0]?.command ?? '';
-    expect(command).toContain(`'--disallowedTools' 'mcp__playwright' 'mcp__claude-in-chrome' '--no-chrome' '--mcp-config'`);
+    expect(command).toContain(`'--disallowedTools' 'mcp__playwright' 'mcp__claude-in-chrome' 'mcp__bento-browser__browser_take_screenshot(fullPage:true)'`);
+    expect(command).toContain(`'mcp__bento-browser__browser_navigate(url:file:*)' '--no-chrome' '--mcp-config'`);
     expect(command).toContain('bento-browser');
   });
 
-  it('bloqueio desligado: comando sem --disallowedTools nem --no-chrome', async () => {
+  it('bloqueio desligado: só as variantes caras do bento-browser, sem negar outros navegadores nem --no-chrome', async () => {
     const { launcher, calls } = launcherWith({ ...ON, blockCompetingBrowsers: false });
     await launcher.prepare(TAB);
-    expect(calls[0]?.command).not.toContain('--disallowedTools');
+    expect(calls[0]?.command).toContain(`'--disallowedTools' 'mcp__bento-browser__browser_take_screenshot(fullPage:true)'`);
+    expect(calls[0]?.command).not.toContain('mcp__playwright');
     expect(calls[0]?.command).not.toContain('--no-chrome');
   });
 

@@ -3,6 +3,7 @@ export { GitExistingWorktreeFinder } from './infrastructure/GitExistingWorktreeF
 export { GitCliEnvironmentAdapter } from './infrastructure/GitCliEnvironmentAdapter';
 export { TmuxCliSessionAdapter, resolveDefaultTmuxSocketPath } from './infrastructure/TmuxCliSessionAdapter';
 export { ClaudeTerminalLauncher } from './infrastructure/ClaudeTerminalLauncher';
+export { readClaudeVersion } from './infrastructure/claudeCliVersion';
 export { ClaudeHibernation } from './infrastructure/ClaudeHibernation';
 export { JsonFileTaskTabRepository } from './infrastructure/JsonFileTaskTabRepository';
 export { type MemorySource, projectRootOf, SharedProjectMemory } from './infrastructure/SharedProjectMemory';

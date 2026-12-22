@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildIdeGuidance } from './IdeGuidance';
-import { competingBrowserArgs, DEFAULT_TOOLS_SETTINGS } from './ToolsSettings';
+import { competingBrowserArgs, COSTLY_BROWSER_VARIANTS, DEFAULT_TOOLS_SETTINGS } from './ToolsSettings';
 
 describe('competingBrowserArgs', () => {
   it('bloqueio ligado: nega os servidores inteiros e desliga o Claude in Chrome', () => {
@@ -8,16 +8,19 @@ describe('competingBrowserArgs', () => {
       '--disallowedTools',
       'mcp__playwright',
       'mcp__claude-in-chrome',
+      ...COSTLY_BROWSER_VARIANTS,
       '--no-chrome'
     ]);
   });
 
-  it('bloqueio desligado: nenhum argumento', () => {
-    expect(competingBrowserArgs({ ...DEFAULT_TOOLS_SETTINGS, blockCompetingBrowsers: false })).toEqual([]);
+  it('bloqueio desligado: só as variantes caras do bento-browser; sem navegador, nada', () => {
+    expect(competingBrowserArgs({ ...DEFAULT_TOOLS_SETTINGS, blockCompetingBrowsers: false })).toEqual(['--disallowedTools', ...COSTLY_BROWSER_VARIANTS]);
+    expect(competingBrowserArgs({ ...DEFAULT_TOOLS_SETTINGS, blockCompetingBrowsers: false, browserEnabled: false })).toEqual([]);
   });
 
-  it('nunca nega o próprio bento-browser', () => {
-    expect(competingBrowserArgs(DEFAULT_TOOLS_SETTINGS).some((arg) => arg.includes('bento'))).toBe(false);
+  it('nunca nega o bento-browser inteiro nem uma ferramenta inteira dele: só uma variante por parâmetro', () => {
+    const own = competingBrowserArgs(DEFAULT_TOOLS_SETTINGS).filter((arg) => arg.includes('bento'));
+    expect(own.every((rule) => /^mcp__bento-browser__browser_[a-z_]+\([a-zA-Z]+:[^)]+\)$/.test(rule))).toBe(true);
   });
 });
 

@@ -16,6 +16,7 @@ import {
   type LruWebContentsViewPool,
   type MemorySource,
   projectRootOf,
+  readClaudeVersion,
   SharedProjectMemory,
   type TmuxCliSessionAdapter
 } from '../features/task-tabs';
@@ -87,6 +88,7 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
     sessionExists: (name) => deps.terminalGateway.hasSession(name),
     socketPath: deps.tmuxSocketPath,
     findClaudeBinary: () => deps.binaryResolver.findBinary('claude'),
+    readClaudeVersion,
     getActiveAccount: () => deps.claudeRepo.getActiveAccountSummary(),
     isClaudeRunning: async (name) => (await probe.probeAll([name])).get(name)?.claudeRunning === true,
     getToolsSettings: () => toolsSettings.readOrDefault(),

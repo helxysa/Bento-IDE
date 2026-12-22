@@ -7,14 +7,15 @@ const IDE_PART =
   'arquivo; se vier pending, check_edit com o edit_id, sem repetir a edição.';
 
 const EFFICIENCY_PART =
-  'Para gastar menos chamadas: carregue as ferramentas de um servidor do Bento de uma vez (uma busca ' +
-  'pelo nome do servidor), prefira as ferramentas que fazem várias etapas numa chamada e faça em ' +
+  'Para gastar menos chamadas: as ferramentas mais usadas do bento-ide já vêm carregadas; as outras, carregue ' +
+  'numa busca só as que for usar (pelo nome do servidor, se forem várias). Prefira as ferramentas que fazem várias etapas numa chamada e faça em ' +
   'paralelo o que não depende de outra chamada.';
 
 const BROWSER_PART =
   'Para abrir e testar páginas, use só o bento-browser (a pessoa assiste na aba Navegador), nunca o ' +
   'MCP do playwright nem o Claude in Chrome. Para começar num app local, open_local_app com a porta: ' +
-  'confere se o servidor está de pé e já abre a página; se não estiver, suba o servidor ou avise.';
+  'confere se o servidor está de pé e já abre a página; se não estiver, suba o servidor ou avise. Print de página ' +
+  'inteira ou em resolução de dispositivo e lista de requisições estáticas são bloqueados: role e tire da parte visível.';
 
 const TEST_PLAN_PART =
   'Passo inicial obrigatório, antes de montar cenários de teste ou usar o bento-browser (navegar custa caro): ' +

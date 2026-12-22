@@ -68,6 +68,8 @@ export interface SetClaudeTerminalResult {
   readonly accountLabel: string | null;
   /** O Claude aberto usa um navegador de uma versão do Bento que já saiu do disco: precisa reabrir. */
   readonly browserOutdated: boolean;
+  /** Versão do Claude Code mais velha que a mínima do Bento; null se está em dia. */
+  readonly claudeOutdated: string | null;
 }
 
 export interface ClaudePanelWidthEvent {

@@ -1,3 +1,4 @@
+import { toolHints } from './toolHints';
 import { z } from 'zod';
 import { IDE_MCP_TOOLS, type ToolContext } from './IdeMcpTools';
 
@@ -51,7 +52,7 @@ async function dispatch(method: string, params: unknown, context: ToolContext): 
       return {};
     case 'tools/list':
       return {
-        tools: IDE_MCP_TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }))
+        tools: IDE_MCP_TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema, ...toolHints(name) }))
       };
     case 'tools/call':
       return callTool(params, context);
