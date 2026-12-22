@@ -132,6 +132,7 @@ export function ProjectIdeShellPage({
         <WorkspaceTopChrome
           activeProject={project}
           workspaceColor={workspace.color}
+          reminders={{ workspaceId: workspace.id, workspaceName: workspace.name, list: workspace.reminders }}
           activeFileName={controller.activeFileName}
           onBackToOverview={() => void handleBack()}
           menuActions={{

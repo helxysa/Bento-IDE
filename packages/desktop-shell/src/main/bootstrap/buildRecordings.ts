@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { AddFlowToBoardUseCase, type TaskTabRepository } from '@bento/core-domain';
+import { AddFlowToBoardUseCase, ReadBoardDigestUseCase, type TaskTabRepository, type WorkspaceRepository } from '@bento/core-domain';
 import { JsonFileAgentBoardRepository } from '../features/agents';
 import { type RecordingsGateway } from '../features/ide-mcp';
 import { FfmpegGifAdapter, FfmpegVideoProbeAdapter, type VideoFacts } from '../features/recordings';
@@ -8,6 +8,7 @@ import { resolveEnvOrConfigFile } from './bentoPaths';
 
 export interface RecordingsWiringDeps {
   readonly taskTabRepo: TaskTabRepository;
+  readonly workspaceRepo: WorkspaceRepository;
   /** Manda o fluxo novo para a janela (o Quadro aberto junta sem recarregar). */
   readonly sendToHost: (channel: string, payload: unknown) => void;
 }
@@ -16,16 +17,19 @@ export interface RecordingsWiringDeps {
 export function buildRecordings(deps: RecordingsWiringDeps): RecordingsGateway & { inspectVideo(video: string): Promise<VideoFacts> } {
   const gif = new FfmpegGifAdapter();
   const videoProbe = new FfmpegVideoProbeAdapter();
+  // Mesmo arquivo do quadro que a Central de Agentes abre (`buildAgents`).
+  const boards = new JsonFileAgentBoardRepository(resolveEnvOrConfigFile('BENTO_AGENT_BOARDS_DIR', 'agent-boards'));
+  const digest = new ReadBoardDigestUseCase({ workspaces: deps.workspaceRepo, boards, tabs: deps.taskTabRepo });
   const addFlow = new AddFlowToBoardUseCase({
     tabs: deps.taskTabRepo,
-    // Mesmo arquivo do quadro que a Central de Agentes abre (`buildAgents`).
-    boards: new JsonFileAgentBoardRepository(resolveEnvOrConfigFile('BENTO_AGENT_BOARDS_DIR', 'agent-boards')),
+    boards,
     notifier: { flowAdded: (workspaceId, patch) => deps.sendToHost(AGENTS_IPC_CHANNELS.FLOW_ADDED, { workspaceId, ...patch }) },
     newId: () => randomBytes(12).toString('base64url')
   });
   return {
     toGif: (video, output, options) => gif.fromVideo(video, output, options),
     inspectVideo: (video) => videoProbe.inspect(video),
-    addFlow: (tabId, diagram) => addFlow.execute(tabId, diagram)
+    addFlow: (tabId, diagram) => addFlow.execute(tabId, diagram),
+    readBoard: (tabId, filter) => digest.forTab(tabId, filter)
   };
 }

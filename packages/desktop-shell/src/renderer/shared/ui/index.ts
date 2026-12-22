@@ -14,3 +14,5 @@ export { ToolbarButton, type ToolbarButtonProps } from './ToolbarButton';
 export { BAR_SEGMENT, BAR_SEGMENT_TONES } from './barSegment';
 export { FOCUS_RING, HIT_AREA_GUTTER, HIT_AREA_ICON, HIT_AREA_SMALL } from './hitArea';
 export { WORKSPACE_COLOR_CHOICES, WORKSPACE_COLOR_TONES, WorkspaceColorEdge } from './WorkspaceColorEdge';
+export { useCloseOnOutside } from './useCloseOnOutside';
+export { WorkspaceReminders, type WorkspaceRemindersProps } from './WorkspaceReminders';

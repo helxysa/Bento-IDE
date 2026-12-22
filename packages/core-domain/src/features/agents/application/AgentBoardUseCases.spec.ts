@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { type Workspace, type WorkspaceRepository } from '../../workspaces';
 import { type AgentBoardRepository } from '../domain/AgentBoardPorts';
-import { LoadAgentBoardUseCase, SaveAgentBoardUseCase } from './AgentBoardUseCases';
+import { type TaskTabRepository } from '../../task-tabs';
+import { LoadAgentBoardUseCase, ReadBoardDigestUseCase, SaveAgentBoardUseCase } from './AgentBoardUseCases';
 
 function workspaces(...ids: string[]): WorkspaceRepository {
   return {
@@ -42,5 +43,17 @@ describe('quadro de agentes por workspace', () => {
     await expect(save.execute('w9', '{}')).rejects.toThrow('Workspace não encontrado');
     await expect(new LoadAgentBoardUseCase(workspaces('w1'), boards).execute('w9')).rejects.toThrow('Workspace');
     expect(boards.files.size).toBe(0);
+  });
+
+  it('quadro em texto pelo workspace ou pela aba, com filtro; aba desconhecida é recusada', async () => {
+    const boards = memoryBoards();
+    const scene = { type: 'excalidraw', elements: [{ id: 't', type: 'text', text: 'Revisar login', x: 0, y: 0 }, { id: 'u', type: 'text', text: 'Deploy', x: 0, y: 50 }] };
+    await boards.save('w1', JSON.stringify(scene));
+    const tabs = { findById: async (id: string) => (id === 'aba' ? { workspaceId: 'w1' } : null) } as unknown as TaskTabRepository;
+    const digest = new ReadBoardDigestUseCase({ workspaces: workspaces('w1', 'w2'), boards, tabs });
+    expect((await digest.forWorkspace('w1')).items).toEqual(['Revisar login', 'Deploy']);
+    expect((await digest.forTab('aba', 'deploy')).items).toEqual(['Deploy']);
+    expect((await digest.forWorkspace('w2')).items).toEqual([]);
+    await expect(digest.forTab('outra')).rejects.toThrow('Aba não encontrada');
   });
 });

@@ -80,6 +80,7 @@ const bentoApi: BentoApi = {
       ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.SET_SHARED_PATHS, { workspaceId, projectId, paths }),
     reorder: (orderedIds: ReadonlyArray<string>) => ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.REORDER, { orderedIds }),
     setColor: (workspaceId: string, color: string | null) => ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.SET_COLOR, { workspaceId, color }),
+    setReminders: (workspaceId: string, reminders: ReadonlyArray<string>) => ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.SET_REMINDERS, { workspaceId, reminders }),
     pickSharedPath: (projectPath: string) =>
       ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.PICK_SHARED_PATH, { projectPath })
   },
@@ -194,6 +195,7 @@ const bentoApi: BentoApi = {
     list: () => ipcRenderer.invoke(AGENTS_IPC_CHANNELS.LIST),
     loadBoard: (workspaceId) => ipcRenderer.invoke(AGENTS_IPC_CHANNELS.LOAD_BOARD, { workspaceId }),
     saveBoard: (workspaceId, scene) => ipcRenderer.invoke(AGENTS_IPC_CHANNELS.SAVE_BOARD, { workspaceId, scene }),
+    boardDigest: (workspaceId, filter) => ipcRenderer.invoke(AGENTS_IPC_CHANNELS.BOARD_DIGEST, filter ? { workspaceId, filter } : { workspaceId }),
     onFlowAdded: (listener) => subscribe<BoardFlowAddedDto>(AGENTS_IPC_CHANNELS.FLOW_ADDED, listener)
   },
   resources: {

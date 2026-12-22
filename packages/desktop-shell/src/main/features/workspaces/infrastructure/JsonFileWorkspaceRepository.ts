@@ -57,7 +57,7 @@ export class JsonFileWorkspaceRepository implements WorkspaceRepository {
       const rawContent = await fs.readFile(this.filePath, 'utf-8');
       const parsedJson: unknown = JSON.parse(rawContent);
       const validated = workspaceRegistryFileSchema.parse(parsedJson);
-      return validated.workspaces.map(({ color, ...rest }) => (color ? { ...rest, color } : rest));
+      return validated.workspaces.map(({ color, reminders, ...rest }) => ({ ...rest, ...(color ? { color } : {}), ...(reminders?.length ? { reminders } : {}) }));
     } catch (error: unknown) {
       if (isFileNotFound(error)) {
         return [];

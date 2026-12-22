@@ -72,6 +72,7 @@ export const IDE_TOOL_GROUPS: ReadonlyArray<McpToolGroup> = [
       { name: 'check_video', summary: 'Confere um vídeo: duração, quadros, resolução, imagem parada e página menor que o vídeo.', composite: true },
       { name: 'convert_video_to_gif', summary: 'Converte um vídeo gravado em GIF.' },
       { name: 'write_on_board', summary: 'Escreve um fluxo em texto e o Bento monta caixas e setas no Quadro.' },
+      { name: 'read_board', summary: 'Lê o Quadro só em texto (itens e ligações), com filtro, sem gastar com a cena inteira.', composite: true },
       { name: 'draw_flow_on_board', summary: 'Desenha um fluxo no Quadro com o print de cada tela.' }
     ]
   }

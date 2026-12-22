@@ -9,6 +9,7 @@ import {
 } from './WorkspaceErrors';
 import { type WorkspaceColor } from './WorkspaceColor';
 import { WorkspaceName } from './WorkspaceName';
+import { normalizeReminders } from './WorkspaceReminder';
 
 export interface WorkspaceSnapshot {
   readonly id: string;
@@ -17,6 +18,8 @@ export interface WorkspaceSnapshot {
   readonly createdAt: string;
   /** Linha de cor escolhida pela pessoa; ausente = sem cor. */
   readonly color?: WorkspaceColor;
+  /** Tags de lembrete (algo pendente); ausente = nenhuma. */
+  readonly reminders?: ReadonlyArray<string>;
 }
 
 export interface CreateWorkspaceParams {
@@ -31,6 +34,7 @@ export class Workspace extends Entity<string> {
   private readonly _projects: Project[];
   private readonly _createdAt: string;
   private _color: WorkspaceColor | null = null;
+  private _reminders: string[] = [];
 
   private constructor(
     id: string,
@@ -68,6 +72,7 @@ export class Workspace extends Entity<string> {
 
     const workspace = new Workspace(snapshot.id, nameResult.value, projects, snapshot.createdAt);
     workspace._color = snapshot.color ?? null;
+    workspace._reminders = normalizeReminders(snapshot.reminders ?? []);
     return ok(workspace);
   }
 
@@ -89,6 +94,14 @@ export class Workspace extends Entity<string> {
 
   public setColor(color: WorkspaceColor | null): void {
     this._color = color;
+  }
+
+  public get reminders(): ReadonlyArray<string> {
+    return [...this._reminders];
+  }
+
+  public setReminders(reminders: ReadonlyArray<string>): void {
+    this._reminders = normalizeReminders(reminders);
   }
 
   public rename(newName: WorkspaceName): void {
@@ -164,7 +177,8 @@ export class Workspace extends Entity<string> {
       name: this._name.value,
       projects: this._projects.map((project) => project.toSnapshot()),
       createdAt: this._createdAt,
-      ...(this._color ? { color: this._color } : {})
+      ...(this._color ? { color: this._color } : {}),
+      ...(this._reminders.length > 0 ? { reminders: [...this._reminders] } : {})
     };
   }
 }

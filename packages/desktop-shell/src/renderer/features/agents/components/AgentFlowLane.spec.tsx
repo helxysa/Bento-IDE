@@ -6,7 +6,7 @@ import { AgentFlowLane } from './AgentFlowLane';
 
 const lane: AgentWorkspaceDto = {
   workspaceId: 'w1',
-  workspaceName: 'anti', color: null,
+  workspaceName: 'anti', color: null, reminders: [],
   projects: [{ projectId: 'p1', projectName: 'flake', agents: [] }]
 };
 

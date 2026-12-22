@@ -24,6 +24,6 @@ export function WorkspaceColorEdge({ color, side }: { readonly color: string | n
   if (!tone) {
     return null;
   }
-  const position = side === 'left' ? 'inset-y-0 left-0 w-[2px]' : 'inset-x-0 top-0 h-[2px]';
+  const position = side === 'left' ? 'inset-y-0 left-0 w-[2px] rounded-l-md' : 'inset-x-0 top-0 h-[2px]';
   return <span aria-hidden="true" data-testid="workspace-color-edge" className={`pointer-events-none absolute ${position} ${tone.line}`} />;
 }

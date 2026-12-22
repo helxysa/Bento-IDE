@@ -35,6 +35,7 @@ export class ListAgentsOverviewUseCase {
           workspaceId: workspace.id,
           workspaceName: workspace.name.value,
           color: workspace.color,
+          reminders: workspace.reminders,
           projects: workspace.projects.map((project) => ({
             projectId: project.id,
             projectName: project.name,

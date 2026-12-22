@@ -1,6 +1,7 @@
 import {
   ListAgentsOverviewUseCase,
   LoadAgentBoardUseCase,
+  ReadBoardDigestUseCase,
   SaveAgentBoardUseCase,
   type TaskTabRepository,
   type WorkspaceRepository
@@ -26,7 +27,8 @@ export function buildAgents(deps: AgentsWiringDeps): AgentsIpcController {
     ),
     {
       load: new LoadAgentBoardUseCase(deps.workspaceRepo, boards),
-      save: new SaveAgentBoardUseCase(deps.workspaceRepo, boards)
+      save: new SaveAgentBoardUseCase(deps.workspaceRepo, boards),
+      digest: new ReadBoardDigestUseCase({ workspaces: deps.workspaceRepo, boards, tabs: deps.taskTabRepo })
     }
   );
 }

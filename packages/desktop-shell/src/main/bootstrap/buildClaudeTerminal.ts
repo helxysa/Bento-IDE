@@ -6,7 +6,7 @@ import { findTabsWithStaleBrowserMcp } from '../features/browser-preview';
 import { FileTouchLogAdapter, TabClaimsLogAdapter } from '../features/code-review';
 import { GitFileOriginAdapter, IdeMcpRuntime } from '../features/ide-mcp';
 import { buildBrowserFlows } from './buildBrowserFlows';
-import { claudeSessionName, type GetProjectResourcesUseCase, GetToolsSettingsUseCase, UpdateToolsSettingsUseCase } from '@bento/core-domain';
+import { claudeSessionName, type GetProjectResourcesUseCase, GetToolsSettingsUseCase, UpdateToolsSettingsUseCase, type WorkspaceRepository } from '@bento/core-domain';
 import { type ResourcesIpcController } from '../features/resources';
 import { JsonFileToolsSettingsRepository, ToolsSettingsIpcController } from '../features/tools-settings';
 import {
@@ -33,6 +33,7 @@ export interface ClaudeTerminalWiringDeps {
   readonly binaryResolver: ClaudeBinaryResolver;
   readonly claudeRepo: JsonFileClaudeAccountRepository;
   readonly taskTabRepo: JsonFileTaskTabRepository;
+  readonly workspaceRepo: WorkspaceRepository;
   readonly viewPool: LruWebContentsViewPool;
   readonly mcpDirectory: string;
   /** Pasta dos perfis temporários do navegador headless de cada aba. */
@@ -130,7 +131,7 @@ function buildIdeTools(
     fileOrigin: new GitFileOriginAdapter(),
     resources: { forTab: (tabId) => resources.execute(tabId, { measureDisk: false }) },
     commandHooks: (tabId, body) => commandMirror.handle(tabId, body),
-    recordings: buildRecordings({ taskTabRepo: deps.taskTabRepo, sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload) })
+    recordings: buildRecordings({ taskTabRepo: deps.taskTabRepo, workspaceRepo: deps.workspaceRepo, sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload) })
   });
   const browserPreview = buildBrowserPreview({
     taskTabRepo: deps.taskTabRepo,

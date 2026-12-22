@@ -18,7 +18,8 @@ export {
   InvalidWorkspaceOrderError
 } from './domain/WorkspaceErrors';
 export { WORKSPACE_COLORS, type WorkspaceColor, isWorkspaceColor } from './domain/WorkspaceColor';
-export { ReorderWorkspacesUseCase, SetWorkspaceColorUseCase } from './application/OrganizeWorkspacesUseCases';
+export { ReorderWorkspacesUseCase, SetWorkspaceColorUseCase, SetWorkspaceRemindersUseCase } from './application/OrganizeWorkspacesUseCases';
+export { MAX_REMINDER_LENGTH, MAX_REMINDERS } from './domain/WorkspaceReminder';
 export type { WorkspaceRepository } from './domain/WorkspaceRepository';
 export type { FolderPickerGateway, PickFolderOptions } from './domain/FolderPickerGateway';
 export type { BranchInfo, GitBranchGateway } from './domain/GitBranchGateway';

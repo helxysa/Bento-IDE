@@ -79,6 +79,7 @@ export class MainContainer {
       binaryResolver,
       claudeRepo,
       taskTabRepo,
+      workspaceRepo,
       viewPool: this.viewPool,
       mcpDirectory: resolveEnvOrConfigFile('BENTO_MCP_DIR', 'mcp'),
       browserProfileRoot: resolveEnvOrConfigFile('BENTO_BROWSER_DIR', 'browser'),

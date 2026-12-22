@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { type ProjectDto } from '@bento/core-domain';
-import { WorkspaceColorEdge } from '../../../shared/ui';
+import { WorkspaceColorEdge, WorkspaceReminders } from '../../../shared/ui';
 import { type IdeMenuActions, IdeMenuBar } from './IdeMenuBar';
 
 export interface WorkspaceTopChromeProps {
@@ -12,6 +12,8 @@ export interface WorkspaceTopChromeProps {
   readonly rightSlot?: ReactNode;
   /** Linha de cor do workspace, fina no topo da barra. */
   readonly workspaceColor?: string | null | undefined;
+  /** Lembretes do workspace (ícone com bolinha à direita). */
+  readonly reminders?: { readonly workspaceId: string; readonly workspaceName: string; readonly list: ReadonlyArray<string> | undefined } | undefined;
 }
 
 export function WorkspaceTopChrome({
@@ -20,7 +22,8 @@ export function WorkspaceTopChrome({
   menuActions,
   onBackToOverview,
   rightSlot,
-  workspaceColor
+  workspaceColor,
+  reminders
 }: WorkspaceTopChromeProps) {
   const centerLabel = activeFileName
     ? `${activeProject.name} - ${activeFileName}`
@@ -50,7 +53,10 @@ export function WorkspaceTopChrome({
         {centerLabel}
       </div>
 
-      {rightSlot}
+      <div className="bento-no-drag ml-auto flex items-center gap-2">
+        {reminders ? <WorkspaceReminders workspaceId={reminders.workspaceId} workspaceName={reminders.workspaceName} reminders={reminders.list} /> : null}
+        {rightSlot}
+      </div>
     </header>
   );
 }

@@ -1,7 +1,7 @@
 import { FolderPlus, Layers, Shapes } from 'lucide-react';
 import { type ProjectDto, type WorkspaceDto } from '@bento/core-domain';
 import { useOpenAgentBoard } from '../../agents';
-import { IconCloseButton, WorkspaceColorEdge } from '../../../shared/ui';
+import { IconCloseButton, WorkspaceColorEdge, WorkspaceReminders } from '../../../shared/ui';
 import { WorkspaceOrganizeMenu, type WorkspaceOrganizeMenuProps } from './WorkspaceOrganizeMenu';
 import { projectCountLabel } from '../model/workspaceCardModel';
 import { ProjectPillList } from './ProjectPillList';
@@ -92,6 +92,7 @@ export function WorkspaceCard({
             </button>
             <IconCloseButton size="sm" label={`Excluir workspace ${workspace.name}`} testId={`delete-workspace-${workspace.name}`} onClick={onRequestDeleteWorkspace} />
           </span>
+          <WorkspaceReminders workspaceId={workspace.id} workspaceName={workspace.name} reminders={workspace.reminders} />
           <WorkspaceOrganizeMenu workspaceName={workspace.name} color={workspace.color ?? null} {...organize} />
           <button type="button" onClick={() => openBoard(workspace)} data-testid={`open-board-${workspace.name}`} className={`${ICON_BUTTON} px-1.5`}>
             <Shapes size={12} strokeWidth={1.6} />

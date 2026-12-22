@@ -43,7 +43,8 @@ const RECORDING_PART =
 
 const FLOW_PART =
   'Para pôr um fluxo no Quadro do workspace: write_on_board só com o texto (lista, "A -> B", "# Título"), ' +
-  'e o Bento monta caixas e setas; com prints de tela, draw_flow_on_board.';
+  'e o Bento monta caixas e setas; com prints de tela, draw_flow_on_board. Para ler o Quadro, read_board (com filter ' +
+  'para um assunto ou tag de lembrete), nunca o arquivo .excalidraw.';
 
 const RESOURCES_PART =
   'Antes de subir containers (docker compose up, docker run), consulte list_environment_resources ' +

@@ -22,6 +22,8 @@ export interface AgentWorkspaceDto {
   readonly workspaceName: string;
   /** Linha de cor do workspace (`WorkspaceColor`); null = sem cor. */
   readonly color: string | null;
+  /** Tags de lembrete do workspace (algo pendente). */
+  readonly reminders: ReadonlyArray<string>;
   readonly projects: ReadonlyArray<AgentProjectDto>;
 }
 

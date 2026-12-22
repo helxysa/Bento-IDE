@@ -1,4 +1,4 @@
-import { type FlowDiagram, type ProjectResourcesDto } from '@bento/core-domain';
+import { type BoardDigest, type FlowDiagram, type ProjectResourcesDto } from '@bento/core-domain';
 import { type IdeBridgeMethod } from './IdeBridgeMethods';
 import { type PageGateway, type VideoFacts } from './PageTypes';
 
@@ -24,6 +24,8 @@ export interface RecordingsGateway {
   addFlow(tabId: string, diagram: FlowDiagram): Promise<{ readonly workspaceId: string; readonly elements: number }>;
   /** Fatos do vídeo pelo ffmpeg do Playwright, para conferir antes de virar GIF. */
   inspectVideo?(video: string): Promise<VideoFacts>;
+  /** Quadro do workspace da aba só em texto (itens e ligações), com filtro opcional. */
+  readBoard?(tabId: string, filter?: string): Promise<BoardDigest>;
 }
 
 /** App local da aba: confere se o servidor responde e abre no navegador da aba (aba Navegador). */

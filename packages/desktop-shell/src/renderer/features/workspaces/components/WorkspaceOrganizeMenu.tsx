@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { ArrowDown, ArrowUp, Check, SlidersHorizontal } from 'lucide-react';
 import { type WorkspaceColor } from '@bento/core-domain';
-import { WORKSPACE_COLOR_CHOICES, WORKSPACE_COLOR_TONES } from '../../../shared/ui';
+import { useCloseOnOutside, WORKSPACE_COLOR_CHOICES, WORKSPACE_COLOR_TONES } from '../../../shared/ui';
 
 export interface WorkspaceOrganizeMenuProps {
   readonly workspaceName: string;
@@ -13,24 +13,6 @@ export interface WorkspaceOrganizeMenuProps {
 }
 
 const ITEM = 'flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1 text-left text-[11px] text-zinc-300 hover:bg-white/[0.06] disabled:cursor-default disabled:opacity-40';
-
-function useCloseOnOutside(open: boolean, close: () => void) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!open) {
-      return undefined;
-    }
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && close();
-    const onDown = (event: MouseEvent) => ref.current && !ref.current.contains(event.target as Node) && close();
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('mousedown', onDown);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('mousedown', onDown);
-    };
-  }, [open, close]);
-  return ref;
-}
 
 /** Organizar um workspace: mover na ordem (também pelo teclado) e escolher a linha de cor. */
 export function WorkspaceOrganizeMenu({ workspaceName, color, canMoveUp, canMoveDown, onMove, onColor }: WorkspaceOrganizeMenuProps) {

@@ -12,6 +12,7 @@ import {
   SetProjectSharedPathsUseCase,
   ReorderWorkspacesUseCase,
   SetWorkspaceColorUseCase,
+  SetWorkspaceRemindersUseCase,
   type WorkspaceRepository
 } from '@bento/core-domain';
 import {
@@ -45,6 +46,7 @@ export function buildWorkspaces(
     setProjectSharedPaths: new SetProjectSharedPathsUseCase(workspaceRepo),
     reorderWorkspaces: new ReorderWorkspacesUseCase(workspaceRepo),
     setWorkspaceColor: new SetWorkspaceColorUseCase(workspaceRepo),
+    setWorkspaceReminders: new SetWorkspaceRemindersUseCase(workspaceRepo),
     projectTabs
   });
 }

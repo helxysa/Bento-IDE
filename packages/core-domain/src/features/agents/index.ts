@@ -14,7 +14,8 @@ export type {
 } from './application/AgentsDto';
 export { ListAgentsOverviewUseCase } from './application/ListAgentsOverviewUseCase';
 export type { AgentBoardRepository } from './domain/AgentBoardPorts';
-export { LoadAgentBoardUseCase, SaveAgentBoardUseCase } from './application/AgentBoardUseCases';
+export { LoadAgentBoardUseCase, ReadBoardDigestUseCase, SaveAgentBoardUseCase } from './application/AgentBoardUseCases';
+export type { BoardDigest } from './domain/BoardDigest';
 export type { BoardFlowNotifier } from './domain/AgentBoardPorts';
 export type { FlowDiagram, FlowImage, FlowLink, FlowStep } from './domain/FlowBoardLayout';
 export { parseBoardText } from './domain/BoardTextOutline';
