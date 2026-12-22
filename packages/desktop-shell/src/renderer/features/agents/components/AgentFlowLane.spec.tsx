@@ -17,11 +17,11 @@ const workspaces = [
 
 describe('Central de Agentes: entrar sem aba ativa', () => {
   it('workspace e projeto são botões mesmo sem nenhum agente ativo', () => {
-    const html = renderToStaticMarkup(<AgentFlowLane workspace={lane} now={0} visible={() => false} onSelect={() => undefined} />);
+    const html = renderToStaticMarkup(<AgentFlowLane workspace={lane} now={0} onSelect={() => undefined} />);
     expect(html).toContain('data-testid="enter-workspace-w1"');
     expect(html).toContain('data-testid="enter-project-p1"');
     expect(html).not.toContain('workspace-color-edge');
-    expect(renderToStaticMarkup(<AgentFlowLane workspace={{ ...lane, color: 'ambar' }} now={0} visible={() => false} onSelect={() => undefined} />)).toContain('bg-amber-400/70');
+    expect(renderToStaticMarkup(<AgentFlowLane workspace={{ ...lane, color: 'ambar' }} now={0} onSelect={() => undefined} />)).toContain('bg-amber-400/70');
   });
 
   it('sem projeto entra no primeiro; sem aba só abre o projeto; workspace vazio não leva a lugar nenhum', () => {

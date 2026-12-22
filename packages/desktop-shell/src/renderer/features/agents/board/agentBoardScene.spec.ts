@@ -19,6 +19,7 @@ function agent(tabId: string, tabIndex: number, status: AgentNodeDto['status'] =
     branchName: tabIndex === 1 ? null : `feat-${tabIndex}`,
     isRootTab: tabIndex === 1,
     title: `Sessão ${tabId}`,
+    conversation: null,
     status,
     lastActivityAt: '2026-12-09T10:00:00.000Z'
   };

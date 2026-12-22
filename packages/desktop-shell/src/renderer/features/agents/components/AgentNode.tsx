@@ -7,7 +7,7 @@ export interface AgentNodeProps {
   readonly onSelect: () => void;
 }
 
-/** Um agente ativo (Claude CLI rodando na aba) como bloco do fluxo. */
+/** Uma aba aberta do projeto, com o mesmo nome da barra de abas; bolinha verde = Claude rodando. */
 export function AgentNode({ agent, now, onSelect }: AgentNodeProps) {
   const ago = agoLabel(agent.lastActivityAt, now);
   return (
@@ -15,7 +15,7 @@ export function AgentNode({ agent, now, onSelect }: AgentNodeProps) {
       type="button"
       onClick={onSelect}
       data-testid={`agent-node-${agent.tabId}`}
-      title={agent.title}
+      title={agent.conversation ? `${agent.title} — conversa: ${agent.conversation}` : agent.title}
       className="flex w-52 shrink-0 cursor-pointer flex-col gap-0.5 rounded-md border border-white/[0.08] bg-[#1b1d23] px-2.5 py-1.5 text-left hover:bg-white/[0.06]"
     >
       <span className="flex items-center gap-1.5">

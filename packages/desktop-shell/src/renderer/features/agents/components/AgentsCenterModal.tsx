@@ -29,7 +29,7 @@ function EmptyState() {
   );
 }
 
-/** Central de Agentes: os Claude CLI ativos agora, por workspace. */
+/** Central de Agentes: as abas abertas de cada workspace, com o mesmo nome e a mesma ordem da barra de abas. */
 export function AgentsCenterModal({ open, onClose, onSelect }: AgentsCenterModalProps) {
   const { overview, error } = useAgentsOverview(open);
   const [now, setNow] = useState(() => Date.now());
@@ -90,7 +90,7 @@ export function AgentsCenterModal({ open, onClose, onSelect }: AgentsCenterModal
           {overview && active === 0 ? <EmptyState /> : null}
           {/* Sem agente ativo o workspace continua aqui: clicar no nome dele ou do projeto entra mesmo assim. */}
           {overview?.workspaces.map((workspace) => (
-            <AgentFlowLane key={workspace.workspaceId} workspace={workspace} now={now} visible={isActive} onSelect={onSelect} />
+            <AgentFlowLane key={workspace.workspaceId} workspace={workspace} now={now} onSelect={onSelect} />
           ))}
         </div>
       </div>

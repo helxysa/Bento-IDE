@@ -13,17 +13,24 @@ export interface GithubReleaseUpdateDeps {
   /** Notificação do sistema; o clique chama `onClick`. */
   readonly notify: (body: string, onClick: () => void) => void;
   readonly logError: (message: string) => void;
+  /** Release rápida ligada em Ferramentas (lida a cada volta, sem reiniciar). */
+  readonly hotRelease?: () => Promise<boolean>;
+  /** De quanto em quanto tempo olha se é hora de procurar. */
   readonly intervalMs?: number;
+  readonly now?: () => number;
 }
 
 const SIX_HOURS = 6 * 60 * 60 * 1000;
+/** Release rápida: a volta do relógio, e cada volta procura. */
+const HOT_MS = 3 * 60 * 1000;
 
 /**
- * Atualização pelas Releases do GitHub: procura ao abrir e a cada 6 h, baixa em segundo plano e
+ * Atualização pelas Releases do GitHub: procura ao abrir e a cada 6 h (3 min com a release rápida), baixa em segundo plano e
  * instala ao fechar o Bento (ou na hora, pelo clique na notificação). Só age no AppImage.
  */
 export class GithubReleaseUpdateAdapter {
   private downloaded = false;
+  private lastCheck = 0;
   private timer: NodeJS.Timeout | null = null;
 
   public constructor(private readonly deps: GithubReleaseUpdateDeps) {}
@@ -39,7 +46,7 @@ export class GithubReleaseUpdateAdapter {
       });
     });
     this.check();
-    this.timer = setInterval(() => this.check(), this.deps.intervalMs ?? SIX_HOURS);
+    this.timer = setInterval(() => void this.tick(), this.deps.intervalMs ?? HOT_MS);
     this.timer.unref();
   }
 
@@ -58,7 +65,20 @@ export class GithubReleaseUpdateAdapter {
     }
   }
 
+  /** Com a release rápida, procura a cada volta; sem ela, só depois de 6 h da última vez. */
+  private async tick(): Promise<void> {
+    const hot = await (this.deps.hotRelease?.() ?? Promise.resolve(false)).catch(() => false);
+    if (hot || this.time() - this.lastCheck >= SIX_HOURS) {
+      this.check();
+    }
+  }
+
+  private time(): number {
+    return this.deps.now?.() ?? Date.now();
+  }
+
   private check(): void {
+    this.lastCheck = this.time();
     this.deps.updater.checkForUpdates().catch((error: unknown) => {
       this.deps.logError(error instanceof Error ? error.message : String(error));
     });

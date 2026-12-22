@@ -10,6 +10,7 @@ const patchSchema = z
     blockCompetingBrowsers: z.boolean().optional(),
     commandMirror: z.boolean().optional(),
     mirrorReadOnlyCommands: z.boolean().optional(),
+    hotRelease: z.boolean().optional(),
     browserLean: z.boolean().optional()
   })
   .strict();

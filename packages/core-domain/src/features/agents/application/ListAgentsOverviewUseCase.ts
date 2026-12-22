@@ -68,8 +68,9 @@ export class ListAgentsOverviewUseCase {
       tabTitle: tab.title.value,
       branchName: tab.branchName,
       isRootTab: tab.isRootTab,
+      title: tab.title.value,
       // O título do pane de um Claude que já saiu é velho; só vale com ele rodando.
-      title: (status === 'active' ? parseAgentTitle(probe.paneTitle) : null) ?? tab.title.value,
+      conversation: status === 'active' ? parseAgentTitle(probe.paneTitle) : null,
       status,
       lastActivityAt:
         probe.lastActivityEpochSec > 0

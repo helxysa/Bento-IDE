@@ -1,4 +1,4 @@
-import { type AgentNodeDto, type AgentWorkspaceDto } from '@bento/core-domain';
+import { type AgentWorkspaceDto } from '@bento/core-domain';
 import { type AgentTarget } from '../types';
 import { WorkspaceColorEdge, WorkspaceReminders } from '../../../shared/ui';
 import { AgentNode } from './AgentNode';
@@ -6,13 +6,11 @@ import { AgentNode } from './AgentNode';
 export interface AgentFlowLaneProps {
   readonly workspace: AgentWorkspaceDto;
   readonly now: number;
-  /** Mostra só os agentes que passam neste filtro. */
-  readonly visible: (agent: AgentNodeDto) => boolean;
   readonly onSelect: (target: AgentTarget) => void;
 }
 
 /** Bloco de um workspace: cada projeto vira uma fileira de blocos ligados, na ordem das abas. */
-export function AgentFlowLane({ workspace, now, visible, onSelect }: AgentFlowLaneProps) {
+export function AgentFlowLane({ workspace, now, onSelect }: AgentFlowLaneProps) {
   return (
     <section data-testid={`agent-lane-${workspace.workspaceId}`} className="relative rounded-md border border-white/[0.08]">
       <WorkspaceColorEdge color={workspace.color} side="left" />
@@ -32,7 +30,7 @@ export function AgentFlowLane({ workspace, now, visible, onSelect }: AgentFlowLa
       </h3>
       <div className="flex flex-col gap-3 p-3">
         {workspace.projects.map((project) => {
-          const agents = project.agents.filter(visible);
+          const agents = project.agents;
           return (
             <div key={project.projectId}>
               <button

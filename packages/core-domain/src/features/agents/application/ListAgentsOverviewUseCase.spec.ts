@@ -67,7 +67,8 @@ describe('ListAgentsOverviewUseCase', () => {
     expect(agents.map((agent) => agent.tabId)).toEqual(['t1', 't2', 't3']);
     expect(agents.map((agent) => agent.status)).toEqual(['inactive', 'active', 'inactive']);
     expect(agents[0]?.title).toBe('Aba 1');
-    expect(agents[1]?.title).toBe('Criar testes');
+    expect(agents[1]?.title).toBe('Aba 2');
+    expect(agents.map((agent) => agent.conversation)).toEqual([null, 'Criar testes', null]);
     expect(agents[2]?.title).toBe('Aba 3');
   });
 });

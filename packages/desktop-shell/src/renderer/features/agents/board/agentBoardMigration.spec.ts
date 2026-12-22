@@ -10,7 +10,7 @@ function legacy(id: string, type: string, x: number, y: number, extra: Partial<E
 }
 
 function agent(tabId: string, tabIndex: number): AgentNodeDto {
-  return { tabId, tabIndex, tabTitle: `Aba ${tabIndex}`, branchName: null, isRootTab: tabIndex === 1, title: `Sessão ${tabId}`, status: 'active', lastActivityAt: null };
+  return { tabId, tabIndex, tabTitle: `Aba ${tabIndex}`, branchName: null, isRootTab: tabIndex === 1, title: `Sessão ${tabId}`, conversation: null, status: 'active', lastActivityAt: null };
 }
 
 /** O quadro dela de verdade (boss2.0): dois retângulos v1 com texto e o embeddable v2 da Aba 3. */

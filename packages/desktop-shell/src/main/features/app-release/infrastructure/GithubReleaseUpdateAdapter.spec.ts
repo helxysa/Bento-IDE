@@ -67,4 +67,28 @@ describe('GithubReleaseUpdateAdapter', () => {
     await vi.waitFor(() => expect(logError).toHaveBeenCalledWith('sem rede'));
     adapter.installPending();
   });
+
+  it('release rápida procura a cada volta; desligada, só depois de 6 h', async () => {
+    vi.useFakeTimers();
+    try {
+      let hot = true;
+      let clock = 0;
+      const updater: ReleaseUpdater = { isUpdaterActive: () => true, checkForUpdates: vi.fn(async () => null), quitAndInstall: vi.fn(), install: vi.fn(() => true) };
+      const adapter = new GithubReleaseUpdateAdapter({ updater, onDownloaded: () => undefined, notify: vi.fn(), logError: vi.fn(), hotRelease: async () => hot, now: () => clock, intervalMs: 1000 });
+      adapter.start();
+      expect(updater.checkForUpdates).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(updater.checkForUpdates).toHaveBeenCalledTimes(2);
+      hot = false;
+      clock = 60_000;
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(updater.checkForUpdates).toHaveBeenCalledTimes(2);
+      clock = 7 * 60 * 60 * 1000;
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(updater.checkForUpdates).toHaveBeenCalledTimes(3);
+      adapter.installPending();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

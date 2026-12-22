@@ -11,6 +11,7 @@ const toolsSettingsFileSchema = z.object({
   blockCompetingBrowsers: z.boolean().default(DEFAULT_TOOLS_SETTINGS.blockCompetingBrowsers),
   commandMirror: z.boolean().default(DEFAULT_TOOLS_SETTINGS.commandMirror),
   mirrorReadOnlyCommands: z.boolean().default(DEFAULT_TOOLS_SETTINGS.mirrorReadOnlyCommands),
+  hotRelease: z.boolean().default(DEFAULT_TOOLS_SETTINGS.hotRelease),
   browserLean: z.boolean().default(DEFAULT_TOOLS_SETTINGS.browserLean)
 });
 

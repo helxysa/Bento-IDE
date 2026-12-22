@@ -11,6 +11,8 @@ import {
 import { findChromiumBinary } from '../features/browser-preview';
 import { ClaudeBinaryResolver } from '../features/claude-accounts';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
+import { JsonFileToolsSettingsRepository } from '../features/tools-settings';
+import { resolveEnvOrConfigFile } from './bentoPaths';
 
 export interface AppRelease {
   /** Começa a procurar atualização e avisa se falta algum programa na máquina. */
@@ -25,6 +27,7 @@ function buildUpdater(logger: BentoDiagnosticsLogger): GithubReleaseUpdateAdapte
   const logError = (message: string): void =>
     logger.error({ scope: 'app-release', event: 'update.failed', message });
   autoUpdater.on('error', (error) => logError(error.message));
+  const settings = new JsonFileToolsSettingsRepository(resolveEnvOrConfigFile('BENTO_TOOLS_SETTINGS_PATH', 'tools-settings.json'));
   return new GithubReleaseUpdateAdapter({
     // No Linux todo updater (AppImage, deb, rpm) estende BaseUpdater, que tem o `install` síncrono.
     updater: autoUpdater as BaseUpdater,
@@ -34,7 +37,8 @@ function buildUpdater(logger: BentoDiagnosticsLogger): GithubReleaseUpdateAdapte
       notification.on('click', onClick);
       notification.show();
     },
-    logError
+    logError,
+    hotRelease: async () => (await settings.read()).hotRelease
   });
 }
 
