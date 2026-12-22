@@ -48,6 +48,9 @@ export const IDE_TOOL_GROUPS: ReadonlyArray<McpToolGroup> = [
     title: 'Ambiente',
     tools: [
       { name: 'open_local_app', summary: 'Confere se o app local está no ar e já abre no Navegador.', composite: true },
+      { name: 'browser_here', summary: 'Traz o navegador desta aba e avisa se o bento-browser está ligado no de outra aba ou worktree.', composite: true },
+      { name: 'scroll_page', summary: 'Rola a página (fim, topo, pixels ou até um texto) sem snapshot; acha o bloco que rola em apps de página única.', composite: true },
+      { name: 'close_browser', summary: 'Fecha o navegador desta aba; ele volta sozinho no próximo uso.' },
       { name: 'click_smart', summary: 'Clica e, se o clique normal falhar, diz por quê (animação, algo por cima, fora da tela) e contorna.', composite: true },
       { name: 'list_environment_resources', summary: 'Worktrees, containers, volumes e imagens do projeto (só leitura).' }
     ]

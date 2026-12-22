@@ -8,6 +8,7 @@ import { RECORDING_MACRO_TOOLS } from './tools/RecordingMacroTools';
 import { LOCAL_APP_TOOLS } from './tools/LocalAppTools';
 import { FLOW_TOOLS } from './tools/FlowTools';
 import { PAGE_TOOLS } from './tools/PageTools';
+import { BROWSER_CONTROL_TOOLS } from './tools/BrowserControlTools';
 import { SESSION_TOOLS } from './tools/SessionTools';
 import { RESOURCE_TOOLS } from './tools/ResourceTools';
 import { type McpTool } from './ToolTypes';
@@ -26,5 +27,6 @@ export const IDE_MCP_TOOLS: ReadonlyArray<McpTool> = [
   ...FLOW_TOOLS,
   ...SESSION_TOOLS,
   ...PAGE_TOOLS,
+  ...BROWSER_CONTROL_TOOLS,
   ...BOARD_TOOLS
 ];

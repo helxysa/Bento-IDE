@@ -1,6 +1,6 @@
 /**
  * Mexe na aba ativa do navegador num processo Node à parte (nunca no main): conecta pelo CDP, faz uma
- * coisa só (`click` com diagnóstico ou `viewport`) e imprime uma linha JSON. Não fecha o navegador.
+ * coisa só (`click` com diagnóstico, `viewport` ou `scroll`) e imprime uma linha JSON. Não fecha o navegador.
  *
  * Clique: tenta o normal com tempo curto; se falhar, olha o elemento (visível, habilitado, na tela, o
  * que está no ponto central, animações) e aplica o contorno certo, dizendo qual usou.
@@ -116,6 +116,34 @@ async function click(page, request) {
   }
 }
 
+// Roda na página: rola o documento ou, se ele não rola (app de página única), o maior bloco que rola.
+function scrollOnPage(request) {
+  const root = document.scrollingElement || document.documentElement;
+  const rolls = (el) => el.scrollHeight > el.clientHeight + 2 && /(auto|scroll)/.test(getComputedStyle(el).overflowY);
+  let box = root;
+  if (root.scrollHeight <= innerHeight + 2) {
+    const inner = Array.from(document.querySelectorAll('*')).filter(rolls).sort((a, b) => b.clientHeight * b.clientWidth - a.clientHeight * a.clientWidth);
+    box = inner[0] || root;
+  }
+  if (request.to === 'top') box.scrollTop = 0;
+  else if (request.to === 'bottom') box.scrollTop = box.scrollHeight;
+  else if (typeof request.pixels === 'number') box.scrollTop += request.pixels;
+  const height = box === root ? innerHeight : box.clientHeight;
+  return { scrollY: Math.round(box.scrollTop), scrollHeight: box.scrollHeight, viewportHeight: height, atBottom: box.scrollTop + height >= box.scrollHeight - 2, container: box === root ? 'page' : box.tagName.toLowerCase() };
+}
+
+async function scroll(page, request) {
+  if (request.text) {
+    const target = page.getByText(request.text).first();
+    const found = (await target.count()) > 0;
+    if (found) await target.scrollIntoViewIfNeeded({ timeout: QUICK_MS }).catch(() => undefined);
+    return Object.assign(await page.evaluate(scrollOnPage, {}), { found });
+  }
+  const position = await page.evaluate(scrollOnPage, request);
+  await page.waitForTimeout(200);
+  return position;
+}
+
 async function main() {
   const { chromium } = require(corePath);
   const request = JSON.parse(requestJson);
@@ -126,6 +154,9 @@ async function main() {
   if (request.action === 'viewport') {
     const view = await page.evaluate(() => ({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio }));
     out(Object.assign(view, { pages: pages.length, url: page.url() }));
+  }
+  if (request.action === 'scroll') {
+    out(Object.assign(await scroll(page, request), { url: page.url() }));
   }
   const result = await click(page, request);
   out(Object.assign(result, { url: page.url() }));

@@ -18,7 +18,22 @@ const clickSchema = z.object({
 
 const viewportSchema = z.object({ width: z.number(), height: z.number(), dpr: z.number(), pages: z.number(), url: z.string() });
 
+const scrollSchema = z.object({
+  scrollY: z.number(),
+  scrollHeight: z.number(),
+  viewportHeight: z.number(),
+  atBottom: z.boolean(),
+  container: z.string(),
+  found: z.boolean().optional(),
+  url: z.string()
+});
+
 export type PageClickResult = z.infer<typeof clickSchema>;
+export type PageScrollResult = z.infer<typeof scrollSchema>;
+
+/** Para onde rolar: topo, fim, alguns pixels (negativo sobe) ou até um texto. */
+export type PageScrollInput = { readonly to: 'top' | 'bottom' } | { readonly pixels: number } | { readonly text: string };
+
 export type PageViewport = z.infer<typeof viewportSchema>;
 
 /** Alvo e modo do clique (o mesmo formato do `click_smart`). */
@@ -55,6 +70,16 @@ export class PageProbe {
     if (!parsed.success) {
       const reason = (line as { reason?: unknown } | null)?.reason;
       throw new Error(`Não deu para ler a janela da aba${typeof reason === 'string' ? `: ${reason}` : '.'}`);
+    }
+    return parsed.data;
+  }
+
+  public async scroll(endpoint: string, input: PageScrollInput): Promise<PageScrollResult> {
+    const line = await this.exec(endpoint, { action: 'scroll', ...input });
+    const parsed = scrollSchema.safeParse(line);
+    if (!parsed.success) {
+      const reason = (line as { reason?: unknown } | null)?.reason;
+      throw new Error(`Não deu para rolar a página${typeof reason === 'string' ? `: ${reason}` : '.'}`);
     }
     return parsed.data;
   }

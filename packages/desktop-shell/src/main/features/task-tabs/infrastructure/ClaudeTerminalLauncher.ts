@@ -103,7 +103,7 @@ export class ClaudeTerminalLauncher {
       portOffset: tab.portOffset,
       // Ao sair do claude, a sessão continua num shell em vez de fechar o terminal.
       command: `${claudeCommand}; exec "\${SHELL:-sh}" -l`,
-      ...accountEnvironment(account)
+      ...sessionEnvironment(account)
     });
     await this.rememberLink(tab.tmuxSessionName);
 
@@ -237,16 +237,22 @@ export function buildClaudeCommand(
   return resume ? `${[claudeBin, '--continue', ...flags].map(shellQuote).join(' ')} || ${fresh}` : fresh;
 }
 
+/**
+ * Sessões em segundo plano do Claude (`--bg`, tela de agentes) rodam num daemon único por usuário,
+ * compartilhado por todas as abas: uma sessão podia herdar o bento-browser de outra aba. Desligado aqui.
+ */
+const ISOLATED_TAB_ENV = { CLAUDE_CODE_DISABLE_AGENT_VIEW: '1' } as const;
+
 /** Só contas de login (OAuth) apontam CLAUDE_CONFIG_DIR; nenhuma credencial passa por aqui. */
-function accountEnvironment(account: ActiveClaudeAccount | null): {
-  environment?: Record<string, string>;
+function sessionEnvironment(account: ActiveClaudeAccount | null): {
+  environment: Record<string, string>;
   unsetEnvironment?: string[];
 } {
   if (account?.authKind !== 'oauth_cli' || account.configDir === null) {
-    return {};
+    return { environment: { ...ISOLATED_TAB_ENV } };
   }
   return {
-    environment: { CLAUDE_CONFIG_DIR: account.configDir },
+    environment: { ...ISOLATED_TAB_ENV, CLAUDE_CONFIG_DIR: account.configDir },
     unsetEnvironment: ['ANTHROPIC_API_KEY']
   };
 }

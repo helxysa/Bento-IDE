@@ -30,10 +30,39 @@ export interface ViewportOutcome {
   readonly url: string;
 }
 
+/** Para onde rolar: topo, fim, alguns pixels (negativo sobe) ou até um texto. */
+export type ScrollRequest = { readonly to: 'top' | 'bottom' } | { readonly pixels: number } | { readonly text: string };
+
+export interface ScrollOutcome {
+  readonly scrollY: number;
+  readonly scrollHeight: number;
+  readonly viewportHeight: number;
+  readonly atBottom: boolean;
+  /** `page` ou a tag do bloco que rolou (app de página única). */
+  readonly container: string;
+  readonly found?: boolean | undefined;
+  readonly url: string;
+}
+
+/** Navegador desta aba, visto pelo Bento (não pelo bento-browser, que pode estar ligado em outro). */
+export interface BrowserHereOutcome {
+  readonly port: number;
+  readonly url: string;
+  readonly pages: number;
+  /** Portas que o bento-browser do Claude desta aba chama (deveria ser só `port`). */
+  readonly mcpPorts: ReadonlyArray<number>;
+  /** Portas chamadas por bento-browsers de sessões em segundo plano do Claude (sem aba conhecida). */
+  readonly backgroundPorts: ReadonlyArray<number>;
+}
+
 /** Página ativa do navegador da aba, lida num processo Node à parte (nunca no main). */
 export interface PageGateway {
   click(tabId: string, request: ClickRequest): Promise<ClickOutcome>;
   viewport(tabId: string): Promise<ViewportOutcome>;
+  scroll(tabId: string, request: ScrollRequest): Promise<ScrollOutcome>;
+  /** Sobe o navegador da aba se preciso, mostra a aba Navegador e diz a quem o bento-browser está ligado. */
+  here(tabId: string): Promise<BrowserHereOutcome>;
+  close(tabId: string): Promise<void>;
 }
 
 export interface VideoSize {

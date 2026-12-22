@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { browserHereWarnings, BROWSER_CONTROL_TOOLS } from './tools/BrowserControlTools';
 import { PAGE_TOOLS, recordingWarnings, type ClickRequest, type PageGateway } from './tools/PageTools';
 import { RECORDING_MACRO_TOOLS } from './tools/RecordingMacroTools';
 import { judgeVideo, type VideoFacts } from './tools/videoChecks';
@@ -18,7 +19,10 @@ const page: PageGateway = {
     clicks.push(request);
     return { clicked: true, method: 'normal', url: 'http://localhost:3000/' };
   },
-  viewport: async () => ({ width: 1280, height: 720, dpr: 1, pages: 1, url: 'http://localhost:3000/' })
+  viewport: async () => ({ width: 1280, height: 720, dpr: 1, pages: 1, url: 'http://localhost:3000/' }),
+  scroll: async () => ({ scrollY: 0, scrollHeight: 720, viewportHeight: 720, atBottom: true, container: 'page', url: 'http://localhost:3000/' }),
+  here: async () => ({ port: 39301, url: 'http://localhost:3000/', pages: 1, mcpPorts: [39301], backgroundPorts: [] }),
+  close: async () => undefined
 };
 
 function context(options: { page?: PageGateway; inspect?: boolean } = {}): ToolContext {
@@ -120,5 +124,30 @@ describe('finish_recording e check_video conferem o vídeo', () => {
     facts = GOOD;
     expect(await run('finish_recording', { title: 'Login' }, context({ inspect: false }))).not.toHaveProperty('warnings');
     await expect(run('check_video', {}, context({ inspect: false }))).rejects.toThrow('indisponível');
+  });
+});
+
+describe('browser_here', () => {
+  const base = { port: 39301, url: 'about:blank', pages: 1, mcpPorts: [39301], backgroundPorts: [] };
+
+  it('tudo no lugar: sem avisos', async () => {
+    const tool = BROWSER_CONTROL_TOOLS.find((item) => item.name === 'browser_here')!;
+    expect(JSON.parse(await tool.run({}, context({ page })))).toMatchObject({ ok: true, port: 39301, warnings: [] });
+  });
+
+  it('avisa quando o bento-browser chama o navegador de outra aba', () => {
+    expect(browserHereWarnings({ ...base, mcpPorts: [39341] })[0]).toContain('porta 39341');
+  });
+
+  it('avisa sem bento-browser ligado e com sessões em segundo plano', () => {
+    const warnings = browserHereWarnings({ ...base, mcpPorts: [], backgroundPorts: [39341] });
+    expect(warnings).toHaveLength(2);
+    expect(warnings[1]).toContain('segundo plano');
+  });
+
+  it('scroll_page aceita um só destino', async () => {
+    const tool = BROWSER_CONTROL_TOOLS.find((item) => item.name === 'scroll_page')!;
+    await expect(tool.run({ to: 'bottom', pixels: 10 }, context({ page }))).rejects.toThrow();
+    expect(JSON.parse(await tool.run({ pixels: -300 }, context({ page })))).toMatchObject({ atBottom: true });
   });
 });

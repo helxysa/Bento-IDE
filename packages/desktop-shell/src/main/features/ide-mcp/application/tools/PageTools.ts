@@ -28,7 +28,7 @@ const sizeSchema = z.object({ width: z.number().int().min(16).max(7680), height:
 const checkSchema = z.object({ video: z.string().min(1).max(4096).optional(), size: sizeSchema.optional() }).strict();
 
 /** Lê o gateway da página sem exigir o campo no `ToolContext` (ausente com o navegador desligado). */
-function pageOf(context: ToolContext): PageGateway {
+export function pageOf(context: ToolContext): PageGateway {
   const page = context.page;
   if (!page) {
     throw new Error('O navegador da aba está desligado em Ferramentas.');

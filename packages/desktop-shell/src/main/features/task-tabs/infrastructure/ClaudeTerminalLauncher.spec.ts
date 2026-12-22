@@ -41,7 +41,7 @@ describe('ClaudeTerminalLauncher', () => {
     });
     const launch = await launcher.prepare(TAB);
     expect(launch).toMatchObject({ sessionName: 'bento_proj_1_ab12_claude', accountLabel: 'pessoal' });
-    expect(calls[0]?.environment).toEqual({ CLAUDE_CONFIG_DIR: '/cfg/conta-1' });
+    expect(calls[0]?.environment).toEqual({ CLAUDE_CODE_DISABLE_AGENT_VIEW: '1', CLAUDE_CONFIG_DIR: '/cfg/conta-1' });
     expect(calls[0]?.unsetEnvironment).toEqual(['ANTHROPIC_API_KEY']);
     expect(calls[0]?.command).toContain("'/usr/bin/claude'");
   });
@@ -51,7 +51,7 @@ describe('ClaudeTerminalLauncher', () => {
       account: { label: 'api', authKind: 'api_token', configDir: null }
     });
     await launcher.prepare(TAB);
-    expect(calls[0]?.environment).toBeUndefined();
+    expect(calls[0]?.environment).toEqual({ CLAUDE_CODE_DISABLE_AGENT_VIEW: '1' });
     expect(calls[0]?.unsetEnvironment).toBeUndefined();
   });
 
@@ -100,7 +100,7 @@ describe('conta da sessão do Claude', () => {
     const launch = await launcher.prepare(TAB, true);
     expect(killed).toEqual(['bento_proj_1_ab12_claude']);
     expect(launch.accountLabel).toBe('trabalho');
-    expect(calls.at(-1)?.environment).toEqual({ CLAUDE_CONFIG_DIR: '/cfg/2' });
+    expect(calls.at(-1)?.environment).toEqual({ CLAUDE_CODE_DISABLE_AGENT_VIEW: '1', CLAUDE_CONFIG_DIR: '/cfg/2' });
     expect(calls.at(-1)?.command).not.toContain('--continue');
   });
 

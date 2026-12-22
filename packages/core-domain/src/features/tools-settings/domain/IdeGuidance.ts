@@ -15,7 +15,8 @@ const BROWSER_PART =
   'Para abrir e testar páginas, use só o bento-browser (a pessoa assiste na aba Navegador), nunca o ' +
   'MCP do playwright nem o Claude in Chrome. Para começar num app local, open_local_app com a porta: ' +
   'confere se o servidor está de pé e já abre a página; se não estiver, suba o servidor ou avise. Print de página ' +
-  'inteira ou em resolução de dispositivo e lista de requisições estáticas são bloqueados: role e tire da parte visível.';
+  'inteira ou em resolução de dispositivo e lista de requisições estáticas são bloqueados: rolar é scroll_page. Se o ' +
+  'bento-browser falhar ou mostrar página de outra aba ou worktree, chame browser_here antes de tudo; close_browser fecha o desta aba.';
 
 const TEST_PLAN_PART =
   'Passo inicial obrigatório, antes de montar cenários de teste ou usar o bento-browser (navegar custa caro): ' +

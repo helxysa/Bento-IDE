@@ -42,18 +42,45 @@ interface McpProcess {
   readonly tab: string;
 }
 
-async function scanMcpProcesses(): Promise<McpProcess[]> {
+/** Processo do daemon de sessões em segundo plano do Claude (`claude bg-spare`, `bg-pty-host`, `daemon`). */
+export function isBackgroundClaudeArgs(args: ReadonlyArray<string>): boolean {
+  return /^(bg-[a-z-]+|daemon)$/.test(args[1] ?? '');
+}
+
+interface ScannedMcp {
+  readonly pid: string;
+  readonly args: ReadonlyArray<string>;
+  readonly port: number;
+  readonly parentArgs: ReadonlyArray<string>;
+}
+
+async function scanAllMcps(): Promise<ScannedMcp[]> {
   const pids = (await fs.readdir(PROC).catch(() => [])).filter((name) => /^\d+$/.test(name));
   const found = await Promise.all(
-    pids.map(async (pid): Promise<McpProcess | null> => {
+    pids.map(async (pid): Promise<ScannedMcp | null> => {
       const args = await readArgs(pid);
       const port = cdpPortOfMcpArgs(args);
       const parent = port === null ? null : await parentOf(pid);
-      const tab = parent ? mcpConfigNameOfArgs(await readArgs(parent)) : null;
-      return port !== null && tab ? { pid, args, port, tab } : null;
+      return port !== null && parent ? { pid, args, port, parentArgs: await readArgs(parent) } : null;
     })
   );
-  return found.filter((item): item is McpProcess => item !== null);
+  return found.filter((item): item is ScannedMcp => item !== null);
+}
+
+async function scanMcpProcesses(): Promise<McpProcess[]> {
+  return (await scanAllMcps()).flatMap(({ pid, args, port, parentArgs }) => {
+    const tab = mcpConfigNameOfArgs(parentArgs);
+    return tab ? [{ pid, args, port, tab }] : [];
+  });
+}
+
+/**
+ * Portas de MCPs `bento-browser` presos a sessões em segundo plano do Claude: não dá para saber de
+ * qual aba são, e podem estar mexendo no navegador de qualquer uma.
+ */
+export async function findBackgroundBrowserMcpPorts(): Promise<number[]> {
+  const ports = (await scanAllMcps()).filter((item) => isBackgroundClaudeArgs(item.parentArgs)).map((item) => item.port);
+  return [...new Set(ports)];
 }
 
 /**

@@ -3,11 +3,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { cdpPortOfMcpArgs, findLiveMcpPorts, findTabsWithStaleBrowserMcp, mcpConfigNameOfArgs } from './liveMcpPorts';
+import { cdpPortOfMcpArgs, findLiveMcpPorts, findTabsWithStaleBrowserMcp, isBackgroundClaudeArgs, mcpConfigNameOfArgs } from './liveMcpPorts';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe('portas dos MCPs bento-browser vivos', () => {
+  it('reconhece os processos do daemon de sessões em segundo plano do Claude', () => {
+    expect(isBackgroundClaudeArgs(['/home/u/.local/bin/claude', 'bg-spare', '--bg-spare', '/tmp/cc-daemon-1000/x.sock'])).toBe(true);
+    expect(isBackgroundClaudeArgs(['/home/u/.local/bin/claude', 'bg-pty-host'])).toBe(true);
+    expect(isBackgroundClaudeArgs(['/home/u/.local/bin/claude', 'daemon', 'run'])).toBe(true);
+    expect(isBackgroundClaudeArgs(['/home/u/.local/bin/claude', '--mcp-config', '/x/aba.json'])).toBe(false);
+  });
+
   it('lê a porta do --cdp-endpoint só do MCP do Playwright, e só em 127.0.0.1', () => {
     expect(cdpPortOfMcpArgs(['node', '/x/@playwright/mcp/cli.js', '--cdp-endpoint', 'http://127.0.0.1:39321'])).toBe(39321);
     expect(cdpPortOfMcpArgs(['node', 'outro.js', '--cdp-endpoint', 'http://127.0.0.1:39321'])).toBeNull();

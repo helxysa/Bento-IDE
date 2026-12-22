@@ -18,7 +18,7 @@ const READ_ONLY = new Set([
 ]);
 
 /** Muda algo, mas repetir com os mesmos argumentos dá o mesmo resultado. */
-const IDEMPOTENT = new Set(['open_file', 'open_file_at_line', 'reveal_file', 'show_diff', 'open_local_app', 'save_session', 'use_session', 'convert_video_to_gif']);
+const IDEMPOTENT = new Set(['open_file', 'open_file_at_line', 'reveal_file', 'show_diff', 'open_local_app', 'browser_here', 'close_browser', 'save_session', 'use_session', 'convert_video_to_gif']);
 
 /** Muda algo a cada chamada (repetir pode duplicar). */
 const MUTATING = new Set([
@@ -29,7 +29,8 @@ const MUTATING = new Set([
   'finish_recording',
   'save_flow',
   'run_saved_flow',
-  'click_smart'
+  'click_smart',
+  'scroll_page'
 ]);
 
 /** As mais usadas (tool-usage.json e o fluxo de teste): vêm carregadas sem busca. Poucas, de propósito. */

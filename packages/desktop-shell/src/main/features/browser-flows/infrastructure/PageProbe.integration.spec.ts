@@ -7,6 +7,7 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { HeadlessBrowserProcess } from '../../browser-preview/infrastructure/HeadlessBrowserProcess';
 import { findChromiumBinary } from '../../browser-preview/infrastructure/ChromiumLocator';
+import { BROWSER_CONTROL_TOOLS } from '../../ide-mcp/application/tools/BrowserControlTools';
 import { PAGE_TOOLS, type PageGateway } from '../../ide-mcp/application/tools/PageTools';
 import { type ToolContext } from '../../ide-mcp/application/ToolTypes';
 import { PageProbe } from './PageProbe';
@@ -39,11 +40,17 @@ describe.skipIf(!binary)('click_smart e prepare_recording no navegador da aba (C
   let page: Page;
   let url = '';
   let endpoint = '';
-  const gateway: PageGateway = { click: (_tab, request) => probe.click(endpoint, request), viewport: () => probe.viewport(endpoint) };
+  const gateway: PageGateway = {
+    click: (_tab, request) => probe.click(endpoint, request),
+    viewport: () => probe.viewport(endpoint),
+    scroll: (_tab, request) => probe.scroll(endpoint, request),
+    here: () => Promise.reject(new Error('fora do teste')),
+    close: async () => undefined
+  };
   const context = { tabId: 't', workspaceDirectory: root, projectDirectory: root, page: gateway } as unknown as ToolContext;
 
   async function tool(name: string, args: unknown): Promise<Record<string, unknown>> {
-    const found = PAGE_TOOLS.find((item) => item.name === name);
+    const found = [...PAGE_TOOLS, ...BROWSER_CONTROL_TOOLS].find((item) => item.name === name);
     return JSON.parse(await found!.run(args, context)) as Record<string, unknown>;
   }
 
@@ -67,6 +74,13 @@ describe.skipIf(!binary)('click_smart e prepare_recording no navegador da aba (C
     server.close();
     fs.rmSync(root, { recursive: true, force: true });
   });
+
+  it('scroll_page rola até o fim, volta ao topo e acha um texto', async () => {
+    await page.evaluate(() => document.body.appendChild(Object.assign(document.createElement('div'), { style: 'height:4000px' })));
+    expect(await tool('scroll_page', { to: 'bottom' })).toMatchObject({ atBottom: true, container: 'page', url });
+    expect(await tool('scroll_page', { to: 'top' })).toMatchObject({ scrollY: 0, atBottom: false });
+    expect(await tool('scroll_page', { text: 'Não existe em lugar nenhum' })).toMatchObject({ found: false });
+  }, 30_000);
 
   it('botão normal: clique normal', async () => {
     expect(await tool('click_smart', { role: 'button', name: 'Normal' })).toEqual({ clicked: true, method: 'normal', url });

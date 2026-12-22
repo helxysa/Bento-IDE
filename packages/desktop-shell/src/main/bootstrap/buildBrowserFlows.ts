@@ -1,11 +1,18 @@
 import path from 'node:path';
 import { BrowserToolTap, FlowRecorder, FlowRunner, FlowStore, PageProbe, SessionStore } from '../features/browser-flows';
+import { findBackgroundBrowserMcpPorts, findLiveMcpPorts } from '../features/browser-preview';
 import { probeLocalUrl, ToolUsageLog } from '../features/ide-mcp';
 import { resolveNodeRuntime, toUnpackedPath } from '../shared/nodeRuntime';
 
 interface TabBrowsers {
   ensure(tabId: string): Promise<string>;
   navigate(tabId: string, url: string): Promise<unknown>;
+  stop(tabId: string): Promise<void>;
+}
+
+/** Porta do endpoint `http://127.0.0.1:<porta>` que o registro dá para a aba. */
+function portOfEndpoint(endpoint: string): number {
+  return Number(/:(\d+)\/?$/.exec(endpoint)?.[1] ?? 0);
 }
 
 /** Pacote resolvido a partir do `@playwright/mcp` (fora do `app.asar`). */
@@ -62,7 +69,17 @@ export function buildBrowserFlows(deps: BrowserFlowsDeps) {
   const probe = new PageProbe({ runtimeDirectory: deps.directory, playwrightCorePath: fromBrowserMcp('playwright-core'), node: resolveNodeRuntime() });
   const page = {
     click: async (tabId: string, request: Parameters<PageProbe['click']>[1]) => probe.click(await endpointFor(tabId), request),
-    viewport: async (tabId: string) => probe.viewport(await endpointFor(tabId))
+    viewport: async (tabId: string) => probe.viewport(await endpointFor(tabId)),
+    scroll: async (tabId: string, request: Parameters<PageProbe['scroll']>[1]) => probe.scroll(await endpointFor(tabId), request),
+    here: async (tabId: string) => {
+      const endpoint = await endpointFor(tabId);
+      const [view, live, backgroundPorts] = await Promise.all([probe.viewport(endpoint), findLiveMcpPorts(), findBackgroundBrowserMcpPorts()]);
+      const mcpPorts = live.get(tabId.replace(/[^A-Za-z0-9_-]/g, '_')) ?? [];
+      return { port: portOfEndpoint(endpoint), url: view.url, pages: view.pages, mcpPorts, backgroundPorts };
+    },
+    close: async (tabId: string) => {
+      await deps.registry()?.stop(tabId);
+    }
   };
   return { browserHooks: (tabId: string, body: unknown) => tap.handle(tabId, body), flows, sessions, localApp, page };
 }
