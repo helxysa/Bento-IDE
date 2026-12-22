@@ -1,0 +1,17 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { HeadlessBrowserProcess } from './HeadlessBrowserProcess';
+
+describe('HeadlessBrowserProcess sem o executável', () => {
+  it('Chromium apagado do disco (outro projeto atualizou o Playwright): erro claro, sem exceção solta', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-no-chrome-'));
+    let exited = 0;
+    const browser = new HeadlessBrowserProcess({ binary: path.join(root, 'chromium-1255', 'chrome'), port: 0, profileDir: path.join(root, 'perfil') });
+    await expect(browser.start(() => (exited += 1))).rejects.toThrow(/Não deu para abrir o Chromium \(.*ENOENT/);
+    expect(browser.isRunning()).toBe(false);
+    expect(exited).toBe(1);
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+});

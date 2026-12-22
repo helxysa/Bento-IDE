@@ -66,6 +66,8 @@ function killGroup(child: ChildProcess, signal: NodeJS.Signals): void {
 /** Um Chromium headless com perfil próprio (0700), apagado ao parar. */
 export class HeadlessBrowserProcess {
   private child: ChildProcess | null = null;
+  /** Falha ao abrir o executável (ex.: o Playwright de outro projeto apagou essa versão do Chromium). */
+  private spawnError: string | null = null;
 
   public constructor(private readonly options: HeadlessBrowserOptions) {}
 
@@ -87,6 +89,15 @@ export class HeadlessBrowserProcess {
       { stdio: 'ignore', detached: true }
     );
     this.child = child;
+    this.spawnError = null;
+    // Sem este ouvinte, o ENOENT do spawn vira exceção não tratada no processo principal.
+    child.once('error', (error) => {
+      if (this.child === child) {
+        this.spawnError = error.message;
+        this.child = null;
+        onExit();
+      }
+    });
     child.once('exit', () => {
       if (this.child === child) {
         this.child = null;
@@ -124,7 +135,7 @@ export class HeadlessBrowserProcess {
     const deadline = Date.now() + START_TIMEOUT_MS;
     while (Date.now() < deadline) {
       if (!this.child) {
-        throw new Error('O navegador fechou ao iniciar.');
+        throw new Error(this.spawnError ? `Não deu para abrir o Chromium (${this.spawnError}). Tente de novo.` : 'O navegador fechou ao iniciar.');
       }
       const port = this.options.port || (await readActivePort(this.options.profileDir));
       const endpoint = port ? await readEndpoint(port) : null;
