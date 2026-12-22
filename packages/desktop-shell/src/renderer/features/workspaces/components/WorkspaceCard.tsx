@@ -18,12 +18,11 @@ export interface WorkspaceCardProps {
   readonly onConfigureBranches: (project: ProjectDto) => void;
   /** Ordem e cor (menu do cartão). */
   readonly organize: Omit<WorkspaceOrganizeMenuProps, 'workspaceName' | 'color'>;
-  /** Arrastar o cartão para outra posição; `dropTarget` marca onde ele vai cair. */
+  /** Arrastar como kanban; `dragging` = este é o cartão em movimento (vira o espaço onde vai cair). */
   readonly drag: {
-    readonly dropTarget: boolean;
+    readonly dragging: boolean;
     readonly onDragStart: () => void;
     readonly onDragOver: () => void;
-    readonly onDrop: () => void;
     readonly onDragEnd: () => void;
   };
 }
@@ -55,18 +54,15 @@ export function WorkspaceCard({
       draggable
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = 'move';
-        drag.onDragStart();
+        // Depois da foto do arraste: o cartão só vira espaço tracejado no quadro seguinte.
+        requestAnimationFrame(drag.onDragStart);
       }}
       onDragOver={(event) => {
         event.preventDefault();
         drag.onDragOver();
       }}
-      onDrop={(event) => {
-        event.preventDefault();
-        drag.onDrop();
-      }}
       onDragEnd={drag.onDragEnd}
-      className={`group/ws relative flex min-w-0 flex-col gap-1.5 rounded-md border bg-[#1b1d23] p-2.5 focus-within:border-white/[0.14] hover:border-white/[0.14] ${drag.dropTarget ? 'border-violet-400/60' : 'border-white/[0.08]'}`}
+      className={`group/ws relative flex min-w-0 flex-col gap-1.5 rounded-md border bg-[#1b1d23] p-2.5 focus-within:border-white/[0.14] hover:border-white/[0.14] ${drag.dragging ? 'border-dashed border-violet-300/50 opacity-40' : 'cursor-grab border-white/[0.08] active:cursor-grabbing'}`}
     >
       <WorkspaceColorEdge color={workspace.color} side="left" />
       <header className="flex items-center gap-1.5">

@@ -1,6 +1,7 @@
-import { useState } from 'react';
 import { type ProjectDto, type WorkspaceDto } from '@bento/core-domain';
+import { useDragOrder } from '../hooks/useDragOrder';
 import { type WorkspacesControllerState } from '../hooks/useWorkspacesController';
+import { movedOrder } from '../model/workspaceOrder';
 import { type MainBranchesTarget } from './MainBranchesModal';
 import { WorkspaceCard } from './WorkspaceCard';
 import { type PendingDeletion } from './WorkspacesOverviewParts';
@@ -12,23 +13,13 @@ export interface WorkspaceGridProps {
   readonly onRequestDeletion: (pending: PendingDeletion) => void;
 }
 
-/** Lista com `id` movido para a posição de `targetId` (ou deslocado `delta` casas). */
-export function movedOrder(ids: ReadonlyArray<string>, id: string, target: { readonly targetId: string } | { readonly delta: number }): string[] {
-  const from = ids.indexOf(id);
-  const to = 'targetId' in target ? ids.indexOf(target.targetId) : from + target.delta;
-  if (from === -1 || to < 0 || to >= ids.length || to === from) {
-    return [...ids];
-  }
-  const next = ids.filter((item) => item !== id);
-  next.splice(to, 0, id);
-  return next;
-}
-
 /** Grade responsiva sem media query: de 1 a 4 colunas de pelo menos 280px, conforme a largura. */
 export function WorkspaceGrid({ controller, onOpenProject, onConfigureBranches, onRequestDeletion }: WorkspaceGridProps) {
-  const [dragging, setDragging] = useState<{ readonly id: string; readonly over: string | null } | null>(null);
   const ids = controller.workspaces.map((workspace) => workspace.id);
-  const reorder = (id: string, target: { readonly targetId: string } | { readonly delta: number }) => {
+  const drag = useDragOrder(ids, (next) => void controller.reorderWorkspaces(next));
+  const byId = new Map(controller.workspaces.map((workspace) => [workspace.id, workspace]));
+  const ordered = drag.order.flatMap((id) => byId.get(id) ?? []);
+  const reorder = (id: string, target: { readonly delta: number }) => {
     const next = movedOrder(ids, id, target);
     if (next.join() !== ids.join()) {
       void controller.reorderWorkspaces(next);
@@ -40,8 +31,17 @@ export function WorkspaceGrid({ controller, onOpenProject, onConfigureBranches, 
     }
   };
   return (
-    <main className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] items-start gap-3" data-testid="workspace-grid">
-      {controller.workspaces.map((workspace, index) => (
+    <main
+      className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] items-start gap-3"
+      data-testid="workspace-grid"
+      // Soltar em qualquer ponto da grade (também no vão entre cartões) grava a ordem prévia.
+      onDragOver={(event) => drag.draggingId && event.preventDefault()}
+      onDrop={(event) => {
+        event.preventDefault();
+        drag.drop();
+      }}
+    >
+      {ordered.map((workspace, index) => (
         <WorkspaceCard
           key={workspace.id}
           organize={{
@@ -51,16 +51,11 @@ export function WorkspaceGrid({ controller, onOpenProject, onConfigureBranches, 
             onColor: (color) => void controller.setWorkspaceColor(workspace.id, color)
           }}
           drag={{
-            dropTarget: dragging !== null && dragging.over === workspace.id && dragging.id !== workspace.id,
-            onDragStart: () => setDragging({ id: workspace.id, over: null }),
-            onDragOver: () => setDragging((current) => (current && current.over !== workspace.id ? { ...current, over: workspace.id } : current)),
-            onDrop: () => {
-              if (dragging) {
-                reorder(dragging.id, { targetId: workspace.id });
-              }
-              setDragging(null);
-            },
-            onDragEnd: () => setDragging(null)
+            dragging: drag.draggingId === workspace.id,
+            onDragStart: () => drag.start(workspace.id),
+            onDragOver: () => drag.over(workspace.id),
+            // Fim sem soltar na grade (fora dela ou Esc): volta à ordem gravada.
+            onDragEnd: drag.cancel
           }}
           workspace={workspace}
           isSelected={controller.selectedWorkspaceId === workspace.id}

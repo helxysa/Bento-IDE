@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { WORKSPACE_COLORS } from '@bento/core-domain';
 import { WORKSPACE_COLOR_TONES, WorkspaceColorEdge } from '../../../shared/ui';
-import { movedOrder } from './WorkspaceGrid';
+import { movedOrder } from '../model/workspaceOrder';
 
 describe('organizar workspaces na tela', () => {
   it('arrastar põe o cartão na posição do alvo; mover desloca uma casa; nas pontas não muda', () => {
