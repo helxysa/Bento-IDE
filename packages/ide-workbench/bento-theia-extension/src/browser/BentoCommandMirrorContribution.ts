@@ -6,6 +6,7 @@ import { TerminalService } from '@theia/terminal/lib/browser/base/terminal-servi
 import { type TerminalWidget } from '@theia/terminal/lib/browser/base/terminal-widget';
 import { commandTerminalId, isCommandTerminalId } from './commandMirror.js';
 import { isBottomTerminalId } from './terminalToggle.js';
+import { guardTerminalRendering, type TerminalInternals } from './terminalWebgl.js';
 
 const TMUX_BINARY = '/usr/bin/tmux';
 
@@ -49,6 +50,10 @@ export class BentoCommandMirrorContribution implements FrontendApplicationContri
       this.unloading = true;
     });
     this.api?.onOpened((session) => this.enqueue(session, true));
+    // Terminais de comando sem WebGL; os outros (Claude incluído) sobrevivem à perda do contexto.
+    const guard = (widget: TerminalWidget) => guardTerminalRendering(widget as unknown as TerminalInternals, isCommandTerminalId(widget.id));
+    this.terminals.all.forEach(guard);
+    this.terminals.onDidCreateTerminal(guard);
   }
 
   /** Terminais que já estavam abertos (view recarregada ou acordando da hibernação). */
