@@ -1,5 +1,6 @@
 import { type AgentNodeDto, type AgentWorkspaceDto } from '@bento/core-domain';
 import { type AgentTarget } from '../types';
+import { WorkspaceColorEdge } from '../../../shared/ui';
 import { AgentNode } from './AgentNode';
 
 export interface AgentFlowLaneProps {
@@ -13,7 +14,8 @@ export interface AgentFlowLaneProps {
 /** Bloco de um workspace: cada projeto vira uma fileira de blocos ligados, na ordem das abas. */
 export function AgentFlowLane({ workspace, now, visible, onSelect }: AgentFlowLaneProps) {
   return (
-    <section data-testid={`agent-lane-${workspace.workspaceId}`} className="overflow-hidden rounded-md border border-white/[0.08]">
+    <section data-testid={`agent-lane-${workspace.workspaceId}`} className="relative overflow-hidden rounded-md border border-white/[0.08]">
+      <WorkspaceColorEdge color={workspace.color} side="left" />
       <h3 className="border-b border-white/[0.08] bg-[#1b1d23] text-[12px] font-medium text-zinc-100">
         <button
           type="button"

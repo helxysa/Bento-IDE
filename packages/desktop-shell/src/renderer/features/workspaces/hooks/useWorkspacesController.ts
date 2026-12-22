@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { type ProjectDto, type WorkspaceDto } from '@bento/core-domain';
+import { type ProjectDto, type WorkspaceColor, type WorkspaceDto } from '@bento/core-domain';
 import { type IpcResponse } from '../../../../shared/contracts/workspaces-ipc';
 
 export interface WorkspacesControllerState {
@@ -17,6 +17,9 @@ export interface WorkspacesControllerState {
   readonly applyWorkspace: (workspace: WorkspaceDto) => void;
   readonly removeProject: (workspaceId: string, projectId: string) => Promise<void>;
   readonly deleteWorkspace: (workspaceId: string) => Promise<void>;
+  /** Nova ordem (todos os ids); aparece na hora e é gravada (Central de Agentes e busca seguem). */
+  readonly reorderWorkspaces: (orderedIds: ReadonlyArray<string>) => Promise<void>;
+  readonly setWorkspaceColor: (workspaceId: string, color: WorkspaceColor | null) => Promise<void>;
 }
 
 function replaceWorkspace(
@@ -96,6 +99,28 @@ export function useWorkspacesController(): WorkspacesControllerState {
     setWorkspaces((prev) => replaceWorkspace(prev, workspace));
   }, []);
 
+  const reorderWorkspaces = useCallback(async (orderedIds: ReadonlyArray<string>) => {
+    setError(null);
+    // Otimista: a ordem muda na hora; se gravar falhar, volta ao que está no disco.
+    setWorkspaces((prev) => orderedIds.flatMap((id) => prev.filter((item) => item.id === id)));
+    const response = await window.bentoApi.workspaces.reorder(orderedIds);
+    if (!response.ok) {
+      setError(response.error.message);
+      void loadWorkspaces();
+      return;
+    }
+    setWorkspaces(response.data);
+  }, [loadWorkspaces]);
+
+  const setWorkspaceColor = useCallback(async (workspaceId: string, color: WorkspaceColor | null) => {
+    const response = await window.bentoApi.workspaces.setColor(workspaceId, color);
+    if (!response.ok) {
+      setError(response.error.message);
+      return;
+    }
+    setWorkspaces((prev) => replaceWorkspace(prev, response.data));
+  }, []);
+
   const removeProject = useCallback(async (workspaceId: string, projectId: string) => {
     setError(null);
     const response = await window.bentoApi.workspaces.removeProject(workspaceId, projectId);
@@ -137,6 +162,8 @@ export function useWorkspacesController(): WorkspacesControllerState {
     pickAndAttachProject,
     applyWorkspace,
     removeProject,
-    deleteWorkspace
+    deleteWorkspace,
+    reorderWorkspaces,
+    setWorkspaceColor
   };
 }

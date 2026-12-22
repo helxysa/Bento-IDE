@@ -20,6 +20,8 @@ export interface AgentProjectDto {
 export interface AgentWorkspaceDto {
   readonly workspaceId: string;
   readonly workspaceName: string;
+  /** Linha de cor do workspace (`WorkspaceColor`); null = sem cor. */
+  readonly color: string | null;
   readonly projects: ReadonlyArray<AgentProjectDto>;
 }
 

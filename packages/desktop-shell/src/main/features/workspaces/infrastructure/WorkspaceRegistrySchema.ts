@@ -1,3 +1,4 @@
+import { WORKSPACE_COLORS } from '@bento/core-domain';
 import { z } from 'zod';
 
 export const projectSnapshotSchema = z.object({
@@ -21,7 +22,9 @@ export const workspaceSnapshotSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   projects: z.array(projectSnapshotSchema).readonly(),
-  createdAt: z.string().min(1)
+  createdAt: z.string().min(1),
+  // Cor desconhecida (versão futura do Bento) vira "sem cor" em vez de quebrar o registro.
+  color: z.enum(WORKSPACE_COLORS).optional().catch(undefined)
 });
 
 export const workspaceRegistryFileSchema = z.object({

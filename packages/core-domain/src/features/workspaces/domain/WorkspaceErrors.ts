@@ -38,3 +38,9 @@ export class ProjectNotFoundError extends DomainError {
     super('PROJECT_NOT_FOUND', `Projeto "${projectId}" não encontrado na Workspace.`);
   }
 }
+
+export class InvalidWorkspaceOrderError extends DomainError {
+  public constructor() {
+    super('INVALID_WORKSPACE_ORDER', 'A nova ordem precisa ter todos os workspaces, cada um uma vez.');
+  }
+}

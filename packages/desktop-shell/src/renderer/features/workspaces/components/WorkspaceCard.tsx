@@ -1,7 +1,8 @@
 import { FolderPlus, Layers, Shapes } from 'lucide-react';
 import { type ProjectDto, type WorkspaceDto } from '@bento/core-domain';
 import { useOpenAgentBoard } from '../../agents';
-import { IconCloseButton } from '../../../shared/ui';
+import { IconCloseButton, WorkspaceColorEdge } from '../../../shared/ui';
+import { WorkspaceOrganizeMenu, type WorkspaceOrganizeMenuProps } from './WorkspaceOrganizeMenu';
 import { projectCountLabel } from '../model/workspaceCardModel';
 import { ProjectPillList } from './ProjectPillList';
 
@@ -15,6 +16,16 @@ export interface WorkspaceCardProps {
   readonly onRequestRemoveProject: (project: ProjectDto) => void;
   readonly onRequestDeleteWorkspace: () => void;
   readonly onConfigureBranches: (project: ProjectDto) => void;
+  /** Ordem e cor (menu do cartão). */
+  readonly organize: Omit<WorkspaceOrganizeMenuProps, 'workspaceName' | 'color'>;
+  /** Arrastar o cartão para outra posição; `dropTarget` marca onde ele vai cair. */
+  readonly drag: {
+    readonly dropTarget: boolean;
+    readonly onDragStart: () => void;
+    readonly onDragOver: () => void;
+    readonly onDrop: () => void;
+    readonly onDragEnd: () => void;
+  };
 }
 
 const ICON_BUTTON =
@@ -33,17 +44,34 @@ export function WorkspaceCard({
   onAttachProject,
   onRequestRemoveProject,
   onRequestDeleteWorkspace,
-  onConfigureBranches
+  onConfigureBranches,
+  organize,
+  drag
 }: WorkspaceCardProps) {
   const openBoard = useOpenAgentBoard();
   return (
     <section
       data-testid={`workspace-card-${workspace.name}`}
-      className="group/ws flex min-w-0 flex-col gap-1.5 rounded-md border border-white/[0.08] bg-[#1b1d23] p-2.5 focus-within:border-white/[0.14] hover:border-white/[0.14]"
+      draggable
+      onDragStart={(event) => {
+        event.dataTransfer.effectAllowed = 'move';
+        drag.onDragStart();
+      }}
+      onDragOver={(event) => {
+        event.preventDefault();
+        drag.onDragOver();
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        drag.onDrop();
+      }}
+      onDragEnd={drag.onDragEnd}
+      className={`group/ws relative flex min-w-0 flex-col gap-1.5 rounded-md border bg-[#1b1d23] p-2.5 focus-within:border-white/[0.14] hover:border-white/[0.14] ${drag.dropTarget ? 'border-violet-400/60' : 'border-white/[0.08]'}`}
     >
+      <WorkspaceColorEdge color={workspace.color} side="left" />
       <header className="flex items-center gap-1.5">
         <button type="button" onClick={onSelectWorkspace} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left focus:outline-none focus-visible:text-white">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/[0.04] text-zinc-400">
+          <span title="Arraste o cartão para mudar a ordem" className="flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md bg-white/[0.04] text-zinc-400">
             <Layers size={12} strokeWidth={1.6} />
           </span>
           <h2 className="truncate text-[12px] font-medium text-zinc-100">{workspace.name}</h2>
@@ -64,6 +92,7 @@ export function WorkspaceCard({
             </button>
             <IconCloseButton size="sm" label={`Excluir workspace ${workspace.name}`} testId={`delete-workspace-${workspace.name}`} onClick={onRequestDeleteWorkspace} />
           </span>
+          <WorkspaceOrganizeMenu workspaceName={workspace.name} color={workspace.color ?? null} {...organize} />
           <button type="button" onClick={() => openBoard(workspace)} data-testid={`open-board-${workspace.name}`} className={`${ICON_BUTTON} px-1.5`}>
             <Shapes size={12} strokeWidth={1.6} />
             <span>Quadro</span>

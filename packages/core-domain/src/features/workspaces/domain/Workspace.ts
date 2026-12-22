@@ -7,6 +7,7 @@ import {
   type InvalidWorkspaceNameError,
   ProjectNotFoundError
 } from './WorkspaceErrors';
+import { type WorkspaceColor } from './WorkspaceColor';
 import { WorkspaceName } from './WorkspaceName';
 
 export interface WorkspaceSnapshot {
@@ -14,6 +15,8 @@ export interface WorkspaceSnapshot {
   readonly name: string;
   readonly projects: ReadonlyArray<ProjectSnapshot>;
   readonly createdAt: string;
+  /** Linha de cor escolhida pela pessoa; ausente = sem cor. */
+  readonly color?: WorkspaceColor;
 }
 
 export interface CreateWorkspaceParams {
@@ -27,6 +30,7 @@ export class Workspace extends Entity<string> {
   private _name: WorkspaceName;
   private readonly _projects: Project[];
   private readonly _createdAt: string;
+  private _color: WorkspaceColor | null = null;
 
   private constructor(
     id: string,
@@ -62,9 +66,9 @@ export class Workspace extends Entity<string> {
       projects.push(projectResult.value);
     }
 
-    return ok(
-      new Workspace(snapshot.id, nameResult.value, projects, snapshot.createdAt)
-    );
+    const workspace = new Workspace(snapshot.id, nameResult.value, projects, snapshot.createdAt);
+    workspace._color = snapshot.color ?? null;
+    return ok(workspace);
   }
 
   public get name(): WorkspaceName {
@@ -77,6 +81,14 @@ export class Workspace extends Entity<string> {
 
   public get createdAt(): string {
     return this._createdAt;
+  }
+
+  public get color(): WorkspaceColor | null {
+    return this._color;
+  }
+
+  public setColor(color: WorkspaceColor | null): void {
+    this._color = color;
   }
 
   public rename(newName: WorkspaceName): void {
@@ -151,7 +163,8 @@ export class Workspace extends Entity<string> {
       id: this.id,
       name: this._name.value,
       projects: this._projects.map((project) => project.toSnapshot()),
-      createdAt: this._createdAt
+      createdAt: this._createdAt,
+      ...(this._color ? { color: this._color } : {})
     };
   }
 }

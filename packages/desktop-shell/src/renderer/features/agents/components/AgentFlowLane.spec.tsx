@@ -6,7 +6,7 @@ import { AgentFlowLane } from './AgentFlowLane';
 
 const lane: AgentWorkspaceDto = {
   workspaceId: 'w1',
-  workspaceName: 'anti',
+  workspaceName: 'anti', color: null,
   projects: [{ projectId: 'p1', projectName: 'flake', agents: [] }]
 };
 
@@ -20,6 +20,8 @@ describe('Central de Agentes: entrar sem aba ativa', () => {
     const html = renderToStaticMarkup(<AgentFlowLane workspace={lane} now={0} visible={() => false} onSelect={() => undefined} />);
     expect(html).toContain('data-testid="enter-workspace-w1"');
     expect(html).toContain('data-testid="enter-project-p1"');
+    expect(html).not.toContain('workspace-color-edge');
+    expect(renderToStaticMarkup(<AgentFlowLane workspace={{ ...lane, color: 'ambar' }} now={0} visible={() => false} onSelect={() => undefined} />)).toContain('bg-amber-400/70');
   });
 
   it('sem projeto entra no primeiro; sem aba só abre o projeto; workspace vazio não leva a lugar nenhum', () => {

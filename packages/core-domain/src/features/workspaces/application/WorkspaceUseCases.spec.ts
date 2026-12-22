@@ -32,6 +32,15 @@ class InMemoryWorkspaceRepository implements WorkspaceRepository {
   public async delete(workspaceId: string): Promise<void> {
     this.items.delete(workspaceId);
   }
+
+  public async saveOrder(orderedIds: ReadonlyArray<string>): Promise<void> {
+    const ordered = orderedIds.flatMap((id) => {
+      const item = this.items.get(id);
+      return item ? [item] : [];
+    });
+    this.items.clear();
+    ordered.forEach((item) => this.items.set(item.id, item));
+  }
 }
 
 class SequentialIdGenerator implements IdGenerator {

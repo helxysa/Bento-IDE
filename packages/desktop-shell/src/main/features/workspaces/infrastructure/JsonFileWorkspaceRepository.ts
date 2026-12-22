@@ -44,12 +44,20 @@ export class JsonFileWorkspaceRepository implements WorkspaceRepository {
     await this.writeAtomically({ version: 1, workspaces: nextSnapshots });
   }
 
+  public async saveOrder(orderedIds: ReadonlyArray<string>): Promise<void> {
+    const snapshots = await this.readSnapshots();
+    const position = new Map(orderedIds.map((id, index) => [id, index]));
+    // Quem não está na lista (criado no meio tempo) vai para o fim, na ordem em que estava.
+    const ordered = [...snapshots].sort((a, b) => (position.get(a.id) ?? Infinity) - (position.get(b.id) ?? Infinity));
+    await this.writeAtomically({ version: 1, workspaces: ordered });
+  }
+
   private async readSnapshots(): Promise<ReadonlyArray<WorkspaceSnapshot>> {
     try {
       const rawContent = await fs.readFile(this.filePath, 'utf-8');
       const parsedJson: unknown = JSON.parse(rawContent);
       const validated = workspaceRegistryFileSchema.parse(parsedJson);
-      return validated.workspaces;
+      return validated.workspaces.map(({ color, ...rest }) => (color ? { ...rest, color } : rest));
     } catch (error: unknown) {
       if (isFileNotFound(error)) {
         return [];

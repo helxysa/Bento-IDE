@@ -34,6 +34,7 @@ class MemoryRepo implements WorkspaceRepository {
     this.workspace = workspace;
   }
   public async delete(): Promise<void> {}
+  public async saveOrder(): Promise<void> {}
 }
 
 const branches = (names: ReadonlyArray<string>): GitBranchGateway => ({

@@ -14,8 +14,11 @@ export {
   DuplicateWorkspaceNameError,
   DuplicateProjectPathError,
   WorkspaceNotFoundError,
-  ProjectNotFoundError
+  ProjectNotFoundError,
+  InvalidWorkspaceOrderError
 } from './domain/WorkspaceErrors';
+export { WORKSPACE_COLORS, type WorkspaceColor, isWorkspaceColor } from './domain/WorkspaceColor';
+export { ReorderWorkspacesUseCase, SetWorkspaceColorUseCase } from './application/OrganizeWorkspacesUseCases';
 export type { WorkspaceRepository } from './domain/WorkspaceRepository';
 export type { FolderPickerGateway, PickFolderOptions } from './domain/FolderPickerGateway';
 export type { BranchInfo, GitBranchGateway } from './domain/GitBranchGateway';

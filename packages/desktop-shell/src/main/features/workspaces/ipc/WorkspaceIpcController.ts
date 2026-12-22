@@ -13,6 +13,9 @@ import {
   type SetProjectMainBranchesUseCase,
   type SetProjectRepositorySettingsUseCase,
   type SetProjectSharedPathsUseCase,
+  type ReorderWorkspacesUseCase,
+  type SetWorkspaceColorUseCase,
+  WORKSPACE_COLORS,
   type WorkspaceDto
 } from '@bento/core-domain';
 import {
@@ -47,6 +50,8 @@ const setSharedPathsSchema = removeProjectSchema.extend({
   paths: z.array(z.string().min(1)).max(100)
 });
 const pickSharedPathSchema = z.object({ projectPath: z.string().min(1) });
+const reorderSchema = z.object({ orderedIds: z.array(z.string().min(1).max(200)).max(500) });
+const setColorSchema = z.object({ workspaceId: z.string().min(1), color: z.enum(WORKSPACE_COLORS).nullable() });
 
 function toRelativeInside(root: string, picked: string): string | null {
   const relative = path.relative(root, picked);
@@ -66,6 +71,8 @@ export interface WorkspaceIpcControllerDeps {
   readonly setProjectMainBranches: SetProjectMainBranchesUseCase;
   readonly setProjectRepositorySettings: SetProjectRepositorySettingsUseCase;
   readonly setProjectSharedPaths: SetProjectSharedPathsUseCase;
+  readonly reorderWorkspaces: ReorderWorkspacesUseCase;
+  readonly setWorkspaceColor: SetWorkspaceColorUseCase;
   /** Fecha as abas (worktree + branch + tmux) antes de remover; aba suja bloqueia (R20). */
   readonly projectTabs: { release: ReleaseProjectTabsUseCase['execute'] };
 }
@@ -104,6 +111,14 @@ export class WorkspaceIpcController {
         })
       );
     });
+
+    this.registerHandler(WORKSPACE_IPC_CHANNELS.REORDER, async (payload) =>
+      fromDomainResult(await this.deps.reorderWorkspaces.execute(reorderSchema.parse(payload)))
+    );
+
+    this.registerHandler(WORKSPACE_IPC_CHANNELS.SET_COLOR, async (payload) =>
+      fromDomainResult(await this.deps.setWorkspaceColor.execute(setColorSchema.parse(payload)))
+    );
 
     this.registerHandler(WORKSPACE_IPC_CHANNELS.DELETE, async (payload) => {
       const parsed = workspaceIdSchema.parse(payload);

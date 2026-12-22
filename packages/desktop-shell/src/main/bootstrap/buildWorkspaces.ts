@@ -10,6 +10,8 @@ import {
   SetProjectMainBranchesUseCase,
   SetProjectRepositorySettingsUseCase,
   SetProjectSharedPathsUseCase,
+  ReorderWorkspacesUseCase,
+  SetWorkspaceColorUseCase,
   type WorkspaceRepository
 } from '@bento/core-domain';
 import {
@@ -41,6 +43,8 @@ export function buildWorkspaces(
     setProjectMainBranches: new SetProjectMainBranchesUseCase(workspaceRepo),
     setProjectRepositorySettings: new SetProjectRepositorySettingsUseCase(workspaceRepo),
     setProjectSharedPaths: new SetProjectSharedPathsUseCase(workspaceRepo),
+    reorderWorkspaces: new ReorderWorkspacesUseCase(workspaceRepo),
+    setWorkspaceColor: new SetWorkspaceColorUseCase(workspaceRepo),
     projectTabs
   });
 }

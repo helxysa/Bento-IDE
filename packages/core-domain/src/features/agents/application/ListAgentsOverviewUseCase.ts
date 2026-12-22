@@ -34,6 +34,7 @@ export class ListAgentsOverviewUseCase {
         (workspace): AgentWorkspaceDto => ({
           workspaceId: workspace.id,
           workspaceName: workspace.name.value,
+          color: workspace.color,
           projects: workspace.projects.map((project) => ({
             projectId: project.id,
             projectName: project.name,

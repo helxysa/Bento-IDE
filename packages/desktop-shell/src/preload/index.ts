@@ -78,6 +78,8 @@ const bentoApi: BentoApi = {
       }),
     setSharedPaths: (workspaceId: string, projectId: string, paths: ReadonlyArray<string>) =>
       ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.SET_SHARED_PATHS, { workspaceId, projectId, paths }),
+    reorder: (orderedIds: ReadonlyArray<string>) => ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.REORDER, { orderedIds }),
+    setColor: (workspaceId: string, color: string | null) => ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.SET_COLOR, { workspaceId, color }),
     pickSharedPath: (projectPath: string) =>
       ipcRenderer.invoke(WORKSPACE_IPC_CHANNELS.PICK_SHARED_PATH, { projectPath })
   },

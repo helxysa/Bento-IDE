@@ -131,6 +131,7 @@ export function ProjectIdeShellPage({
       <div className="shrink-0">
         <WorkspaceTopChrome
           activeProject={project}
+          workspaceColor={workspace.color}
           activeFileName={controller.activeFileName}
           onBackToOverview={() => void handleBack()}
           menuActions={{

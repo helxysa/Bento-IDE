@@ -27,7 +27,7 @@ const herScene: Element[] = [
 
 const boss: AgentWorkspaceDto = {
   workspaceId: 'ws',
-  workspaceName: 'BOSS',
+  workspaceName: 'BOSS', color: null,
   projects: [{ projectId: 'boss', projectName: 'boss2.0', agents: [agent('tab1', 1), agent('tab2', 2), agent('tab3', 3)] }]
 };
 

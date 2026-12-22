@@ -27,7 +27,7 @@ function agent(tabId: string, tabIndex: number, status: AgentNodeDto['status'] =
 function workspace(id: string, agents: AgentNodeDto[], other: AgentNodeDto[] = []): AgentWorkspaceDto {
   return {
     workspaceId: id,
-    workspaceName: id.toUpperCase(),
+    workspaceName: id.toUpperCase(), color: null,
     projects: [
       { projectId: `${id}-api`, projectName: 'api', agents },
       { projectId: `${id}-web`, projectName: 'web', agents: other }
