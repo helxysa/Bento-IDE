@@ -104,3 +104,23 @@ describe('FF-34: a fonte do código (JetBrains Mono) vai embutida no app', () =>
     expect(esbuild).toMatch(/'\.woff2':\s*'dataurl'/);
   });
 });
+
+describe('FF-40: CI roda testes e build a cada push e PR, uma vez por commit', () => {
+  const ci = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/ci.yml'), 'utf-8');
+
+  it('dispara em push de qualquer branch e em PR', () => {
+    expect(ci).toMatch(/push:\s*\n\s*branches: \['\*\*'\]/);
+    expect(ci).toMatch(/^\s*pull_request:/m);
+  });
+
+  it('o fast-forward da main não roda o mesmo commit duas vezes', () => {
+    expect(ci).toContain('group: ci-${{ github.event.pull_request.head.sha || github.sha }}');
+    expect(ci).toContain('cancel-in-progress: true');
+  });
+
+  it('mesmos passos da Release: check:all e build do Theia e do app', () => {
+    expect(ci).toContain('yarn check:all');
+    expect(ci).toContain('yarn build:ide && yarn build');
+    expect(ci).toContain('runs-on: ubuntu-22.04');
+  });
+});

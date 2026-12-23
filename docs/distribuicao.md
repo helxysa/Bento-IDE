@@ -4,11 +4,16 @@ O Bento é distribuído como um AppImage. Cada versão é uma Release do reposit
 
 ## Lançar uma versão
 
-1. Com tudo commitado na `main`, crie a tag: `git tag v0.2.0 && git push origin v0.2.0`.
-2. O workflow `.github/workflows/release.yml` roda `yarn check:all`, gera o AppImage e publica a Release `v0.2.0` com o `Bento-IDE.AppImage` e o `latest-linux.yml`. O nome do arquivo não tem versão: o updater troca o arquivo no lugar, e atalhos para ele continuam valendo.
-3. A versão do app vem da tag. O `version` do `package.json` não precisa mudar.
+1. Suba a branch e avance a `main` com fast-forward: `git push origin <branch> && git push origin HEAD:main`. Se a `main` tiver commit que a branch não tem, o push recusa: pare e resolva antes, sem forçar.
+2. Crie a tag: `git tag v0.2.0 && git push origin v0.2.0`.
+3. O workflow `.github/workflows/release.yml` roda `yarn check:all`, gera o AppImage e publica a Release `v0.2.0` com o `Bento-IDE.AppImage` e o `latest-linux.yml`. O nome do arquivo não tem versão: o updater troca o arquivo no lugar, e atalhos para ele continuam valendo.
+4. A versão do app vem da tag. O `version` do `package.json` não precisa mudar.
 
 A tag precisa ser maior que a anterior (semver). O updater ignora versão igual ou menor.
+
+## CI a cada push
+
+O `.github/workflows/ci.yml` roda `yarn check:all`, `yarn build:ide` e `yarn build` a cada push, em qualquer branch, e em cada PR, na mesma máquina da Release (Ubuntu 22.04). Push quebrado aparece no commit na hora, sem esperar a próxima tag. O push da branch e o fast-forward da `main` levam o mesmo commit; o grupo de concorrência por commit faz o segundo cancelar o primeiro, então cada commit roda uma vez.
 
 ## Como o Bento se atualiza
 
