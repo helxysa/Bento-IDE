@@ -1,5 +1,11 @@
-# Pipeline único: o CI (a cada push e PR) e a Release (tag vX.Y.Z) rodam exatamente estes passos, e só
-# a Release publica. O que quebraria a Release quebra antes, no CI. Ver docs/distribuicao.md.
+# Pipeline único do CI (cada push e PR) e da Release (tag vX.Y.Z). Cada etapa é um script do
+# package.json que roda igual na máquina (`yarn ci:local` roda todas, na mesma ordem). Só a Release
+# publica, e só depois de todas as etapas verdes. Ver docs/distribuicao.md.
+#
+#   workflows ─┐
+#   qualidade ─┼─────────────► publicar (só Release)
+#   testes ────┤
+#   pacote ────┘  (build, AppImage e conferência do pacote)
 name: Pipeline
 
 on:
@@ -10,54 +16,89 @@ on:
         type: string
         required: true
       publish:
-        description: Só a Release publica, e só depois de tudo conferido.
+        description: Só a Release publica.
         type: boolean
         default: false
 
 jobs:
-  appimage:
-    # glibc mais antiga: o AppImage roda em mais distros (e o tmux 3.2 daqui pega opção nova).
+  workflows:
+    name: 1. Workflows (actionlint)
     runs-on: ubuntu-22.04
-    timeout-minutes: 60
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-
       - name: Conferir os workflows
-        # Workflow com erro só aparece quando a tag sobe; aqui aparece no push.
-        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -no-color
+        run: yarn ci:workflows
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: yarn
+  quality:
+    name: 2. Qualidade (tipos, lint, fitness)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Tipos (typecheck)
+        run: yarn typecheck
+      - name: Lint
+        run: yarn lint
+      - name: Regras de arquitetura (fitness)
+        run: yarn test:fitness --reporter=default --reporter=github-actions
 
-      - name: Dependências nativas do Theia e tmux
-        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxkbfile-dev libsecret-1-dev tmux
-
-      - run: yarn install --frozen-lockfile
-
+  tests:
+    name: 3. Testes de unidade e integração
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Versões usadas pelos testes reais
+        run: tmux -V && git --version && node --version
       - name: Testes
-        # Os testes criam repositórios git de teste; o runner não tem identidade configurada.
-        run: |
-          git config --global user.name bento-ci
-          git config --global user.email bento-ci@users.noreply.github.com
-          yarn check:all
+        # github-actions: cada teste que falha vira anotação no commit, com arquivo e linha.
+        run: yarn test:unit --reporter=default --reporter=github-actions
 
-      - name: Build do Theia e do app
-        run: yarn build:ide && yarn build
-
+  package:
+    name: 4. Pacote (build, AppImage, conferência)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    env:
+      BENTO_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Build do Theia
+        run: yarn build:ide
+      - name: Build do app
+        run: yarn build
       - name: AppImage (sem publicar)
-        run: yarn workspace @bento/desktop-shell electron-builder --linux AppImage --publish never -c.extraMetadata.version="${{ inputs.version }}"
-
+        run: yarn ci:package
       - name: Conferir o pacote
-        run: node scripts/release/verify-package.mjs "${{ inputs.version }}"
+        run: yarn ci:verify-package
+      - name: Guardar o pacote conferido
+        uses: actions/upload-artifact@v4
+        with:
+          name: bento-appimage
+          path: |
+            packages/desktop-shell/dist/Bento-IDE.AppImage
+            packages/desktop-shell/dist/latest-linux.yml
+          retention-days: 7
+          if-no-files-found: error
 
-      - name: Publicar a Release
-        if: inputs.publish
+  publish:
+    name: 5. Publicar a Release
+    if: inputs.publish
+    needs: [workflows, quality, tests, package]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # Publica exatamente os arquivos conferidos na etapa 4, sem gerar de novo.
+      - uses: actions/download-artifact@v4
+        with:
+          name: bento-appimage
+          path: release
+      - name: Publicar
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release create "v${{ inputs.version }}" \
-            packages/desktop-shell/dist/Bento-IDE.AppImage \
-            packages/desktop-shell/dist/latest-linux.yml \
-            --title "v${{ inputs.version }}" --generate-notes --verify-tag
+          TAG: v${{ inputs.version }}
+        run: gh release create "$TAG" release/Bento-IDE.AppImage release/latest-linux.yml --title "$TAG" --generate-notes --verify-tag

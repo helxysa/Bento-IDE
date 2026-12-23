@@ -13,16 +13,22 @@ A tag precisa ser maior que a anterior (semver). O updater ignora versão igual 
 
 ## CI a cada push: o mesmo pipeline da Release
 
-`ci.yml` (cada push, em qualquer branch, e cada PR) e `release.yml` (tag) chamam o mesmo `pipeline.yml`, no Ubuntu 22.04. Só a Release publica. Assim, o que quebraria a Release quebra antes, no push. Passos, nesta ordem:
+`ci.yml` (cada push, em qualquer branch, e cada PR) e `release.yml` (tag) chamam o mesmo `pipeline.yml`, no Ubuntu 22.04. Só a Release publica, então o que quebraria a Release quebra antes, no push. A preparação comum (Node 22, dependências do sistema com o tmux 3.2, `yarn install`, identidade git dos testes) fica em `.github/actions/setup`.
 
-1. `actionlint` nos workflows (erro de workflow só apareceria quando a tag subisse).
-2. `yarn check:all`, com o tmux 3.2 do 22.04 (opção de tmux nova precisa de `-q`).
-3. `yarn build:ide` e `yarn build`.
-4. AppImage com `--publish never` e a versão do app.
-5. `scripts/release/verify-package.mjs`: AppImage e `latest-linux.yml` (versão e sha512, senão o updater recusa), o que o main procura no pacote (Theia, extensões do editor, TypeScript do Volar, MCP do Playwright fora do asar, `app-update.yml`) e um teste sem janela com o Electron do pacote (dependências do main no asar e o backend do Theia carregando).
-6. Só na Release: `gh release create` com os dois arquivos conferidos.
+Cada etapa é um job com nome e chama um script do `package.json`. Na máquina, `yarn ci:local` roda as mesmas etapas na mesma ordem, e cada uma também roda sozinha. As etapas 1 a 4 correm em paralelo:
 
-Antes do pipeline, a Release roda `scripts/release/verify-tag.mjs`: tag `vX.Y.Z`, maior que todas as anteriores e com o commit já na `main`. Os dois scripts rodam também na máquina: `node scripts/release/verify-tag.mjs v0.2.0` e, depois do `yarn dist`, `node scripts/release/verify-package.mjs <versão>`.
+1. Workflows: `yarn ci:workflows` (actionlint em Docker, versão fixa). Erro de workflow apareceria só quando a tag subisse.
+2. Qualidade: `yarn typecheck`, `yarn lint` e `yarn test:fitness`, cada um num passo.
+3. Testes: `yarn test:unit`, com o tmux, git e node da máquina impressos antes. Cada teste que falha vira anotação no commit, com arquivo e linha (reporter `github-actions`).
+4. Pacote: `yarn build:ide`, `yarn build`, `yarn ci:package` (AppImage com `--publish never`) e `yarn ci:verify-package`. O pacote conferido fica guardado como artefato por 7 dias. A versão vem de `BENTO_VERSION` (padrão `0.0.0-local`).
+5. Publicar, só na Release e só com 1 a 4 verdes: sobe exatamente o artefato conferido na etapa 4, sem gerar de novo.
+
+O `verify-package.mjs` confere:
+- o AppImage e o `latest-linux.yml`, com a versão e o sha512 (senão o updater recusa);
+- o que o main procura no pacote: Theia, extensões do editor, TypeScript do Volar, MCP do Playwright fora do asar e `app-update.yml`;
+- um teste sem janela com o Electron do pacote: as dependências do main no asar e o backend do Theia carregando.
+
+Antes do pipeline, a Release roda `yarn ci:verify-tag <tag>`: formato `vX.Y.Z`, maior que todas as anteriores e com o commit já na `main`.
 
 O push da branch e o fast-forward da `main` levam o mesmo commit; o grupo de concorrência por commit faz o segundo cancelar o primeiro, então cada commit roda uma vez.
 

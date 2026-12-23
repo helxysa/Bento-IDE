@@ -1,0 +1,26 @@
+# Preparação comum a todas as etapas do pipeline: Node, dependências nativas do Theia, tmux do
+# Ubuntu 22.04 (3.2, pega opção de tmux nova) e identidade git para os repositórios de teste.
+name: Preparar o Bento
+description: Node 22, dependências do sistema e yarn install
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: yarn
+
+    - name: Dependências do sistema
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y libx11-dev libxkbfile-dev libsecret-1-dev tmux
+
+    - name: Dependências do projeto
+      shell: bash
+      run: yarn install --frozen-lockfile
+
+    - name: Identidade git dos testes
+      shell: bash
+      run: |
+        git config --global user.name bento-ci
+        git config --global user.email bento-ci@users.noreply.github.com

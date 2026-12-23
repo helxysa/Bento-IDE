@@ -121,19 +121,30 @@ describe('FF-40: CI e Release rodam o mesmo pipeline; só a Release publica, dep
   });
 
   it('Release confere a tag antes e usa o mesmo pipeline', () => {
-    expect(release).toContain('node scripts/release/verify-tag.mjs');
+    expect(release).toContain('yarn ci:verify-tag');
     expect(release).toContain('needs: tag');
     expect(release).toContain('uses: ./.github/workflows/pipeline.yml');
     expect(release).toContain('publish: true');
   });
 
-  it('pipeline: workflows, testes, builds, AppImage e conferência do pacote vêm antes de publicar', () => {
-    const steps = ['rhysd/actionlint:', 'yarn check:all', 'yarn build:ide && yarn build', '--publish never', 'verify-package.mjs', 'gh release create'];
-    const positions = steps.map((step) => pipeline.indexOf(step));
-    expect(positions.every((position) => position >= 0)).toBe(true);
-    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+  it('pipeline: cada etapa é um script do package.json, e o ci:local roda as mesmas', () => {
+    const scripts = (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf-8')) as { scripts: Record<string, string> }).scripts;
+    const stages = ['ci:workflows', 'typecheck', 'lint', 'test:fitness', 'test:unit', 'build:ide', 'build', 'ci:package', 'ci:verify-package'];
+    for (const stage of stages) {
+      expect(scripts[stage], stage).toBeDefined();
+      expect(pipeline).toContain(`run: yarn ${stage}`);
+    }
+    for (const stage of ['ci:workflows', 'check:all', 'build:ide', 'build', 'ci:package', 'ci:verify-package']) {
+      expect(scripts['ci:local']).toContain(`yarn ${stage}`);
+    }
+  });
+
+  it('publicar depende de todas as etapas e sobe só o pacote conferido', () => {
     expect(pipeline).toContain('if: inputs.publish');
-    expect(pipeline).toContain('runs-on: ubuntu-22.04');
+    expect(pipeline).toContain('needs: [workflows, quality, tests, package]');
+    expect(pipeline).toContain('actions/download-artifact');
+    expect(pipeline.indexOf('yarn ci:verify-package')).toBeLessThan(pipeline.indexOf('actions/upload-artifact'));
     expect(pipeline).not.toContain('--publish always');
+    expect(pipeline).not.toMatch(/runs-on: (?!ubuntu-22\.04)/);
   });
 });
