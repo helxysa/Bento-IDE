@@ -4,7 +4,7 @@ import { type ClaudeBinaryResolver, type JsonFileClaudeAccountRepository } from 
 import { TmuxAgentProbe } from '../features/agents';
 import { findTabsWithStaleBrowserMcp } from '../features/browser-preview';
 import { FileTouchLogAdapter, TabClaimsLogAdapter } from '../features/code-review';
-import { GitFileOriginAdapter, IdeMcpRuntime } from '../features/ide-mcp';
+import { GitFileOriginAdapter, IdeMcpRuntime, OutsideFilesAdapter } from '../features/ide-mcp';
 import { buildBrowserFlows } from './buildBrowserFlows';
 import { claudeSessionName, type GetProjectResourcesUseCase, GetToolsSettingsUseCase, UpdateToolsSettingsUseCase, type WorkspaceRepository } from '@bento/core-domain';
 import { type ResourcesIpcController } from '../features/resources';
@@ -62,7 +62,8 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
   /** Terminais que espelham os comandos do Claude de cada aba. */
   readonly commandMirrorIpc: CommandMirrorIpcController;
   /** Histórico de comandos de cada aba (apagado ao fechar a aba). */
-  readonly commandHistory: CommandHistory;
+  /** O que sai quando a aba fecha: histórico de comandos e cópias só leitura de arquivos de fora. */
+  readonly tabLeftovers: { remove(tabId: string): Promise<void> };
 } {
   const touchDir = resolveEnvOrConfigFile('BENTO_REVIEW_TOUCH_DIR', 'review-touches');
   const touchLog = new FileTouchLogAdapter(touchDir);
@@ -71,7 +72,7 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
   const resources = buildResources(deps);
   const commandMirror = buildCommandMirror({ ...deps, settings: () => toolsSettings.readOrDefault() });
   const conversations = buildConversations(deps);
-  const { ideMcp, browserPreview, toolsSettingsIpc } = buildIdeTools(deps, toolsSettings, resources.useCase, (tabId, body) => {
+  const { ideMcp, browserPreview, toolsSettingsIpc, outsideFiles } = buildIdeTools(deps, toolsSettings, resources.useCase, (tabId, body) => {
     conversations.observe(tabId, body);
     commandMirror.mirror.handle(tabId, body);
   });
@@ -106,7 +107,7 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
     findTabsWithStaleBrowser: findTabsWithStaleBrowserMcp
   });
   const resourcesIpc = resources.ipc;
-  return { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc: commandMirror.ipc, commandHistory: commandMirror.history };
+  return { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc: commandMirror.ipc, tabLeftovers: leftoversOf(commandMirror.history, outsideFiles) };
 }
 
 /** Conversa do Claude de cada aba (`--session-id`/`--resume`); na abertura, sai a de abas fechadas. */
@@ -139,6 +140,7 @@ function buildIdeTools(
 ) {
   // O navegador nasce depois do MCP (lê a porta que o MCP guardou); a ferramenta o acha na hora da chamada.
   let registry: BrowserPreviewWiring['registry'] | null = null;
+  const outsideFiles = buildOutsideFiles(deps);
   const ideMcp = new IdeMcpRuntime({
     ...buildBrowserFlows({ directory: deps.mcpDirectory, registry: () => registry, showBrowser: (tabId) => deps.viewPool.openBrowserTab(tabId, true) }),
     directory: deps.mcpDirectory,
@@ -149,6 +151,7 @@ function buildIdeTools(
       return tab ? { workspaceDirectory: tab.workspaceDirectory, projectDirectory: await projectRootOf(tab.workspaceDirectory) } : null;
     },
     fileOrigin: new GitFileOriginAdapter(),
+    outsideFiles,
     resources: { forTab: (tabId) => resources.execute(tabId, { measureDisk: false }) },
     commandHooks: commandHook,
     recordings: buildRecordings({ taskTabRepo: deps.taskTabRepo, workspaceRepo: deps.workspaceRepo, sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload) })
@@ -172,7 +175,7 @@ function buildIdeTools(
       }
     })
   );
-  return { ideMcp, browserPreview, toolsSettingsIpc };
+  return { ideMcp, browserPreview, toolsSettingsIpc, outsideFiles };
 }
 
 /** Claude que sobreviveu ao reinício do Bento (sessão tmux viva) volta a achar o navegador da aba. */
@@ -204,4 +207,22 @@ async function claudeMemorySources(claudeRepo: JsonFileClaudeAccountRepository):
   );
   const defaultDir = process.env['CLAUDE_CONFIG_DIR']?.trim() || path.join(os.homedir(), '.claude');
   return [...accounts, { label: 'Claude padrão', configDir: defaultDir }];
+}
+
+/** Cópias só leitura de arquivos fora do projeto; na abertura, saem as de abas que já não existem. */
+function buildOutsideFiles(deps: ClaudeTerminalWiringDeps): OutsideFilesAdapter {
+  const outsideFiles = new OutsideFilesAdapter({ copiesRoot: resolveEnvOrConfigFile('BENTO_OUTSIDE_COPIES_DIR', 'copias-fora-da-aba'), home: os.homedir() });
+  void deps.taskTabRepo
+    .findAll()
+    .then((tabs) => outsideFiles.pruneExcept(new Set(tabs.map((tab) => tab.id))))
+    .catch(() => undefined);
+  return outsideFiles;
+}
+
+function leftoversOf(history: CommandHistory, outsideFiles: OutsideFilesAdapter): { remove(tabId: string): Promise<void> } {
+  return {
+    remove: async (tabId) => {
+      await Promise.all([history.remove(tabId).catch(() => undefined), outsideFiles.removeTab(tabId).catch(() => undefined)]);
+    }
+  };
 }

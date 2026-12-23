@@ -30,16 +30,34 @@ function isInside(root: string, target: string): boolean {
   return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
 }
 
-async function resolveInside(roots: ReadonlyArray<string>, base: string, input: string): Promise<string> {
+async function insideAny(roots: ReadonlyArray<string>, resolved: string): Promise<boolean> {
+  const realRoots = await Promise.all(roots.map((root) => fs.realpath(root).catch(() => null)));
+  return realRoots.some((root) => root !== null && isInside(root, resolved));
+}
+
+/** `moreRoots` só é consultado quando o caminho não cai nas primeiras (evita `git` a cada chamada). */
+async function resolveInside(
+  roots: ReadonlyArray<string>,
+  base: string,
+  input: string,
+  moreRoots?: () => Promise<ReadonlyArray<string>>
+): Promise<string> {
   if (input.length === 0 || input.includes('\0')) {
     throw new PathOutsideWorkspaceError();
   }
-  const realRoots = await Promise.all(roots.map((root) => fs.realpath(root).catch(() => null)));
   const resolved = await realpathOfExistingPart(path.resolve(await fs.realpath(base), input));
-  if (!realRoots.some((root) => root !== null && isInside(root, resolved))) {
+  if ((await insideAny(roots, resolved)) || (moreRoots && (await insideAny(await moreRoots(), resolved)))) {
+    return resolved;
+  }
+  throw new PathOutsideWorkspaceError();
+}
+
+/** Caminho absoluto real de `input` (relativo parte da aba), sem checar a pasta: para a cópia só leitura. */
+export async function resolveAnywhere(tabRoot: string, input: string): Promise<string> {
+  if (input.length === 0 || input.includes('\0')) {
     throw new PathOutsideWorkspaceError();
   }
-  return resolved;
+  return realpathOfExistingPart(path.resolve(await fs.realpath(tabRoot), input));
 }
 
 /**
@@ -52,10 +70,16 @@ export async function resolveInsideWorkspace(root: string, input: string): Promi
 
 /**
  * Só para ver (abrir, destacar): relativo parte da pasta da aba, mas aceita também a pasta
- * vinculada ao projeto (worktrees vizinhas, raiz). Fora dela, recusa como antes.
+ * vinculada ao projeto (worktrees vizinhas, raiz) e as worktrees do projeto que ficam fora dela
+ * (`projectWorktrees`, do `git worktree list`). Fora disso, recusa.
  */
-export async function resolveForViewing(tabRoot: string, projectRoot: string, input: string): Promise<string> {
-  return resolveInside([tabRoot, projectRoot], tabRoot, input);
+export async function resolveForViewing(
+  tabRoot: string,
+  projectRoot: string,
+  input: string,
+  projectWorktrees?: () => Promise<ReadonlyArray<string>>
+): Promise<string> {
+  return resolveInside([tabRoot, projectRoot], tabRoot, input, projectWorktrees);
 }
 
 /** Caminho relativo à pasta da aba, ou null se o arquivo está fora dela. */

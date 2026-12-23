@@ -6,6 +6,7 @@ import {
   type BrowserGateways,
   type FileOriginGateway,
   type IdeBridge,
+  type OutsideFilesGateway,
   type RecordingsGateway,
   type ResourcesGateway,
   type TabScope
@@ -22,6 +23,7 @@ export interface IdeMcpRuntimeDeps extends BrowserGateways {
   readonly resolveTab: (tabId: string) => Promise<TabScope | null>;
   /** Origem (checkout e branch) de arquivo aberto fora da pasta da aba. */
   readonly fileOrigin: FileOriginGateway;
+  readonly outsideFiles?: OutsideFilesGateway;
   readonly resources: ResourcesGateway;
   readonly recordings: RecordingsGateway;
   /** Corpo do hook do Bash de cada aba (espelho de comandos). */
@@ -80,6 +82,7 @@ export class IdeMcpRuntime {
       recordings: deps.recordings,
       portFile: path.join(deps.directory, 'port'),
       ...(deps.commandHooks ? { commandHooks: deps.commandHooks } : {}),
+      ...(deps.outsideFiles ? { outsideFiles: deps.outsideFiles } : {}),
       ...(deps.localApp ? { localApp: deps.localApp } : {}),
       ...(deps.browserHooks ? { browserHooks: deps.browserHooks } : {}),
       ...(deps.flows ? { flows: deps.flows } : {}),

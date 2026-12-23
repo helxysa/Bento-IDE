@@ -76,7 +76,7 @@ export class MainContainer {
 
     const claudeRepo = new JsonFileClaudeAccountRepository(paths.claudeAccountsPath);
     const binaryResolver = new ClaudeBinaryResolver();
-    const { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc, commandHistory } = buildClaudeTerminal({
+    const { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc, tabLeftovers } = buildClaudeTerminal({
       terminalGateway,
       tmuxSocketPath,
       binaryResolver,
@@ -105,7 +105,7 @@ export class MainContainer {
       theiaBackend: this.theiaBackend,
       viewPool: this.viewPool,
       claudeTerminal,
-      releaseTab: releaseTabResources(this.browserPreview.registry, commandHistory),
+      releaseTab: releaseTabResources(this.browserPreview.registry, tabLeftovers),
       logger: this.logger
     });
     this.taskTabIpcController = taskTabs.ipc;
@@ -165,12 +165,12 @@ function memoryAwareLruPolicy(): LruViewSlotPolicy {
   return new LruViewSlotPolicy(DEFAULT_MAX_ACTIVE_VIEWS, () => viewLimitForAvailableMemory(os.freemem()));
 }
 
-/** Aba fechada: o navegador dela e o histórico de comandos saem. */
+/** Aba fechada: o navegador dela, o histórico de comandos e as cópias de arquivos de fora saem. */
 function releaseTabResources(
   browsers: { remove(tabId: string): Promise<void> },
-  history: { remove(tabId: string): Promise<void> }
+  leftovers: { remove(tabId: string): Promise<void> }
 ): (tabId: string) => Promise<void> {
   return async (tabId) => {
-    await Promise.all([browsers.remove(tabId), history.remove(tabId).catch(() => undefined)]);
+    await Promise.all([browsers.remove(tabId), leftovers.remove(tabId).catch(() => undefined)]);
   };
 }

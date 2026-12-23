@@ -101,6 +101,17 @@ describe('FF-30: MCP do IDE abre fora da aba, mas só escreve dentro dela', () =
     expect(violations).toEqual([]);
   });
 
+  it('cópia de arquivo fora do projeto: só o abrir usa, é só leitura, fica na config do Bento e recusa segredo', () => {
+    const users = collectFiles(TOOLS_DIR, ['.ts'])
+      .filter((file) => !file.endsWith('.spec.ts') && /copyForViewing|resolveAnywhere/.test(read(file)))
+      .map((file) => path.basename(file));
+    expect(users).toEqual(['OpenTools.ts']);
+    const adapter = read(path.join(MAIN_DIR, 'features/ide-mcp/infrastructure/OutsideFilesAdapter.ts'));
+    expect(adapter).toContain('fs.chmod(copy, 0o400)');
+    expect(adapter).toContain('isSensitivePath(absolutePath, this.deps.home)');
+    expect(read(path.join(MAIN_DIR, 'bootstrap/buildClaudeTerminal.ts'))).toMatch(/resolveEnvOrConfigFile\('BENTO_OUTSIDE_COPIES_DIR'/);
+  });
+
   it('abrir arquivo de fora não vira pasta do workspace do Theia (sem watcher nem indexação)', () => {
     const violations = collectFiles(THEIA_DIR, ['.ts', '.tsx'])
       .filter((file) => /\b(addRoot|spliceRoots)\s*\(/.test(read(file)))

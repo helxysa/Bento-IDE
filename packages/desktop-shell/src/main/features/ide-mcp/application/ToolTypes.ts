@@ -13,6 +13,14 @@ export interface FileOriginGateway {
   describe(absolutePath: string, projectDirectory: string): Promise<string>;
 }
 
+/** Arquivos fora da pasta da aba, só para ver. */
+export interface OutsideFilesGateway {
+  /** Pastas do `git worktree list` do projeto (as worktrees do Bento ficam fora da pasta vinculada). */
+  worktreesOf(projectDirectory: string): Promise<ReadonlyArray<string>>;
+  /** Fora de tudo: cópia só leitura fora do projeto, apagada ao fechar a aba; segredo provável é recusado. */
+  copyForViewing(tabId: string, absolutePath: string): Promise<string>;
+}
+
 /** Worktrees e containers do projeto da aba (só leitura). */
 export interface ResourcesGateway {
   forTab(tabId: string): Promise<ProjectResourcesDto>;
@@ -105,6 +113,7 @@ export interface ToolContext extends TabScope {
   readonly fileOrigin: FileOriginGateway;
   readonly resources: ResourcesGateway;
   readonly recordings: RecordingsGateway;
+  readonly outsideFiles?: OutsideFilesGateway;
   /** Ausente quando o navegador da aba está desligado em Ferramentas. */
   readonly localApp?: LocalAppGateway;
   /** Ausente quando o navegador da aba está desligado em Ferramentas. */

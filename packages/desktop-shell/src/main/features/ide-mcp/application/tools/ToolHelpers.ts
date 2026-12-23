@@ -12,7 +12,7 @@ export const MAX_FILE_BYTES = 1_000_000;
 export async function resolveExistingFile(context: ToolContext, input: string, access: 'edit' | 'view' = 'edit'): Promise<string> {
   const absolutePath =
     access === 'view'
-      ? await resolveForViewing(context.workspaceDirectory, context.projectDirectory, input)
+      ? await resolveForViewing(context.workspaceDirectory, context.projectDirectory, input, async () => (await context.outsideFiles?.worktreesOf(context.projectDirectory)) ?? [])
       : await resolveInsideWorkspace(context.workspaceDirectory, input);
   const stat = await fs.stat(absolutePath).catch(() => null);
   if (!stat?.isFile()) {

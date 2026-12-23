@@ -4,12 +4,15 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { handleRpcMessage } from './McpProtocol';
 import { type IdeBridge } from './ToolTypes';
+import { OutsideFilesAdapter } from '../infrastructure/OutsideFilesAdapter';
 import { resolveForViewing } from './WorkspacePathGuard';
 
 let base: string;
 let linked: string;
 let tab: string;
 let neighbor: string;
+let farWorktree: string;
+let outsideFiles: OutsideFilesAdapter;
 const calls: Array<{ method: string; params: unknown }> = [];
 const bridge: IdeBridge = {
   call: async (_tab, method, params) => {
@@ -27,6 +30,7 @@ async function tool(name: string, args: unknown): Promise<{ text: string; isErro
       projectDirectory: linked,
       bridge,
       fileOrigin: { describe: async (file) => `origem de ${path.basename(file)}` },
+      outsideFiles,
       resources: { forTab: () => Promise.reject(new Error('sem recursos')) },
       recordings: { toGif: () => Promise.reject(new Error('sem gif')), addFlow: () => Promise.reject(new Error('sem quadro')) }
     }
@@ -47,6 +51,16 @@ beforeAll(() => {
   fs.writeFileSync(path.join(linked, 'CLAUDE.md'), '# raiz');
   fs.writeFileSync(path.join(base, 'segredo.txt'), 'x');
   fs.symlinkSync(base, path.join(tab, 'atalho'));
+  // Worktree que o Bento cria fora da pasta vinculada (~/.local/share/bento/worktrees/...).
+  farWorktree = path.join(base, 'bento-worktrees', 'aba-9', 'app.ts');
+  fs.mkdirSync(path.dirname(farWorktree), { recursive: true });
+  fs.writeFileSync(farWorktree, 'export {}\n');
+  fs.writeFileSync(path.join(base, '.env'), 'TOKEN=x');
+  outsideFiles = new OutsideFilesAdapter({
+    copiesRoot: path.join(base, 'copias'),
+    home: path.join(base, 'home'),
+    listWorktrees: async () => `worktree ${linked}\nHEAD abc\n\nworktree ${path.dirname(farWorktree)}\nHEAD def\n`
+  });
 });
 afterAll(() => fs.rmSync(base, { recursive: true, force: true }));
 
@@ -55,6 +69,11 @@ describe('resolveForViewing', () => {
     expect(await resolveForViewing(tab, linked, 'a.ts')).toBe(path.join(tab, 'a.ts'));
     expect(await resolveForViewing(tab, linked, '../FL-1/chat/tasks.py')).toBe(neighbor);
     expect(await resolveForViewing(tab, linked, path.join(linked, 'CLAUDE.md'))).toBe(path.join(linked, 'CLAUDE.md'));
+  });
+
+  it('aceita worktree do projeto fora da pasta vinculada (git worktree list)', async () => {
+    expect(await resolveForViewing(tab, linked, farWorktree, async () => [path.dirname(farWorktree)])).toBe(farWorktree);
+    await expect(resolveForViewing(tab, linked, farWorktree)).rejects.toThrow('fora');
   });
 
   it('recusa fora da pasta vinculada, mesmo por link simbólico', async () => {
@@ -83,8 +102,34 @@ describe('abrir fora da pasta da aba', () => {
     expect(calls.length).toBe(before);
   });
 
-  it('fora da pasta vinculada continua recusado', async () => {
-    expect((await tool('open_file', { path: path.join(base, 'segredo.txt') })).isError).toBe(true);
+  it('open_file abre direto a worktree do projeto que fica fora da pasta vinculada', async () => {
+    const result = await tool('open_file', { path: farWorktree });
+    expect(result).toEqual({ text: `Aberto ${farWorktree} (fora da pasta da aba: origem de app.ts)`, isError: false });
+    expect(calls.at(-1)?.params).toMatchObject({ absolutePath: farWorktree });
+  });
+
+  it('fora do projeto: abre uma cópia só leitura, nunca o original', async () => {
+    const original = path.join(base, 'segredo.txt');
+    const result = await tool('open_file', { path: original });
+    expect(result.text).toBe(`Aberto ${original} (fora da pasta da aba: cópia só leitura, some ao fechar a aba)`);
+    const copy = (calls.at(-1)?.params as { absolutePath: string }).absolutePath;
+    expect(copy.startsWith(path.join(base, 'copias', 't'))).toBe(true);
+    expect(fs.readFileSync(copy, 'utf-8')).toBe('x');
+    expect(fs.statSync(copy).mode & 0o777).toBe(0o400);
+    await outsideFiles.removeTab('t');
+    expect(fs.existsSync(path.join(base, 'copias', 't'))).toBe(false);
+  });
+
+  it('arquivo de segredo fora do projeto não vira cópia', async () => {
+    const before = calls.length;
+    const result = await tool('open_file', { path: path.join(base, '.env') });
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain('segredo');
+    expect(calls.length).toBe(before);
+  });
+
+  it('reveal_file fora do projeto continua recusado', async () => {
+    expect((await tool('reveal_file', { path: path.join(base, 'segredo.txt') })).isError).toBe(true);
   });
 
   it('editar continua só dentro da aba', async () => {

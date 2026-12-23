@@ -2,6 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { type McpTool, type ToolContext } from '../ToolTypes';
+import { PathOutsideWorkspaceError, resolveAnywhere } from '../WorkspacePathGuard';
 import { asJson, relativeOrNull, resolveExistingFile } from './ToolHelpers';
 
 const openSchema = z.object({
@@ -15,8 +16,9 @@ const pathOnlySchema = z.object({ path: z.string().min(1).max(4096) });
 const PATH_PROPERTY = {
   type: 'string',
   description:
-    'Caminho do arquivo: relativo à pasta da aba ou absoluto. Pode estar fora da aba se estiver dentro da pasta ' +
-    'vinculada ao projeto (outra worktree, raiz); aí a resposta diz de onde ele vem.'
+    'Caminho do arquivo: relativo à pasta da aba ou absoluto. Pode estar fora da aba (outra worktree do projeto, ' +
+    'raiz da pasta vinculada); aí a resposta diz de onde ele vem. Fora do projeto, open_file abre uma cópia só ' +
+    'leitura (some ao fechar a aba; arquivo de segredo é recusado), sem precisar copiar nada para a aba.'
 };
 const OPEN_PROPERTIES = {
   path: PATH_PROPERTY,
@@ -40,11 +42,27 @@ async function locate(input: string, context: ToolContext): Promise<Located> {
   }
   const project = await fs.realpath(context.projectDirectory).catch(() => context.projectDirectory);
   const origin = await context.fileOrigin.describe(absolutePath, project);
-  return { absolutePath, shown: path.relative(project, absolutePath), origin };
+  const fromProject = path.relative(project, absolutePath);
+  // Worktree do projeto fora da pasta vinculada: o caminho inteiro diz mais que um "../../".
+  return { absolutePath, shown: fromProject.startsWith('..') ? absolutePath : fromProject, origin };
+}
+
+/** Fora de tudo: abre uma cópia só leitura (o editor nunca escreve no original). */
+async function locateOrCopy(input: string, context: ToolContext): Promise<Located> {
+  try {
+    return await locate(input, context);
+  } catch (error: unknown) {
+    if (!(error instanceof PathOutsideWorkspaceError) || !context.outsideFiles) {
+      throw error;
+    }
+    const original = await resolveAnywhere(context.workspaceDirectory, input);
+    const copy = await context.outsideFiles.copyForViewing(context.tabId, original);
+    return { absolutePath: copy, shown: original, origin: 'cópia só leitura, some ao fechar a aba' };
+  }
 }
 
 async function openFile(input: z.infer<typeof openSchema>, context: ToolContext): Promise<string> {
-  const file = await locate(input.path, context);
+  const file = await locateOrCopy(input.path, context);
   await context.bridge.call(context.tabId, 'openFile', {
     absolutePath: file.absolutePath,
     line: input.line ?? 1,
@@ -69,7 +87,7 @@ export const OPEN_TOOLS: ReadonlyArray<McpTool> = [
   {
     name: 'open_file',
     description:
-      'Abre um arquivo no editor do IDE, opcionalmente numa linha e coluna. PDF e imagem (png, jpg, gif, webp, svg) abrem no visualizador. Aceita arquivos da pasta vinculada ao projeto fora da aba (só para ver).',
+      'Abre um arquivo no editor do IDE, opcionalmente numa linha e coluna. PDF e imagem (png, jpg, gif, webp, svg) abrem no visualizador. Aceita arquivos de outras worktrees do projeto (só para ver) e, fora do projeto, abre uma cópia só leitura que some ao fechar a aba.',
     inputSchema: { type: 'object', properties: OPEN_PROPERTIES, required: ['path'] },
     run: (args, context) => openFile(openSchema.parse(args), context)
   },

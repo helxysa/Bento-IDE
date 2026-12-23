@@ -6,6 +6,7 @@ import {
   type BrowserGateways,
   type FileOriginGateway,
   type IdeBridge,
+  type OutsideFilesGateway,
   type RecordingsGateway,
   type ResourcesGateway,
   type TabScope,
@@ -21,6 +22,7 @@ export interface IdeMcpServerDeps extends BrowserGateways {
   readonly bridge: IdeBridge;
   readonly resolveTab: (tabId: string) => Promise<TabScope | null>;
   readonly fileOrigin: FileOriginGateway;
+  readonly outsideFiles?: OutsideFilesGateway;
   readonly resources: ResourcesGateway;
   readonly recordings: RecordingsGateway;
   /** Arquivo onde a porta é lembrada para continuar a mesma entre execuções. */
@@ -163,8 +165,8 @@ export class IdeMcpHttpServer {
   }
 
   private toolContext(session: TabScope & { tabId: string }): ToolContext {
-    const { bridge, fileOrigin, resources, recordings, localApp, usage, flows, sessions, page } = this.deps;
-    const optional = { ...(localApp ? { localApp } : {}), ...(usage ? { usage } : {}), ...(flows ? { flows } : {}), ...(sessions ? { sessions } : {}), ...(page ? { page } : {}) };
+    const { bridge, fileOrigin, resources, recordings, localApp, usage, flows, sessions, page, outsideFiles } = this.deps;
+    const optional = { ...(outsideFiles ? { outsideFiles } : {}), ...(localApp ? { localApp } : {}), ...(usage ? { usage } : {}), ...(flows ? { flows } : {}), ...(sessions ? { sessions } : {}), ...(page ? { page } : {}) };
     return { ...session, bridge, fileOrigin, resources, recordings, ...optional };
   }
 }
