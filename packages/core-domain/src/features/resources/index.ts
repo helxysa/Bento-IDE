@@ -12,7 +12,9 @@ export type {
   EnvironmentInventoryGateway,
   ImageInfo,
   ProjectInventory,
+  TabMemory,
   TabMemoryGateway,
+  TabMemoryParts,
   TabProcesses,
   VolumeInfo,
   WorktreeRemovalGateway

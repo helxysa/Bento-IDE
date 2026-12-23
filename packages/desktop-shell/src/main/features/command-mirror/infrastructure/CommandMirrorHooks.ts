@@ -2,8 +2,9 @@ import { singleQuote } from '../../code-review';
 
 /**
  * Terminal de um comando: mostra o arquivo de espelho enquanto ele cresce; quando o Bento grava
- * `<arquivo>.done` (o comando acabou), mostra o fim, apaga os dois e vira um shell na mesma pasta.
- * Em segundo plano o `.done` nunca chega: a saída segue até a pessoa fechar o terminal.
+ * `<arquivo>.done` (o comando acabou), mostra o fim, apaga os dois e sai: o tmux deixa a saída na
+ * tela sem processo nenhum (`keepOutputOnExit`). Em segundo plano o `.done` nunca chega: a saída
+ * segue até a pessoa fechar o terminal.
  */
 export const MIRROR_TERMINAL_SCRIPT = `f="$1"
 tail -n +1 -f "$f" 2>/dev/null &
@@ -14,7 +15,6 @@ kill "$t" 2>/dev/null
 wait "$t" 2>/dev/null
 cat "$f.done"
 rm -f "$f" "$f.done"
-exec "\${SHELL:-/bin/sh}" -l
 `;
 
 /**
@@ -40,6 +40,14 @@ export function browserToolHookEntries(url: string, headerFile: string): HookEnt
 export function commandMirrorHookEntries(url: string, headerFile: string): HookEntries {
   const entry = { matcher: 'Bash', hooks: [{ type: 'command', command: buildCommandHookCommand(url, headerFile), timeout: 5 }] };
   return { PreToolUse: [entry], PostToolUse: [entry], PostToolUseFailure: [entry] };
+}
+
+/**
+ * SessionStart (abrir, retomar, `/clear`, compactar): manda só o `session_id` da conversa aberta, para
+ * a aba reabrir a conversa certa com `--resume` mesmo com outras abas na mesma pasta.
+ */
+export function conversationHookEntries(url: string, headerFile: string): HookEntries {
+  return { SessionStart: [{ hooks: [{ type: 'command', command: buildCommandHookCommand(url, headerFile), timeout: 5 }] }] };
 }
 
 /** Junta hooks por evento (cada lado pode ter vários `matcher`). */

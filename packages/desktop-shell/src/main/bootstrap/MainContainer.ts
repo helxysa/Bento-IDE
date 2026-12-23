@@ -1,6 +1,6 @@
 import os from 'node:os';
 import path from 'node:path';
-import { DEFAULT_MAX_ACTIVE_VIEWS, LOW_MEMORY_MAX_ACTIVE_VIEWS, LruViewSlotPolicy } from '@bento/core-domain';
+import { DEFAULT_MAX_ACTIVE_VIEWS, LruViewSlotPolicy, viewLimitForAvailableMemory } from '@bento/core-domain';
 import { type BrowserWindow } from 'electron';
 import { type AgentsIpcController } from '../features/agents';
 import { type ResourcesIpcController } from '../features/resources';
@@ -37,6 +37,7 @@ import { type CommandMirrorIpcController } from '../features/command-mirror';
 import { buildChangedFileBaseIpc, buildChangedFilesFeed, buildCodeReview } from './buildCodeReview';
 import { buildTaskTabs, type TaskTabsIpc } from './buildTaskTabs';
 import { buildWorkspaces } from './buildWorkspaces';
+import { startMemorySnapshots } from './memorySnapshots';
 
 export class MainContainer {
   public readonly logger: BentoDiagnosticsLogger;
@@ -56,6 +57,8 @@ export class MainContainer {
   private readonly theiaBackend: TheiaBackendProcessManager;
   private readonly viewPool: LruWebContentsViewPool;
   private readonly claudeHibernation: ClaudeHibernation;
+  private readonly terminalGateway = new TmuxCliSessionAdapter(resolveDefaultTmuxSocketPath());
+  private stopMemorySnapshots: (() => void) | null = null;
 
   public constructor() {
     const idGenerator = new CryptoIdGenerator();
@@ -65,15 +68,15 @@ export class MainContainer {
 
     const workspaceRepo = new JsonFileWorkspaceRepository(paths.registryPath);
 
-    const tmuxSocketPath = resolveDefaultTmuxSocketPath();
+    const tmuxSocketPath = this.terminalGateway.getSocketPath();
     const taskTabRepo = new JsonFileTaskTabRepository(paths.tabsPath);
-    const terminalGateway = new TmuxCliSessionAdapter(tmuxSocketPath);
+    const terminalGateway = this.terminalGateway;
     this.theiaBackend = new TheiaBackendProcessManager(resolveTheiaAppDir(), paths.tabsPath, tmuxSocketPath, paths.claudeAccountsPath);
-    this.viewPool = new LruWebContentsViewPool(path.join(__dirname, '../preload/ideView.js'));
+    this.viewPool = new LruWebContentsViewPool(path.join(__dirname, '../preload/ideView.js'), (event, ms) => this.logger.timing(event, ms));
 
     const claudeRepo = new JsonFileClaudeAccountRepository(paths.claudeAccountsPath);
     const binaryResolver = new ClaudeBinaryResolver();
-    const { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc } = buildClaudeTerminal({
+    const { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc, commandHistory } = buildClaudeTerminal({
       terminalGateway,
       tmuxSocketPath,
       binaryResolver,
@@ -97,12 +100,12 @@ export class MainContainer {
       taskTabRepo,
       worktreeGateway: new GitCliWorktreeAdapter(),
       terminalGateway,
-      lruPolicy: new LruViewSlotPolicy(DEFAULT_MAX_ACTIVE_VIEWS, viewLimitByFreeMemory),
+      lruPolicy: memoryAwareLruPolicy(),
       idGenerator,
       theiaBackend: this.theiaBackend,
       viewPool: this.viewPool,
       claudeTerminal,
-      releaseTab: (tabId) => this.browserPreview.registry.remove(tabId),
+      releaseTab: releaseTabResources(this.browserPreview.registry, commandHistory),
       logger: this.logger
     });
     this.taskTabIpcController = taskTabs.ipc;
@@ -142,9 +145,12 @@ export class MainContainer {
     this.viewPool.attachToWindow(window);
     this.claudeHibernation.start();
     this.changedFiles.start();
+    this.stopMemorySnapshots ??= startMemorySnapshots(this.logger, this.terminalGateway);
   }
 
   public shutdown(): void {
+    this.stopMemorySnapshots?.();
+    this.stopMemorySnapshots = null;
     this.claudeHibernation.stop();
     this.changedFiles.stop();
     this.viewPool.disposeAll();
@@ -154,9 +160,17 @@ export class MainContainer {
   }
 }
 
-/** Abaixo disto de memória disponível (MemAvailable no Linux), o Bento volta a manter só 3 views. */
-const LOW_MEMORY_BYTES = 1.5 * 1024 ** 3;
+/** Views quentes em degraus pela memória disponível (MemAvailable no Linux), lida a cada troca de aba. */
+function memoryAwareLruPolicy(): LruViewSlotPolicy {
+  return new LruViewSlotPolicy(DEFAULT_MAX_ACTIVE_VIEWS, () => viewLimitForAvailableMemory(os.freemem()));
+}
 
-function viewLimitByFreeMemory(): number {
-  return os.freemem() < LOW_MEMORY_BYTES ? LOW_MEMORY_MAX_ACTIVE_VIEWS : DEFAULT_MAX_ACTIVE_VIEWS;
+/** Aba fechada: o navegador dela e o histórico de comandos saem. */
+function releaseTabResources(
+  browsers: { remove(tabId: string): Promise<void> },
+  history: { remove(tabId: string): Promise<void> }
+): (tabId: string) => Promise<void> {
+  return async (tabId) => {
+    await Promise.all([browsers.remove(tabId), history.remove(tabId).catch(() => undefined)]);
+  };
 }

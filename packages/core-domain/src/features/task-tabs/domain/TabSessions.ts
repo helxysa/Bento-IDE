@@ -18,6 +18,31 @@ export function isCommandSessionOf(tabSessionName: string, name: string): boolea
   return name.startsWith(`${tabSessionName}_cmd`) && COMMAND_SESSION_PATTERN.test(name) && baseSessionName(name) === tabSessionName;
 }
 
+/** Terminais de comando guardados por aba; acima disso os mais antigos fecham (a saída fica no histórico). */
+export const COMMAND_SESSION_LIMIT = 10;
+
+function commandNumber(name: string): number {
+  return Number(/_cmd(\d+)$/.exec(name)?.[1] ?? 0);
+}
+
+/**
+ * Terminais de comando da aba que passam do limite: primeiro os que já terminaram, do mais antigo;
+ * só então os que ainda acompanham um comando.
+ */
+export function commandSessionsOverLimit(
+  tabSessionName: string,
+  names: ReadonlyArray<string>,
+  running: ReadonlySet<string>,
+  limit = COMMAND_SESSION_LIMIT
+): string[] {
+  const own = names.filter((name) => isCommandSessionOf(tabSessionName, name)).sort((a, b) => commandNumber(a) - commandNumber(b));
+  const excess = own.length - limit;
+  if (excess <= 0) {
+    return [];
+  }
+  return [...own.filter((name) => !running.has(name)), ...own.filter((name) => running.has(name))].slice(0, excess);
+}
+
 /** Sessões fixas da aba (terminal comum e Claude); os terminais de comando vêm de `isCommandSessionOf`. */
 export function sessionsOfTab(tabSessionName: string): ReadonlyArray<string> {
   return [tabSessionName, claudeSessionName(tabSessionName)];

@@ -1,0 +1,95 @@
+/* Painel "Comandos": uma linha por comando do Claude; a saída gravada abre embaixo, só leitura. */
+.bento-command-history {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color: var(--theia-foreground);
+}
+
+.bento-command-history-list {
+  flex: 1 1 40%;
+  min-height: 60px;
+  overflow-y: auto;
+  padding: 2px 0;
+}
+
+.bento-command-history-empty {
+  margin: 6px 12px;
+  font-size: 12px;
+  color: var(--theia-descriptionForeground);
+}
+
+.bento-command-history-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 22px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bento-command-history-row:hover,
+.bento-command-history-open {
+  background: var(--theia-list-hoverBackground);
+}
+
+.bento-command-history-status {
+  flex-shrink: 0;
+  width: 12px;
+}
+
+.bento-command-history-ok .bento-command-history-status {
+  color: var(--theia-terminal-ansiGreen);
+}
+
+.bento-command-history-erro .bento-command-history-status {
+  color: var(--theia-terminal-ansiRed);
+}
+
+.bento-command-history-interrompido .bento-command-history-status {
+  color: var(--theia-terminal-ansiYellow);
+}
+
+.bento-command-history-time,
+.bento-command-history-duration,
+.bento-command-history-cwd {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--theia-descriptionForeground);
+}
+
+.bento-command-history-command {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--theia-code-font-family);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bento-command-history-cwd {
+  max-width: 30%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bento-command-history-output {
+  flex: 1 1 60%;
+  margin: 0;
+  padding: 6px 12px;
+  overflow: auto;
+  border-top: 1px solid var(--theia-panel-border);
+  font-family: var(--theia-code-font-family);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+}

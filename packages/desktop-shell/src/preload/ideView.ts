@@ -8,6 +8,7 @@ import { CHANGED_FILES_IPC_CHANNELS, type ChangedFileDto, type IdeChangedFilesBr
 import { CLAUDE_PANEL_IPC_CHANNELS, type IdeClaudePanelBridgeApi } from '../shared/contracts/claude-panel-ipc';
 import {
   COMMAND_MIRROR_IPC_CHANNELS,
+  type CommandHistoryEntryDto,
   type CommandMirrorSessionDto,
   type CommandMirrorStateDto,
   type IdeCommandMirrorBridgeApi
@@ -53,13 +54,23 @@ const bentoChangedFiles: IdeChangedFilesBridgeApi = {
 
 const bentoCommandMirror: IdeCommandMirrorBridgeApi = {
   onOpened: (listener) => subscribe<CommandMirrorSessionDto>(COMMAND_MIRROR_IPC_CHANNELS.OPENED_EVENT, listener),
+  onClosed: (listener) => subscribe<string>(COMMAND_MIRROR_IPC_CHANNELS.CLOSED_EVENT, listener),
   list: async () => {
     const response = (await ipcRenderer.invoke(COMMAND_MIRROR_IPC_CHANNELS.LIST)) as { ok: boolean; data?: CommandMirrorStateDto | null };
     return response.ok ? (response.data ?? null) : null;
   },
   close: async (sessionName) => {
     await ipcRenderer.invoke(COMMAND_MIRROR_IPC_CHANNELS.CLOSE, sessionName);
-  }
+  },
+  historyList: async () => {
+    const response = (await ipcRenderer.invoke(COMMAND_MIRROR_IPC_CHANNELS.HISTORY_LIST)) as { ok: boolean; data?: CommandHistoryEntryDto[] };
+    return response.ok ? (response.data ?? []) : [];
+  },
+  historyOutput: async (entryId) => {
+    const response = (await ipcRenderer.invoke(COMMAND_MIRROR_IPC_CHANNELS.HISTORY_OUTPUT, entryId)) as { ok: boolean; data?: string | null };
+    return response.ok ? (response.data ?? null) : null;
+  },
+  onHistoryChanged: (listener) => subscribe<null>(COMMAND_MIRROR_IPC_CHANNELS.HISTORY_EVENT, () => listener())
 };
 
 contextBridge.exposeInMainWorld('bentoBrowser', bentoBrowser);

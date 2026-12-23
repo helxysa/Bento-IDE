@@ -48,4 +48,13 @@ describe('BentoDiagnosticsLogger (Logs estruturados e redação de segredos)', (
     await logger.clear();
     expect(await logger.readEntries()).toHaveLength(0);
   });
+
+  it('marca de tempo leva só o passo e a duração arredondada', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-logs-test-'));
+    tempDirs.push(dir);
+    const logger = new BentoDiagnosticsLogger(path.join(dir, 'logs', 'bento-error.jsonl'));
+    logger.timing('tab.switch', 123.6);
+    const [entry] = await logger.readEntries();
+    expect(entry).toMatchObject({ level: 'info', scope: 'timing', event: 'tab.switch', message: 'tab.switch: 124 ms', details: { ms: 124 } });
+  });
 });

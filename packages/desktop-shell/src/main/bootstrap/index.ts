@@ -49,6 +49,8 @@ function createMainWindow(container: MainContainer): BrowserWindow {
   });
 
   activeMainWindow = mainWindow;
+  // Desde o início do processo: quanto a pessoa espera até ver a janela pronta.
+  mainWindow.webContents.once('did-finish-load', () => container.logger.timing('window.ready', process.uptime() * 1000));
   container.attachWindow(mainWindow);
   mainWindow.on('close', () => {
     container.shutdown();
@@ -87,6 +89,7 @@ process.on('unhandledRejection', (reason) => {
 });
 
 void app.whenReady().then(() => {
+  container.logger.timing('app.ready', process.uptime() * 1000);
   nativeTheme.themeSource = 'dark';
   container.registerIpcHandlers();
   registerWindowControlsIpc();

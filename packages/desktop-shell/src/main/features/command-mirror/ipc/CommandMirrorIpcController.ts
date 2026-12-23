@@ -1,15 +1,21 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { z } from 'zod';
-import { COMMAND_MIRROR_IPC_CHANNELS, type CommandMirrorStateDto } from '../../../../shared/contracts/command-mirror-ipc';
+import { COMMAND_MIRROR_IPC_CHANNELS, type CommandHistoryEntryDto, type CommandMirrorStateDto } from '../../../../shared/contracts/command-mirror-ipc';
 import { type IpcResponse } from '../../../../shared/contracts/workspaces-ipc';
 import { type CommandMirror } from '../infrastructure/CommandMirror';
 
 const closeSchema = z.string().regex(/^bento_[A-Za-z0-9_.-]{1,160}$/).nullable();
+const entryIdSchema = z.string().regex(/^[a-f0-9-]{36}$/);
 
 export interface CommandMirrorIpcDeps {
   readonly mirror: Pick<CommandMirror, 'list' | 'close'>;
   readonly tabIdForWebContents: (webContentsId: number) => string | null;
   readonly socketPath: string;
+  /** Histórico de comandos da aba (painel "Comandos"). */
+  readonly history?: {
+    list(tabId: string): Promise<ReadonlyArray<CommandHistoryEntryDto>>;
+    output(tabId: string, entryId: string): Promise<string | null>;
+  };
 }
 
 function parseClose(payload: unknown): { readonly ok: true; readonly name: string | null } | { readonly ok: false } {
@@ -36,6 +42,21 @@ export async function closeFor(deps: CommandMirrorIpcDeps, senderId: number, pay
   return { ok: true, data: await deps.mirror.close(tabId, parsed.name) };
 }
 
+/** Histórico só da aba do remetente; id fora do formato não lê nada. */
+export async function historyFor(deps: CommandMirrorIpcDeps, senderId: number): Promise<IpcResponse<ReadonlyArray<CommandHistoryEntryDto>>> {
+  const tabId = deps.tabIdForWebContents(senderId);
+  return { ok: true, data: tabId && deps.history ? await deps.history.list(tabId) : [] };
+}
+
+export async function historyOutputFor(deps: CommandMirrorIpcDeps, senderId: number, payload: unknown): Promise<IpcResponse<string | null>> {
+  const tabId = deps.tabIdForWebContents(senderId);
+  const entryId = entryIdSchema.safeParse(payload);
+  if (!tabId || !deps.history || !entryId.success) {
+    return { ok: true, data: null };
+  }
+  return { ok: true, data: await deps.history.output(tabId, entryId.data) };
+}
+
 export class CommandMirrorIpcController {
   public constructor(private readonly deps: CommandMirrorIpcDeps) {}
 
@@ -45,6 +66,12 @@ export class CommandMirrorIpcController {
     );
     ipcMain.handle(COMMAND_MIRROR_IPC_CHANNELS.CLOSE, (event: IpcMainInvokeEvent, payload: unknown) =>
       closeFor(this.deps, event.sender.id, payload).catch(() => ({ ok: true, data: 0 }) as const)
+    );
+    ipcMain.handle(COMMAND_MIRROR_IPC_CHANNELS.HISTORY_LIST, (event: IpcMainInvokeEvent) =>
+      historyFor(this.deps, event.sender.id).catch(() => ({ ok: true, data: [] }) as const)
+    );
+    ipcMain.handle(COMMAND_MIRROR_IPC_CHANNELS.HISTORY_OUTPUT, (event: IpcMainInvokeEvent, payload: unknown) =>
+      historyOutputFor(this.deps, event.sender.id, payload).catch(() => ({ ok: true, data: null }) as const)
     );
   }
 }

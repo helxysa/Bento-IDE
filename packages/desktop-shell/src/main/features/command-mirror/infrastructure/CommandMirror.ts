@@ -1,7 +1,7 @@
-import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
   commandSessionName,
+  commandSessionsOverLimit,
   commandTitle,
   isCommandSessionOf,
   isReadOnlyCommand,
@@ -11,6 +11,7 @@ import {
 import { type CommandMirrorSessionDto } from '../../../../shared/contracts/command-mirror-ipc';
 import { type CommandHookEvent, parseCommandHookEvent } from './CommandHookEvent';
 import { type ClaudeTaskOutputs, commandLineRuns } from './ClaudeTaskOutputs';
+import { type CommandRecord } from './CommandHistory';
 import { MirrorRun, type MirrorTab } from './MirrorRun';
 
 const POLL_MS = 150;
@@ -28,6 +29,13 @@ export interface CommandMirrorDeps {
   readonly scriptPath: string;
   /** Avisa a view da aba que um terminal novo abriu. */
   readonly opened: (tabId: string, session: CommandMirrorSessionDto) => void;
+  /** Avisa a view da aba que um terminal fechou pelo main (limite por aba, hibernação). */
+  readonly closed?: (tabId: string, sessionName: string) => void;
+  /** Histórico da aba (painel "Comandos"); `recorded` avisa a view para atualizar a lista. */
+  readonly history?: { record(tabId: string, record: CommandRecord, output: string): Promise<void> };
+  readonly recorded?: (tabId: string) => void;
+  /** Terminais de comando por aba (padrão `COMMAND_SESSION_LIMIT`). */
+  readonly limit?: number;
   readonly now?: () => number;
 }
 
@@ -80,12 +88,25 @@ export class CommandMirror {
   public async close(tabId: string, sessionName: string | null): Promise<number> {
     const targets = (await this.list(tabId)).map((session) => session.sessionName).filter((name) => sessionName === null || name === sessionName);
     for (const name of targets) {
-      await this.runs.get(name)?.discard();
-      this.runs.delete(name);
-      this.titles.delete(name);
-      await this.deps.terminals.killSession(name);
+      await this.closeSession(name);
     }
     return targets.length;
+  }
+
+  private async closeSession(name: string): Promise<void> {
+    await this.runs.get(name)?.discard();
+    this.runs.delete(name);
+    this.titles.delete(name);
+    await this.deps.terminals.killSession(name);
+  }
+
+  /** Passou de 10 terminais na aba: os mais antigos (terminados primeiro) fecham e somem da view. */
+  private async trim(tabId: string, tabSessionName: string): Promise<void> {
+    const over = commandSessionsOverLimit(tabSessionName, await this.deps.terminals.listSessions(), new Set(this.runs.keys()), this.deps.limit);
+    for (const name of over) {
+      await this.closeSession(name);
+      this.deps.closed?.(tabId, name);
+    }
   }
 
   private now(): number {
@@ -203,11 +224,13 @@ export class CommandMirror {
       file: path.join(this.deps.directory, `${sessionName}.log`),
       scriptPath: this.deps.scriptPath,
       terminals: this.deps.terminals,
-      onFinished: () => this.runs.delete(sessionName)
+      onFinished: () => this.runs.delete(sessionName),
+      record: (record, output) => void this.deps.history?.record(tabId, record, output).then(() => this.deps.recorded?.(tabId))
     });
     this.runs.set(sessionName, run);
     this.titles.set(sessionName, title);
     this.deps.opened(tabId, { sessionName, title });
+    await this.trim(tabId, tab.tmuxSessionName).catch(() => undefined);
     const early = this.earlyEnds.get(event.toolUseId);
     if (early) {
       this.earlyEnds.delete(event.toolUseId);
@@ -226,14 +249,4 @@ export class CommandMirror {
     return last + 1;
   }
 
-  /** Na abertura do app: tira arquivos de espelho sem terminal (o Bento fechou no meio de um comando). */
-  public async prune(): Promise<void> {
-    await fs.mkdir(this.deps.directory, { recursive: true, mode: 0o700 });
-    const alive = new Set(await this.deps.terminals.listSessions());
-    for (const name of await fs.readdir(this.deps.directory).catch(() => [])) {
-      if (!alive.has(name.replace(/\.log(\.done)?$/, ''))) {
-        await fs.rm(path.join(this.deps.directory, name), { force: true });
-      }
-    }
-  }
 }

@@ -1,4 +1,4 @@
-import { sessionsOfTab, type TaskTab, type TaskTabRepository } from '../../task-tabs';
+import { type TaskTab, type TaskTabRepository } from '../../task-tabs';
 import { buildDockerResources, isInsideDirectory, relativeLabel, sameDirectory } from '../domain/ContainerLinking';
 import {
   type DirectoryExists,
@@ -7,7 +7,9 @@ import {
   type DockerSnapshot,
   type EnvironmentInfo,
   type EnvironmentInventoryGateway,
-  type TabMemoryGateway
+  type TabMemory,
+  type TabMemoryGateway,
+  type TabMemoryParts
 } from '../domain/ResourcePorts';
 import { type ProjectResourcesDto, type WorktreeResourceDto } from './ResourcesDto';
 
@@ -65,7 +67,7 @@ export class GetProjectResourcesUseCase {
     const inventory = await this.deps.inventory.inventory(tab.workspaceDirectory, projectTabs.map((item) => item.workspaceDirectory));
     const [sizes, memory, snapshot] = await Promise.all([
       options.measureDisk ? this.deps.disk.sizesOf(diskRequests(inventory.environments)) : new Map<string, number | null>(),
-      this.deps.memory.memoryOfTabs(projectTabs.map((item) => ({ tabId: item.id, sessionNames: sessionsOfTab(item.tmuxSessionName) }))),
+      this.deps.memory.memoryOfTabs(projectTabs.map((item) => ({ tabId: item.id, tabSessionName: item.tmuxSessionName }))),
       this.deps.docker.snapshot()
     ]);
     const worktrees = inventory.environments.map((env) =>
@@ -87,11 +89,16 @@ export class GetProjectResourcesUseCase {
   }
 }
 
+function sumParts(memories: ReadonlyArray<TabMemory | undefined>): TabMemoryParts {
+  const sum = (key: keyof TabMemoryParts) => memories.reduce((total, memory) => total + (memory?.[key] ?? 0), 0);
+  return { claude: sum('claude'), browser: sum('browser'), commandTerminals: sum('commandTerminals'), commandTerminalCount: sum('commandTerminalCount'), terminal: sum('terminal') };
+}
+
 function toWorktree(
   env: EnvironmentInfo,
   projectRoot: string,
   projectTabs: ReadonlyArray<TaskTab>,
-  usage: { readonly disk: number | null; readonly memory: ReadonlyMap<string, number> }
+  usage: { readonly disk: number | null; readonly memory: ReadonlyMap<string, TabMemory> }
 ): WorktreeResourceDto {
   const tabs = projectTabs.filter((item) => sameDirectory(item.workspaceDirectory, env.directory));
   return {
@@ -102,6 +109,7 @@ function toWorktree(
     tabTitles: tabs.map((item) => item.title.value),
     dirty: env.dirty,
     diskBytes: usage.disk,
-    memoryBytes: tabs.reduce((total, item) => total + (usage.memory.get(item.id) ?? 0), 0)
+    memoryBytes: tabs.reduce((total, item) => total + (usage.memory.get(item.id)?.total ?? 0), 0),
+    memoryParts: sumParts(tabs.map((item) => usage.memory.get(item.id)))
   };
 }

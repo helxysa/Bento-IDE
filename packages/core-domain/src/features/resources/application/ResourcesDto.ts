@@ -5,6 +5,7 @@ import {
   type ProjectVolume,
   type ResourceAlert
 } from '../domain/ContainerLinking';
+import { type TabMemoryParts } from '../domain/ResourcePorts';
 
 export interface WorktreeResourceDto {
   readonly directory: string;
@@ -17,6 +18,8 @@ export interface WorktreeResourceDto {
   readonly dirty: boolean;
   readonly diskBytes: number | null;
   readonly memoryBytes: number;
+  /** A mesma RAM por parte (soma das abas desta pasta). */
+  readonly memoryParts?: TabMemoryParts;
 }
 
 export type ContainerResourceDto = ContainerSummary;

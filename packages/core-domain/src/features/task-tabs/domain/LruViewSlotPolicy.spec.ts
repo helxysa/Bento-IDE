@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MAX_ACTIVE_VIEWS, LOW_MEMORY_MAX_ACTIVE_VIEWS, LruViewSlotPolicy } from './LruViewSlotPolicy';
+import { DEFAULT_MAX_ACTIVE_VIEWS, LOW_MEMORY_MAX_ACTIVE_VIEWS, LruViewSlotPolicy, viewLimitForAvailableMemory } from './LruViewSlotPolicy';
 
 function touchAll(policy: LruViewSlotPolicy, ids: ReadonlyArray<string>): Array<string | null> {
   return ids.map((id) => policy.touch(id).evictedTabId);
@@ -28,9 +28,18 @@ describe('LruViewSlotPolicy', () => {
     );
     touchAll(policy, ['a', 'b', 'c', 'd', 'e']);
     lowMemory = true;
-    expect(touchAll(policy, ['a', 'e', 'a'])).toEqual(['b', 'c', null]);
-    expect(policy.getMountedTabIds()).toEqual(['d', 'e', 'a']);
-    expect(policy.touch('d').evictedTabId).toBeNull();
+    expect(touchAll(policy, ['a', 'e', 'a'])).toEqual(['b', 'c', 'd']);
+    expect(policy.getMountedTabIds()).toEqual(['e', 'a']);
+    expect(policy.touch('e').evictedTabId).toBeNull();
+  });
+
+  it('degraus pela memória disponível: 6, 4 abaixo de 3 GB, 2 abaixo de 1,5 GB', () => {
+    const gb = 1024 ** 3;
+    expect(viewLimitForAvailableMemory(8 * gb)).toBe(6);
+    expect(viewLimitForAvailableMemory(3 * gb)).toBe(6);
+    expect(viewLimitForAvailableMemory(2.9 * gb)).toBe(4);
+    expect(viewLimitForAvailableMemory(1.5 * gb)).toBe(4);
+    expect(viewLimitForAvailableMemory(1.4 * gb)).toBe(2);
   });
 
   it('teto do momento fica entre 1 e o máximo', () => {

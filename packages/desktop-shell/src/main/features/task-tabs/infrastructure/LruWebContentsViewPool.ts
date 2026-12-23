@@ -6,6 +6,7 @@ import { type ClaudeTerminalLaunch } from './ClaudeTerminalLauncher';
 import { resolveFileReference } from './FileReferenceResolver';
 import { createIdeWebContentsView } from './ideWebContentsView';
 import { extractFileNameFromTheiaTitle } from './theiaTitle';
+import { startTimer, type TimingSink } from '../../../shared/timing';
 
 export const TOP_CHROME_HEIGHT = 72;
 
@@ -16,7 +17,7 @@ export class LruWebContentsViewPool {
   private rightInsetPx = 0;
 
   /** `ideViewPreload`: ponte do navegador da aba exposta ao Theia (aba "Navegador"). */
-  public constructor(private readonly ideViewPreload?: string) {}
+  public constructor(private readonly ideViewPreload?: string, private readonly timing?: TimingSink) {}
 
   public attachToWindow(window: BrowserWindow): void {
     this.hostWindow = window;
@@ -54,7 +55,7 @@ export class LruWebContentsViewPool {
       });
       this.views.set(tabId, view);
       this.hostWindow.contentView.addChildView(view);
-      void view.webContents.loadURL(targetUrl);
+      void view.webContents.loadURL(targetUrl).then(startTimer(this.timing, 'view.loaded'), () => undefined);
     }
 
     this.activeTabId = tabId;
@@ -133,10 +134,7 @@ export class LruWebContentsViewPool {
     }
   }
 
-  public async openFileInEditor(
-    workspaceDirectory: string,
-    rawReference: string
-  ): Promise<void> {
+  public async openFileInEditor(workspaceDirectory: string, rawReference: string): Promise<void> {
     if (!this.activeView()) {
       return;
     }

@@ -1,6 +1,6 @@
 import { type WorktreeResourceDto } from '@bento/core-domain';
 import { LogIn, Trash2 } from 'lucide-react';
-import { formatBytes } from './resourceFormat';
+import { formatBytes, memoryPartsTitle } from './resourceFormat';
 import { ResourceIconButton } from './ResourceIconButton';
 import { SectionTitle } from './SectionTitle';
 
@@ -37,7 +37,7 @@ function WorktreeRow({ worktree, busy, onRemove, onEnter }: WorktreeRowProps) {
       <span className="w-20 shrink-0 text-right text-zinc-300" title="Disco, sem contar links compartilhados">
         {formatBytes(worktree.diskBytes)}
       </span>
-      <span className="w-20 shrink-0 text-right text-zinc-300" title="RAM dos processos da aba (terminal, Claude e navegador)">
+      <span className="w-20 shrink-0 text-right text-zinc-300" title={memoryPartsTitle(worktree.memoryParts)}>
         {worktree.tabTitles.length > 0 ? formatBytes(worktree.memoryBytes) : ''}
       </span>
       <span className="flex w-6 shrink-0 justify-end">

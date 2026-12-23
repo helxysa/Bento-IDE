@@ -9,6 +9,8 @@ export interface EnsureTerminalSessionRequest {
   readonly unsetEnvironment?: ReadonlyArray<string>;
   /** Comando inicial da sessão; ausente = shell padrão do tmux. */
   readonly command?: string;
+  /** Ao sair o comando, a tela fica com a saída e sem processo nenhum (`remain-on-exit` do tmux). */
+  readonly keepOutputOnExit?: boolean;
 }
 
 export interface TerminalSessionGateway {

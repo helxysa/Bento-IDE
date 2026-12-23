@@ -3,13 +3,16 @@ import { type AgentSessionProbe, claudeSessionName, claudeSessionsToHibernate, t
 import { isFileNotFound } from '../../../shared/fsErrors';
 import { writeJsonAtomically } from '../../../shared/jsonFile';
 
-const SWEEP_INTERVAL_MS = 10 * 60 * 1000;
+/** Passada a cada 5 min: o Claude parado sai entre 30 e 35 min. */
+const SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 
 export interface ClaudeHibernationDeps {
-  readonly listTabs: () => Promise<ReadonlyArray<{ readonly tmuxSessionName: string; readonly status: TaskTabStatus }>>;
+  readonly listTabs: () => Promise<ReadonlyArray<{ readonly id: string; readonly tmuxSessionName: string; readonly status: TaskTabStatus }>>;
   readonly probe: AgentSessionProbe;
   /** Encerra a sessão com a árvore de processos (MCPs inclusos). */
   readonly killSession: (sessionName: string) => Promise<void>;
+  /** Fecha os terminais de comando da aba (a saída continua no histórico de comandos). */
+  readonly closeCommandTerminals?: (tabId: string) => Promise<unknown>;
   /**
    * `claude-resume.json` (0600, pasta 0700): abas cujo Claude foi encerrado por ociosidade e abas com
    * conversa aberta pelo Bento (para voltar depois de reiniciar o PC, quando o tmux some).
@@ -66,6 +69,8 @@ export class ClaudeHibernation {
     const toStop = claudeSessionsToHibernate(candidates, now);
     for (const name of toStop) {
       await this.deps.killSession(claudeSessionName(name));
+      const tabId = hibernated.find((tab) => tab.tmuxSessionName === name)?.id;
+      await (tabId ? this.deps.closeCommandTerminals?.(tabId)?.catch(() => undefined) : undefined);
     }
     if (toStop.length > 0) {
       const marks = await this.readMarks();

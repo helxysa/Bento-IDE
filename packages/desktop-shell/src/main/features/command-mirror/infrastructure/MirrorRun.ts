@@ -3,6 +3,7 @@ import path from 'node:path';
 import { type TerminalSessionGateway } from '@bento/core-domain';
 import { singleQuote } from '../../code-review';
 import { type CommandHookEvent } from './CommandHookEvent';
+import { type CommandRecord } from './CommandHistory';
 import { OutputPump } from './OutputPump';
 
 export interface MirrorTab {
@@ -22,6 +23,8 @@ export interface MirrorRunOptions {
   readonly scriptPath: string;
   readonly terminals: Pick<TerminalSessionGateway, 'ensureSession'>;
   readonly onFinished: () => void;
+  /** Comando terminado vai para o histórico da aba (saída sem o cabeçalho). */
+  readonly record?: (record: CommandRecord, output: string) => void;
   readonly now?: () => number;
   readonly graceMs?: number;
 }
@@ -51,6 +54,19 @@ export function mirrorFooter(event: CommandHookEvent | null, elapsedMs: number):
   return `\n\x1b[32m✓ terminou${RESET} ${seconds}\n`;
 }
 
+/** Como o comando terminou, para o histórico (o código vem do `Exit code N` do Claude). */
+export function recordOf(started: CommandHookEvent, event: CommandHookEvent | null, at: { readonly start: number; readonly end: number }): CommandRecord {
+  const base = { startedAt: at.start, command: started.command, cwd: started.cwd, durationMs: Math.max(0, at.end - at.start) };
+  if (event?.interrupted) {
+    return { ...base, status: 'interrompido', exitCode: null };
+  }
+  if (event?.phase === 'failed') {
+    const code = /^Exit code (\d+)/.exec(event.output ?? '')?.[1];
+    return { ...base, status: 'erro', exitCode: code === undefined ? null : Number(code) };
+  }
+  return event === null ? { ...base, status: 'fim', exitCode: null } : { ...base, status: 'ok', exitCode: 0 };
+}
+
 /** Um comando espelhado: arquivo do terminal, sessão tmux e a cópia ao vivo da saída. */
 export class MirrorRun {
   private pump: OutputPump | null = null;
@@ -78,7 +94,8 @@ export class MirrorRun {
       workingDirectory: cwdExists ? event.cwd : tab.workspaceDirectory,
       tabIndex: tab.index,
       portOffset: tab.portOffset,
-      command: `sh ${singleQuote(options.scriptPath)} ${singleQuote(file)}`
+      command: `sh ${singleQuote(options.scriptPath)} ${singleQuote(file)}`,
+      keepOutputOnExit: true
     });
     return run;
   }
@@ -123,8 +140,21 @@ export class MirrorRun {
     if ((this.pump?.bytes ?? 0) === 0 && output.length > 0) {
       await fs.appendFile(this.options.file, output.endsWith('\n') ? output : `${output}\n`);
     }
+    await this.saveToHistory(event);
     await fs.writeFile(`${this.options.file}.done`, mirrorFooter(event, this.now() - this.startedAt), { mode: 0o600 });
     this.options.onFinished();
+  }
+
+  /** Antes do `.done`: o terminal apaga o arquivo logo depois de mostrar o fim. */
+  private async saveToHistory(event: CommandHookEvent | null): Promise<void> {
+    if (!this.options.record) {
+      return;
+    }
+    const { event: started } = this.options;
+    const text = await fs.readFile(this.options.file, 'utf8').catch(() => '');
+    const header = mirrorHeader(started.cwd, started.command);
+    const output = text.startsWith(header) ? text.slice(header.length) : text;
+    this.options.record(recordOf(started, event, { start: this.startedAt, end: this.now() }), output);
   }
 
   /** A saída sumiu: fecha sem status se o hook de fim não chegar logo. */

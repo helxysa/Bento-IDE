@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_TOOLS_SETTINGS, type EnsureTerminalSessionRequest, type ToolsSettingsDto } from '@bento/core-domain';
 import { ClaudeTaskOutputs } from './ClaudeTaskOutputs';
+import { CommandHistory } from './CommandHistory';
 import { CommandMirror } from './CommandMirror';
 
 /**
@@ -35,8 +36,10 @@ beforeAll(() => {
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 
 /** Por padrão espelha tudo (inclusive `echo`), para a matriz não depender da lista de só leitura. */
-function harness(settings: Partial<ToolsSettingsDto> = { mirrorReadOnlyCommands: true }) {
+function harness(settings: Partial<ToolsSettingsDto> = { mirrorReadOnlyCommands: true }, extra: { readonly limit?: number; readonly history?: CommandHistory } = {}) {
   const sessions: EnsureTerminalSessionRequest[] = [];
+  const killed: string[] = [];
+  const closed: string[] = [];
   counter += 1;
   mirrorDir = path.join(root, `espelho-${counter}`);
   const mirror = new CommandMirror({
@@ -45,14 +48,18 @@ function harness(settings: Partial<ToolsSettingsDto> = { mirrorReadOnlyCommands:
     outputs: new ClaudeTaskOutputs(() => [path.join(root, 'tmp', 'claude-test')]),
     terminals: {
       ensureSession: async (request) => void sessions.push(request),
-      killSession: async () => undefined,
-      listSessions: async () => sessions.map((session) => session.sessionName)
+      killSession: async (name) => void killed.push(name),
+      listSessions: async () => sessions.map((session) => session.sessionName).filter((name) => !killed.includes(name))
     },
     directory: mirrorDir,
     scriptPath: '/nao/usado.sh',
-    opened: () => undefined
+    opened: () => undefined,
+    closed: (_tabId, name) => void closed.push(name),
+    // A matriz abre 100 terminais de uma vez; o limite por aba tem teste próprio.
+    limit: extra.limit ?? 1000,
+    ...(extra.history ? { history: extra.history } : {})
   });
-  return { mirror, sessions };
+  return { mirror, sessions, killed, closed };
 }
 
 interface Ran {
@@ -224,5 +231,29 @@ describe('espelho de comandos: casos de borda', () => {
       expect(() => mirror.handle('tab-1', body)).not.toThrow();
     }
     expect(sessions).toEqual([]);
+  });
+});
+
+describe('espelho de comandos: limite por aba e histórico', () => {
+  it('passou do limite: o terminal terminado mais antigo fecha e sai da view; todos ficam no histórico', async () => {
+    const history = new CommandHistory({ root: path.join(root, `historico-${counter}`), scrub: async (_tab, text) => text });
+    const { mirror, sessions, killed, closed } = harness({ mirrorReadOnlyCommands: true }, { limit: 2, history });
+    for (const n of [1, 2, 3]) {
+      await simulate(mirror, `echo saida-${n}`, tabDir, 300);
+      await until(() => sessions.length === n && mirrored(sessions, n - 1).done !== '');
+    }
+    await until(() => killed.length === 1);
+    expect(killed).toEqual([`${TAB.tmuxSessionName}_cmd1`]);
+    expect(closed).toEqual(killed);
+    expect(sessions.every((session) => session.keepOutputOnExit === true)).toBe(true);
+
+    let entries = await history.list('tab-1');
+    for (let tries = 0; entries.length < 3 && tries < 40; tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      entries = await history.list('tab-1');
+    }
+    expect(entries.map((entry) => entry.command)).toEqual(['echo saida-3', 'echo saida-2', 'echo saida-1']);
+    expect(entries.every((entry) => entry.status === 'ok' && entry.cwd === tabDir)).toBe(true);
+    expect(await history.output('tab-1', entries[2]?.id ?? '')).toContain('saida-1');
   });
 });

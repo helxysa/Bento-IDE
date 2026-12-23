@@ -6,7 +6,7 @@ import {
   type DiagnosticLogLevel
 } from '../../../../shared/contracts/diagnostics-ipc';
 
-const MAX_RETAINED_ENTRIES = 300;
+const MAX_RETAINED_ENTRIES = 600;
 const SENSITIVE_KEY_PATTERN = /(api[_-]?key|token|secret|authorization|password)/i;
 
 function redactText(raw: string): string {
@@ -61,6 +61,12 @@ export class BentoDiagnosticsLogger {
 
   public error(input: LogInput): void {
     this.enqueue('error', input);
+  }
+
+  /** Marca de tempo: só o passo e a duração (nada de caminho ou conteúdo, R18). */
+  public timing(event: string, ms: number): void {
+    const rounded = Math.max(0, Math.round(ms));
+    this.enqueue('info', { scope: 'timing', event, message: `${event}: ${rounded} ms`, details: { ms: rounded } });
   }
 
   public async flush(): Promise<void> {

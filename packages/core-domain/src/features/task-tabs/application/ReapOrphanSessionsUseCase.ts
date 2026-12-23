@@ -1,10 +1,11 @@
-import { baseSessionName } from '../domain/TabSessions';
+import { baseSessionName, commandSessionsOverLimit } from '../domain/TabSessions';
 import { type TaskTabRepository } from '../domain/TaskTabRepository';
 import { type TerminalSessionGateway } from '../domain/TerminalSessionGateway';
 
 /**
  * Sessões `bento_*` cujas abas não existem mais (aba fechada à força, versão antiga que não
- * encerrava `<aba>_claude`). Rodado na abertura do Bento.
+ * encerrava `<aba>_claude`) e terminais de comando além do limite por aba (versão antiga guardava
+ * todos, cada um com um shell vivo). Rodado na abertura do Bento.
  */
 export class ReapOrphanSessionsUseCase {
   public constructor(
@@ -16,9 +17,12 @@ export class ReapOrphanSessionsUseCase {
   public async execute(): Promise<ReadonlyArray<string>> {
     const tabs = await this.repository.findAll();
     const owned = new Set(tabs.map((tab) => tab.tmuxSessionName));
-    const orphans = (await this.terminal.listSessions()).filter(
-      (name) => name.startsWith('bento_') && !owned.has(baseSessionName(name))
-    );
+    const names = await this.terminal.listSessions();
+    const orphans = [
+      ...names.filter((name) => name.startsWith('bento_') && !owned.has(baseSessionName(name))),
+      // Na abertura nenhum terminal acompanha comando: os mais antigos saem.
+      ...[...owned].flatMap((tab) => commandSessionsOverLimit(tab, names, new Set()))
+    ];
     for (const name of orphans) {
       await this.terminal.killSession(name);
     }

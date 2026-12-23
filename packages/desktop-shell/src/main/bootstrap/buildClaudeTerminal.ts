@@ -10,6 +10,7 @@ import { claudeSessionName, type GetProjectResourcesUseCase, GetToolsSettingsUse
 import { type ResourcesIpcController } from '../features/resources';
 import { JsonFileToolsSettingsRepository, ToolsSettingsIpcController } from '../features/tools-settings';
 import {
+  ClaudeConversations,
   ClaudeHibernation,
   ClaudeTerminalLauncher,
   type JsonFileTaskTabRepository,
@@ -23,7 +24,7 @@ import {
 import { resolveEnvOrConfigFile } from './bentoPaths';
 import { type BrowserPreviewWiring, buildBrowserPreview } from './buildBrowserPreview';
 import { buildCommandMirror } from './buildCommandMirror';
-import { browserToolHookEntries, type CommandMirror, commandMirrorHookEntries, type CommandMirrorIpcController, type HookEntries, mergeHookEntries } from '../features/command-mirror';
+import { browserToolHookEntries, type CommandHistory, commandMirrorHookEntries, conversationHookEntries, type CommandMirrorIpcController, type HookEntries, mergeHookEntries } from '../features/command-mirror';
 import { buildRecordings } from './buildRecordings';
 import { buildResources } from './buildResources';
 
@@ -60,6 +61,8 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
   readonly resourcesIpc: ResourcesIpcController;
   /** Terminais que espelham os comandos do Claude de cada aba. */
   readonly commandMirrorIpc: CommandMirrorIpcController;
+  /** Histórico de comandos de cada aba (apagado ao fechar a aba). */
+  readonly commandHistory: CommandHistory;
 } {
   const touchDir = resolveEnvOrConfigFile('BENTO_REVIEW_TOUCH_DIR', 'review-touches');
   const touchLog = new FileTouchLogAdapter(touchDir);
@@ -67,13 +70,18 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
   const toolsSettings = new JsonFileToolsSettingsRepository(deps.toolsSettingsPath);
   const resources = buildResources(deps);
   const commandMirror = buildCommandMirror({ ...deps, settings: () => toolsSettings.readOrDefault() });
-  const { ideMcp, browserPreview, toolsSettingsIpc } = buildIdeTools(deps, toolsSettings, resources.useCase, commandMirror.mirror);
+  const conversations = buildConversations(deps);
+  const { ideMcp, browserPreview, toolsSettingsIpc } = buildIdeTools(deps, toolsSettings, resources.useCase, (tabId, body) => {
+    conversations.observe(tabId, body);
+    commandMirror.mirror.handle(tabId, body);
+  });
   const browser = browserPreview.registry;
   const probe = new TmuxAgentProbe(deps.tmuxSocketPath);
   const claudeHibernation = new ClaudeHibernation({
     listTabs: () => deps.taskTabRepo.findAll(),
     probe,
     killSession: (name) => deps.terminalGateway.killSession(name),
+    closeCommandTerminals: (tabId) => commandMirror.mirror.close(tabId, null),
     markFile: resolveEnvOrConfigFile('BENTO_CLAUDE_RESUME_PATH', 'claude-resume.json')
   });
   const sharedMemory = new SharedProjectMemory({
@@ -85,6 +93,7 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
     prepareHooks: tabHooks(touchLog, tabClaims, ideMcp),
     takeResume: (tabSessionName) => claudeHibernation.takeResume(tabSessionName),
     resumeLinks: { mark: (name) => claudeHibernation.markLinked(name), isLinked: (name) => claudeHibernation.isLinked(name) },
+    conversations,
     terminalGateway: deps.terminalGateway,
     sessionExists: (name) => deps.terminalGateway.hasSession(name),
     socketPath: deps.tmuxSocketPath,
@@ -97,7 +106,17 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
     findTabsWithStaleBrowser: findTabsWithStaleBrowserMcp
   });
   const resourcesIpc = resources.ipc;
-  return { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc: commandMirror.ipc };
+  return { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc: commandMirror.ipc, commandHistory: commandMirror.history };
+}
+
+/** Conversa do Claude de cada aba (`--session-id`/`--resume`); na abertura, sai a de abas fechadas. */
+function buildConversations(deps: ClaudeTerminalWiringDeps): ClaudeConversations {
+  const conversations = new ClaudeConversations(resolveEnvOrConfigFile('BENTO_CLAUDE_CONVERSATIONS_PATH', 'claude-conversations.json'));
+  void deps.taskTabRepo
+    .findAll()
+    .then((tabs) => conversations.forgetExcept(new Set(tabs.map((tab) => tab.id))))
+    .catch(() => undefined);
+  return conversations;
 }
 
 /** Hooks do Claude da aba: registro da Revisão (arquivos tocados) e espelho de comandos no terminal. */
@@ -106,7 +125,8 @@ function tabHooks(touchLog: FileTouchLogAdapter, tabClaims: TabClaimsLogAdapter,
     const review = (await touchLog.hookSettings(workspaceDirectory, await tabClaims.hookEntries(workspaceDirectory))) as HookEntries;
     const auth = await ideMcp.writeHookAuth(tabId).catch(() => null);
     const mirror = auth ? commandMirrorHookEntries(auth.url, auth.headerFile) : null;
-    return mergeHookEntries(review, mirror, auth ? browserToolHookEntries(auth.browserUrl, auth.headerFile) : null);
+    const conversation = auth ? conversationHookEntries(auth.url, auth.headerFile) : null;
+    return mergeHookEntries(review, mirror, conversation, auth ? browserToolHookEntries(auth.browserUrl, auth.headerFile) : null);
   };
 }
 
@@ -115,7 +135,7 @@ function buildIdeTools(
   deps: ClaudeTerminalWiringDeps,
   toolsSettings: JsonFileToolsSettingsRepository,
   resources: GetProjectResourcesUseCase,
-  commandMirror: CommandMirror
+  commandHook: (tabId: string, body: unknown) => void
 ) {
   // O navegador nasce depois do MCP (lê a porta que o MCP guardou); a ferramenta o acha na hora da chamada.
   let registry: BrowserPreviewWiring['registry'] | null = null;
@@ -130,7 +150,7 @@ function buildIdeTools(
     },
     fileOrigin: new GitFileOriginAdapter(),
     resources: { forTab: (tabId) => resources.execute(tabId, { measureDisk: false }) },
-    commandHooks: (tabId, body) => commandMirror.handle(tabId, body),
+    commandHooks: commandHook,
     recordings: buildRecordings({ taskTabRepo: deps.taskTabRepo, workspaceRepo: deps.workspaceRepo, sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload) })
   });
   const browserPreview = buildBrowserPreview({

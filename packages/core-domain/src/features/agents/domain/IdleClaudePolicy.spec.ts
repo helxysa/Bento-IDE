@@ -11,14 +11,14 @@ function candidate(name: string, patch: Partial<IdleCandidate> & { probe?: Parti
 }
 
 describe('claudeSessionsToHibernate', () => {
-  it('encerra só o Claude parado há 2h+ de aba hibernada', () => {
+  it('encerra só o Claude parado há 30 min ou mais de aba hibernada', () => {
     const result = claudeSessionsToHibernate(
       [
         candidate('bento_parada'),
         candidate('bento_ativa', { tabStatus: 'active' }),
         candidate('bento_fundo', { tabStatus: 'background' }),
         candidate('bento_trabalhando', { probe: { paneTitle: '⠋ Rodando testes' } }),
-        candidate('bento_recente', { probe: { lastActivityEpochSec: now - 60 * 60 } }),
+        candidate('bento_recente', { probe: { lastActivityEpochSec: now - 29 * 60 } }),
         candidate('bento_sem_claude', { probe: { claudeRunning: false } }),
         candidate('bento_desconhecida', { probe: { lastActivityEpochSec: 0 } })
       ],
@@ -28,6 +28,6 @@ describe('claudeSessionsToHibernate', () => {
   });
 
   it('exatamente no limite já conta como parado', () => {
-    expect(claudeSessionsToHibernate([candidate('bento_x', { probe: { lastActivityEpochSec: now - 7200 } })], now)).toEqual(['bento_x']);
+    expect(claudeSessionsToHibernate([candidate('bento_x', { probe: { lastActivityEpochSec: now - 30 * 60 } })], now)).toEqual(['bento_x']);
   });
 });

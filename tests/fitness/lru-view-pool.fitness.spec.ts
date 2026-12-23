@@ -5,6 +5,8 @@ import {
   DEFAULT_MAX_ACTIVE_VIEWS,
   LOW_MEMORY_MAX_ACTIVE_VIEWS,
   LruViewSlotPolicy,
+  TIGHT_MEMORY_MAX_ACTIVE_VIEWS,
+  viewLimitForAvailableMemory,
   OpenTaskTabUseCase,
   SwitchActiveTabUseCase,
   type TaskTab,
@@ -96,13 +98,14 @@ describe(`FF-05: Teto de Memória do Pool LRU de Abas (Máx. ${DEFAULT_MAX_ACTIV
     expect(killedSessions).toEqual([]);
   });
 
-  it('com pouca memória o app volta ao teto menor (guarda ligada no MainContainer)', () => {
-    expect(LOW_MEMORY_MAX_ACTIVE_VIEWS).toBeLessThan(DEFAULT_MAX_ACTIVE_VIEWS);
+  it('com memória apertada o app desce em degraus (6/4/2), guarda ligada no MainContainer', () => {
+    expect(LOW_MEMORY_MAX_ACTIVE_VIEWS).toBeLessThan(TIGHT_MEMORY_MAX_ACTIVE_VIEWS);
+    expect(TIGHT_MEMORY_MAX_ACTIVE_VIEWS).toBeLessThan(DEFAULT_MAX_ACTIVE_VIEWS);
+    expect(viewLimitForAvailableMemory(1024 ** 3)).toBe(LOW_MEMORY_MAX_ACTIVE_VIEWS);
     const container = readFileSync(
       path.join(__dirname, '../../packages/desktop-shell/src/main/bootstrap/MainContainer.ts'),
       'utf8'
     );
-    expect(container).toMatch(/new LruViewSlotPolicy\(DEFAULT_MAX_ACTIVE_VIEWS, viewLimitByFreeMemory\)/);
-    expect(container).toMatch(/LOW_MEMORY_MAX_ACTIVE_VIEWS : DEFAULT_MAX_ACTIVE_VIEWS/);
+    expect(container).toMatch(/new LruViewSlotPolicy\(DEFAULT_MAX_ACTIVE_VIEWS, \(\) => viewLimitForAvailableMemory\(os\.freemem\(\)\)\)/);
   });
 });

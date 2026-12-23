@@ -30,13 +30,30 @@ export interface DiskUsageGateway {
 
 export interface TabProcesses {
   readonly tabId: string;
-  /** Sessões tmux da aba (terminal e Claude). */
-  readonly sessionNames: ReadonlyArray<string>;
+  /** Sessão-base da aba: o terminal; `_claude` e `_cmd<n>` saem dela. */
+  readonly tabSessionName: string;
+}
+
+/** RAM (bytes) de cada parte da aba; cada processo conta uma vez só. */
+export interface TabMemoryParts {
+  /** Claude e tudo que ele roda (MCPs inclusos). */
+  readonly claude: number;
+  /** Navegador headless da aba. */
+  readonly browser: number;
+  /** Terminais que espelham os comandos do Claude (`_cmd`), e quantos são. */
+  readonly commandTerminals: number;
+  readonly commandTerminalCount: number;
+  /** Terminal comum da aba. */
+  readonly terminal: number;
+}
+
+export interface TabMemory extends TabMemoryParts {
+  readonly total: number;
 }
 
 export interface TabMemoryGateway {
-  /** RAM (bytes) dos processos de cada aba: sessões tmux e navegador da aba. */
-  memoryOfTabs(tabs: ReadonlyArray<TabProcesses>): Promise<ReadonlyMap<string, number>>;
+  /** RAM dos processos de cada aba, por parte: sessões tmux e navegador da aba. */
+  memoryOfTabs(tabs: ReadonlyArray<TabProcesses>): Promise<ReadonlyMap<string, TabMemory>>;
 }
 
 export interface ContainerInfo {

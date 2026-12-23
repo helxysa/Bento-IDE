@@ -25,6 +25,7 @@ import { BentoUrlLinkProvider } from './BentoUrlLinkProvider.js';
 import { BentoBottomTerminal } from './BentoBottomTerminal.js';
 import { BentoTerminalCommandRunner } from './BentoTerminalCommandRunner.js';
 import { BentoCommandMirrorContribution } from './BentoCommandMirrorContribution.js';
+import { BentoCommandHistoryContribution } from './BentoCommandHistoryContribution.js';
 import { CommandContribution } from '@theia/core/lib/common/command';
 import { TabBarToolbarContribution } from '@theia/core/lib/browser/shell/tab-bar-toolbar';
 import { BentoWorkbenchContribution } from './BentoWorkbenchContribution.js';
@@ -38,6 +39,7 @@ import '../../src/browser/style/bento-material-icons.css';
 import '../../src/browser/style/bento-proposal-bar.css';
 import '../../src/browser/style/bento-browser.css';
 import '../../src/browser/style/bento-changed-files.css';
+import '../../src/browser/style/bento-command-history.css';
 import '../../src/browser/style/bento-changed-lines.css';
 
 export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
@@ -100,6 +102,11 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
   bind(FrontendApplicationContribution).toService(BentoCommandMirrorContribution);
   bind(CommandContribution).toService(BentoCommandMirrorContribution);
   bind(TabBarToolbarContribution).toService(BentoCommandMirrorContribution);
+  // Painel "Comandos": histórico dos comandos da aba, com a saída gravada (some ao fechar a aba).
+  bind(BentoCommandHistoryContribution).toSelf().inSingletonScope();
+  bind(FrontendApplicationContribution).toService(BentoCommandHistoryContribution);
+  bind(CommandContribution).toService(BentoCommandHistoryContribution);
+  bind(TabBarToolbarContribution).toService(BentoCommandHistoryContribution);
 
   bind(BentoTerminalCommandRunner).toSelf().inSingletonScope();
   bind(BentoBottomTerminal).toSelf().inSingletonScope();

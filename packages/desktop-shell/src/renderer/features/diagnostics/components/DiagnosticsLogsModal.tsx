@@ -4,6 +4,7 @@ import {
   type DiagnosticLogLevel
 } from '../../../../shared/contracts/diagnostics-ipc';
 import { IconCloseButton, PillButton } from '../../../shared/ui';
+import { SessionTimings } from './SessionTimings';
 import {
   type DiagnosticLevelFilter,
   useDiagnosticsLogsController
@@ -134,6 +135,7 @@ export function DiagnosticsLogsModal({ open, onClose }: DiagnosticsLogsModalProp
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
+          {controller.loading ? null : <SessionTimings entries={controller.entries} />}
           {controller.loading ? (
             <p className="py-10 text-center text-xs text-zinc-500">Carregando logs...</p>
           ) : controller.filteredEntries.length === 0 ? (

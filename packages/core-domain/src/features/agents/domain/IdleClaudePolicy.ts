@@ -1,7 +1,10 @@
 import { type AgentProbe } from './AgentStatus';
 
-/** Claude parado por mais que isso numa aba hibernada é encerrado (e retomado com `--continue`). */
-export const IDLE_CLAUDE_LIMIT_SEC = 2 * 60 * 60;
+/**
+ * Claude parado por mais que isso numa aba hibernada é encerrado, com o navegador e os terminais de
+ * comando dela; ao voltar na aba, a conversa da aba é retomada (`--resume`).
+ */
+export const IDLE_CLAUDE_LIMIT_SEC = 30 * 60;
 
 /** Título do pane começando com spinner braille = o Claude está trabalhando. */
 const WORKING_TITLE = /^[⠀-⣿]/u;

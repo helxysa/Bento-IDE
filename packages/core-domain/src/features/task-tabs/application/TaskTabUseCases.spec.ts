@@ -281,4 +281,5 @@ describe('TaskTab Use Cases', () => {
     expect(reaped).toEqual(['bento_velha_1_abcd', 'bento_velha_1_abcd_claude', 'bento_velha_1_abcd_cmd1']);
     expect(await h.terminal.listSessions()).toEqual([own, `${own}_claude`, `${own}_cmd4`, 'pessoal']);
   });
+
 });

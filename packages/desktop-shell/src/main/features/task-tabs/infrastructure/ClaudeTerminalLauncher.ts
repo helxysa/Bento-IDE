@@ -1,14 +1,13 @@
 import { cliCapabilities } from './claudeCliVersion';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import {
-  buildIdeGuidance,
   claudeSessionName,
-  competingBrowserArgs,
   DEFAULT_TOOLS_SETTINGS,
   type TerminalSessionGateway,
   type ToolsSettingsDto
 } from '@bento/core-domain';
-import { shellQuote } from './TmuxCliSessionAdapter';
+import { buildClaudeCommand, type ConversationFlags } from './claudeCommand';
 
 const SESSION_NAME_PATTERN = /^bento_[A-Za-z0-9_.-]{1,120}$/;
 
@@ -66,7 +65,14 @@ export interface ClaudeTerminalLauncherDeps {
     readonly mark: (tabSessionName: string) => Promise<void>;
     readonly isLinked: (tabSessionName: string) => Promise<boolean>;
   };
+  /** Conversa de cada aba: abre com `--session-id` e retoma com `--resume` (sem: `--continue` da pasta). */
+  readonly conversations?: {
+    readonly get: (tabId: string) => Promise<string | null>;
+    readonly set: (tabId: string, sessionId: string) => Promise<void>;
+  };
+  readonly newSessionId?: () => string;
 }
+
 
 /**
  * Prepara a sessão tmux onde roda o Claude Code original (o terminal do Theia só anexa nela).
@@ -74,6 +80,8 @@ export interface ClaudeTerminalLauncherDeps {
  * mesmo que a view do Theia seja recarregada. O login continua sendo o do próprio CLI: só
  * apontamos CLAUDE_CONFIG_DIR para a pasta da conta ativa, sem ler nem repassar credenciais.
  */
+export { buildClaudeCommand } from './claudeCommand';
+
 export class ClaudeTerminalLauncher {
   private readonly sessionAccounts = new Map<string, string | null>();
 
@@ -90,10 +98,12 @@ export class ClaudeTerminalLauncher {
     const settings = (await this.deps.getToolsSettings?.()) ?? DEFAULT_TOOLS_SETTINGS;
     const mcpConfig = (await this.deps.prepareMcpConfig?.(tab.tabId, { browser: settings.browserEnabled, browserLean: settings.browserLean })) ?? null;
     const cli = await this.cliOf(claudeBin);
+    const resumeNow = await this.shouldResume(tab.tmuxSessionName, sessionName, { relaunch, keepConversation: resume === true });
     const claudeCommand = buildClaudeCommand(claudeBin, mcpConfig, settings, {
       paramRules: cli.paramRules,
       cliSettings: await this.cliSettings(tab),
-      resume: await this.shouldResume(tab.tmuxSessionName, sessionName, { relaunch, keepConversation: resume === true })
+      resume: resumeNow,
+      ...(await this.conversationFlags(tab.tabId, sessionName, resumeNow))
     });
 
     await this.deps.terminalGateway.ensureSession({
@@ -162,6 +172,22 @@ export class ClaudeTerminalLauncher {
     return !relaunch && ((await this.deps.resumeLinks?.isLinked(tabSessionName).catch(() => false)) ?? false);
   }
 
+  /**
+   * Só quando a sessão vai nascer: conversa nova ganha um id da aba (gravado já, o hook acompanha
+   * `/clear`); retomada usa o id gravado. Falha ao ler ou gravar cai no `--continue` de antes.
+   */
+  private async conversationFlags(tabId: string, sessionName: string, resume: boolean): Promise<ConversationFlags> {
+    if (!this.deps.conversations || (await this.deps.sessionExists?.(sessionName)) === true) {
+      return { resumeId: null, sessionId: null };
+    }
+    const sessionId = this.deps.newSessionId?.() ?? crypto.randomUUID();
+    if (resume) {
+      return { resumeId: await this.deps.conversations.get(tabId).catch(() => null), sessionId };
+    }
+    await this.deps.conversations.set(tabId, sessionId).catch(() => undefined);
+    return { resumeId: null, sessionId };
+  }
+
   /** Falha ao gravar a marca não impede o Claude de abrir: só não volta sozinho depois de reiniciar. */
   private async rememberLink(tabSessionName: string): Promise<void> {
     await this.deps.resumeLinks?.mark(tabSessionName).catch(() => undefined);
@@ -206,35 +232,6 @@ export class ClaudeTerminalLauncher {
     }
     return claudeBin;
   }
-}
-
-/**
- * Só flags oficiais do CLI (`--continue`, `--mcp-config`, `--disallowedTools`, `--no-chrome`,
- * `--append-system-prompt`, `--settings`): o binário do Claude Code segue sem modificação, e nada muda fora do Bento.
- * `--disallowedTools` recebe vários valores; a flag seguinte encerra a lista.
- * `--settings` com `autoMemoryDirectory` (documentado em "Storage location" da memória) põe a
- * memória de todas as abas e contas do projeto numa pasta só; `hooks` (PostToolUse) registra os
- * arquivos que o Claude tocou, para a ordem da Revisão.
- */
-export function buildClaudeCommand(
-  claudeBin: string,
-  mcpConfig: string | null,
-  settings: ToolsSettingsDto,
-  options: { readonly cliSettings?: Record<string, unknown> | null; readonly resume?: boolean; readonly paramRules?: boolean } = {}
-): string {
-  const { cliSettings = null, resume = false, paramRules = true } = options;
-  const flags: string[] = [];
-  if (cliSettings) {
-    flags.push('--settings', JSON.stringify(cliSettings));
-  }
-  // Sem --mcp-config não há bento-browser; CLI antigo leria a regra por parâmetro como a ferramenta inteira.
-  flags.push(...competingBrowserArgs({ ...settings, browserEnabled: settings.browserEnabled && mcpConfig !== null && paramRules }));
-  if (mcpConfig) {
-    flags.push('--mcp-config', mcpConfig, '--append-system-prompt', buildIdeGuidance(settings));
-  }
-  const fresh = [claudeBin, ...flags].map(shellQuote).join(' ');
-  // Sem conversa para continuar (pasta ou conta trocada), o CLI sai com erro: abre uma nova.
-  return resume ? `${[claudeBin, '--continue', ...flags].map(shellQuote).join(' ')} || ${fresh}` : fresh;
 }
 
 /**

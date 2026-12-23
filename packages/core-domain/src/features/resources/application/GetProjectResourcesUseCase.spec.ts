@@ -55,7 +55,8 @@ function useCase(diskCalls: DiskUsageRequest[][], memoryCalls: TabProcesses[][],
     memory: {
       memoryOfTabs: async (items) => {
         memoryCalls.push([...items]);
-        return new Map([['t1', 300], ['t2', 200]]);
+        const parts = (total: number) => ({ claude: total - 50, browser: 0, commandTerminals: 50, commandTerminalCount: 3, terminal: 0, total });
+        return new Map([['t1', parts(300)], ['t2', parts(200)]]);
       }
     },
     docker: { snapshot: async () => ({ available: false }) },
@@ -79,7 +80,9 @@ describe('GetProjectResourcesUseCase', () => {
     expect(result.memoryBytes).toBe(500);
     expect(result.docker.available).toBe(false);
     expect(diskCalls[0]?.[0]?.exclude).toEqual(['/p/worktrees/fl-1', '/p/worktrees/fl-2']);
-    expect(memoryCalls[0]?.[0]?.sessionNames).toEqual(['bento_p_1', 'bento_p_1_claude']);
+    expect(memoryCalls[0]?.[0]?.tabSessionName).toBe('bento_p_1');
+    expect(result.worktrees[0]?.memoryParts).toEqual({ claude: 250, browser: 0, commandTerminals: 50, commandTerminalCount: 3, terminal: 0 });
+    expect(result.worktrees[2]?.memoryParts?.commandTerminalCount).toBe(0);
   });
 
   it('disco ainda sendo medido deixa o total em aberto', async () => {

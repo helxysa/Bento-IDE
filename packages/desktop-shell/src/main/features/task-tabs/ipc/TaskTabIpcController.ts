@@ -30,6 +30,7 @@ import {
   switchSchema,
   unlinkSchema
 } from '../taskTabIpcSchemas';
+import { loggerTimingSink, startTimer, type TimingSink } from '../../../shared/timing';
 
 const UNEXPECTED_MESSAGE = 'Erro inesperado ao gerenciar abas.';
 
@@ -45,7 +46,7 @@ export interface TaskTabIpcControllerDeps {
   readonly claudeTerminal: ClaudeTerminalLauncher;
   /** Libera recursos ligados à aba (ex.: navegador headless). */
   readonly releaseTab?: (tabId: string) => Promise<void>;
-  readonly logger?: Pick<BentoDiagnosticsLogger, 'warn' | 'error'>;
+  readonly logger?: Pick<BentoDiagnosticsLogger, 'warn' | 'error'> & Partial<Pick<BentoDiagnosticsLogger, 'timing'>>;
 }
 
 export class TaskTabIpcController {
@@ -66,6 +67,7 @@ export class TaskTabIpcController {
     });
 
     this.registerHandler(TASK_TAB_IPC_CHANNELS.OPEN, async (payload) => {
+      const done = startTimer(this.timing, 'tab.open');
       const result = await this.deps.openTaskTab.execute(toOpenTaskTabInput(openSchema.parse(payload)));
       if (result.ok) {
         await this.activateTabView(
@@ -73,19 +75,17 @@ export class TaskTabIpcController {
           result.value.activeTab.workspaceDirectory,
           result.value.lru
         );
+        done();
       }
       return fromDomainResult(result);
     });
 
     this.registerHandler(TASK_TAB_IPC_CHANNELS.SWITCH, async (payload) => {
-      const parsed = switchSchema.parse(payload);
-      const result = await this.deps.switchActiveTab.execute(parsed);
+      const done = startTimer(this.timing, 'tab.switch');
+      const result = await this.deps.switchActiveTab.execute(switchSchema.parse(payload));
       if (result.ok) {
-        await this.activateTabView(
-          result.value.activeTab.id,
-          result.value.activeTab.workspaceDirectory,
-          result.value.lru
-        );
+        await this.activateTabView(result.value.activeTab.id, result.value.activeTab.workspaceDirectory, result.value.lru);
+        done();
       }
       return fromDomainResult(result);
     });
@@ -203,9 +203,17 @@ export class TaskTabIpcController {
         details: { tabId, workspaceDirectory }
       });
     }
+    const backendReady = startTimer(this.timing, 'theia.backend_ready');
     const baseUrl = await this.deps.theiaBackend.ensureStarted();
+    // Só conta quando o backend subiu agora (já de pé, a espera é ~0).
+    backendReady();
     const tabUrl = this.deps.theiaBackend.buildTabUrl(baseUrl, workspaceDirectory);
     this.deps.viewPool.activate(tabId, tabUrl, lru);
+  }
+
+  /** Tempos no log de diagnóstico; espera < 20 ms (backend já de pé) não vira marca. */
+  private get timing(): TimingSink {
+    return loggerTimingSink(this.deps.logger, { 'theia.backend_ready': 20 });
   }
 
   private registerHandler<T>(channel: string, handler: (payload: unknown) => Promise<IpcResponse<T>>): void {

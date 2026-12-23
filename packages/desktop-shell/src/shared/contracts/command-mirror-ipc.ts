@@ -5,10 +5,34 @@
  */
 export const COMMAND_MIRROR_IPC_CHANNELS = {
   OPENED_EVENT: 'bento:command-mirror:opened',
+  /** O main fechou um terminal de comando (limite por aba): a view tira a aba dele. */
+  CLOSED_EVENT: 'bento:command-mirror:closed',
   LIST: 'bento:command-mirror:list',
   /** Fecha um terminal de comando (`sessionName`) ou todos os da aba (`null`). */
-  CLOSE: 'bento:command-mirror:close'
+  CLOSE: 'bento:command-mirror:close',
+  /** Histórico de comandos da aba (painel "Comandos"): lista e a saída gravada de um comando. */
+  HISTORY_LIST: 'bento:command-mirror:history-list',
+  HISTORY_OUTPUT: 'bento:command-mirror:history-output',
+  /** Um comando entrou no histórico: o painel atualiza a lista. */
+  HISTORY_EVENT: 'bento:command-mirror:history-changed'
 } as const;
+
+export type CommandHistoryStatus = 'ok' | 'erro' | 'interrompido' | 'fim';
+
+/** Um comando do histórico da aba (sem a saída, que vem à parte). */
+export interface CommandHistoryEntryDto {
+  readonly id: string;
+  /** Início, em ms desde a época. */
+  readonly startedAt: number;
+  readonly command: string;
+  readonly cwd: string;
+  readonly status: CommandHistoryStatus;
+  /** Código de saída quando o Claude informou (`Exit code N`); 0 no sucesso. */
+  readonly exitCode: number | null;
+  readonly durationMs: number;
+  /** A saída passou do limite e só o fim foi guardado. */
+  readonly truncated: boolean;
+}
 
 export interface CommandMirrorSessionDto {
   readonly sessionName: string;
@@ -24,6 +48,10 @@ export interface CommandMirrorStateDto {
 /** `window.bentoCommandMirror` na view do Theia de cada aba. */
 export interface IdeCommandMirrorBridgeApi {
   onOpened(listener: (session: CommandMirrorSessionDto) => void): () => void;
+  onClosed(listener: (sessionName: string) => void): () => void;
   list(): Promise<CommandMirrorStateDto | null>;
   close(sessionName: string | null): Promise<void>;
+  historyList(): Promise<ReadonlyArray<CommandHistoryEntryDto>>;
+  historyOutput(entryId: string): Promise<string | null>;
+  onHistoryChanged(listener: () => void): () => void;
 }

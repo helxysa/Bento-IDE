@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { type TabMemoryGateway, type TabProcesses } from '@bento/core-domain';
+import { claudeSessionName, isCommandSessionOf, type TabMemory, type TabMemoryGateway, type TabProcesses } from '@bento/core-domain';
 
 const execFileAsync = promisify(execFile);
 
@@ -21,21 +21,26 @@ export function parseProcessRows(output: string): ProcessRow[] {
   });
 }
 
-/** Soma a RAM das árvores de processos a partir das raízes (cada processo conta uma vez). */
-export function sumTreeRss(rows: ReadonlyArray<ProcessRow>, roots: ReadonlyArray<number>): number {
+/**
+ * Soma a RAM das árvores de processos a partir das raízes (cada processo conta uma vez). Com `seen`
+ * de fora, várias somas seguidas não contam o mesmo processo duas vezes.
+ */
+export function sumTreeRss(rows: ReadonlyArray<ProcessRow>, roots: ReadonlyArray<number>, seenAcross?: Set<number>): number {
   const children = new Map<number, number[]>();
   rows.forEach((row) => children.set(row.ppid, [...(children.get(row.ppid) ?? []), row.pid]));
   const rss = new Map(rows.map((row) => [row.pid, row.rssBytes]));
-  const seen = new Set<number>();
+  const seen = seenAcross ?? new Set<number>();
+  const counted: number[] = [];
   const pending = roots.filter((pid) => rss.has(pid));
   while (pending.length > 0) {
     const pid = pending.pop() ?? 0;
     if (!seen.has(pid)) {
       seen.add(pid);
+      counted.push(pid);
       pending.push(...(children.get(pid) ?? []));
     }
   }
-  return [...seen].reduce((total, pid) => total + (rss.get(pid) ?? 0), 0);
+  return counted.reduce((total, pid) => total + (rss.get(pid) ?? 0), 0);
 }
 
 /** Saída de `tmux list-panes -a -F '#{session_name}\t#{pane_pid}'`. */
@@ -61,15 +66,25 @@ export class ProcTabMemoryAdapter implements TabMemoryGateway {
     private readonly tmuxBinary: string = '/usr/bin/tmux'
   ) {}
 
-  public async memoryOfTabs(tabs: ReadonlyArray<TabProcesses>): Promise<ReadonlyMap<string, number>> {
+  public async memoryOfTabs(tabs: ReadonlyArray<TabProcesses>): Promise<ReadonlyMap<string, TabMemory>> {
     const [rows, panes] = await Promise.all([this.listProcesses(), this.listPanes()]);
     const browsers = await this.browserRoots(rows);
-    return new Map(
-      tabs.map((tab) => {
-        const roots = [...tab.sessionNames.flatMap((name) => panes.get(name) ?? []), ...(browsers.get(this.profileOf(tab.tabId)) ?? [])];
-        return [tab.tabId, sumTreeRss(rows, roots)];
-      })
-    );
+    return new Map(tabs.map((tab) => [tab.tabId, this.partsOf(tab, rows, { panes, browsers })]));
+  }
+
+  /** Navegador primeiro (pode ser filho do MCP do Claude): cada processo entra numa parte só. */
+  private partsOf(
+    tab: TabProcesses,
+    rows: ReadonlyArray<ProcessRow>,
+    found: { readonly panes: ReadonlyMap<string, number[]>; readonly browsers: ReadonlyMap<string, number[]> }
+  ): TabMemory {
+    const seen = new Set<number>();
+    const commandSessions = [...found.panes.keys()].filter((name) => isCommandSessionOf(tab.tabSessionName, name));
+    const browser = sumTreeRss(rows, found.browsers.get(this.profileOf(tab.tabId)) ?? [], seen);
+    const claude = sumTreeRss(rows, found.panes.get(claudeSessionName(tab.tabSessionName)) ?? [], seen);
+    const commandTerminals = sumTreeRss(rows, commandSessions.flatMap((name) => found.panes.get(name) ?? []), seen);
+    const terminal = sumTreeRss(rows, found.panes.get(tab.tabSessionName) ?? [], seen);
+    return { claude, browser, commandTerminals, commandTerminalCount: commandSessions.length, terminal, total: claude + browser + commandTerminals + terminal };
   }
 
   private profileOf(tabId: string): string {
@@ -97,7 +112,8 @@ export class ProcTabMemoryAdapter implements TabMemoryGateway {
   }
 
   private async listPanes(): Promise<Map<string, number[]>> {
-    const format = '#{session_name}\t#{pane_pid}';
+    // Pane morto (saída de comando guardada na tela) não tem processo: o pid dele já pode ser de outro.
+    const format = '#{session_name}\t#{?pane_dead,0,#{pane_pid}}';
     const { stdout } = await execFileAsync(this.tmuxBinary, ['-S', this.tmuxSocketPath, 'list-panes', '-a', '-F', format]).catch(() => ({
       stdout: ''
     }));

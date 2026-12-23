@@ -18,6 +18,8 @@ interface MirrorSession {
 /** `window.bentoCommandMirror`, exposto pelo preload da view do Bento (só existe dentro do app). */
 interface BentoCommandMirrorApi {
   onOpened(listener: (session: MirrorSession) => void): () => void;
+  /** Ausente em app antigo: o terminal fechado pelo main só fica parado na aba. */
+  onClosed?(listener: (sessionName: string) => void): () => void;
   list(): Promise<{ readonly socketPath: string; readonly sessions: ReadonlyArray<MirrorSession> } | null>;
   close(sessionName: string | null): Promise<void>;
 }
@@ -50,6 +52,8 @@ export class BentoCommandMirrorContribution implements FrontendApplicationContri
       this.unloading = true;
     });
     this.api?.onOpened((session) => this.enqueue(session, true));
+    // Fechado no main (limite de terminais da aba): a aba do terminal sai junto.
+    this.api?.onClosed?.((sessionName) => this.terminals.getById(commandTerminalId(sessionName))?.dispose());
     // Terminais de comando sem WebGL; os outros (Claude incluído) sobrevivem à perda do contexto.
     const guard = (widget: TerminalWidget) => guardTerminalRendering(widget as unknown as TerminalInternals, isCommandTerminalId(widget.id));
     this.terminals.all.forEach(guard);

@@ -26,8 +26,10 @@ function probeOf(lastActivityEpochSec: number, paneTitle = '✳ Revisar PR'): Ag
 function hibernationWith(tabs: Array<[string, TaskTabStatus, AgentProbe]>) {
   const killed: string[] = [];
   const asked: string[][] = [];
+  const closedTerminals: string[] = [];
   const hibernation = new ClaudeHibernation({
-    listTabs: async () => tabs.map(([tmuxSessionName, status]) => ({ tmuxSessionName, status })),
+    listTabs: async () => tabs.map(([tmuxSessionName, status]) => ({ id: `id-${tmuxSessionName}`, tmuxSessionName, status })),
+    closeCommandTerminals: async (tabId) => void closedTerminals.push(tabId),
     probe: {
       probeAll: async (names) => {
         asked.push([...names]);
@@ -38,12 +40,12 @@ function hibernationWith(tabs: Array<[string, TaskTabStatus, AgentProbe]>) {
     markFile,
     nowSec: () => NOW
   });
-  return { hibernation, killed, asked };
+  return { hibernation, killed, asked, closedTerminals };
 }
 
 describe('ClaudeHibernation', () => {
-  it('encerra só o Claude parado de aba hibernada e marca para retomar uma vez', async () => {
-    const { hibernation, killed, asked } = hibernationWith([
+  it('encerra só o Claude parado de aba hibernada (e os terminais de comando dela) e marca para retomar uma vez', async () => {
+    const { hibernation, killed, asked, closedTerminals } = hibernationWith([
       ['bento_parada', 'hibernated', probeOf(NOW - 3 * 3600)],
       ['bento_trabalhando', 'hibernated', probeOf(NOW - 3 * 3600, '⠋ Rodando')],
       ['bento_ativa', 'active', probeOf(NOW - 3 * 3600)]
@@ -52,6 +54,7 @@ describe('ClaudeHibernation', () => {
     expect(await hibernation.sweep()).toEqual(['bento_parada']);
     expect(asked).toEqual([['bento_parada', 'bento_trabalhando']]);
     expect(killed).toEqual(['bento_parada_claude']);
+    expect(closedTerminals).toEqual(['id-bento_parada']);
     expect(fs.statSync(markFile).mode & 0o777).toBe(0o600);
     expect(fs.statSync(path.dirname(markFile)).mode & 0o777).toBe(0o700);
 
@@ -150,5 +153,43 @@ describe('retomada com --continue', () => {
     await hibernation.sweep();
     expect(await hibernation.isLinked('bento_proj_1_ab12')).toBe(false);
     expect(await hibernation.isLinked('bento_proj_2_cd34')).toBe(true);
+  });
+
+  it('com id da aba: abre com --session-id e retoma a conversa da própria aba com --resume (aviso se sumiu)', async () => {
+    const calls: EnsureTerminalSessionRequest[] = [];
+    const ids = new Map<string, string>();
+    const marks = new Set<string>();
+    const launcher = new ClaudeTerminalLauncher({
+      terminalGateway: { ensureSession: async (request) => void calls.push(request), killSession: async () => undefined },
+      sessionExists: async () => false,
+      socketPath: '/run/bento.sock',
+      findClaudeBinary: async () => '/usr/bin/claude',
+      getActiveAccount: async () => null,
+      takeResume: async (name) => marks.delete(name),
+      conversations: { get: async (tabId) => ids.get(tabId) ?? null, set: async (tabId, id) => void ids.set(tabId, id) },
+      newSessionId: () => `00000000-0000-4000-8000-00000000000${calls.length + 1}`
+    });
+    const tab = (n: number) => ({ tabId: `tab-${n}`, tmuxSessionName: `bento_proj_${n}_ab12`, workspaceDirectory: '/tmp', index: n, portOffset: 0 });
+
+    await launcher.prepare(tab(1));
+    await launcher.prepare(tab(2));
+    expect(calls[0]?.command).toContain(`'--session-id' '00000000-0000-4000-8000-000000000001'`);
+    expect(ids.get('tab-2')).toBe('00000000-0000-4000-8000-000000000002');
+
+    // Duas abas na mesma pasta: cada uma volta à própria conversa, não à mais recente da pasta.
+    marks.add('bento_proj_1_ab12');
+    await launcher.prepare(tab(1));
+    expect(calls[2]?.command).toContain(`'--resume' '00000000-0000-4000-8000-000000000001'`);
+    expect(calls[2]?.command).not.toContain('--continue');
+    expect(calls[2]?.command).toContain('A conversa anterior desta aba não foi encontrada');
+    expect(ids.get('tab-1')).toBe('00000000-0000-4000-8000-000000000001');
+  });
+
+  it('buildClaudeCommand: --resume com fallback avisado; sem id, o --continue de antes', () => {
+    const command = buildClaudeCommand('/usr/bin/claude', null, ON, { resume: true, resumeId: 'r-1', sessionId: 'n-1' });
+    expect(command).toBe(
+      `'/usr/bin/claude' '--resume' 'r-1' || { printf '\\n%s\\n\\n' 'A conversa anterior desta aba não foi encontrada; abrindo uma nova.'; '/usr/bin/claude' '--session-id' 'n-1'; }`
+    );
+    expect(buildClaudeCommand('/usr/bin/claude', null, ON, { resume: true, sessionId: 'n-1' })).toBe(`'/usr/bin/claude' '--continue' || '/usr/bin/claude' '--session-id' 'n-1'`);
   });
 });

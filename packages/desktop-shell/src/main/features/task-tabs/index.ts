@@ -5,6 +5,7 @@ export { TmuxCliSessionAdapter, resolveDefaultTmuxSocketPath } from './infrastru
 export { ClaudeTerminalLauncher } from './infrastructure/ClaudeTerminalLauncher';
 export { readClaudeVersion } from './infrastructure/claudeCliVersion';
 export { ClaudeHibernation } from './infrastructure/ClaudeHibernation';
+export { ClaudeConversations } from './infrastructure/ClaudeConversations';
 export { JsonFileTaskTabRepository } from './infrastructure/JsonFileTaskTabRepository';
 export { type MemorySource, projectRootOf, SharedProjectMemory } from './infrastructure/SharedProjectMemory';
 export { TheiaBackendProcessManager } from './infrastructure/TheiaBackendProcessManager';

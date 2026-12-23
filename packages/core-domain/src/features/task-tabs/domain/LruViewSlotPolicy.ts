@@ -1,7 +1,19 @@
 /** Views do Theia vivas ao mesmo tempo: voltar a uma delas é instantâneo, sem recarregar a IDE. */
 export const DEFAULT_MAX_ACTIVE_VIEWS = 6;
-/** Teto com pouca memória livre na máquina (cada view do Theia custa ~150-250 MB). */
-export const LOW_MEMORY_MAX_ACTIVE_VIEWS = 3;
+/** Teto com memória apertada (abaixo de 3 GB disponíveis; cada view do Theia custa ~150-250 MB). */
+export const TIGHT_MEMORY_MAX_ACTIVE_VIEWS = 4;
+/** Teto com pouca memória (abaixo de 1,5 GB disponíveis). */
+export const LOW_MEMORY_MAX_ACTIVE_VIEWS = 2;
+
+const GB = 1024 ** 3;
+
+/** Views quentes em degraus pela memória disponível: 6, 4 (abaixo de 3 GB) e 2 (abaixo de 1,5 GB). */
+export function viewLimitForAvailableMemory(availableBytes: number): number {
+  if (availableBytes < 1.5 * GB) {
+    return LOW_MEMORY_MAX_ACTIVE_VIEWS;
+  }
+  return availableBytes < 3 * GB ? TIGHT_MEMORY_MAX_ACTIVE_VIEWS : DEFAULT_MAX_ACTIVE_VIEWS;
+}
 
 export interface LruTouchDecision {
   readonly activeTabId: string;

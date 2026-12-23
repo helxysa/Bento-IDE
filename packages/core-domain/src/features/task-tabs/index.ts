@@ -15,6 +15,8 @@ export {
   LruViewSlotPolicy,
   DEFAULT_MAX_ACTIVE_VIEWS,
   LOW_MEMORY_MAX_ACTIVE_VIEWS,
+  TIGHT_MEMORY_MAX_ACTIVE_VIEWS,
+  viewLimitForAvailableMemory,
   type LruTouchDecision
 } from './domain/LruViewSlotPolicy';
 export {
@@ -36,7 +38,7 @@ export type {
   EnsureTerminalSessionRequest
 } from './domain/TerminalSessionGateway';
 export type { TaskTabRepository } from './domain/TaskTabRepository';
-export { claudeSessionName, commandSessionName, isCommandSessionOf, sessionsOfTab } from './domain/TabSessions';
+export { claudeSessionName, COMMAND_SESSION_LIMIT, commandSessionName, commandSessionsOverLimit, isCommandSessionOf, sessionsOfTab } from './domain/TabSessions';
 
 export { ListProjectTabsUseCase } from './application/ListProjectTabsUseCase';
 export { ReapOrphanSessionsUseCase } from './application/ReapOrphanSessionsUseCase';

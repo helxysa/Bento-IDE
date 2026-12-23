@@ -45,6 +45,11 @@ export function buildNewSessionArgs(
     const unsets = (request.unsetEnvironment ?? []).map((key) => `unset ${key}`);
     args.push('sh', '-c', [...unsets, request.command].join('; '));
   }
+  if (request.keepOutputOnExit) {
+    // Na mesma chamada do tmux: vale antes de o comando terminar. O formato vazio tira o "Pane is dead".
+    const target = ['-t', request.sessionName];
+    args.push(';', 'set-option', '-w', ...target, 'remain-on-exit', 'on', ';', 'set-option', '-w', ...target, 'remain-on-exit-format', ' ');
+  }
   return args;
 }
 
@@ -112,8 +117,13 @@ export class TmuxCliSessionAdapter implements TerminalSessionGateway {
   /** Pids dos panes da sessão e de todos os descendentes deles. */
   private async processTreeOf(sessionName: string): Promise<number[]> {
     try {
-      const panes = await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'list-panes', '-s', '-t', sessionName, '-F', '#{pane_pid}']);
-      const roots = panes.stdout.split('\n').map(Number).filter((pid) => pid > 0);
+      const panes = await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'list-panes', '-s', '-t', sessionName, '-F', '#{pane_dead} #{pane_pid}']);
+      // Pane morto (saída guardada na tela): o pid dele já pode ser de outro processo.
+      const roots = panes.stdout
+        .split('\n')
+        .filter((line) => line.startsWith('0 '))
+        .map((line) => Number(line.slice(2)))
+        .filter((pid) => pid > 0);
       const ps = await execFileAsync('/bin/ps', ['-eo', 'pid=,ppid=']);
       return descendantsOf(ps.stdout, roots);
     } catch {

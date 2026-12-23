@@ -81,6 +81,23 @@ describe('TmuxCliSessionAdapter (Integração Real tmux)', () => {
     expect(shown).toContain('PATH=/proj/.venv/bin:/usr/bin\n');
     expect(shown).toContain('FOO=chamada\n');
   });
+
+  it('comando que termina deixa a saída na tela, sem processo vivo, até a sessão fechar', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-tmux-test-'));
+    const socket = path.join(dir, 'bento.sock');
+    const adapter = new TmuxCliSessionAdapter(socket);
+    const sessionName = `bento_test_${crypto.randomUUID().slice(0, 8)}_cmd1`;
+    cleanupItems.push({ adapter, sessionName, dir });
+    await adapter.ensureSession({ sessionName, workingDirectory: dir, tabIndex: 5, portOffset: 50, command: 'echo saida-6062; exit 3', keepOutputOnExit: true });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const tmux = (args: string[]): string => execFileSync('/usr/bin/tmux', ['-S', socket, ...args, '-t', sessionName], { encoding: 'utf-8' });
+
+    expect(await adapter.listSessions()).toEqual([sessionName]);
+    expect(tmux(['list-panes', '-F', '#{pane_dead}']).trim()).toBe('1');
+    expect(tmux(['capture-pane', '-p', '-S', '-'])).toContain('saida-6062');
+    await adapter.killSession(sessionName);
+    expect(await adapter.listSessions()).toEqual([]);
+  });
 });
 
 /** Pids dos `sleep 6061` deste teste. */
