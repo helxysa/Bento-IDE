@@ -5,15 +5,26 @@ O Bento é distribuído como um AppImage. Cada versão é uma Release do reposit
 ## Lançar uma versão
 
 1. Suba a branch e avance a `main` com fast-forward: `git push origin <branch> && git push origin HEAD:main`. Se a `main` tiver commit que a branch não tem, o push recusa: pare e resolva antes, sem forçar.
-2. Crie a tag: `git tag v0.2.0 && git push origin v0.2.0`.
-3. O workflow `.github/workflows/release.yml` roda `yarn check:all`, gera o AppImage e publica a Release `v0.2.0` com o `Bento-IDE.AppImage` e o `latest-linux.yml`. O nome do arquivo não tem versão: o updater troca o arquivo no lugar, e atalhos para ele continuam valendo.
+2. Espere o CI do commit ficar verde e crie a tag: `git tag v0.2.0 && git push origin v0.2.0`.
+3. O workflow `.github/workflows/release.yml` confere a tag, roda o mesmo pipeline do CI e só então publica a Release `v0.2.0` com o `Bento-IDE.AppImage` e o `latest-linux.yml`. O nome do arquivo não tem versão: o updater troca o arquivo no lugar, e atalhos para ele continuam valendo.
 4. A versão do app vem da tag. O `version` do `package.json` não precisa mudar.
 
 A tag precisa ser maior que a anterior (semver). O updater ignora versão igual ou menor.
 
-## CI a cada push
+## CI a cada push: o mesmo pipeline da Release
 
-O `.github/workflows/ci.yml` roda `yarn check:all`, `yarn build:ide` e `yarn build` a cada push, em qualquer branch, e em cada PR, na mesma máquina da Release (Ubuntu 22.04). Push quebrado aparece no commit na hora, sem esperar a próxima tag. O push da branch e o fast-forward da `main` levam o mesmo commit; o grupo de concorrência por commit faz o segundo cancelar o primeiro, então cada commit roda uma vez.
+`ci.yml` (cada push, em qualquer branch, e cada PR) e `release.yml` (tag) chamam o mesmo `pipeline.yml`, no Ubuntu 22.04. Só a Release publica. Assim, o que quebraria a Release quebra antes, no push. Passos, nesta ordem:
+
+1. `actionlint` nos workflows (erro de workflow só apareceria quando a tag subisse).
+2. `yarn check:all`, com o tmux 3.2 do 22.04 (opção de tmux nova precisa de `-q`).
+3. `yarn build:ide` e `yarn build`.
+4. AppImage com `--publish never` e a versão do app.
+5. `scripts/release/verify-package.mjs`: AppImage e `latest-linux.yml` (versão e sha512, senão o updater recusa), o que o main procura no pacote (Theia, extensões do editor, TypeScript do Volar, MCP do Playwright fora do asar, `app-update.yml`) e um teste sem janela com o Electron do pacote (dependências do main no asar e o backend do Theia carregando).
+6. Só na Release: `gh release create` com os dois arquivos conferidos.
+
+Antes do pipeline, a Release roda `scripts/release/verify-tag.mjs`: tag `vX.Y.Z`, maior que todas as anteriores e com o commit já na `main`. Os dois scripts rodam também na máquina: `node scripts/release/verify-tag.mjs v0.2.0` e, depois do `yarn dist`, `node scripts/release/verify-package.mjs <versão>`.
+
+O push da branch e o fast-forward da `main` levam o mesmo commit; o grupo de concorrência por commit faz o segundo cancelar o primeiro, então cada commit roda uma vez.
 
 ## Como o Bento se atualiza
 

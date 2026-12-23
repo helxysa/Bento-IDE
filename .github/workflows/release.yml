@@ -1,5 +1,6 @@
 # Publica o AppImage numa Release do GitHub a cada tag vX.Y.Z. O Bento instalado procura essa
-# Release (latest-linux.yml) e se atualiza sozinho. Ver docs/distribuicao.md.
+# Release (latest-linux.yml) e se atualiza sozinho. Primeiro confere a tag; depois roda o mesmo
+# pipeline do CI e só publica com tudo verde. Ver docs/distribuicao.md.
 name: Release
 
 on:
@@ -10,36 +11,25 @@ permissions:
   contents: write
 
 jobs:
-  appimage:
-    # glibc mais antiga: o AppImage roda em mais distros.
+  tag:
     runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: yarn
+          fetch-depth: 0
 
-      - name: Dependências nativas do Theia
-        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxkbfile-dev libsecret-1-dev
+      - name: Conferir a tag
+        run: node scripts/release/verify-tag.mjs "$GITHUB_REF_NAME"
 
-      - run: yarn install --frozen-lockfile
+      - id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
-      - name: Testes
-        # Os testes criam repositórios git de teste; o runner não tem identidade configurada.
-        run: |
-          git config --global user.name bento-ci
-          git config --global user.email bento-ci@users.noreply.github.com
-          yarn check:all
-
-      - name: Build do Theia e do app
-        run: yarn build:ide && yarn build
-
-      - name: AppImage e Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          yarn workspace @bento/desktop-shell electron-builder --linux AppImage --publish always \
-            -c.extraMetadata.version="$VERSION"
+  pipeline:
+    needs: tag
+    uses: ./.github/workflows/pipeline.yml
+    with:
+      version: ${{ needs.tag.outputs.version }}
+      publish: true
+    secrets: inherit

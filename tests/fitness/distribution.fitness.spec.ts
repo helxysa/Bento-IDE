@@ -105,22 +105,35 @@ describe('FF-34: a fonte do código (JetBrains Mono) vai embutida no app', () =>
   });
 });
 
-describe('FF-40: CI roda testes e build a cada push e PR, uma vez por commit', () => {
-  const ci = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/ci.yml'), 'utf-8');
+describe('FF-40: CI e Release rodam o mesmo pipeline; só a Release publica, depois de tudo conferido', () => {
+  const workflow = (name: string) => fs.readFileSync(path.join(REPO_ROOT, '.github/workflows', name), 'utf-8');
+  const pipeline = workflow('pipeline.yml');
+  const ci = workflow('ci.yml');
+  const release = workflow('release.yml');
 
-  it('dispara em push de qualquer branch e em PR', () => {
+  it('CI dispara em push de qualquer branch e em PR, uma vez por commit (fast-forward da main)', () => {
     expect(ci).toMatch(/push:\s*\n\s*branches: \['\*\*'\]/);
     expect(ci).toMatch(/^\s*pull_request:/m);
-  });
-
-  it('o fast-forward da main não roda o mesmo commit duas vezes', () => {
     expect(ci).toContain('group: ci-${{ github.event.pull_request.head.sha || github.sha }}');
     expect(ci).toContain('cancel-in-progress: true');
+    expect(ci).toContain('uses: ./.github/workflows/pipeline.yml');
+    expect(ci).not.toContain('publish: true');
   });
 
-  it('mesmos passos da Release: check:all e build do Theia e do app', () => {
-    expect(ci).toContain('yarn check:all');
-    expect(ci).toContain('yarn build:ide && yarn build');
-    expect(ci).toContain('runs-on: ubuntu-22.04');
+  it('Release confere a tag antes e usa o mesmo pipeline', () => {
+    expect(release).toContain('node scripts/release/verify-tag.mjs');
+    expect(release).toContain('needs: tag');
+    expect(release).toContain('uses: ./.github/workflows/pipeline.yml');
+    expect(release).toContain('publish: true');
+  });
+
+  it('pipeline: workflows, testes, builds, AppImage e conferência do pacote vêm antes de publicar', () => {
+    const steps = ['rhysd/actionlint:', 'yarn check:all', 'yarn build:ide && yarn build', '--publish never', 'verify-package.mjs', 'gh release create'];
+    const positions = steps.map((step) => pipeline.indexOf(step));
+    expect(positions.every((position) => position >= 0)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    expect(pipeline).toContain('if: inputs.publish');
+    expect(pipeline).toContain('runs-on: ubuntu-22.04');
+    expect(pipeline).not.toContain('--publish always');
   });
 });

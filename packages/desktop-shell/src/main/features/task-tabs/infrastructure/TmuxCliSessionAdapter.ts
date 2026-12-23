@@ -46,9 +46,10 @@ export function buildNewSessionArgs(
     args.push('sh', '-c', [...unsets, request.command].join('; '));
   }
   if (request.keepOutputOnExit) {
-    // Na mesma chamada do tmux: vale antes de o comando terminar. O formato vazio tira o "Pane is dead".
+    // Na mesma chamada do tmux: vale antes de o comando terminar. O formato vazio tira o "Pane is dead";
+    // ele só existe no tmux 3.3+, e `-q` faz o 3.2 (Ubuntu 22.04) ignorar em vez de falhar a chamada inteira.
     const target = ['-t', request.sessionName];
-    args.push(';', 'set-option', '-w', ...target, 'remain-on-exit', 'on', ';', 'set-option', '-w', ...target, 'remain-on-exit-format', ' ');
+    args.push(';', 'set-option', '-w', ...target, 'remain-on-exit', 'on', ';', 'set-option', '-q', '-w', ...target, 'remain-on-exit-format', ' ');
   }
   return args;
 }

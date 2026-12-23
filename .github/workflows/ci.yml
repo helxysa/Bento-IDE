@@ -1,6 +1,6 @@
-# Testes e build a cada push (qualquer branch) e PR, para um push quebrado aparecer na hora, não só na
-# próxima tag. Fluxo: push da branch e depois fast-forward da main com o mesmo commit; o grupo por
-# commit faz o segundo push cancelar o primeiro, e cada commit roda uma vez só. Ver docs/distribuicao.md.
+# A cada push (qualquer branch) e PR: o pipeline inteiro da Release, inclusive gerar e conferir o
+# AppImage, só sem publicar. Fluxo: push da branch e depois fast-forward da main com o mesmo commit;
+# o grupo por commit faz o segundo push cancelar o primeiro, e cada commit roda uma vez só.
 name: CI
 
 on:
@@ -16,29 +16,7 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    # Mesma máquina da Release: o que passa aqui passa lá.
-    runs-on: ubuntu-22.04
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: yarn
-
-      - name: Dependências nativas do Theia
-        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxkbfile-dev libsecret-1-dev
-
-      - run: yarn install --frozen-lockfile
-
-      - name: Testes
-        # Os testes criam repositórios git de teste; o runner não tem identidade configurada.
-        run: |
-          git config --global user.name bento-ci
-          git config --global user.email bento-ci@users.noreply.github.com
-          yarn check:all
-
-      - name: Build do Theia e do app
-        run: yarn build:ide && yarn build
+  pipeline:
+    uses: ./.github/workflows/pipeline.yml
+    with:
+      version: 0.0.0-ci.${{ github.run_number }}
