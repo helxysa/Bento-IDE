@@ -41,6 +41,20 @@ function setup() {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Espera as telas pararem de mudar (runner lento: a saída ou o painel morto chega depois). */
+async function settled(tmux: (...args: string[]) => string, sessions: ReadonlyArray<string>): Promise<void> {
+  const screens = () => sessions.map((name) => tmux('capture-pane', '-p', '-e', '-t', name)).join('\0');
+  let last = '';
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    await wait(200);
+    const now = screens();
+    if (now === last) {
+      return;
+    }
+    last = now;
+  }
+}
+
 describe('SessionSnapshots (tmux real, socket isolado)', () => {
   it('foto sem o vazio do fim; grande guarda só o fim, começando numa linha inteira', () => {
     expect(photoText('a\nb\n\n   \n\x1b[0m\n')).toBe('a\nb\x1b[0m\n');
@@ -55,7 +69,7 @@ describe('SessionSnapshots (tmux real, socket isolado)', () => {
     await adapter.ensureSession({ ...base, sessionName: TAB_SESSION, command: "printf 'tela-antes-6070 hunter2-qa\\n'; exec sleep 600" });
     await adapter.ensureSession({ ...base, sessionName: `${TAB_SESSION}_cmd1`, command: 'echo saida-cmd-6070', keepOutputOnExit: true });
     await adapter.ensureSession({ ...base, sessionName: `${TAB_SESSION}_claude`, command: 'echo claude-6070; exec sleep 600' });
-    await wait(400);
+    await settled(tmux, [TAB_SESSION, `${TAB_SESSION}_cmd1`]);
 
     expect(await snapshots.capture()).toBe(2);
     const photoDir = path.join(dir, 'session-snapshots', 'tab-1');
