@@ -43,6 +43,22 @@ describe('create_worktree (MCP)', () => {
     expect(JSON.parse(reply.text)).toMatchObject({ directory: '/p/worktrees/x', worktrees: [{ branch: 'feat/x', base: 'main' }] });
   });
 
+  it('skip_folders (desligado por padrão) vai no pedido e a resposta traz o tamanho e como trazer de volta', async () => {
+    const h = harness();
+    const plain = JSON.parse((await h.call('create_worktree', { task: 'x' })).text);
+    expect(plain).not.toHaveProperty('skipped');
+    const skipped = [{ path: 'app/src/main/jniLibs', bytes: 914 * 1024 * 1024 }];
+    const withSkipped: ToolContext = {
+      ...h.context(false),
+      tabs: { createWorktree: async () => ({ directory: '/p/worktrees/x', checkouts: [], skipped }), openTab: () => Promise.reject(new Error('x')) }
+    };
+    const reply = JSON.parse((await h.call('create_worktree', { task: 'x', skip_folders: ['app/src/main/jniLibs'] }, withSkipped)).text);
+    expect(reply.skipped).toEqual([{ folder: 'app/src/main/jniLibs', size: '914 MB' }]);
+    expect(reply.skipped_note).toContain('git sparse-checkout disable');
+    await h.call('create_worktree', { task: 'y', skip_folders: ['libs'] });
+    expect(h.created.at(-1)).toMatchObject({ task: 'y', skipFolders: ['libs'] });
+  });
+
   it('mais de 3 repositórios ou sem gateway: erro para o modelo, nada criado', async () => {
     const h = harness();
     expect((await h.call('create_worktree', { task: 'x', repositories: ['a', 'b', 'c', 'd'] })).isError).toBe(true);

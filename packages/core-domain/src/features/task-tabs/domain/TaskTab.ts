@@ -70,7 +70,7 @@ export class TaskTab extends Entity<string> {
   private readonly _index: number;
   private _status: TaskTabStatus;
   private readonly _workspaceDirectory: string;
-  private readonly _branchName: string | null;
+  private _branchName: string | null;
   private readonly _baseBranch: string | null;
   private readonly _isRootTab: boolean;
   private readonly _tmuxSessionName: string;
@@ -202,6 +202,14 @@ export class TaskTab extends Entity<string> {
   public addCheckouts(checkouts: ReadonlyArray<TaskTabCheckout>): void {
     const known = new Set(this._checkouts.map((checkout) => checkout.directory));
     this._checkouts = [...this._checkouts, ...checkouts.filter((checkout) => !known.has(checkout.directory))];
+  }
+
+  /** Branch renomeada (`git branch -m`) na worktree `directory`: a aba passa a guardar o nome novo. */
+  public retargetBranch(directory: string, from: string, to: string): void {
+    this._checkouts = this._checkouts.map((item) => (item.directory === directory && item.branchName === from ? { ...item, branchName: to } : item));
+    if (this._workspaceDirectory === directory && this._branchName === from) {
+      this._branchName = to;
+    }
   }
 
   public rename(newTitle: TaskTabTitle): void {

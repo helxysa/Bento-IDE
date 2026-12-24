@@ -4,13 +4,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { DockerCliResourcesAdapter, dockerErrorMessage, isAllowedDockerCommand } from './DockerCliResourcesAdapter';
-import { normalizeImageReference, parseDockerSize, parseImages, parseInspect, parseStats, parseSystemDfVolumes } from './dockerParsers';
+import { parseSystemDf } from './dockerDiskUsage';
+import { normalizeImageReference, parseDockerSize, parseImages, parseInspect, parseStats } from './dockerParsers';
 
 // Amostras reais (Docker 29), com caminhos trocados por genéricos.
 const INSPECT = JSON.stringify([
   {
     Id: 'f21923c93deab9c7cb4ff11f104ed6746ed2b8424be0a95ea67990da59394cad',
     Name: '/tech-labs-devtools-saml-idp-1',
+    Image: 'sha256:3c08978fbf05aaaa',
     RestartCount: 2,
     Config: {
       Image: 'kristophjunge/test-saml-idp:1.15',
@@ -25,7 +27,11 @@ const INSPECT = JSON.stringify([
     NetworkSettings: {
       Ports: { '80/tcp': null, '8080/tcp': [{ HostIp: '0.0.0.0', HostPort: '8080' }, { HostIp: '::', HostPort: '8080' }] }
     },
-    Mounts: [{ Type: 'bind' }, { Type: 'volume', Name: 'tech-labs_beat' }]
+    Mounts: [
+      { Type: 'bind', Source: '/home/dev/techlabs/backend', RW: true },
+      { Type: 'bind', Source: '/home/dev/techlabs/init.sql', RW: false },
+      { Type: 'volume', Name: 'tech-labs_beat' }
+    ]
   },
   {
     Id: '6ff5f0c90124aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
@@ -40,7 +46,7 @@ const STATS =
   '{"BlockIO":"8.5MB / 18.2MB","CPUPerc":"0.15%","Container":"f21923c93dea","ID":"f21923c93dea","MemPerc":"0.02%","MemUsage":"3.863MiB / 15.34GiB","Name":"tech-labs-devtools-saml-idp-1","NetIO":"37.9kB / 18.8kB","PIDs":"7"}\n';
 const SYSTEM_DF = JSON.stringify({
   Images: [],
-  Containers: [],
+  Containers: [{ Names: 'solto', Size: '12kB' }],
   Volumes: [
     {
       Driver: 'local',
@@ -51,7 +57,10 @@ const SYSTEM_DF = JSON.stringify({
     },
     { Driver: 'local', Labels: 'com.docker.volume.anonymous=', Links: '0', Name: '00c7b786', Size: '0B' }
   ],
-  BuildCache: []
+  BuildCache: [
+    { InUse: 'false', Size: '2GB' },
+    { InUse: 'true', Size: '1GB' }
+  ]
 });
 const IMAGES =
   '{"Containers":"3","ID":"3c08978fbf05","Repository":"tech-labs-backend","Size":"285MB","Tag":"dev"}\n' +
@@ -79,6 +88,8 @@ describe('parsers do Docker', () => {
       service: 'saml-idp',
       workingDir: '/home/dev/techlabs/backend',
       volumes: ['tech-labs_beat'],
+      bindSources: ['/home/dev/techlabs/backend'],
+      imageId: 'sha256:3c08978fbf05aaaa',
       cpuPercent: 0.15,
       memoryBytes: Math.round(3.863 * 1024 ** 2)
     });
@@ -86,13 +97,17 @@ describe('parsers do Docker', () => {
   });
 
   it('volumes do system df (projeto, tamanho, em uso) e imagens', () => {
-    expect(parseSystemDfVolumes(SYSTEM_DF)).toEqual([
-      { name: 'flake-ia-infra_postgres_data', composeProject: 'flake-ia-infra', sizeBytes: 135_300_000, inUse: true },
-      { name: '00c7b786', composeProject: null, sizeBytes: 0, inUse: false }
+    const usage = parseSystemDf(SYSTEM_DF);
+    expect(usage.volumes).toEqual([
+      { name: 'flake-ia-infra_postgres_data', composeProject: 'flake-ia-infra', composeVolume: 'postgres_data', sizeBytes: 135_300_000, inUse: true },
+      { name: '00c7b786', composeProject: null, composeVolume: null, sizeBytes: 0, inUse: false }
     ]);
+    expect(usage.containerSizes.get('solto')).toBe(12_000);
+    expect(usage.buildCacheBytes).toBe(2_000_000_000);
+    expect(parseSystemDf(JSON.stringify({ Volumes: null })).buildCacheBytes).toBeNull();
     expect(parseImages(IMAGES)).toEqual([
-      { reference: 'tech-labs-backend:dev', sizeBytes: 285_000_000 },
-      { reference: 'alpine:latest', sizeBytes: 9_740_000 }
+      { reference: 'tech-labs-backend:dev', sizeBytes: 285_000_000, id: '3c08978fbf05' },
+      { reference: 'alpine:latest', sizeBytes: 9_740_000, id: '593f28b01623' }
     ]);
     expect(normalizeImageReference('ghcr.io/org/app')).toBe('ghcr.io/org/app:latest');
     expect(normalizeImageReference('localhost:5000/app:1')).toBe('localhost:5000/app:1');
@@ -107,7 +122,7 @@ describe('DockerCliResourcesAdapter', () => {
     for (const args of [['stats', '--no-stream', '--format', 'x'], ['volume', 'ls'], ['events'], ['start', 'db'], ['stop', 'db'], ['volume', 'rm', 'x']]) {
       expect(isAllowedDockerCommand(args)).toBe(true);
     }
-    for (const args of [['stats'], ['rm', 'x'], ['kill', 'x'], ['exec', 'x'], ['run', 'x'], ['system', 'prune'], ['compose', 'down'], ['image', 'rm', 'x']]) {
+    for (const args of [['stats'], ['rm', 'x'], ['kill', 'x'], ['exec', 'x'], ['run', 'x'], ['system', 'prune'], ['compose', 'down'], ['image', 'prune'], ['container', 'prune'], ['volume', 'prune']]) {
       expect(isAllowedDockerCommand(args)).toBe(false);
     }
   });
@@ -123,6 +138,28 @@ describe('DockerCliResourcesAdapter', () => {
     await expect(adapter.stop('--all')).rejects.toThrow('Nome inválido');
     await expect(adapter.removeVolume('a b')).rejects.toThrow('Nome inválido');
     expect(fs.readFileSync(log, 'utf8').trim().split('\n')).toEqual(['stop db', 'start db', 'volume rm dados_1']);
+  });
+
+  it('limpeza: container rm e image rm sem -f, builder prune; referência que vira opção é recusada', async () => {
+    const log = path.join(dir, 'cleanup.log');
+    const fake = path.join(dir, 'docker-cleanup');
+    fs.writeFileSync(fake, `#!/bin/sh\necho "$*" >> "${log}"\n`, { mode: 0o755 });
+    const adapter = new DockerCliResourcesAdapter(fake);
+    await adapter.removeStoppedContainer('velho-db');
+    await adapter.removeUnusedImage('ghcr.io/org/app:1');
+    await adapter.removeUnusedImage('593f28b01623');
+    await adapter.pruneBuildCache();
+    await expect(adapter.removeUnusedImage('-f')).rejects.toThrow('Nome inválido');
+    await expect(adapter.removeStoppedContainer('--force')).rejects.toThrow('Nome inválido');
+    expect(fs.readFileSync(log, 'utf8').trim().split('\n')).toEqual([
+      'container rm velho-db',
+      'image rm ghcr.io/org/app:1',
+      'image rm 593f28b01623',
+      'builder prune --all --force'
+    ]);
+    expect(dockerErrorMessage({ stderr: 'Error response from daemon: cannot remove container "/x": container is running: stop the container before removing' })).toBe(
+      'O container está ligado; desligue antes de apagar.'
+    );
   });
 
   it('erro do Docker vira mensagem curta; volume preso a container desligado explica o motivo', async () => {
@@ -168,11 +205,18 @@ describe('DockerCliResourcesAdapter', () => {
         `system) cat "${dir}/df.json" ;;\nimage) cat "${dir}/images.txt" ;;\nesac\n`,
       { mode: 0o755 }
     );
-    const snapshot = await new DockerCliResourcesAdapter(fake).snapshot();
-    expect(snapshot.available && snapshot.containers.map((item) => item.name)).toEqual(['tech-labs-devtools-saml-idp-1', 'solto']);
+    const adapter = new DockerCliResourcesAdapter(fake);
+    const snapshot = await adapter.snapshot();
+    expect(snapshot.available && snapshot.containers.map((item) => [item.name, item.sizeBytes])).toEqual([
+      ['tech-labs-devtools-saml-idp-1', null],
+      ['solto', 12_000]
+    ]);
+    expect(snapshot.available && snapshot.buildCacheBytes).toBe(2_000_000_000);
     const calls = fs.readFileSync(log, 'utf8').trim().split('\n');
     expect(calls.every((line) => isAllowedDockerCommand(line.split(' ')))).toBe(true);
-    expect(calls.some((line) => /^(start|stop|volume rm)/.test(line))).toBe(false);
+    expect(calls.some((line) => /^(start|stop|volume rm|stats)/.test(line))).toBe(false);
+    await adapter.snapshot({ stats: true });
+    expect(fs.readFileSync(log, 'utf8')).toContain('stats --no-stream');
   });
 
   const hasDocker = (() => {

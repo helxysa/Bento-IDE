@@ -5,6 +5,7 @@ import {
   type EnvironmentRepositoryChoice,
   type ProvisionEnvironmentRequest,
   type ProvisionEnvironmentResult,
+  type SkippedFolder,
   type TaskTabCheckout,
   type WorktreeGateway
 } from '@bento/core-domain';
@@ -34,12 +35,14 @@ export class GitCliEnvironmentAdapter implements EnvironmentGateway {
     const environmentDirectory = environmentDirectoryOf(root, request.environmentSlug);
     await createEnvironmentDirectory(environmentDirectory, request.environmentSlug);
     const checkouts: TaskTabCheckout[] = [];
+    const skipped: SkippedFolder[] = [];
     try {
       // Em paralelo (repositórios diferentes); falha em um desfaz os que ficaram prontos.
       const settled = await Promise.allSettled(
         request.repositories.map((choice) => this.provisionCheckout(root, environmentDirectory, { slug: request.environmentSlug, branchName: request.branchName }, choice))
       );
-      checkouts.push(...settled.flatMap((item) => (item.status === 'fulfilled' ? [item.value] : [])));
+      checkouts.push(...settled.flatMap((item) => (item.status === 'fulfilled' ? [item.value.checkout] : [])));
+      skipped.push(...settled.flatMap((item) => (item.status === 'fulfilled' ? item.value.skipped : [])));
       const failed = settled.find((item): item is PromiseRejectedResult => item.status === 'rejected');
       if (failed) {
         throw failed.reason;
@@ -50,7 +53,7 @@ export class GitCliEnvironmentAdapter implements EnvironmentGateway {
       await this.undo(checkouts, environmentDirectory);
       throw error;
     }
-    return { environmentDirectory, checkouts };
+    return { environmentDirectory, checkouts, ...(skipped.length > 0 ? { skipped } : {}) };
   }
 
   public async unsharedCommits(checkouts: ReadonlyArray<TaskTabCheckout>): Promise<ReadonlyArray<string>> {
@@ -105,7 +108,7 @@ export class GitCliEnvironmentAdapter implements EnvironmentGateway {
     environmentDirectory: string,
     names: { readonly slug: string; readonly branchName?: string | undefined },
     choice: EnvironmentRepositoryChoice
-  ): Promise<TaskTabCheckout> {
+  ): Promise<{ readonly checkout: TaskTabCheckout; readonly skipped: ReadonlyArray<SkippedFolder> }> {
     const repositoryDir = await this.childRepository(root, choice.repositoryPath);
     const relative = path.relative(root, repositoryDir);
     const result = await this.worktrees.provision({
@@ -115,17 +118,15 @@ export class GitCliEnvironmentAdapter implements EnvironmentGateway {
       isRootTab: false,
       targetDirectory: path.join(environmentDirectory, relative),
       ...(names.branchName ? { branchName: names.branchName } : {}),
-      ...(choice.baseBranch ? { baseBranch: choice.baseBranch } : {})
+      ...(choice.baseBranch ? { baseBranch: choice.baseBranch } : {}),
+      ...(choice.skipFolders ? { skipFolders: choice.skipFolders } : {})
     });
     if (result.branchName === null) {
       throw new Error(`${relative}: repositório sem commits, não dá para criar worktree.`);
     }
-    return {
-      repositoryPath: relative.split(path.sep).join('/'),
-      directory: result.workspaceDirectory,
-      branchName: result.branchName,
-      baseBranch: result.baseBranch ?? null
-    };
+    const repositoryPath = relative.split(path.sep).join('/');
+    const checkout = { repositoryPath, directory: result.workspaceDirectory, branchName: result.branchName, baseBranch: result.baseBranch ?? null };
+    return { checkout, skipped: (result.skipped ?? []).map((item) => ({ ...item, path: `${repositoryPath}/${item.path}` })) };
   }
 
   /** O filho precisa ser um repositório próprio dentro da pasta vinculada e fora de `worktrees/`. */

@@ -8,7 +8,7 @@ import { ToggleContainerUseCase } from './ToggleContainerUseCase';
 import { WatchDockerChangesUseCase } from './WatchDockerChangesUseCase';
 
 function container(name: string, state: string): ContainerResourceDto {
-  return { name, service: name, image: 'postgres:16', state, health: null, startedAt: null, restartCount: 0, ports: [], cpuPercent: null, memoryBytes: null };
+  return { name, service: name, image: 'postgres:16', state, health: null, startedAt: null, restartCount: 0, ports: [], cpuPercent: null, memoryBytes: null, owner: null };
 }
 
 function worktree(directory: string, extra: Partial<WorktreeResourceDto> = {}): WorktreeResourceDto {
@@ -38,7 +38,8 @@ const resources: ProjectResourcesDto = {
     ],
     images: [],
     alerts: []
-  }
+  },
+  reclaim: []
 };
 
 const reader: ProjectResourcesReader = { execute: async () => resources };
@@ -49,7 +50,10 @@ function dockerSpy(): DockerControlGateway & { calls: string[] } {
     calls,
     start: async (name) => void calls.push(`start ${name}`),
     stop: async (name) => void calls.push(`stop ${name}`),
-    removeVolume: async (name) => void calls.push(`volume rm ${name}`)
+    removeVolume: async (name) => void calls.push(`volume rm ${name}`),
+    removeStoppedContainer: async (name) => void calls.push(`container rm ${name}`),
+    removeUnusedImage: async (name) => void calls.push(`image rm ${name}`),
+    pruneBuildCache: async () => void calls.push('builder prune')
   };
 }
 

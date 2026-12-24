@@ -2,6 +2,7 @@ import { ipcMain, type WebContents } from 'electron';
 import { z } from 'zod';
 import {
   type GetProjectResourcesUseCase,
+  type ReclaimSpaceUseCase,
   type RemoveVolumeUseCase,
   type RemoveWorktreeUseCase,
   type ToggleContainerUseCase,
@@ -15,6 +16,7 @@ const dockerName = z.string().min(1).max(255);
 const getSchema = z.object({ tabId }).strict();
 const containerSchema = z.object({ tabId, name: dockerName, running: z.boolean() }).strict();
 const volumeSchema = z.object({ tabId, name: dockerName }).strict();
+const reclaimSchema = z.object({ tabId, itemId: z.string().min(1).max(4200) }).strict();
 const worktreeSchema = z.object({ tabId, directory: z.string().min(1).max(4096), force: z.boolean() }).strict();
 
 export interface ResourcesUseCases {
@@ -22,6 +24,7 @@ export interface ResourcesUseCases {
   readonly toggleContainer: ToggleContainerUseCase;
   readonly removeVolume: RemoveVolumeUseCase;
   readonly removeWorktree: RemoveWorktreeUseCase;
+  readonly reclaim: ReclaimSpaceUseCase;
   readonly watchChanges: WatchDockerChangesUseCase;
 }
 
@@ -33,9 +36,19 @@ export class ResourcesIpcController {
   public constructor(private readonly useCases: ResourcesUseCases) {}
 
   public register(): void {
-    const { get, toggleContainer, removeVolume, removeWorktree } = this.useCases;
+    const { get, toggleContainer, removeVolume, removeWorktree, reclaim } = this.useCases;
     ipcMain.handle(RESOURCES_IPC_CHANNELS.GET, (_event, payload: unknown) =>
       respond(() => get.execute(getSchema.parse(payload).tabId), 'Erro ao ler os recursos do projeto.')
+    );
+    ipcMain.handle(RESOURCES_IPC_CHANNELS.LAST_READING, (_event, payload: unknown) =>
+      respond(() => get.lastReading(getSchema.parse(payload).tabId), 'Erro ao ler a última leitura dos recursos.')
+    );
+    ipcMain.handle(RESOURCES_IPC_CHANNELS.RECLAIM, (_event, payload: unknown) =>
+      respond(async () => {
+        const input = reclaimSchema.parse(payload);
+        await reclaim.execute(input.tabId, input.itemId);
+        return null;
+      }, 'Erro ao liberar espaço.')
     );
     ipcMain.handle(RESOURCES_IPC_CHANNELS.SET_CONTAINER_RUNNING, (_event, payload: unknown) =>
       respond(async () => {

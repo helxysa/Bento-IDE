@@ -40,7 +40,8 @@ export interface CommandHistoryEntryDto {
   /** "Religar sozinho" depois de reiniciar o computador (nunca true se `canAutoRestart` recusa). */
   readonly autoRestart?: boolean;
   /** `canAutoRestart` aceita o comando (a marca fica desabilitada nos perigosos). */
-  readonly autoRestartAllowed?: boolean;
+  readonly autoRestartAllowed?: boolean;  /** `terminal`: digitado no terminal comum da aba (hook do shell, R71); ausente = comando do Claude. */
+  readonly origin?: 'terminal';
 }
 
 export interface CommandMirrorSessionDto {

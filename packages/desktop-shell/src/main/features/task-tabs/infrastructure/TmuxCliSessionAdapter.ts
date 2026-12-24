@@ -9,6 +9,7 @@ import {
 } from '@bento/core-domain';
 import { descendantsOf, terminateProcesses } from './processTree';
 import { resolvePythonTerminalEnv } from './pythonTerminalEnv';
+import { type ShellHistoryLaunch, withShellHistory } from './regularShellHistory';
 
 const execFileAsync = promisify(execFile);
 
@@ -83,7 +84,9 @@ export class TmuxCliSessionAdapter implements TerminalSessionGateway {
     private readonly socketPath: string = resolveDefaultTmuxSocketPath(),
     private readonly tmuxBinary: string = '/usr/bin/tmux',
     /** Ambiente do projeto na pasta da sessão (virtualenv Python, R52); o da chamada vence. */
-    private readonly projectEnvironment: (directory: string) => Promise<Record<string, string>> = resolvePythonTerminalEnv
+    private readonly projectEnvironment: (directory: string) => Promise<Record<string, string>> = resolvePythonTerminalEnv,
+    /** Hook que grava os comandos do terminal comum da aba (R71); sem ele, o shell abre como sempre. */
+    private readonly shellHistory?: ShellHistoryLaunch
   ) {}
 
   public getSocketPath(): string {
@@ -99,21 +102,29 @@ export class TmuxCliSessionAdapter implements TerminalSessionGateway {
     }
   }
 
+  /** Ambiente extra da aba, só ao criar a sessão (compose compartilhado da worktree, R69); o da chamada vence. */
+  private sessionEnvironment: (request: EnsureTerminalSessionRequest) => Promise<Record<string, string>> = async () => ({});
+
+  public setSessionEnvironment(resolve: (request: EnsureTerminalSessionRequest) => Promise<Record<string, string>>): void {
+    this.sessionEnvironment = resolve;
+  }
+
   public async ensureSession(request: EnsureTerminalSessionRequest): Promise<void> {
     if (await this.hasSession(request.sessionName)) {
       return;
     }
 
     await fs.mkdir(path.dirname(this.socketPath), { recursive: true, mode: 0o700 });
+    await this.createSession(withShellHistory(request, this.shellHistory));
+  }
 
-    const environment = { ...(await this.projectEnvironment(request.workingDirectory)), ...request.environment };
-    await execFileAsync(this.tmuxBinary, buildNewSessionArgs(this.socketPath, { ...request, environment }), {
-      env: {
-        ...process.env,
-        BENTO_TAB_INDEX: String(request.tabIndex),
-        BENTO_PORT_OFFSET: String(request.portOffset)
-      }
-    });
+  private async createSession(request: EnsureTerminalSessionRequest): Promise<void> {
+    const extra = await this.sessionEnvironment(request).catch(() => ({}));
+    const environment = { ...(await this.projectEnvironment(request.workingDirectory)), ...extra, ...request.environment };
+    // Por `-e`: o ambiente do processo `tmux` só vale para quem sobe o servidor, e as abas seguintes
+    // herdariam o índice e o offset da primeira.
+    const tabEnvironment = { BENTO_TAB_INDEX: String(request.tabIndex), BENTO_PORT_OFFSET: String(request.portOffset) };
+    await execFileAsync(this.tmuxBinary, buildNewSessionArgs(this.socketPath, { ...request, environment: { ...environment, ...tabEnvironment } }));
   }
 
   public async killSession(sessionName: string): Promise<void> {

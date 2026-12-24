@@ -14,6 +14,8 @@ export interface RestorableCommand {
   readonly status: string;
   /** "Religar sozinho": volta a rodar sem clique depois de reiniciar o computador. */
   readonly autoRestart?: boolean;
+  /** `terminal`: digitado no terminal comum da aba (R71); ausente = comando do Claude. */
+  readonly origin?: string;
 }
 
 /** Status de quem ficou rodando quando o app fechou (o fim nunca chegou). */
@@ -34,6 +36,14 @@ export function wasRebooted(tabCount: number, sessionNames: ReadonlyArray<string
 /** Comandos que estavam rodando e nunca tiveram fim registrado. */
 export function interruptedCommands<T extends RestorableCommand>(records: ReadonlyArray<T>): T[] {
   return records.filter((record) => record.status === RUNNING_STATUS);
+}
+
+/**
+ * Quem fecha o status na abertura. Sem reinício, comando do terminal comum que ficou `rodando` segue
+ * rodando no shell vivo (o tmux não morreu): fica como está até o fim chegar. Com reinício, todos.
+ */
+export function commandsToSettle<T extends RestorableCommand>(records: ReadonlyArray<T>, rebooted: boolean): T[] {
+  return interruptedCommands(records).filter((record) => rebooted || record.origin !== 'terminal');
 }
 
 /**

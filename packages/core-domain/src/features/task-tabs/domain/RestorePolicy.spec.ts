@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoRestartable, canAutoRestart, canRerun, interruptedCommands, snapshotSessionsOfTab, wasRebooted } from './RestorePolicy';
+import { autoRestartable, canAutoRestart, canRerun, commandsToSettle, interruptedCommands, snapshotSessionsOfTab, wasRebooted } from './RestorePolicy';
 
 describe('RestorePolicy', () => {
   it('reinício = abas no registro e nenhuma sessão do Bento; reabrir o app não conta', () => {
@@ -37,6 +37,15 @@ describe('RestorePolicy', () => {
     ];
     expect(interruptedCommands(records).map((record) => record.id)).toEqual(['a', 'b', 'c']);
     expect(autoRestartable(interruptedCommands(records)).map((record) => record.id)).toEqual(['a']);
+  });
+
+  it('sem reinício, o que o terminal comum ainda roda não perde o status; com reinício, todos fecham', () => {
+    const records = [
+      { id: 'claude', command: 'npm test', cwd: '/p', status: 'rodando' },
+      { id: 'term', command: 'yarn dev', cwd: '/p', status: 'rodando', origin: 'terminal' }
+    ];
+    expect(commandsToSettle(records, false).map((record) => record.id)).toEqual(['claude']);
+    expect(commandsToSettle(records, true).map((record) => record.id)).toEqual(['claude', 'term']);
   });
 
   it('a foto é do terminal comum e dos de comando, nunca do Claude nem de outra aba', () => {

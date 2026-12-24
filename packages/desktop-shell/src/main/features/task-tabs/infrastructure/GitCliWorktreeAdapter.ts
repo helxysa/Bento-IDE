@@ -4,11 +4,13 @@ import path from 'node:path';
 import {
   type ProvisionWorktreeRequest,
   type ProvisionWorktreeResult,
+  type SkippedFolder,
   type WorktreeGateway
 } from '@bento/core-domain';
 import { findEnvironmentRoot, removeEnvironmentIfEmpty } from '../../../shared/environmentDirectory';
 import { removeExcludeEntries } from './GitInfoExclude';
 import { unlinkProjectSharedPaths } from './SharedPathsLinker';
+import { checkoutWithoutFolders, skippedFolderSizes } from './SparseCheckout';
 import { applyWorktreeSetup } from './WorktreeSetup';
 import {
   currentBranchName,
@@ -72,21 +74,28 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
       ? await resolveStartPoint(this.gitBinary, request.projectRootPath, request.baseBranch)
       : 'HEAD';
 
-    await runGit(this.gitBinary, request.projectRootPath, [
-      'worktree',
-      'add',
-      '-b',
-      branchName,
-      targetDir,
-      startPoint
-    ]);
-
+    const skipped = await this.addWorktree(request, { targetDir, branchName, startPoint });
     try {
-      return await this.prepareWorktree(request, targetDir, branchName);
+      return await this.prepareWorktree(request, { targetDir, branchName }, skipped);
     } catch (error) {
       await this.discardFreshWorktree(request.projectRootPath, targetDir, branchName);
       throw error;
     }
+  }
+
+  /**
+   * `git worktree add` da branch nova. Com pastas para não baixar, confere antes que elas existem (e
+   * mede) e cria sem escrever os arquivos (`--no-checkout`): o sparse checkout escreve depois.
+   */
+  private async addWorktree(
+    request: ProvisionWorktreeRequest,
+    target: { readonly targetDir: string; readonly branchName: string; readonly startPoint: string }
+  ): Promise<ReadonlyArray<SkippedFolder>> {
+    const skipFolders = request.skipFolders ?? [];
+    const skipped = skipFolders.length > 0 ? await skippedFolderSizes(this.gitBinary, request.projectRootPath, target.startPoint, skipFolders) : [];
+    const noCheckout = skipped.length > 0 ? ['--no-checkout'] : [];
+    await runGit(this.gitBinary, request.projectRootPath, ['worktree', 'add', ...noCheckout, '-b', target.branchName, target.targetDir, target.startPoint]);
+    return skipped;
   }
 
   /** Worktree criada nesta mesma chamada e que não ficou pronta: nada do usuário está nela. */
@@ -102,14 +111,19 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
 
   private async prepareWorktree(
     request: ProvisionWorktreeRequest,
-    targetDir: string,
-    branchName: string
+    target: { readonly targetDir: string; readonly branchName: string },
+    skipped: ReadonlyArray<SkippedFolder>
   ): Promise<ProvisionWorktreeResult> {
+    if (skipped.length > 0) {
+      await checkoutWithoutFolders(this.gitBinary, target.targetDir, skipped.map((item) => item.path));
+    }
     // A branch atual não depende dos arquivos: sai junto.
     const baseBranchPromise = request.baseBranch ?? currentBranchName(this.gitBinary, request.projectRootPath);
-    await applyWorktreeSetup(this.gitBinary, request, targetDir);
-    return { workspaceDirectory: targetDir, branchName, baseBranch: await baseBranchPromise };
+    await applyWorktreeSetup(this.gitBinary, request, target.targetDir);
+    const result = { workspaceDirectory: target.targetDir, branchName: target.branchName, baseBranch: await baseBranchPromise };
+    return skipped.length > 0 ? { ...result, skipped } : result;
   }
+
 
   public async hasUncommittedChanges(workspaceDirectory: string): Promise<boolean> {
     if (!(await pathExists(workspaceDirectory))) {

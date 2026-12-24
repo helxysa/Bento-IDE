@@ -25,7 +25,7 @@ describe('FF-38: terminal de projeto Python já nasce com o virtualenv (R52)', (
   it('toda sessão tmux passa pelo ambiente do projeto e o da chamada vence', () => {
     const adapter = read(TMUX_ADAPTER);
     expect(adapter).toContain('= resolvePythonTerminalEnv');
-    expect(adapter).toMatch(/\{ \.\.\.\(await this\.projectEnvironment\(request\.workingDirectory\)\), \.\.\.request\.environment \}/);
+    expect(adapter).toMatch(/\{ \.\.\.\(await this\.projectEnvironment\(request\.workingDirectory\)\), (?:\.\.\.extra, )?\.\.\.request\.environment \}/);
   });
 
   it('o shell do Theia sem sessão tmux também recebe o ambiente', () => {

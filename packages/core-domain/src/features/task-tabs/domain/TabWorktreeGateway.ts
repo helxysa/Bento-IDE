@@ -1,3 +1,4 @@
+import { type SkippedFolder } from './SkipFolders';
 import { type TaskTabCheckout } from './TaskTab';
 
 /** Até 3 worktrees por chamada (uma por repositório da pasta mãe), criadas em paralelo. */
@@ -11,7 +12,9 @@ export interface CreateWorktreesRequest {
   /** Repositório único: branch de origem; ausente = branch atual. */
   readonly baseBranch?: string;
   /** Pasta mãe: repositórios (caminho relativo) com a branch de origem de cada um. */
-  readonly repositories?: ReadonlyArray<{ readonly repositoryPath: string; readonly baseBranch?: string }>;
+  readonly repositories?: ReadonlyArray<{ readonly repositoryPath: string; readonly baseBranch?: string; readonly skipFolders?: ReadonlyArray<string> }>;
+  /** Repositório único: pastas que a worktree não baixa (sparse checkout), desligado por padrão. */
+  readonly skipFolders?: ReadonlyArray<string>;
   /** Pastas compartilhadas do projeto (symlinks), além das automáticas (`.claude/skills`...). */
   readonly sharedPaths?: ReadonlyArray<string>;
 }
@@ -20,6 +23,7 @@ export interface CreatedWorktrees {
   /** Pasta para uma aba trabalhar: a worktree (repositório único) ou a pasta do ambiente (pasta mãe). */
   readonly directory: string;
   readonly checkouts: ReadonlyArray<TaskTabCheckout>;
+  readonly skipped?: ReadonlyArray<SkippedFolder>;
 }
 
 /** Worktrees criadas pelo Bento (MCP `create_worktree`/`open_tab`), já com a configuração do projeto. */

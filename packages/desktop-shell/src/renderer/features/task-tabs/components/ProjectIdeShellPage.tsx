@@ -167,6 +167,7 @@ export function ProjectIdeShellPage({
           onSelectTab={(tabId) => void controller.switchTab(tabId)}
           onCloseTab={(tab) => void controller.requestCloseTab(tab)}
           onRenameTab={(tabId, title) => void controller.renameTab(tabId, title)}
+          onRenameTask={controller.renameTask}
           onOpenNewTab={(choice) => void controller.openNewTab(choice)}
           newTabSource={{ workspaceId: workspace.id, project }}
           onMenuOpenChange={handleOverlayToggle}

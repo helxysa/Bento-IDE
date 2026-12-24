@@ -71,6 +71,12 @@ export interface ContainerInfo {
   readonly volumes: ReadonlyArray<string>;
   readonly cpuPercent: number | null;
   readonly memoryBytes: number | null;
+  /** Id da imagem (`sha256:...`): imagem sem nenhum container pode sair na limpeza geral. */
+  readonly imageId?: string;
+  /** Pastas do disco montadas com escrita (`./backend:/app`): o código de qual worktree o container roda. */
+  readonly bindSources?: ReadonlyArray<string>;
+  /** Camada de escrita do container (`system df -v`); some com o `container rm`. */
+  readonly sizeBytes?: number | null;
 }
 
 export interface VolumeInfo {
@@ -79,11 +85,15 @@ export interface VolumeInfo {
   readonly sizeBytes: number | null;
   /** Usado por algum container (rodando ou parado). */
   readonly inUse: boolean;
+  /** Nome do volume no compose (`pgdata`), igual entre worktrees: agrupa os duplicados. */
+  readonly composeVolume?: string | null;
 }
 
 export interface ImageInfo {
   readonly reference: string;
   readonly sizeBytes: number | null;
+  /** Id curto ou longo da imagem; `<none>:<none>` só sai por ele. */
+  readonly id?: string;
 }
 
 export type DockerSnapshot =
@@ -93,18 +103,39 @@ export type DockerSnapshot =
       readonly containers: ReadonlyArray<ContainerInfo>;
       readonly volumes: ReadonlyArray<VolumeInfo>;
       readonly images: ReadonlyArray<ImageInfo>;
+      /** Cache de build sem uso (`builder prune`); null se o Docker não informou. */
+      readonly buildCacheBytes?: number | null;
     };
+
+export interface SnapshotOptions {
+  /** `docker stats` (CPU e RAM): só com a tela Recursos aberta. */
+  readonly stats?: boolean;
+  /** Ignora o cache de volumes e tamanhos: antes de apagar, o alvo é conferido na hora. */
+  readonly fresh?: boolean;
+}
 
 export interface DockerGateway {
   /** Só leitura: nunca muda container, volume ou imagem. */
-  snapshot(): Promise<DockerSnapshot>;
+  snapshot(options?: SnapshotOptions): Promise<DockerSnapshot>;
 }
 
-/** Ações da tela Recursos: ligar/desligar o mesmo container (sem remover) e apagar volume. */
+/**
+ * Ações da tela Recursos: ligar/desligar o mesmo container, apagar volume e a limpeza do que dá para
+ * liberar (container parado, imagem sem container, cache de build). Quem chama confere o alvo antes.
+ */
 export interface DockerControlGateway {
   start(container: string): Promise<void>;
   stop(container: string): Promise<void>;
   removeVolume(volume: string): Promise<void>;
+  removeStoppedContainer(container: string): Promise<void>;
+  removeUnusedImage(reference: string): Promise<void>;
+  pruneBuildCache(): Promise<void>;
+}
+
+/** Última leitura da tela Recursos por projeto (0600): a tela abre com ela e atualiza por trás. */
+export interface ResourcesReadingStore<Reading> {
+  load(projectId: string): Promise<Reading | null>;
+  save(projectId: string, reading: Reading): Promise<void>;
 }
 
 export interface DockerWatch {

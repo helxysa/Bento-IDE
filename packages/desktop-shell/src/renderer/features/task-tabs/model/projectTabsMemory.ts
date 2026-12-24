@@ -11,12 +11,27 @@ export interface ProjectTabsSnapshot {
  * hora com isto e o main confirma em segundo plano, sem a tela "Iniciando sessão".
  */
 const snapshots = new Map<string, ProjectTabsSnapshot>();
+/** Último projeto aberto, entre aberturas do app: a tela de Workspaces pré-carrega a aba dele. */
+const LAST_PROJECT_KEY = 'bento:last-project';
 
 /** Guarda pelo projeto das próprias abas: na troca de projeto o estado antigo não vai para o novo. */
 export function rememberProjectTabs(tabs: ReadonlyArray<TaskTabDto>, activeTabId: string | null): void {
   const projectId = tabs[0]?.projectId;
   if (projectId && tabs.every((tab) => tab.projectId === projectId)) {
     snapshots.set(projectId, { tabs, activeTabId });
+    try {
+      window.localStorage.setItem(LAST_PROJECT_KEY, projectId);
+    } catch {
+      // sem storage: a pré-carga da abertura só fica sem pista
+    }
+  }
+}
+
+export function lastOpenedProjectId(): string | null {
+  try {
+    return window.localStorage.getItem(LAST_PROJECT_KEY);
+  } catch {
+    return null;
   }
 }
 

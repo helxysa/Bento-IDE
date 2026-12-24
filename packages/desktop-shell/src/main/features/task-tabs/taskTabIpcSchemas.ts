@@ -45,7 +45,8 @@ export const closeSchema = z.object({
 });
 export const renameSchema = z.object({
   tabId: z.string().min(1),
-  title: z.string()
+  title: z.string(),
+  branches: z.boolean().optional()
 });
 export const rightInsetSchema = z.object({
   widthPx: z.number().min(0).max(2400)

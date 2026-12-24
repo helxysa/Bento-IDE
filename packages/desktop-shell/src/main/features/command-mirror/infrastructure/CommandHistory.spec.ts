@@ -14,7 +14,7 @@ afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
 const RECORD: CommandRecord = { startedAt: 1000, command: 'npm test', cwd: '/proj', status: 'ok', exitCode: 0, durationMs: 1200 };
 
-function history(options: { readonly maxOutputBytes?: number; readonly maxTabBytes?: number } = {}): CommandHistory {
+function history(options: { readonly maxOutputBytes?: number; readonly maxTabBytes?: number; readonly maxTabEntries?: number } = {}): CommandHistory {
   const secrets: Record<string, string> = { SENHA_QA: 'hunter2-qa' };
   const scrub = async (_tabId: string, text: string) =>
     Object.entries(secrets).reduce((out, [key, value]) => out.split(value).join(`<segredo:${key}>`), text);
@@ -109,5 +109,12 @@ describe('CommandHistory', () => {
     expect(byId.get(migration)).toMatchObject({ status: 'desligado', autoRestart: false, autoRestartAllowed: false });
     expect(byId.get(dev)).toMatchObject({ status: 'desligado', autoRestart: true, autoRestartAllowed: true });
     expect(await store.entry('tab-1', dev)).toMatchObject({ command: 'npm run dev' });
+  });
+  it('acima do limite de comandos da aba, os mais antigos saem (terminal comum grava cada linha)', async () => {
+    const store = history({ maxTabEntries: 3 });
+    for (const command of ['a', 'b', 'c', 'd', 'e']) {
+      await store.record('tab-1', { ...RECORD, command }, '');
+    }
+    expect((await store.list('tab-1')).map((entry) => entry.command)).toEqual(['e', 'd', 'c']);
   });
 });

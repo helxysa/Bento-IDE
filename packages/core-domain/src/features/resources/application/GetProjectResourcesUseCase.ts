@@ -1,5 +1,7 @@
 import { type TaskTab, type TaskTabRepository } from '../../task-tabs';
-import { buildDockerResources, isInsideDirectory, relativeLabel, sameDirectory } from '../domain/ContainerLinking';
+import { buildDockerResources, type LinkContext } from '../domain/ContainerLinking';
+import { isInsideDirectory, relativeLabel, sameDirectory } from '../domain/directoryPaths';
+import { buildReclaimItems } from '../domain/ReclaimableSpace';
 import {
   type DirectoryExists,
   type DiskUsageGateway,
@@ -7,6 +9,7 @@ import {
   type DockerSnapshot,
   type EnvironmentInfo,
   type EnvironmentInventoryGateway,
+  type ResourcesReadingStore,
   type TabMemory,
   type TabMemoryGateway,
   type TabMemoryParts
@@ -20,7 +23,16 @@ export interface ProjectResourcesDeps {
   readonly memory: TabMemoryGateway;
   readonly docker: DockerGateway;
   readonly directoryExists: DirectoryExists;
+  /** Última leitura da tela por projeto: abrir mostra ela na hora. */
+  readonly readings?: ResourcesReadingStore<ProjectResourcesDto>;
   readonly now?: () => Date;
+}
+
+export interface ReadOptions {
+  /** Tela aberta: mede o disco (`du`), lê o `docker stats` e guarda a leitura. A ferramenta da IA não. */
+  readonly measureDisk: boolean;
+  /** Antes de uma ação: nada de cache (estado e tamanhos lidos na hora). */
+  readonly fresh?: boolean;
 }
 
 /** A raiz não conta o que é de outro ambiente dentro dela (ex.: `<raiz>/worktrees/<ambiente>`). */
@@ -51,42 +63,59 @@ async function missingDirectories(snapshot: DockerSnapshot, exists: DirectoryExi
 export type ProjectResourcesReader = Pick<GetProjectResourcesUseCase, 'execute'>;
 
 /**
- * Tela "Recursos" e ferramenta `list_environment_resources`: worktrees do projeto da aba (disco e RAM)
- * e os containers ligados a cada uma. Só lê; as ações ficam nos use cases de container, volume e worktree.
+ * Tela "Recursos" e ferramenta `list_environment_resources`: worktrees do projeto da aba (disco e RAM),
+ * os containers ligados a cada uma e o que dá para liberar. Só lê; as ações ficam nos outros use cases.
  */
 export class GetProjectResourcesUseCase {
   public constructor(private readonly deps: ProjectResourcesDeps) {}
 
-  /** `measureDisk: false` (ferramenta da IA) não dispara o `du`: disco só com a tela aberta. */
-  public async execute(tabId: string, options: { readonly measureDisk: boolean } = { measureDisk: true }): Promise<ProjectResourcesDto> {
-    const tab = await this.deps.tabs.findById(tabId);
-    if (!tab) {
-      throw new Error('Aba não encontrada.');
-    }
+  public async execute(tabId: string, options: ReadOptions = { measureDisk: true }): Promise<ProjectResourcesDto> {
+    const tab = await this.tabOf(tabId);
     const projectTabs = await this.deps.tabs.findByProject(tab.projectId);
     const tabDirectories = projectTabs.flatMap((item) => [item.workspaceDirectory, ...item.checkouts.map((checkout) => checkout.directory)]);
     const inventory = await this.deps.inventory.inventory(tab.workspaceDirectory, tabDirectories);
     const [sizes, memory, snapshot] = await Promise.all([
       options.measureDisk ? this.deps.disk.sizesOf(diskRequests(inventory.environments)) : new Map<string, number | null>(),
       this.deps.memory.memoryOfTabs(projectTabs.map((item) => ({ tabId: item.id, tabSessionName: item.tmuxSessionName }))),
-      this.deps.docker.snapshot()
+      this.deps.docker.snapshot({ stats: options.measureDisk, fresh: options.fresh === true })
     ]);
     const worktrees = inventory.environments.map((env) =>
       toWorktree(env, inventory.projectRoot, projectTabs, { disk: sizes.get(env.directory) ?? null, memory })
     );
-    const docker = buildDockerResources(snapshot, {
+    const context: LinkContext = {
       projectRoot: inventory.projectRoot,
       environments: inventory.environments,
-      missingDirectories: await missingDirectories(snapshot, this.deps.directoryExists)
-    });
-    return {
+      missingDirectories: await missingDirectories(snapshot, this.deps.directoryExists),
+      tabTitles: new Map(worktrees.map((item) => [item.directory, item.tabTitles]))
+    };
+    const docker = buildDockerResources(snapshot, context);
+    const reading: ProjectResourcesDto = {
       generatedAt: (this.deps.now ?? (() => new Date()))().toISOString(),
       projectRoot: inventory.projectRoot,
       worktrees,
       diskBytes: sumOrNull(worktrees.map((item) => item.diskBytes)),
       memoryBytes: worktrees.reduce((total, item) => total + item.memoryBytes, 0),
-      docker
+      docker,
+      reclaim: buildReclaimItems(snapshot, context, { worktrees, projectVolumes: new Set(docker.volumes.map((volume) => volume.name)) })
     };
+    if (options.measureDisk) {
+      await this.deps.readings?.save(tab.projectId, reading).catch(() => undefined);
+    }
+    return reading;
+  }
+
+  /** Última leitura guardada do projeto da aba (null se nunca abriu): a tela mostra na hora e atualiza por trás. */
+  public async lastReading(tabId: string): Promise<ProjectResourcesDto | null> {
+    const tab = await this.tabOf(tabId);
+    return (await this.deps.readings?.load(tab.projectId).catch(() => null)) ?? null;
+  }
+
+  private async tabOf(tabId: string): Promise<TaskTab> {
+    const tab = await this.deps.tabs.findById(tabId);
+    if (!tab) {
+      throw new Error('Aba não encontrada.');
+    }
+    return tab;
   }
 }
 

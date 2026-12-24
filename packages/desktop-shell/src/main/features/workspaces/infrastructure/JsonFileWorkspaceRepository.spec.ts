@@ -76,4 +76,21 @@ describe('JsonFileWorkspaceRepository (Integração em Disco)', () => {
     expect(saved.workspaces.find((item) => item.id === 'c')?.['color']).toBe('verde');
     expect(saved.workspaces.find((item) => item.id === 'b')).not.toHaveProperty('color');
   });
+
+  it('relê o registro quando ele muda por fora (outra janela, edição à mão)', async () => {
+    const filePath = await createTempRegistryPath();
+    const repo = new JsonFileWorkspaceRepository(filePath);
+    const nameRes = WorkspaceName.create('Antes');
+    if (!nameRes.ok) {
+      throw new Error('Falha ao criar VO de teste');
+    }
+    await repo.save(Workspace.create({ id: 'ws-1', name: nameRes.value }));
+    expect((await repo.findAll()).map((ws) => ws.toSnapshot().name)).toEqual(['Antes']);
+    const raw = JSON.parse(await fs.readFile(filePath, 'utf-8')) as { workspaces: Array<{ name: string }> };
+    raw.workspaces[0]!.name = 'Depois';
+    await fs.writeFile(`${filePath}.tmp`, JSON.stringify(raw), 'utf-8');
+    await fs.rename(`${filePath}.tmp`, filePath);
+    expect((await repo.findAll()).map((ws) => ws.toSnapshot().name)).toEqual(['Depois']);
+  });
 });
+

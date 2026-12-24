@@ -15,6 +15,8 @@ const hasDocker = (() => {
 const suffix = `${process.pid}-${Date.now()}`;
 const container = `bento-test-db-${suffix}`;
 const volume = `bento-test-dados-${suffix}`;
+const stopped = `bento-test-parado-${suffix}`;
+const ownTag = `bento-test-img:${suffix}`;
 
 async function stateOf(adapter: DockerCliResourcesAdapter): Promise<string | undefined> {
   const snapshot = await adapter.snapshot();
@@ -31,8 +33,13 @@ describe.skipIf(!hasDocker)('ações do Docker (integração real)', () => {
   }, 180_000);
 
   afterAll(() => {
-    execFileSync('docker', ['rm', '-f', container], { stdio: 'ignore' });
-    execFileSync('docker', ['volume', 'rm', '-f', volume], { stdio: 'ignore' });
+    for (const args of [['rm', '-f', container], ['rm', '-f', stopped], ['volume', 'rm', '-f', volume], ['image', 'rm', ownTag]]) {
+      try {
+        execFileSync('docker', args, { stdio: 'ignore' });
+      } catch {
+        // Já saiu no próprio teste.
+      }
+    }
   }, 60_000);
 
   it('desliga, religa e o dado no volume continua', async () => {
@@ -42,6 +49,21 @@ describe.skipIf(!hasDocker)('ações do Docker (integração real)', () => {
     await adapter.start(container);
     expect(await stateOf(adapter)).toBe('running');
     expect(docker('exec', container, 'cat', '/data/x')).toBe('dado-intacto');
+  }, 90_000);
+
+  it('limpeza: container ligado é recusado, o parado sai; imagem própria sem container sai; leitura traz id e tamanho', async () => {
+    docker('create', '--name', stopped, 'alpine:3', 'true');
+    docker('tag', 'alpine:3', ownTag);
+    const snapshot = await adapter.snapshot({ fresh: true });
+    const created = snapshot.available ? snapshot.containers.find((item) => item.name === stopped) : undefined;
+    expect(created?.imageId).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(snapshot.available && snapshot.images.find((item) => item.reference === ownTag)?.id).toMatch(/^[0-9a-f]{12}/);
+    await expect(adapter.removeStoppedContainer(container)).rejects.toThrow('O container está ligado');
+    await adapter.removeStoppedContainer(stopped);
+    expect(docker('ps', '-aq', '--filter', `name=^${stopped}$`)).toBe('');
+    await adapter.removeUnusedImage(ownTag);
+    expect(docker('image', 'ls', '-q', ownTag)).toBe('');
+    expect(docker('image', 'ls', '-q', 'alpine:3')).not.toBe('');
   }, 90_000);
 
   it('volume montado não sai; com o container removido, sai', async () => {

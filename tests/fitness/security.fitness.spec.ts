@@ -137,9 +137,12 @@ describe('FF-31: lista "Modificados" de uma aba nunca mostra o que outra aba mex
 });
 
 describe('FF-32: tela Recursos age só pela lista fechada; MCP só lê', () => {
+  // R42 ampliado (limpeza geral do Docker): `container rm`, `image rm` e `builder prune`, sem `-f` nos dois primeiros.
   const RESOURCES_DIRS = [path.join(MAIN_DIR, 'features/resources'), path.join(REPO_ROOT, 'packages/core-domain/src/features/resources')];
   const ADAPTER = path.join(MAIN_DIR, 'features/resources/infrastructure/DockerCliResourcesAdapter.ts');
   const REMOVAL = path.join(MAIN_DIR, 'features/resources/infrastructure/GitWorktreeRemovalAdapter.ts');
+  // R69: o compose da aba em worktree só lê a configuração, com lista fechada própria (FF-44).
+  const COMPOSE = path.join(MAIN_DIR, 'features/worktree-compose/infrastructure/DockerComposeCliAdapter.ts');
   const ALLOWED = [
     'ps',
     'inspect',
@@ -151,14 +154,17 @@ describe('FF-32: tela Recursos age só pela lista fechada; MCP só lê', () => {
     'events',
     'start',
     'stop',
-    'volume rm'
+    'volume rm',
+    'container rm',
+    'image rm',
+    'builder prune'
   ];
   const resourceFiles = RESOURCES_DIRS.flatMap((dir) => collectFiles(dir, ['.ts'])).filter((file) => !file.endsWith('.spec.ts'));
   const argsOf = (raw: string) => [...raw.matchAll(/'([^']+)'/g)].map((part) => part[1]).join(' ');
 
-  it('só o adaptador do Docker chama o binário docker', () => {
+  it('só o adaptador do Docker (e o do compose, R69) chama o binário docker', () => {
     const callers = PRODUCTION_DIRS.flatMap((dir) => collectFiles(dir, ['.ts', '.tsx']))
-      .filter((file) => !/\.spec\.tsx?$/.test(file) && file !== ADAPTER && /['"`]docker['"`]/.test(read(file)))
+      .filter((file) => !/\.spec\.tsx?$/.test(file) && file !== ADAPTER && file !== COMPOSE && /['"`]docker['"`]/.test(read(file)))
       .map(toRelativeRepoPath);
     expect(callers).toEqual([]);
   });
@@ -175,10 +181,24 @@ describe('FF-32: tela Recursos age só pela lista fechada; MCP só lê', () => {
 
   it('nada da feature remove container ou imagem, roda algo em container ou apaga pasta com rm', () => {
     const forbidden = /\b(?:fs\.(?:rm|rmdir|unlink|writeFile|rename)|rmSync|unlinkSync)\b|'(?:prune|add|rm|kill|down|restart|exec|run|create)'/;
-    // `volume rm` é a única remoção do Docker permitida; EVENT_FILTERS são nomes de eventos do `docker events`, não comandos.
-    const clean = (content: string) => content.replace(/'volume',\s*'rm'/g, '').replace(/EVENT_FILTERS = \[[^\]]*\]/, '');
+    // Remoções permitidas: `volume rm`, `container rm`, `image rm` e `builder prune` (só no adaptador);
+    // EVENT_FILTERS são nomes de eventos do `docker events`, não comandos.
+    const clean = (content: string) =>
+      content
+        .replace(/'(?:volume|container|image)',\s*'rm'/g, '')
+        .replace(/'builder',\s*'prune'/g, '')
+        .replace(/EVENT_FILTERS = \[[^\]]*\]/, '');
     const violations = resourceFiles.filter((file) => forbidden.test(clean(read(file)))).map(toRelativeRepoPath);
     expect(violations).toEqual([]);
+  });
+
+  it('container e imagem só saem sem -f (o Docker recusa o ligado e a imagem com container); a ação relê sem cache', () => {
+    const content = read(ADAPTER);
+    const removals = [...content.matchAll(/this\.act\(\['(?:container|image)', 'rm'([^\]]*)\]/g)].map((match) => match[1] ?? '');
+    expect(removals).toHaveLength(2);
+    expect(removals.filter((args) => /'-f'|--force/.test(args))).toEqual([]);
+    const reclaim = read(path.join(REPO_ROOT, 'packages/core-domain/src/features/resources/application/ReclaimSpaceUseCase.ts'));
+    expect(reclaim).toMatch(/execute\(tabId, \{ measureDisk: false, fresh: true \}\)/);
   });
 
   it('worktree só sai por `git worktree remove`, no adaptador de remoção', () => {

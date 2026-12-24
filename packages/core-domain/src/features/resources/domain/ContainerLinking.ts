@@ -1,3 +1,5 @@
+import { ownerOf, type OwnershipContext } from './ContainerOwnership';
+import { isInsideDirectory, parentOf, relativeLabel } from './directoryPaths';
 import { type ContainerInfo, type DockerSnapshot, type EnvironmentInfo, type VolumeInfo } from './ResourcePorts';
 
 export interface ContainerSummary {
@@ -11,6 +13,8 @@ export interface ContainerSummary {
   readonly ports: ReadonlyArray<string>;
   readonly cpuPercent: number | null;
   readonly memoryBytes: number | null;
+  /** "compartilhado, de pé" ou "código da aba X, porta 3353"; null fora do projeto. */
+  readonly owner: string | null;
 }
 
 export type ContainerGroupKind = 'environment' | 'root' | 'removed' | 'outside';
@@ -45,41 +49,12 @@ export interface ProjectVolume {
   readonly inUseByRunning: boolean;
 }
 
-export interface LinkContext {
-  readonly projectRoot: string;
-  readonly environments: ReadonlyArray<EnvironmentInfo>;
+export interface LinkContext extends OwnershipContext {
   /** Pastas de origem (working_dir) que não existem mais no disco. */
   readonly missingDirectories: ReadonlySet<string>;
 }
 
 const GROUP_ORDER: Record<ContainerGroupKind, number> = { environment: 0, root: 1, removed: 2, outside: 3 };
-
-function trimSlash(directory: string): string {
-  return directory.length > 1 ? directory.replace(/\/+$/, '') : directory;
-}
-
-export function sameDirectory(left: string, right: string): boolean {
-  return trimSlash(left) === trimSlash(right);
-}
-
-export function isInsideDirectory(child: string, parent: string): boolean {
-  const [inner, outer] = [trimSlash(child), trimSlash(parent)];
-  return inner === outer || inner.startsWith(`${outer}/`);
-}
-
-function parentOf(directory: string): string {
-  const clean = trimSlash(directory);
-  return clean.slice(0, Math.max(clean.lastIndexOf('/'), 1));
-}
-
-/** Caminho relativo à pasta vinculada ("." para ela mesma); fora dela, o caminho inteiro. */
-export function relativeLabel(directory: string, projectRoot: string): string {
-  const [inner, root] = [trimSlash(directory), trimSlash(projectRoot)];
-  if (inner === root) {
-    return '.';
-  }
-  return isInsideDirectory(inner, root) ? inner.slice(root.length + 1) : inner;
-}
 
 /** Pastas onde moram worktrees do projeto fora da pasta vinculada (ex.: `~/.local/share/bento/worktrees/<projeto>`). */
 function worktreeParents(context: LinkContext): string[] {
@@ -111,9 +86,9 @@ export function classifyContainer(container: ContainerInfo, context: LinkContext
   return fromProject ? { kind: 'root', label: '.' } : { kind: 'outside', label: null };
 }
 
-function summarize(container: ContainerInfo): ContainerSummary {
+function summarize(container: ContainerInfo, owner: string | null): ContainerSummary {
   const { name, service, image, state, health, startedAt, restartCount, ports, cpuPercent, memoryBytes } = container;
-  return { name, service, image, state, health, startedAt, restartCount, ports, cpuPercent, memoryBytes };
+  return { name, service, image, state, health, startedAt, restartCount, ports, cpuPercent, memoryBytes, owner };
 }
 
 function groupContainers(containers: ReadonlyArray<ContainerInfo>, context: LinkContext): ContainerGroup[] {
@@ -131,7 +106,11 @@ function groupContainers(containers: ReadonlyArray<ContainerInfo>, context: Link
   }
   return [...groups.values()]
     .sort((left, right) => GROUP_ORDER[left.kind] - GROUP_ORDER[right.kind] || String(left.label).localeCompare(String(right.label)))
-    .map((group) => ({ kind: group.kind, label: group.label, containers: group.containers.map(summarize) }));
+    .map((group) => ({
+      kind: group.kind,
+      label: group.label,
+      containers: group.containers.map((item) => summarize(item, group.kind === 'outside' ? null : ownerOf(item, context)))
+    }));
 }
 
 function duplicateAlerts(groups: ReadonlyArray<ContainerGroup>): ResourceAlert[] {

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   type ListAgentsOverviewUseCase,
   type LoadAgentBoardUseCase,
+  type ReadTabsMemoryUseCase,
   type ReadBoardDigestUseCase,
   type SaveAgentBoardUseCase
 } from '@bento/core-domain';
@@ -25,7 +26,8 @@ export interface AgentBoardUseCases {
 export class AgentsIpcController {
   public constructor(
     private readonly listAgents: ListAgentsOverviewUseCase,
-    private readonly boards: AgentBoardUseCases
+    private readonly boards: AgentBoardUseCases,
+    private readonly memory: ReadTabsMemoryUseCase
   ) {}
 
   public register(): void {
@@ -37,6 +39,7 @@ export class AgentsIpcController {
         return { ok: false, error: { code: 'UNEXPECTED_ERROR', message } };
       }
     });
+    ipcMain.handle(AGENTS_IPC_CHANNELS.MEMORY, () => respond(() => this.memory.execute(), 'Erro ao ler a memória das abas.'));
     ipcMain.handle(AGENTS_IPC_CHANNELS.LOAD_BOARD, (_event, payload: unknown) =>
       respond(() => this.boards.load.execute(loadSchema.parse(payload).workspaceId), 'Erro ao abrir o quadro de agentes.')
     );

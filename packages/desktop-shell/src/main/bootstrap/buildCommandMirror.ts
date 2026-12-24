@@ -3,7 +3,7 @@ import path from 'node:path';
 import { type ToolsSettingsDto } from '@bento/core-domain';
 import { COMMAND_MIRROR_IPC_CHANNELS } from '../../shared/contracts/command-mirror-ipc';
 import { readSecrets, scrubSecrets } from '../features/browser-flows';
-import { ClaudeTaskOutputs, CommandHistory, CommandMirror, CommandMirrorIpcController, MIRROR_TERMINAL_SCRIPT, pruneMirrorFiles } from '../features/command-mirror';
+import { ClaudeTaskOutputs, CommandHistory, CommandMirror, CommandMirrorIpcController, installShellHistoryHooks, MIRROR_TERMINAL_SCRIPT, pruneMirrorFiles, ShellCommandSpool, shellHistoryPaths } from '../features/command-mirror';
 import { resolveEnvOrConfigFile } from './bentoPaths';
 import { buildSessionRestore } from './buildSessionRestore';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
@@ -46,6 +46,7 @@ export function buildCommandMirror(deps: CommandMirrorWiringDeps): {
     history,
     recorded
   });
+  startShellHistory(deps, history, recorded);
   const { snapshots, rerun } = buildSessionRestore({ ...deps, mirror, history, recorded });
   void prepare(runtimeDir, scriptPath, () => pruneMirrorFiles(directory, deps.terminalGateway));
   const ipc = new CommandMirrorIpcController({
@@ -75,6 +76,21 @@ function buildCommandHistory(deps: CommandMirrorWiringDeps): CommandHistory {
     .then((tabs) => history.pruneExcept(new Set(tabs.map((tab) => tab.id))))
     .catch(() => undefined);
   return history;
+}
+
+/**
+ * Comandos digitados no terminal comum da aba (R71): os hooks vão antes de a restauração abrir
+ * terminais, e a fila que eles escrevem vira histórico da aba (dona pela sessão tmux).
+ */
+function startShellHistory(deps: CommandMirrorWiringDeps, history: CommandHistory, recorded: (tabId: string) => void): void {
+  const paths = shellHistoryPaths(path.dirname(deps.tmuxSocketPath));
+  if (!installShellHistoryHooks(paths)) {
+    deps.logger?.error({ scope: 'command-mirror', event: 'shell_history.install_failed', message: 'Hooks do terminal comum não gravados: o terminal abre sem gravar comandos' });
+    return;
+  }
+  const tabOfSession = async (sessionName: string): Promise<string | null> =>
+    (await deps.taskTabRepo.findAll()).find((tab) => tab.tmuxSessionName === sessionName)?.id ?? null;
+  new ShellCommandSpool({ directory: paths.spoolDir, history, tabOfSession, recorded }).start();
 }
 
 async function prepare(runtimeDir: string, scriptPath: string, prune: () => Promise<void>): Promise<void> {

@@ -8,6 +8,7 @@ import { GitFileOriginAdapter, IdeMcpRuntime, OutsideFilesAdapter, type TabsGate
 import { buildBrowserFlows } from './buildBrowserFlows';
 import { claudeSessionName, type GetProjectResourcesUseCase, GetToolsSettingsUseCase, UpdateToolsSettingsUseCase, type WorkspaceRepository } from '@bento/core-domain';
 import { type ResourcesIpcController } from '../features/resources';
+import { type WorktreeComposeEnvAdapter } from '../features/worktree-compose';
 import { JsonFileToolsSettingsRepository, ToolsSettingsIpcController } from '../features/tools-settings';
 import {
   ClaudeConversations,
@@ -29,6 +30,7 @@ import { browserToolHookEntries, type CommandHistory, commandMirrorHookEntries, 
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import { buildRecordings } from './buildRecordings';
 import { buildResources } from './buildResources';
+import { linkWorktreeCompose } from './linkWorktreeCompose';
 
 export interface ClaudeTerminalWiringDeps {
   readonly terminalGateway: TmuxCliSessionAdapter;
@@ -70,12 +72,15 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
   readonly tabLeftovers: { remove(tabId: string): Promise<void> };
   /** Fotos das telas dos terminais (a cada 15 min e ao fechar o app; voltam depois de reiniciar). */
   readonly sessionSnapshots: SessionSnapshots;
+  /** Ambiente do compose da sessão tmux de aba em worktree criada pelo `create_worktree` ou adotada (R69). */
+  readonly worktreeCompose: WorktreeComposeEnvAdapter;
 } {
   const touchDir = resolveEnvOrConfigFile('BENTO_REVIEW_TOUCH_DIR', 'review-touches');
   const touchLog = new FileTouchLogAdapter(touchDir);
   const tabClaims = new TabClaimsLogAdapter(touchDir);
   const toolsSettings = new JsonFileToolsSettingsRepository(deps.toolsSettingsPath);
   const resources = buildResources(deps);
+  linkWorktreeCompose(deps.terminalGateway, resources.worktreeCompose, deps.taskTabRepo, deps.logger);
   const commandMirror = buildCommandMirror({ ...deps, settings: () => toolsSettings.readOrDefault() });
   const conversations = buildConversations(deps);
   const { ideMcp, browserPreview, toolsSettingsIpc, outsideFiles } = buildIdeTools(deps, toolsSettings, resources.useCase, (tabId, body) => {
@@ -113,7 +118,7 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
     findTabsWithStaleBrowser: findTabsWithStaleBrowserMcp
   });
   const resourcesIpc = resources.ipc;
-  return { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc: commandMirror.ipc, tabLeftovers: leftoversOf(commandMirror.history, commandMirror.snapshots, outsideFiles), sessionSnapshots: commandMirror.snapshots };
+  return { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc: commandMirror.ipc, tabLeftovers: leftoversOf(commandMirror.history, commandMirror.snapshots, outsideFiles, resources.worktreeCompose), sessionSnapshots: commandMirror.snapshots, worktreeCompose: resources.worktreeCompose };
 }
 
 /** Conversa do Claude de cada aba (`--session-id`/`--resume`); na abertura, sai a de abas fechadas. */
@@ -226,10 +231,10 @@ function buildOutsideFiles(deps: ClaudeTerminalWiringDeps): OutsideFilesAdapter 
   return outsideFiles;
 }
 
-function leftoversOf(history: CommandHistory, snapshots: SessionSnapshots, outsideFiles: OutsideFilesAdapter): { remove(tabId: string): Promise<void> } {
+function leftoversOf(history: CommandHistory, snapshots: SessionSnapshots, outsideFiles: OutsideFilesAdapter, compose: WorktreeComposeEnvAdapter): { remove(tabId: string): Promise<void> } {
   return {
     remove: async (tabId) => {
-      await Promise.all([history.remove(tabId), snapshots.remove(tabId), outsideFiles.removeTab(tabId)].map((done) => done.catch(() => undefined)));
+      await Promise.all([history.remove(tabId), snapshots.remove(tabId), outsideFiles.removeTab(tabId), compose.remove(tabId)].map((done) => done.catch(() => undefined)));
     }
   };
 }

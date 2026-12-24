@@ -1,26 +1,9 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
-import net from 'node:net';
 import path from 'node:path';
 import { resolveNodeRuntime } from '../../../shared/nodeRuntime';
-
-function findFreePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.unref();
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      if (!address || typeof address === 'string') {
-        server.close(() => reject(new Error('Falha ao alocar porta local para o Theia.')));
-        return;
-      }
-      const { port } = address;
-      server.close(() => resolve(port));
-    });
-  });
-}
+import { pickTheiaPort, type TheiaPortChoice } from './theiaPort';
 
 function checkServerReady(url: string): Promise<boolean> {
   return new Promise((resolve) => {
@@ -36,9 +19,13 @@ function checkServerReady(url: string): Promise<boolean> {
   });
 }
 
-async function waitForServer(url: string, timeoutMs: number): Promise<void> {
+async function waitForServer(url: string, timeoutMs: number, exited: () => boolean): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
+    // O backend saiu (ex.: outro processo pegou a porta no meio tempo): falha já, a próxima tentativa sorteia outra.
+    if (exited()) {
+      throw new Error(`Backend do Eclipse Theia saiu antes de responder em ${url}.`);
+    }
     if (await checkServerReady(url)) {
       return;
     }
@@ -76,17 +63,29 @@ export function theiaBackendArgs(backendEntry: string, port: number, theiaAppDir
   ];
 }
 
+/** Arquivos que o backend do Theia lê (abas, socket do tmux, contas) e onde a porta preferida fica gravada. */
+export interface TheiaBackendFiles {
+  readonly tabsFilePath: string;
+  readonly tmuxSocketPath: string;
+  readonly claudeAccountsPath: string;
+  readonly portFile: string;
+}
+
 export class TheiaBackendProcessManager {
   private childProcess: ChildProcess | null = null;
   private baseUrl: string | null = null;
   private startupPromise: Promise<string> | null = null;
+  private lastPort: TheiaPortChoice | null = null;
 
   public constructor(
     private readonly theiaAppDir: string,
-    private readonly tabsFilePath: string,
-    private readonly tmuxSocketPath: string,
-    private readonly claudeAccountsPath: string
+    private readonly files: TheiaBackendFiles
   ) {}
+
+  /** Porta da última subida e se era a preferida (para o log de tempos). */
+  public get portChoice(): TheiaPortChoice | null {
+    return this.lastPort;
+  }
 
   public async ensureStarted(): Promise<string> {
     const overrideUrl = process.env['BENTO_IDE_URL']?.trim();
@@ -127,7 +126,8 @@ export class TheiaBackendProcessManager {
 
   private async startInternal(): Promise<string> {
     const backendEntry = findBackendEntry(this.theiaAppDir);
-    const port = await findFreePort();
+    this.lastPort = await pickTheiaPort(this.files.portFile);
+    const { port } = this.lastPort;
     const url = `http://127.0.0.1:${port}`;
     const node = resolveNodeRuntime();
 
@@ -140,16 +140,21 @@ export class TheiaBackendProcessManager {
         env: {
           ...process.env,
           ...node.env,
-          BENTO_TABS_PATH: this.tabsFilePath,
-          BENTO_TMUX_SOCKET: this.tmuxSocketPath,
-          BENTO_CLAUDE_ACCOUNTS_PATH: this.claudeAccountsPath
+          BENTO_TABS_PATH: this.files.tabsFilePath,
+          BENTO_TMUX_SOCKET: this.files.tmuxSocketPath,
+          BENTO_CLAUDE_ACCOUNTS_PATH: this.files.claudeAccountsPath
         },
         stdio: 'ignore'
       }
     );
-    this.childProcess.unref();
+    const child = this.childProcess;
+    let exited = false;
+    child.once('exit', () => {
+      exited = true;
+    });
+    child.unref();
 
-    await waitForServer(url, 25_000);
+    await waitForServer(url, 25_000, () => exited);
     this.baseUrl = url;
     return url;
   }

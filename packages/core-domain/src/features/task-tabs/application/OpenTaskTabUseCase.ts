@@ -63,7 +63,7 @@ export class OpenTaskTabUseCase {
     const newTab = created.value;
     await this.startTerminal(newTab);
     const allTabs = [...existingTabs, newTab];
-    const lruDecision = this.lruPolicy.touch(newTab.id);
+    const lruDecision = this.lruPolicy.touch(newTab.id, newTab.workspaceId);
     applyLruStatuses(allTabs, lruDecision);
     await this.repository.saveMany(allTabs);
 

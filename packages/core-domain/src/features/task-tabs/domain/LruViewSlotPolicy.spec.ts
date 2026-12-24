@@ -46,4 +46,36 @@ describe('LruViewSlotPolicy', () => {
     expect(new LruViewSlotPolicy(4, () => 99).limit).toBe(4);
     expect(new LruViewSlotPolicy(4, () => 0).limit).toBe(1);
   });
+
+  it('por workspace: sai a view do workspace usado há mais tempo, não a aba mais antiga', () => {
+    const policy = new LruViewSlotPolicy(4);
+    policy.touch('a1', 'A');
+    policy.touch('b1', 'B');
+    policy.touch('a2', 'A');
+    policy.touch('b2', 'B');
+    // a1 é a aba mais antiga, mas o workspace A foi usado (a2) antes de B (b2): sai do A.
+    // Tocando em B de novo, A continua o mais frio.
+    expect(policy.touch('b3', 'B').evictedTabId).toBe('a1');
+    expect(policy.touch('c1', 'C').evictedTabId).toBe('a2');
+    expect(policy.getMountedTabIds()).toEqual(['b1', 'b2', 'b3', 'c1']);
+  });
+
+  it('um workspace em uso fica inteiro quente enquanto houver outro para liberar', () => {
+    const policy = new LruViewSlotPolicy(3);
+    policy.touch('x1', 'X');
+    policy.touch('a1', 'A');
+    policy.touch('a2', 'A');
+    expect(policy.touch('a3', 'A').evictedTabId).toBe('x1');
+    // Só sobrou o próprio workspace: sai a aba menos usada dele, nunca a tocada.
+    expect(policy.touch('a4', 'A').evictedTabId).toBe('a1');
+    expect(policy.touch('a2', 'A').evictedTabId).toBeNull();
+  });
+
+  it('aba tocada de novo sem workspace guarda o workspace já conhecido', () => {
+    const policy = new LruViewSlotPolicy(2);
+    policy.touch('a1', 'A');
+    policy.touch('b1', 'B');
+    policy.touch('a1');
+    expect(policy.touch('a2', 'A').evictedTabId).toBe('b1');
+  });
 });

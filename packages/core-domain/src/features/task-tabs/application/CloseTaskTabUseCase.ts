@@ -131,7 +131,7 @@ export class CloseTaskTabUseCase {
     if (!nextTab) {
       return { closedTabId: targetTab.id, nextActiveTabId: null, remainingTabs: [], mountedTabIds: mountedAfterRemove };
     }
-    const decision = this.lruPolicy.touch(nextTab.id);
+    const decision = this.lruPolicy.touch(nextTab.id, nextTab.workspaceId);
     applyLruStatuses(remainingTabs, decision);
     await this.repository.saveMany(remainingTabs);
     return {

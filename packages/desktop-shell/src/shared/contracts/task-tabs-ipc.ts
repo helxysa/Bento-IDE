@@ -12,6 +12,7 @@ export const TASK_TAB_IPC_CHANNELS = {
   LIST: 'bento:task-tabs:list',
   OPEN: 'bento:task-tabs:open',
   SWITCH: 'bento:task-tabs:switch',
+  PRELOAD_VIEW: 'bento:task-tabs:preload-view',
   CLOSE: 'bento:task-tabs:close',
   RENAME: 'bento:task-tabs:rename',
   HIDE_VIEWS: 'bento:task-tabs:hide-views',
@@ -87,8 +88,11 @@ export interface TaskTabsBridgeApi {
   list(projectId: string): Promise<IpcResponse<ReadonlyArray<TaskTabDto>>>;
   open(input: OpenTabRequest): Promise<IpcResponse<TabActivationResult>>;
   switch(tabId: string): Promise<IpcResponse<TabActivationResult>>;
+  /** Carrega escondida a view da aba que o projeto abriria (antes do clique); true se começou a carregar. */
+  preloadView(projectId: string, preferredTabId?: string): Promise<IpcResponse<boolean>>;
   close(tabId: string, force?: boolean): Promise<IpcResponse<CloseTaskTabOutput>>;
-  rename(tabId: string, title: string): Promise<IpcResponse<TaskTabDto>>;
+  /** `branches`: "Renomear tarefa", troca também a branch da aba em todos os repositórios (`git branch -m`). */
+  rename(tabId: string, title: string, branches?: boolean): Promise<IpcResponse<TaskTabDto>>;
   hideViews(): Promise<IpcResponse<void>>;
   /** Foto (data URL PNG) da view ativa do Theia, para servir de fundo enquanto ela está escondida. */
   captureView(): Promise<IpcResponse<string | null>>;

@@ -56,6 +56,17 @@ describe('RestoreAfterRebootUseCase', () => {
     expect(settle).toHaveBeenCalledWith('tab-1', ['dev', 'mig', 'watch'], 'fim');
   });
 
+  it('comando do terminal comum (R71): sem reinício segue rodando; com reinício vira desligado e nunca religa sozinho', async () => {
+    const typed: RestorableCommand[] = [{ id: 'term', command: 'yarn dev', cwd: '/proj', status: 'rodando', origin: 'terminal' }];
+    const alive = harness([TAB], typed);
+    await alive.useCase.execute({ enabled: true });
+    expect(alive.settle).not.toHaveBeenCalled();
+    const rebooted = harness([], typed);
+    expect(await rebooted.useCase.execute({ enabled: true })).toMatchObject({ interrupted: 1, restarted: 0 });
+    expect(rebooted.settle).toHaveBeenCalledWith('tab-1', ['term'], 'desligado');
+    expect(rebooted.rerun).not.toHaveBeenCalled();
+  });
+
   it('com a opção desligada em Ferramentas: só a lista de interrompidos, sem tela nem religar', async () => {
     const { useCase, created, rerun, settle } = harness([], RECORDS);
     expect(await useCase.execute({ enabled: false })).toEqual({ rebooted: true, screens: 0, interrupted: 3, restarted: 0 });

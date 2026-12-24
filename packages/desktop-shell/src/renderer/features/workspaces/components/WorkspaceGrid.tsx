@@ -1,4 +1,5 @@
 import { type ProjectDto, type WorkspaceDto } from '@bento/core-domain';
+import { useViewPreload } from '../../task-tabs';
 import { useDragOrder } from '../hooks/useDragOrder';
 import { type WorkspacesControllerState } from '../hooks/useWorkspacesController';
 import { movedOrder } from '../model/workspaceOrder';
@@ -17,6 +18,7 @@ export interface WorkspaceGridProps {
 export function WorkspaceGrid({ controller, onOpenProject, onConfigureBranches, onRequestDeletion }: WorkspaceGridProps) {
   const ids = controller.workspaces.map((workspace) => workspace.id);
   const drag = useDragOrder(ids, (next) => void controller.reorderWorkspaces(next));
+  const preload = useViewPreload();
   const byId = new Map(controller.workspaces.map((workspace) => [workspace.id, workspace]));
   const ordered = drag.order.flatMap((id) => byId.get(id) ?? []);
   const reorder = (id: string, target: { readonly delta: number }) => {
@@ -58,6 +60,8 @@ export function WorkspaceGrid({ controller, onOpenProject, onConfigureBranches, 
             onDragEnd: drag.cancel
           }}
           workspace={workspace}
+          // O clique no cartão abre o primeiro projeto: a pré-carga é a da aba dele.
+          hover={{ onEnter: () => preload.onHoverProject(workspace.projects[0]?.id), onLeave: preload.onLeave }}
           isSelected={controller.selectedWorkspaceId === workspace.id}
           selectedProjectId={controller.selectedProjectId}
           onSelectWorkspace={() => {

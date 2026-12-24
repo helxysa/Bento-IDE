@@ -64,10 +64,11 @@ export class GitTabWorktreeAdapter implements TabWorktreeGateway {
       targetDirectory: directory,
       branchName: request.branchName,
       ...(request.baseBranch ? { baseBranch: request.baseBranch } : {}),
-      ...(request.sharedPaths ? { sharedPaths: request.sharedPaths } : {})
+      ...(request.sharedPaths ? { sharedPaths: request.sharedPaths } : {}),
+      ...(request.skipFolders ? { skipFolders: request.skipFolders } : {})
     });
     const checkout = { repositoryPath: '.', directory: result.workspaceDirectory, branchName: request.branchName, baseBranch: result.baseBranch ?? null };
-    return { directory: result.workspaceDirectory, checkouts: [checkout] };
+    return { directory: result.workspaceDirectory, checkouts: [checkout], ...(result.skipped ? { skipped: result.skipped } : {}) };
   }
 
   private async createEnvironment(root: string, folder: string, request: CreateWorktreesRequest): Promise<CreatedWorktrees> {
@@ -78,7 +79,7 @@ export class GitTabWorktreeAdapter implements TabWorktreeGateway {
       branchName: request.branchName,
       ...(request.sharedPaths ? { sharedPaths: request.sharedPaths } : {})
     });
-    return { directory: environment.environmentDirectory, checkouts: environment.checkouts };
+    return { directory: environment.environmentDirectory, checkouts: environment.checkouts, ...(environment.skipped ? { skipped: environment.skipped } : {}) };
   }
 
   /** O `git check-ref-format` decide o que é nome de branch válido (o domínio já barrou o óbvio). */

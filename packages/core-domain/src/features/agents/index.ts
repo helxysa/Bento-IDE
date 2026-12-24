@@ -10,8 +10,12 @@ export type {
   AgentNodeDto,
   AgentProjectDto,
   AgentsOverviewDto,
-  AgentWorkspaceDto
+  AgentWorkspaceDto,
+  TabMemoryDto,
+  TabsMemoryDto
 } from './application/AgentsDto';
+export type { ViewMemoryProbe } from './domain/ViewMemoryProbe';
+export { ReadTabsMemoryUseCase } from './application/ReadTabsMemoryUseCase';
 export { ListAgentsOverviewUseCase } from './application/ListAgentsOverviewUseCase';
 export type { AgentBoardRepository } from './domain/AgentBoardPorts';
 export { LoadAgentBoardUseCase, ReadBoardDigestUseCase, SaveAgentBoardUseCase } from './application/AgentBoardUseCases';

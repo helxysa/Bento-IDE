@@ -5,6 +5,7 @@ import {
   type ProjectVolume,
   type ResourceAlert
 } from '../domain/ContainerLinking';
+import { type ReclaimItem } from '../domain/ReclaimItem';
 import { type TabMemoryParts } from '../domain/ResourcePorts';
 
 export interface WorktreeResourceDto {
@@ -27,6 +28,7 @@ export type ContainerGroupDto = ContainerGroup;
 export type ResourceAlertDto = ResourceAlert;
 export type DockerResourcesDto = DockerResources;
 export type ProjectVolumeDto = ProjectVolume;
+export type ReclaimItemDto = ReclaimItem;
 
 export interface ProjectResourcesDto {
   readonly generatedAt: string;
@@ -36,4 +38,6 @@ export interface ProjectResourcesDto {
   readonly diskBytes: number | null;
   readonly memoryBytes: number;
   readonly docker: DockerResourcesDto;
+  /** "O que dá para liberar": Seguro, Confira e Em uso, do maior para o menor. */
+  readonly reclaim: ReadonlyArray<ReclaimItemDto>;
 }

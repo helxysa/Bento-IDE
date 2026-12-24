@@ -8,6 +8,8 @@ export interface ResourceActions {
   readonly setContainerRunning: (name: string, running: boolean) => void;
   readonly removeVolume: (name: string) => void;
   readonly removeWorktree: (directory: string, force: boolean) => void;
+  /** Um item de "O que dá para liberar", pelo id (o main confere de novo). */
+  readonly reclaim: (itemId: string) => void;
 }
 
 /** Ações da tela Recursos; o main confere se o alvo é do projeto da aba. Depois de cada uma, relê. */
@@ -40,6 +42,7 @@ export function useResourceActions(tabId: string | null, refresh: () => void): R
     actionError,
     setContainerRunning: (name, running) => run(name, (tab) => window.bentoApi.resources.setContainerRunning(tab, name, running)),
     removeVolume: (name) => run(name, (tab) => window.bentoApi.resources.removeVolume(tab, name)),
-    removeWorktree: (directory, force) => run(directory, (tab) => window.bentoApi.resources.removeWorktree(tab, directory, force))
+    removeWorktree: (directory, force) => run(directory, (tab) => window.bentoApi.resources.removeWorktree(tab, directory, force)),
+    reclaim: (itemId) => run(itemId, (tab) => window.bentoApi.resources.reclaim(tab, itemId))
   };
 }

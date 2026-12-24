@@ -1,7 +1,20 @@
-import { shell, type WebContents, WebContentsView } from 'electron';
+import { type Rectangle, shell, type WebContents, WebContentsView } from 'electron';
 import { TASK_TAB_IPC_CHANNELS } from '../../../../shared/contracts/task-tabs-ipc';
 import { tabShortcutOf } from '../../../../shared/keyboard/tabShortcuts';
 import { decideWindowOpen } from './externalLinks';
+
+/** Altura da barra do Bento acima da view do Theia. */
+const TOP_CHROME_HEIGHT = 72;
+
+/** Área da view do Theia: abaixo da barra do Bento, sem o painel da direita (Claude/chat). */
+export function ideViewBounds(content: { readonly width: number; readonly height: number }, rightInsetPx: number): Rectangle {
+  return {
+    x: 0,
+    y: TOP_CHROME_HEIGHT,
+    width: Math.max(0, content.width - rightInsetPx),
+    height: Math.max(0, content.height - TOP_CHROME_HEIGHT)
+  };
+}
 
 /** View do Theia de uma aba: isolada (R36), com o visualizador de PDF e links externos do terminal. */
 /** `shell`: a janela das abas, que recebe Alt+número e Alt+T digitados dentro do Theia. */

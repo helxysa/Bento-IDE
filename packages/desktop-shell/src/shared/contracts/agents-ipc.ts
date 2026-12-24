@@ -1,8 +1,10 @@
-import { type AgentsOverviewDto, type BoardDigest } from '@bento/core-domain';
+import { type AgentsOverviewDto, type BoardDigest, type TabsMemoryDto } from '@bento/core-domain';
 import { type IpcResponse } from './ipc-response';
 
 export const AGENTS_IPC_CHANNELS = {
   LIST: 'bento:agents:list',
+  /** Memória de cada aba (R70): a Central pede a cada 10 s e o main guarda a leitura por 10 s. */
+  MEMORY: 'bento:agents:memory',
   LOAD_BOARD: 'bento:agents:board:load',
   SAVE_BOARD: 'bento:agents:board:save',
   FLOW_ADDED: 'bento:agents:board:flow-added',
@@ -18,6 +20,7 @@ export interface BoardFlowAddedDto {
 
 export interface AgentsBridgeApi {
   list(): Promise<IpcResponse<AgentsOverviewDto>>;
+  memory(): Promise<IpcResponse<TabsMemoryDto>>;
   /** Quadro (cena do Excalidraw serializada) do workspace; null se ainda não existe. */
   loadBoard(workspaceId: string): Promise<IpcResponse<string | null>>;
   saveBoard(workspaceId: string, scene: string): Promise<IpcResponse<null>>;

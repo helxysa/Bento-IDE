@@ -1,6 +1,6 @@
 import {
   autoRestartable,
-  interruptedCommands,
+  commandsToSettle,
   LOST_STATUS,
   type RestorableCommand,
   SHUTDOWN_STATUS,
@@ -70,7 +70,7 @@ export class RestoreAfterRebootUseCase {
   }
 
   private async settle(tab: TaskTab, rebooted: boolean): Promise<RestorableCommand[]> {
-    const interrupted = interruptedCommands(await this.gateways.commands.list(tab.id));
+    const interrupted = commandsToSettle(await this.gateways.commands.list(tab.id), rebooted);
     if (interrupted.length > 0) {
       await this.gateways.commands.settle(tab.id, interrupted.map((record) => record.id), rebooted ? SHUTDOWN_STATUS : LOST_STATUS);
     }

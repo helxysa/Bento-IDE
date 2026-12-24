@@ -6,6 +6,7 @@ import {
   type LruTouchDecision,
   type OpenTaskTabUseCase,
   type RenameTaskTabUseCase,
+  type RenameTaskUseCase,
   type SwitchActiveTabUseCase,
   type UnlinkSharedPathsUseCase
 } from '@bento/core-domain';
@@ -40,6 +41,8 @@ export interface TaskTabIpcControllerDeps {
   readonly switchActiveTab: SwitchActiveTabUseCase;
   readonly closeTaskTab: CloseTaskTabUseCase;
   readonly renameTaskTab: RenameTaskTabUseCase;
+  /** Com `branches`: a aba e a branch dela em todos os repositórios, juntos. */
+  readonly renameTask: RenameTaskUseCase;
   readonly unlinkSharedPaths: UnlinkSharedPathsUseCase;
   readonly theiaBackend: TheiaBackendProcessManager;
   readonly viewPool: LruWebContentsViewPool;
@@ -107,8 +110,8 @@ export class TaskTabIpcController {
     });
 
     this.registerHandler(TASK_TAB_IPC_CHANNELS.RENAME, async (payload) => {
-      const parsed = renameSchema.parse(payload);
-      return fromDomainResult(await this.deps.renameTaskTab.execute(parsed));
+      const { branches, ...parsed } = renameSchema.parse(payload);
+      return fromDomainResult(await (branches === true ? this.deps.renameTask : this.deps.renameTaskTab).execute(parsed));
     });
 
   }

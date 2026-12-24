@@ -4,15 +4,15 @@ import { TASK_TAB_IPC_CHANNELS } from '../../../../shared/contracts/task-tabs-ip
 import { buildIdeCallScript, type IdeBridgeMethod } from '../../ide-mcp';
 import { type ClaudeTerminalLaunch } from './ClaudeTerminalLauncher';
 import { resolveFileReference } from './FileReferenceResolver';
-import { createIdeWebContentsView } from './ideWebContentsView';
+import { createIdeWebContentsView, ideViewBounds } from './ideWebContentsView';
+import { claudeTerminalScript, openFileScript } from './ideViewScripts';
 import { extractFileNameFromTheiaTitle } from './theiaTitle';
 import { startTimer, type TimingSink } from '../../../shared/timing';
-
-export const TOP_CHROME_HEIGHT = 72;
 
 export class LruWebContentsViewPool {
   private readonly views = new Map<string, WebContentsView>();
   private activeTabId: string | null = null;
+  private preloadedTabId: string | null = null;
   private hostWindow: BrowserWindow | null = null;
   private rightInsetPx = 0;
 
@@ -44,19 +44,12 @@ export class LruWebContentsViewPool {
     if (lru.evictedTabId && lru.evictedTabId !== tabId) {
       this.destroyView(lru.evictedTabId);
     }
-
-    let view = this.views.get(tabId);
-    if (!view) {
-      view = createIdeWebContentsView(this.ideViewPreload, this.hostWindow.webContents);
-      view.webContents.on('page-title-updated', (_event, title) => {
-        if (this.activeTabId === tabId) {
-          this.emitActiveFileName(extractFileNameFromTheiaTitle(title));
-        }
-      });
-      this.views.set(tabId, view);
-      this.hostWindow.contentView.addChildView(view);
-      void view.webContents.loadURL(targetUrl).then(startTimer(this.timing, 'view.loaded'), () => undefined);
+    // Pré-carga acertada passa a ser do LRU (o use case já tocou a aba); errada sai, para não sobrar view fora do teto.
+    if (this.preloadedTabId && this.preloadedTabId !== tabId) {
+      this.destroyView(this.preloadedTabId);
     }
+    this.preloadedTabId = null;
+    const view = this.views.get(tabId) ?? this.mountView(this.hostWindow, tabId, targetUrl);
 
     this.activeTabId = tabId;
     this.updateVisibility();
@@ -65,6 +58,42 @@ export class LruWebContentsViewPool {
   }
 
   public get activeTab(): string | null { return this.activeTabId; }
+
+  /**
+   * Pré-carga escondida antes do clique: a view nasce invisível, fora do LRU, e entra nele quando a aba
+   * for ativada. No máximo 1 por vez: com outra ainda carregando não faz nada; carregada, é trocada.
+   */
+  public preload(tabId: string, targetUrl: string): boolean {
+    const pending = this.preloadedTabId ? this.views.get(this.preloadedTabId) : undefined;
+    if (!this.hostWindow || this.hostWindow.isDestroyed() || this.views.has(tabId) || pending?.webContents.isLoading()) {
+      return false;
+    }
+    if (this.preloadedTabId) {
+      this.destroyView(this.preloadedTabId);
+    }
+    this.preloadedTabId = tabId;
+    const view = this.mountView(this.hostWindow, tabId, targetUrl);
+    view.setVisible(false);
+    view.setBounds(ideViewBounds(this.hostWindow.getContentBounds(), this.rightInsetPx));
+    return true;
+  }
+
+  public hasView(tabId: string): boolean {
+    return this.views.has(tabId);
+  }
+
+  private mountView(host: BrowserWindow, tabId: string, targetUrl: string): WebContentsView {
+    const view = createIdeWebContentsView(this.ideViewPreload, host.webContents);
+    view.webContents.on('page-title-updated', (_event, title) => {
+      if (this.activeTabId === tabId) {
+        this.emitActiveFileName(extractFileNameFromTheiaTitle(title));
+      }
+    });
+    this.views.set(tabId, view);
+    host.contentView.addChildView(view);
+    void view.webContents.loadURL(targetUrl).then(startTimer(this.timing, 'view.loaded'), () => undefined);
+    return view;
+  }
 
   public remove(tabId: string): void {
     this.destroyView(tabId);
@@ -139,15 +168,7 @@ export class LruWebContentsViewPool {
       return;
     }
     const detail = await resolveFileReference(workspaceDirectory, rawReference);
-    const payload = JSON.stringify(detail);
-    const script = `(() => {
-      const detail = ${payload};
-      if (!window.__bentoOpenReady) {
-        (window.__bentoPendingOpen = window.__bentoPendingOpen || []).push(detail);
-      }
-      window.dispatchEvent(new CustomEvent('bento:open-file', { detail }));
-    })()`;
-    await this.runInView(this.activeView(), script, true);
+    await this.runInView(this.activeView(), openFileScript(detail), true);
   }
 
   /**
@@ -160,13 +181,7 @@ export class LruWebContentsViewPool {
     readonly launch?: ClaudeTerminalLaunch;
     readonly restart?: boolean;
   }): Promise<void> {
-    const detail = JSON.stringify(request);
-    const script = `(() => {
-      const detail = ${detail};
-      window.__bentoClaudeTerminalState = detail;
-      window.dispatchEvent(new CustomEvent('bento:claude-terminal', { detail }));
-    })()`;
-    await this.runInView(this.activeView(), script, false);
+    await this.runInView(this.activeView(), claudeTerminalScript(request), false);
   }
 
   /** Chama a ponte `window.__bentoIde` da view da aba (usada pelo servidor MCP). */
@@ -225,22 +240,10 @@ export class LruWebContentsViewPool {
   }
 
   private syncActiveBounds(): void {
-    if (!this.hostWindow || this.hostWindow.isDestroyed() || !this.activeTabId) {
-      return;
+    const view = this.activeTabId ? this.views.get(this.activeTabId) : undefined;
+    if (view && this.hostWindow && !this.hostWindow.isDestroyed()) {
+      view.setBounds(ideViewBounds(this.hostWindow.getContentBounds(), this.rightInsetPx));
     }
-    const activeView = this.views.get(this.activeTabId);
-    if (!activeView) {
-      return;
-    }
-    const { width, height } = this.hostWindow.getContentBounds();
-    const contentWidth = Math.max(0, width - this.rightInsetPx);
-    const contentHeight = Math.max(0, height - TOP_CHROME_HEIGHT);
-    activeView.setBounds({
-      x: 0,
-      y: TOP_CHROME_HEIGHT,
-      width: contentWidth,
-      height: contentHeight
-    });
   }
 
   private emitActiveFileName(fileName: string | null): void {
@@ -262,5 +265,8 @@ export class LruWebContentsViewPool {
       view.webContents.close({ waitForBeforeUnload: false });
     }
     this.views.delete(tabId);
+    if (this.preloadedTabId === tabId) {
+      this.preloadedTabId = null;
+    }
   }
 }

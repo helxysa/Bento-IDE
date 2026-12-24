@@ -1,14 +1,17 @@
-import { type AgentNodeDto } from '@bento/core-domain';
+import { type AgentNodeDto, type TabMemoryDto } from '@bento/core-domain';
 import { agoLabel } from './agentTime';
+import { formatMemory, memoryHint } from './memoryLabel';
 
 export interface AgentNodeProps {
   readonly agent: AgentNodeDto;
   readonly now: number;
+  /** Lida no ritmo dela (10 s); sem leitura ainda, não aparece. */
+  readonly memory?: TabMemoryDto | undefined;
   readonly onSelect: () => void;
 }
 
 /** Uma aba aberta do projeto, com o mesmo nome da barra de abas; bolinha verde = Claude rodando. */
-export function AgentNode({ agent, now, onSelect }: AgentNodeProps) {
+export function AgentNode({ agent, now, memory, onSelect }: AgentNodeProps) {
   const ago = agoLabel(agent.lastActivityAt, now);
   return (
     <button
@@ -27,7 +30,10 @@ export function AgentNode({ agent, now, onSelect }: AgentNodeProps) {
           aba {agent.tabIndex}
           {agent.branchName ? ` · ${agent.branchName}` : agent.isRootTab ? ' · raiz' : ''}
         </span>
-        {ago ? <span className="ml-auto shrink-0">{ago}</span> : null}
+        <span className="ml-auto flex shrink-0 gap-1.5">
+          {memory ? <span title={memoryHint(memory)} data-testid={`agent-memory-${agent.tabId}`}>{formatMemory(memory.all)}</span> : null}
+          {ago ? <span>{ago}</span> : null}
+        </span>
       </span>
     </button>
   );

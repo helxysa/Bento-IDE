@@ -8,6 +8,8 @@ import { type CommandHistoryEntryDto, type CommandHistoryStatus } from '../../..
 const MAX_OUTPUT_BYTES = 200 * 1024;
 /** Tudo o que a aba guarda; acima disso o comando mais antigo sai primeiro. */
 const MAX_TAB_BYTES = 20 * 1024 * 1024;
+/** Comandos por aba (o terminal comum grava cada linha, quase sem saída); acima disso o mais antigo sai. */
+const MAX_TAB_ENTRIES = 500;
 const TAB_ID = /^[A-Za-z0-9_-]{1,100}$/;
 const ENTRY_ID = /^[a-f0-9-]{36}$/;
 const LIST_FILE = 'comandos.jsonl';
@@ -29,6 +31,7 @@ export interface CommandHistoryDeps {
   readonly scrub: (tabId: string, text: string) => Promise<string>;
   readonly maxOutputBytes?: number;
   readonly maxTabBytes?: number;
+  readonly maxTabEntries?: number;
 }
 
 /**
@@ -160,13 +163,14 @@ export class CommandHistory {
     await fs.writeFile(path.join(dir, LIST_FILE), entries.map((entry) => `${JSON.stringify(entry)}\n`).join(''), { mode: 0o600 });
   }
 
-  /** Acima do limite da aba, tira os comandos mais antigos (lista e saída). */
+  /** Acima do limite da aba (bytes ou quantidade), tira os comandos mais antigos (lista e saída). */
   private async enforceTabLimit(dir: string): Promise<void> {
     const entries = await this.readEntries(dir);
     const sizes = await Promise.all(entries.map(async (entry) => (await fs.stat(path.join(dir, `${entry.id}.log`)).catch(() => null))?.size ?? 0));
     let total = sizes.reduce((sum, size) => sum + size, 0);
     let drop = 0;
-    while (total > (this.deps.maxTabBytes ?? MAX_TAB_BYTES) && drop < entries.length - 1) {
+    const maxEntries = this.deps.maxTabEntries ?? MAX_TAB_ENTRIES;
+    while ((total > (this.deps.maxTabBytes ?? MAX_TAB_BYTES) || entries.length - drop > maxEntries) && drop < entries.length - 1) {
       total -= sizes[drop] ?? 0;
       drop += 1;
     }

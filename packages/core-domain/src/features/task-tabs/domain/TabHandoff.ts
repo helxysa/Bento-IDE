@@ -1,3 +1,4 @@
+import { MAX_SKIP_FOLDERS, normalizeSkipFolder, skipFoldersByRepository } from './SkipFolders';
 import { type TaskTab, type TaskTabCheckout, type TaskTabRepositoryScope } from './TaskTab';
 import {
   type CreateWorktreesRequest,
@@ -24,6 +25,27 @@ export interface WorktreeWish {
   readonly branchName?: string | undefined;
   readonly baseBranch?: string | undefined;
   readonly repositories?: ReadonlyArray<string> | undefined;
+  /** Pastas pesadas que a worktree não baixa (relativas à pasta vinculada); ausente = baixa tudo. */
+  readonly skipFolders?: ReadonlyArray<string> | undefined;
+}
+
+/** Pasta mãe: cada repositório com a branch de origem (a pedida, senão a marcada na aba) e as pastas dele. */
+function repositoryChoices(tab: TaskTab, wish: WorktreeWish, paths: ReadonlyArray<string>): NonNullable<CreateWorktreesRequest['repositories']> {
+  const scope = new Map(tab.repositories.map((item) => [item.repositoryPath, item.baseBranch]));
+  const skips = skipFoldersByRepository(wish.skipFolders ?? [], paths);
+  return paths.map((repositoryPath) => {
+    const base = wish.baseBranch ?? scope.get(repositoryPath) ?? null;
+    const skipFolders = skips.get(repositoryPath);
+    return { repositoryPath, ...(base ? { baseBranch: base } : {}), ...(skipFolders ? { skipFolders } : {}) };
+  });
+}
+
+/** Repositório único: as pastas como vieram (relativas a ele), já conferidas. */
+function singleRepositorySkips(folders: ReadonlyArray<string> = []): { readonly skipFolders?: ReadonlyArray<string> } {
+  if (folders.length > MAX_SKIP_FOLDERS) {
+    throw new Error(`No máximo ${MAX_SKIP_FOLDERS} pastas para não baixar.`);
+  }
+  return folders.length > 0 ? { skipFolders: folders.map(normalizeSkipFolder) } : {};
 }
 
 /**
@@ -35,21 +57,16 @@ export function worktreeRequestFor(tab: TaskTab, project: TabProject, wish: Work
   if (!isValidBranchName(branchName)) {
     throw new Error(`Nome de branch inválido: "${branchName}". Use letras, números, ".", "_", "-" e "/".`);
   }
-  const scope = new Map(tab.repositories.map((item) => [item.repositoryPath, item.baseBranch]));
   const paths = wish.repositories ?? tab.repositories.map((item) => item.repositoryPath);
   if (paths.length > MAX_WORKTREES_PER_CALL) {
     throw new Error(`No máximo ${MAX_WORKTREES_PER_CALL} repositórios por chamada.`);
   }
   const common = { projectRootPath: project.rootPath, task: wish.task, branchName, sharedPaths: project.sharedPaths };
   if (paths.length > 0) {
-    const repositories = paths.map((repositoryPath) => {
-      const base = wish.baseBranch ?? scope.get(repositoryPath) ?? null;
-      return base ? { repositoryPath, baseBranch: base } : { repositoryPath };
-    });
-    return { ...common, repositories };
+    return { ...common, repositories: repositoryChoices(tab, wish, paths) };
   }
   const base = wish.baseBranch ?? tab.baseBranch ?? project.mainBranches[0] ?? null;
-  return base ? { ...common, baseBranch: base } : common;
+  return { ...common, ...(base ? { baseBranch: base } : {}), ...singleRepositorySkips(wish.skipFolders) };
 }
 
 /** A aba de origem na mesma pasta; numa worktree, a aba nova não a apaga ao fechar. */

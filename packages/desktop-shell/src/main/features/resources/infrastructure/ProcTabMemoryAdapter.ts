@@ -26,9 +26,7 @@ export function parseProcessRows(output: string): ProcessRow[] {
  * de fora, várias somas seguidas não contam o mesmo processo duas vezes.
  */
 export function sumTreeRss(rows: ReadonlyArray<ProcessRow>, roots: ReadonlyArray<number>, seenAcross?: Set<number>): number {
-  const children = new Map<number, number[]>();
-  rows.forEach((row) => children.set(row.ppid, [...(children.get(row.ppid) ?? []), row.pid]));
-  const rss = new Map(rows.map((row) => [row.pid, row.rssBytes]));
+  const { children, rss } = processIndex(rows);
   const seen = seenAcross ?? new Set<number>();
   const counted: number[] = [];
   const pending = roots.filter((pid) => rss.has(pid));
@@ -41,6 +39,33 @@ export function sumTreeRss(rows: ReadonlyArray<ProcessRow>, roots: ReadonlyArray
     }
   }
   return counted.reduce((total, pid) => total + (rss.get(pid) ?? 0), 0);
+}
+
+interface ProcessIndex {
+  readonly children: ReadonlyMap<number, number[]>;
+  readonly rss: ReadonlyMap<number, number>;
+}
+
+/** Índice da tabela montado uma vez por leitura: as várias somas por aba reusam (R70: < 50 ms com 20 abas). */
+const indexes = new WeakMap<ReadonlyArray<ProcessRow>, ProcessIndex>();
+
+function processIndex(rows: ReadonlyArray<ProcessRow>): ProcessIndex {
+  const cached = indexes.get(rows);
+  if (cached) {
+    return cached;
+  }
+  const children = new Map<number, number[]>();
+  for (const row of rows) {
+    const siblings = children.get(row.ppid);
+    if (siblings) {
+      siblings.push(row.pid);
+    } else {
+      children.set(row.ppid, [row.pid]);
+    }
+  }
+  const index = { children, rss: new Map(rows.map((row) => [row.pid, row.rssBytes])) };
+  indexes.set(rows, index);
+  return index;
 }
 
 /** Saída de `tmux list-panes -a -F '#{session_name}\t#{pane_pid}'`. */

@@ -6,17 +6,19 @@ import {
   type DockerGateway,
   type DockerSnapshot,
   type DockerWatch,
-  type VolumeInfo
+  type SnapshotOptions
 } from '@bento/core-domain';
-import { parseImages, parseInspect, parseStats, parseSystemDfVolumes } from './dockerParsers';
+import { type DockerDiskUsage, parseSystemDf } from './dockerDiskUsage';
+import { parseImages, parseInspect, parseStats } from './dockerParsers';
 
 const execFileAsync = promisify(execFile);
-const VOLUMES_CACHE_MS = 60_000;
+const USAGE_CACHE_MS = 60_000;
 
 /**
  * Lista fechada de subcomandos do Docker da tela Recursos (R42/FF-32): leitura, `events` com a tela
- * aberta, ligar/desligar o mesmo container e apagar volume. Nada remove container ou imagem, nem roda
- * algo dentro de um container. Sempre `execFile`/`spawn` sem shell.
+ * aberta, ligar/desligar o mesmo container, apagar volume e a limpeza do que dá para liberar
+ * (`container rm` sem `-f`: o Docker recusa container ligado; `image rm` sem `-f`: recusa imagem com
+ * container; `builder prune`). Nada roda dentro de um container. Sempre `execFile`/`spawn` sem shell.
  */
 export const DOCKER_COMMANDS: ReadonlyArray<ReadonlyArray<string>> = [
   ['ps'],
@@ -29,7 +31,10 @@ export const DOCKER_COMMANDS: ReadonlyArray<ReadonlyArray<string>> = [
   ['events'],
   ['start'],
   ['stop'],
-  ['volume', 'rm']
+  ['volume', 'rm'],
+  ['container', 'rm'],
+  ['image', 'rm'],
+  ['builder', 'prune']
 ];
 
 /** Só eventos que mudam a lista (o `health_status` periódico não entra). */
@@ -39,13 +44,15 @@ const EVENT_FILTERS = ['create', 'destroy', 'start', 'stop', 'die', 'rename', 'p
 
 /** Nome de container ou volume como o Docker aceita; nunca começa com "-" (não vira opção). */
 const DOCKER_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,254}$/;
+/** Referência de imagem (`repo/app:1`, `host:5000/app@sha256:...`) ou id em hexadecimal; nunca começa com "-". */
+const IMAGE_REFERENCE = /^[A-Za-z0-9][A-Za-z0-9_./:@-]{0,254}$/;
 
 export function isAllowedDockerCommand(args: ReadonlyArray<string>): boolean {
   return DOCKER_COMMANDS.some((allowed) => allowed.every((part, at) => args[at] === part));
 }
 
-function checkedName(name: string): string {
-  if (!DOCKER_NAME.test(name)) {
+function checkedName(name: string, pattern: RegExp = DOCKER_NAME): string {
+  if (!pattern.test(name)) {
     throw new Error('Nome inválido para o Docker.');
   }
   return name;
@@ -59,37 +66,43 @@ export function dockerErrorMessage(error: unknown): string {
   if (/volume is in use/i.test(last)) {
     return 'O volume está preso a um container desligado; o Docker só o apaga depois que esse container for removido.';
   }
+  if (/container is running|stop the container before/i.test(last)) {
+    return 'O container está ligado; desligue antes de apagar.';
+  }
+  if (/image is being used|container .* is using its referenced image/i.test(last)) {
+    return 'A imagem é usada por um container; o Docker não a apaga.';
+  }
   return last ? `Docker: ${last}` : 'O Docker não respondeu.';
 }
 
 /** Containers, volumes e imagens pelo CLI do Docker; sem Docker (não instalado ou parado), "indisponível". */
 export class DockerCliResourcesAdapter implements DockerGateway, DockerControlGateway, DockerEventsGateway {
-  private volumes: { readonly at: number; readonly items: VolumeInfo[] } | null = null;
+  private usage: { readonly at: number; readonly value: DockerDiskUsage } | null = null;
 
   public constructor(
     private readonly dockerBinary: string = 'docker',
     private readonly now: () => number = Date.now
   ) {}
 
-  public async snapshot(): Promise<DockerSnapshot> {
+  /** `docker stats` só se pedido (tela aberta); `fresh` lê os tamanhos de novo (antes de apagar). */
+  public async snapshot(options: SnapshotOptions = {}): Promise<DockerSnapshot> {
     const ids = await this.docker(['ps', '-aq', '--no-trunc']).catch(() => null);
     if (ids === null) {
       return { available: false };
     }
+    if (options.fresh) {
+      this.usage = null;
+    }
     const list = ids.split('\n').map((id) => id.trim()).filter((id) => /^[0-9a-f]{12,64}$/.test(id));
-    const [stats, inspect, volumes, images] = await Promise.all([
-      this.docker(['stats', '--no-stream', '--format', '{{json .}}']).catch(() => ''),
+    const [stats, inspect, usage, images] = await Promise.all([
+      options.stats ? this.docker(['stats', '--no-stream', '--format', '{{json .}}']).catch(() => '') : Promise.resolve(''),
       // Container que saiu entre o `ps` e o `inspect` faz o inspect falhar: a próxima leitura o pega.
       list.length > 0 ? this.docker(['inspect', ...list]).catch(() => '[]') : Promise.resolve('[]'),
-      this.cachedVolumes(),
+      this.cachedUsage(),
       this.docker(['image', 'ls', '--format', '{{json .}}']).catch(() => '')
     ]);
-    return {
-      available: true,
-      containers: parseInspect(inspect, parseStats(stats)),
-      volumes,
-      images: parseImages(images)
-    };
+    const containers = parseInspect(inspect, parseStats(stats)).map((item) => ({ ...item, sizeBytes: usage.containerSizes.get(item.name) ?? null }));
+    return { available: true, containers, volumes: usage.volumes, images: parseImages(images), buildCacheBytes: usage.buildCacheBytes };
   }
 
   /** Religa o mesmo container (mesmos volumes e dados). */
@@ -106,11 +119,26 @@ export class DockerCliResourcesAdapter implements DockerGateway, DockerControlGa
     await this.act(['volume', 'rm', checkedName(volume)]);
   }
 
+  /** Sem `-f`: container ligado é recusado pelo próprio Docker. */
+  public async removeStoppedContainer(container: string): Promise<void> {
+    await this.act(['container', 'rm', checkedName(container)]);
+  }
+
+  /** Sem `-f`: imagem usada por algum container (mesmo parado) é recusada pelo próprio Docker. */
+  public async removeUnusedImage(reference: string): Promise<void> {
+    await this.act(['image', 'rm', checkedName(reference, IMAGE_REFERENCE)]);
+  }
+
+  /** Cache de build que nenhum build usa agora; o próximo build refaz o que faltar. */
+  public async pruneBuildCache(): Promise<void> {
+    await this.act(['builder', 'prune', '--all', '--force'], 300_000);
+  }
+
   /** `docker events` enquanto alguém observa; cada evento zera o cache de volumes. */
   public watch(onChange: () => void): DockerWatch {
     const child = this.dockerStream(['events', '--format', '{{json .}}', '--filter', 'type=container', '--filter', 'type=volume', ...EVENT_FILTERS]);
     child.stdout?.on('data', () => {
-      this.volumes = null;
+      this.usage = null;
       onChange();
     });
     // Sem Docker o processo sai: a tela continua lendo a cada 4 s.
@@ -118,25 +146,25 @@ export class DockerCliResourcesAdapter implements DockerGateway, DockerControlGa
     return { stop: () => void child.kill() };
   }
 
-  /** `system df -v` leva uns segundos: tamanho dos volumes é lido no máximo uma vez por minuto. */
-  private async cachedVolumes(): Promise<VolumeInfo[]> {
-    if (this.volumes && this.now() - this.volumes.at < VOLUMES_CACHE_MS) {
-      return this.volumes.items;
+  /** `system df -v` leva uns segundos: tamanhos (volumes, containers, cache de build) no máximo uma vez por minuto. */
+  private async cachedUsage(): Promise<DockerDiskUsage> {
+    if (this.usage && this.now() - this.usage.at < USAGE_CACHE_MS) {
+      return this.usage.value;
     }
     const output = await this.docker(['system', 'df', '-v', '--format', '{{json .}}']).catch(() => null);
-    const items = output ? parseSystemDfVolumes(output) : (this.volumes?.items ?? []);
-    this.volumes = { at: this.now(), items };
-    return items;
+    const value = output ? parseSystemDf(output) : (this.usage?.value ?? { volumes: [], containerSizes: new Map(), buildCacheBytes: null });
+    this.usage = { at: this.now(), value };
+    return value;
   }
 
-  private async act(args: ReadonlyArray<string>): Promise<void> {
+  private async act(args: ReadonlyArray<string>, timeout = 30_000): Promise<void> {
     try {
       // `stop` espera o container sair (até 10 s do Docker) antes de matar.
-      await this.docker(args, 30_000);
+      await this.docker(args, timeout);
     } catch (error: unknown) {
       throw new Error(dockerErrorMessage(error));
     } finally {
-      this.volumes = null;
+      this.usage = null;
     }
   }
 

@@ -1,3 +1,4 @@
+import { type SkippedFolder } from './SkipFolders';
 import { type TaskTabCheckout } from './TaskTab';
 
 /** Repositório filho escolhido no "+": caminho relativo à pasta vinculada e branch de origem. */
@@ -5,6 +6,8 @@ export interface EnvironmentRepositoryChoice {
   readonly repositoryPath: string;
   /** Ausente = branch atual do repositório. */
   readonly baseBranch?: string;
+  /** Pastas do repositório (relativas a ele) que a worktree não baixa. */
+  readonly skipFolders?: ReadonlyArray<string>;
 }
 
 export interface ProvisionEnvironmentRequest {
@@ -20,6 +23,8 @@ export interface ProvisionEnvironmentRequest {
 export interface ProvisionEnvironmentResult {
   readonly environmentDirectory: string;
   readonly checkouts: ReadonlyArray<TaskTabCheckout>;
+  /** Pastas que ficaram fora, com o repositório na frente do caminho. */
+  readonly skipped?: ReadonlyArray<SkippedFolder>;
 }
 
 /** Ambiente da pasta mãe: uma worktree por repositório escolhido, numa pasta só. */

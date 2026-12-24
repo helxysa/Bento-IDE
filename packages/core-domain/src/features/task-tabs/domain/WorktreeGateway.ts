@@ -1,3 +1,5 @@
+import { type SkippedFolder } from './SkipFolders';
+
 export interface ProvisionWorktreeRequest {
   readonly projectRootPath: string;
   readonly projectSlug: string;
@@ -11,6 +13,8 @@ export interface ProvisionWorktreeRequest {
   readonly targetDirectory?: string;
   /** Branch nova com este nome (`create_worktree`); ausente = `bento/<aba>`. Já existindo, falha. */
   readonly branchName?: string;
+  /** Pastas (relativas ao repositório) que a worktree não baixa: sparse checkout só nela. */
+  readonly skipFolders?: ReadonlyArray<string>;
 }
 
 export interface ProvisionWorktreeResult {
@@ -18,6 +22,8 @@ export interface ProvisionWorktreeResult {
   readonly branchName: string | null;
   /** Branch efetivamente usada como origem (resolvida), se houver. */
   readonly baseBranch?: string | null;
+  /** Pastas que ficaram fora (`skipFolders`), com o tamanho no commit de origem. */
+  readonly skipped?: ReadonlyArray<SkippedFolder>;
 }
 
 export interface WorktreeGateway {

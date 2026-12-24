@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { type AgentNodeDto, type AgentsOverviewDto } from '@bento/core-domain';
 import { useAgentsOverview } from '../hooks/useAgentsOverview';
+import { useTabsMemory } from '../hooks/useTabsMemory';
 import { type AgentTarget } from '../types';
 import { AgentFlowLane } from './AgentFlowLane';
 
@@ -32,6 +33,7 @@ function EmptyState() {
 /** Central de Agentes: as abas abertas de cada workspace, com o mesmo nome e a mesma ordem da barra de abas. */
 export function AgentsCenterModal({ open, onClose, onSelect }: AgentsCenterModalProps) {
   const { overview, error } = useAgentsOverview(open);
+  const memory = useTabsMemory(open);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -90,7 +92,7 @@ export function AgentsCenterModal({ open, onClose, onSelect }: AgentsCenterModal
           {overview && active === 0 ? <EmptyState /> : null}
           {/* Sem agente ativo o workspace continua aqui: clicar no nome dele ou do projeto entra mesmo assim. */}
           {overview?.workspaces.map((workspace) => (
-            <AgentFlowLane key={workspace.workspaceId} workspace={workspace} now={now} onSelect={onSelect} />
+            <AgentFlowLane key={workspace.workspaceId} workspace={workspace} now={now} memory={memory} onSelect={onSelect} />
           ))}
         </div>
       </div>

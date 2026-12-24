@@ -12,6 +12,8 @@ export type {
   EnvironmentInventoryGateway,
   ImageInfo,
   ProjectInventory,
+  ResourcesReadingStore,
+  SnapshotOptions,
   TabMemory,
   TabMemoryGateway,
   TabMemoryParts,
@@ -25,10 +27,14 @@ export type {
   DockerResourcesDto,
   ProjectResourcesDto,
   ProjectVolumeDto,
+  ReclaimItemDto,
   ResourceAlertDto,
   WorktreeResourceDto
 } from './application/ResourcesDto';
 export { GetProjectResourcesUseCase, type ProjectResourcesReader } from './application/GetProjectResourcesUseCase';
+export type { ReclaimAction, ReclaimTag } from './domain/ReclaimItem';
+export { type ComposeProject, normalizeComposeName, planWorktreeCompose, type WorktreeComposePlan } from './domain/WorktreeCompose';
+export { ReclaimSpaceUseCase } from './application/ReclaimSpaceUseCase';
 export { RemoveVolumeUseCase } from './application/RemoveVolumeUseCase';
 export { RemoveWorktreeUseCase } from './application/RemoveWorktreeUseCase';
 export { ToggleContainerUseCase } from './application/ToggleContainerUseCase';

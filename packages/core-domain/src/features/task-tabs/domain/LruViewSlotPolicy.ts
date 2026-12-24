@@ -21,9 +21,15 @@ export interface LruTouchDecision {
   readonly evictedTabId: string | null;
 }
 
+/**
+ * Views quentes com LRU por workspace: ao passar do teto sai a view do workspace usado há mais tempo
+ * (a aba menos usada dele), nunca a do workspace tocado enquanto houver outro. Um workspace em uso
+ * fica inteiro quente. Aba tocada sem workspace conta como um workspace só dela (uso antigo).
+ */
 export class LruViewSlotPolicy {
   private readonly maxActiveViews: number;
   private readonly mountedOrder: string[] = [];
+  private readonly workspaceByTab = new Map<string, string>();
 
   /**
    * `currentLimit`: teto do momento (ex.: menor com pouca memória), nunca acima de `maxActiveViews`.
@@ -51,14 +57,13 @@ export class LruViewSlotPolicy {
     return this.mountedOrder.includes(tabId);
   }
 
-  public touch(tabId: string): LruTouchDecision {
+  public touch(tabId: string, workspaceId?: string): LruTouchDecision {
     const limit = this.limit;
-    const existingIndex = this.mountedOrder.indexOf(tabId);
-    if (existingIndex !== -1) {
-      this.mountedOrder.splice(existingIndex, 1);
-    }
-    // A aba tocada nunca sai: ela entra no fim depois do despejo.
-    const evictedTabId = this.mountedOrder.length >= limit ? (this.mountedOrder.shift() ?? null) : null;
+    this.forget(tabId);
+    const workspace = workspaceId ?? this.workspaceByTab.get(tabId) ?? tabId;
+    this.workspaceByTab.set(tabId, workspace);
+    // A aba tocada nunca sai: ela entra no fim depois do despejo (uma por vez).
+    const evictedTabId = this.mountedOrder.length >= limit ? this.evictFromColdestWorkspace(workspace) : null;
     this.mountedOrder.push(tabId);
     return {
       activeTabId: tabId,
@@ -68,10 +73,32 @@ export class LruViewSlotPolicy {
   }
 
   public remove(tabId: string): ReadonlyArray<string> {
+    this.forget(tabId);
+    this.workspaceByTab.delete(tabId);
+    return this.getMountedTabIds();
+  }
+
+  private forget(tabId: string): void {
     const index = this.mountedOrder.indexOf(tabId);
     if (index !== -1) {
       this.mountedOrder.splice(index, 1);
     }
-    return this.getMountedTabIds();
+  }
+
+  /** Workspace mais frio = o que tem o uso mais recente mais antigo; dele sai a aba menos usada. */
+  private evictFromColdestWorkspace(touchedWorkspace: string): string | null {
+    const lastUse = new Map<string, number>();
+    this.mountedOrder.forEach((id, position) => lastUse.set(this.workspaceOf(id), position));
+    lastUse.delete(touchedWorkspace);
+    const coldest = [...lastUse.entries()].sort((a, b) => a[1] - b[1])[0]?.[0] ?? touchedWorkspace;
+    const victim = this.mountedOrder.find((id) => this.workspaceOf(id) === coldest) ?? null;
+    if (victim) {
+      this.forget(victim);
+    }
+    return victim;
+  }
+
+  private workspaceOf(tabId: string): string {
+    return this.workspaceByTab.get(tabId) ?? tabId;
   }
 }

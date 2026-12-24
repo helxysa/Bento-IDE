@@ -30,7 +30,7 @@ export function summarizeResources(resources: ProjectResourcesDto, workspaceDire
     dockerAvailable: resources.docker.available,
     running: containers
       .filter((item) => item.state === 'running')
-      .map((item) => ({ service: item.service, container: item.name, environment: item.environment, ports: item.ports, health: item.health })),
+      .map((item) => ({ service: item.service, container: item.name, environment: item.environment, owner: item.owner, ports: item.ports, health: item.health })),
     stoppedInProject: containers.filter((item) => item.state !== 'running').map((item) => item.name),
     alerts: resources.docker.alerts.map((alert) => alert.message),
     recommendation: REUSE_RECOMMENDATION

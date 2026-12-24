@@ -77,4 +77,19 @@ describe('JsonFileTaskTabRepository', () => {
     const repo = new JsonFileTaskTabRepository(filePath);
     await expect(repo.findByProject('proj-1')).rejects.toThrow(/Falha ao ler tabs\.json/);
   });
+
+  it('guarda a leitura em memória e relê quando o arquivo muda por fora', async () => {
+    const repo = new JsonFileTaskTabRepository(filePath);
+    await repo.saveMany([tabOf('a')]);
+    const raw = await fs.readFile(filePath, 'utf-8');
+    // Outro processo grava de forma atômica (inode novo): a leitura seguinte vê a mudança.
+    const outside = JSON.parse(raw) as { tabs: Array<{ title: string }> };
+    outside.tabs[0]!.title = 'Mudou por fora';
+    await fs.writeFile(`${filePath}.tmp`, JSON.stringify(outside), 'utf-8');
+    await fs.rename(`${filePath}.tmp`, filePath);
+    expect((await repo.findById('a'))?.toSnapshot().title).toBe('Mudou por fora');
+    await fs.rm(filePath);
+    expect(await repo.findAll()).toEqual([]);
+  });
 });
+

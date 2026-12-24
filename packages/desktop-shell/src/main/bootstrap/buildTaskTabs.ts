@@ -8,6 +8,7 @@ import {
   ReapOrphanSessionsUseCase,
   ReleaseProjectTabsUseCase,
   RenameTaskTabUseCase,
+  RenameTaskUseCase,
   SwitchActiveTabUseCase,
   type TaskTabRepository,
   type TeardownRunner,
@@ -18,8 +19,10 @@ import {
 } from '@bento/core-domain';
 import { buildTabHandoff, type LateTabsGateway } from './buildTabHandoff';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
+import { buildViewPreload } from './buildTheiaWarmup';
 import {
   ClaudePanelWidthIpcController,
+  GitCliBranchRenameAdapter,
   GitCliEnvironmentAdapter,
   GitExistingWorktreeFinder,
   GitTabWorktreeAdapter,
@@ -90,6 +93,7 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
     switchActiveTab: new SwitchActiveTabUseCase(taskTabRepo, terminalGateway, lruPolicy),
     closeTaskTab,
     renameTaskTab: new RenameTaskTabUseCase(taskTabRepo),
+    renameTask: new RenameTaskUseCase(taskTabRepo, new GitCliBranchRenameAdapter()),
     unlinkSharedPaths: new UnlinkSharedPathsUseCase(taskTabRepo, worktreeGateway),
     theiaBackend: deps.theiaBackend,
     viewPool: deps.viewPool,
@@ -101,10 +105,12 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
     tabIdForWebContents: (id) => deps.viewPool.tabIdForWebContents(id),
     sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload)
   });
+  const preloadIpc = buildViewPreload(deps);
   const ipc: TaskTabsIpc = {
     register: () => {
       tabsIpc.register();
       panelWidth.register();
+      preloadIpc.register();
     }
   };
   return { ipc, projectTabs };

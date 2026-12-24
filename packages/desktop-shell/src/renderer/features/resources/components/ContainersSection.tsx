@@ -55,6 +55,7 @@ function ContainerRow({ container, now, ownedByProject, pending, onToggle }: Con
       <span className="min-w-0 flex-1 truncate">
         <span className={`font-mono text-[10.5px] ${running ? 'text-zinc-100' : 'text-zinc-500'}`}>{container.name}</span>
         <span className="ml-2 font-mono text-[10.5px] text-zinc-500">{container.ports.join(' ')}</span>
+        {container.owner ? <span className="ml-2 text-zinc-500">{container.owner}</span> : null}
       </span>
       <span className="w-40 shrink-0 truncate text-zinc-400">{stateText(container, now)}</span>
       <span className="w-14 shrink-0 text-right text-zinc-300">{container.cpuPercent === null ? '' : `${container.cpuPercent.toFixed(1)}%`}</span>

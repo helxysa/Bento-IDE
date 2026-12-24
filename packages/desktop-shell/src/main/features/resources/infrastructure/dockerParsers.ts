@@ -1,4 +1,4 @@
-import { type ContainerInfo, type ImageInfo, type VolumeInfo } from '@bento/core-domain';
+import { type ContainerInfo, type ImageInfo } from '@bento/core-domain';
 import { z } from 'zod';
 
 const UNITS: Record<string, number> = {
@@ -37,11 +37,12 @@ const inspectSchema = z.array(
   z.object({
     Id: z.string(),
     Name: z.string(),
+    Image: z.string().optional(),
     RestartCount: z.number().optional(),
     Config: z.object({ Image: z.string(), Labels: z.record(z.string()).nullable().optional() }),
     State: z.object({ Status: z.string(), StartedAt: z.string().optional(), Health: z.object({ Status: z.string() }).optional() }),
     NetworkSettings: z.object({ Ports: z.record(z.array(portBinding).nullable()).nullable().optional() }).optional(),
-    Mounts: z.array(z.object({ Type: z.string(), Name: z.string().optional() })).optional()
+    Mounts: z.array(z.object({ Type: z.string(), Name: z.string().optional(), Source: z.string().optional(), RW: z.boolean().optional() })).optional()
   })
 );
 
@@ -81,6 +82,11 @@ function volumesOf(item: InspectItem): string[] {
   return (item.Mounts ?? []).flatMap((mount) => (mount.Type === 'volume' && mount.Name ? [mount.Name] : []));
 }
 
+/** Pastas montadas com escrita (o código da worktree); `:ro` (script de init, config) não conta. */
+function bindSourcesOf(item: InspectItem): string[] {
+  return (item.Mounts ?? []).flatMap((mount) => (mount.Type === 'bind' && mount.Source && mount.RW !== false ? [mount.Source] : []));
+}
+
 /** Saída de `docker inspect <ids>`; CPU e RAM vêm do `docker stats` (chave: id curto de 12). */
 export function parseInspect(output: string, stats: ReadonlyMap<string, ContainerStats>): ContainerInfo[] {
   return inspectSchema.parse(JSON.parse(output)).map((item) => {
@@ -92,6 +98,8 @@ export function parseInspect(output: string, stats: ReadonlyMap<string, Containe
       ports: portsOf(item.NetworkSettings?.Ports),
       ...composeOf(item.Config.Labels ?? {}),
       volumes: volumesOf(item),
+      bindSources: bindSourcesOf(item),
+      ...(item.Image ? { imageId: item.Image } : {}),
       cpuPercent: usage?.cpuPercent ?? null,
       memoryBytes: usage?.memoryBytes ?? null
     };
@@ -118,26 +126,12 @@ export function parseStats(output: string): Map<string, ContainerStats> {
   );
 }
 
-const dfSchema = z.object({
-  Volumes: z.array(z.object({ Name: z.string(), Labels: z.string().optional(), Links: z.string().optional(), Size: z.string().optional() })).nullable()
-});
-
-/** `docker system df -v --format '{{json .}}'`: volumes com tamanho e quantos containers usam. */
-export function parseSystemDfVolumes(output: string): VolumeInfo[] {
-  return (dfSchema.parse(JSON.parse(output)).Volumes ?? []).map((volume) => ({
-    name: volume.Name,
-    composeProject: labelOf(volume.Labels ?? '', 'com.docker.compose.project'),
-    sizeBytes: parseDockerSize(volume.Size ?? ''),
-    inUse: Number(volume.Links ?? '0') > 0
-  }));
-}
-
-const imageLine = z.object({ Repository: z.string(), Tag: z.string(), Size: z.string() });
+const imageLine = z.object({ Repository: z.string(), Tag: z.string(), Size: z.string(), ID: z.string().optional() });
 
 /** `docker image ls --format '{{json .}}'`. */
 export function parseImages(output: string): ImageInfo[] {
   return jsonLines(output).map((line) => {
     const row = imageLine.parse(line);
-    return { reference: `${row.Repository}:${row.Tag}`, sizeBytes: parseDockerSize(row.Size) };
+    return { reference: `${row.Repository}:${row.Tag}`, sizeBytes: parseDockerSize(row.Size), ...(row.ID ? { id: row.ID } : {}) };
   });
 }

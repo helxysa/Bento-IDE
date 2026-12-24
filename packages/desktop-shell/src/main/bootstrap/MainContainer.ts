@@ -18,10 +18,8 @@ import {
   GitCliWorktreeAdapter,
   JsonFileTaskTabRepository,
   LruWebContentsViewPool,
-  resolveDefaultTmuxSocketPath,
   type SessionSnapshots,
-  TheiaBackendProcessManager,
-  TmuxCliSessionAdapter
+  type TheiaBackendProcessManager
 } from '../features/task-tabs';
 import { type ToolsSettingsIpcController } from '../features/tools-settings';
 import {
@@ -29,7 +27,7 @@ import {
   JsonFileWorkspaceRepository,
   type WorkspaceIpcController
 } from '../features/workspaces';
-import { resolveBentoPaths, resolveEnvOrConfigFile, resolveTheiaAppDir } from './bentoPaths';
+import { resolveBentoPaths, resolveEnvOrConfigFile } from './bentoPaths';
 import { buildAgents } from './buildAgents';
 import { type BrowserPreviewWiring } from './buildBrowserPreview';
 import { buildClaudeAccounts } from './buildClaudeAccounts';
@@ -39,7 +37,9 @@ import { buildChangedFileBaseIpc, buildChangedFilesFeed, buildCodeReview } from 
 import { LateTabsGateway } from './buildTabHandoff';
 import { buildTaskTabs, type TaskTabsIpc } from './buildTaskTabs';
 import { buildWorkspaces } from './buildWorkspaces';
+import { createTerminalGateway } from './terminalGateway';
 import { startMemorySnapshots } from './memorySnapshots';
+import { startTheiaEarly, theiaBackendOf } from './buildTheiaWarmup';
 
 export class MainContainer {
   public readonly logger: BentoDiagnosticsLogger;
@@ -59,7 +59,7 @@ export class MainContainer {
   private readonly theiaBackend: TheiaBackendProcessManager;
   private readonly viewPool: LruWebContentsViewPool;
   private readonly claudeHibernation: ClaudeHibernation;
-  private readonly terminalGateway = new TmuxCliSessionAdapter(resolveDefaultTmuxSocketPath());
+  private readonly terminalGateway = createTerminalGateway();
   private readonly binaryResolver = new ClaudeBinaryResolver();
   private readonly sessionSnapshots: SessionSnapshots;
   private readonly tabsHandoff = new LateTabsGateway();
@@ -75,7 +75,7 @@ export class MainContainer {
 
     const tmuxSocketPath = this.terminalGateway.getSocketPath();
     const taskTabRepo = new JsonFileTaskTabRepository(paths.tabsPath);
-    this.theiaBackend = new TheiaBackendProcessManager(resolveTheiaAppDir(), paths.tabsPath, tmuxSocketPath, paths.claudeAccountsPath);
+    this.theiaBackend = theiaBackendOf(paths, tmuxSocketPath);
     this.viewPool = new LruWebContentsViewPool(path.join(__dirname, '../preload/ideView.js'), (event, ms) => this.logger.timing(event, ms));
 
     const claudeRepo = new JsonFileClaudeAccountRepository(paths.claudeAccountsPath);
@@ -124,7 +124,7 @@ export class MainContainer {
     this.codeReviewIpcController = buildCodeReview(touchLog);
     this.changedFiles = buildChangedFilesFeed({ taskTabRepo, tabClaims, viewPool: this.viewPool });
     this.chatIpcController = new BentoChatIpcController(claudeAccounts.runtime, this.logger);
-    this.agentsIpcController = buildAgents({ workspaceRepo, taskTabRepo, tmuxSocketPath });
+    this.agentsIpcController = buildAgents({ workspaceRepo, taskTabRepo, tmuxSocketPath, viewPool: this.viewPool });
   }
 
   private buildAccounts(claudeRepo: JsonFileClaudeAccountRepository, idGenerator: CryptoIdGenerator, paths: ReturnType<typeof resolveBentoPaths>) {
@@ -154,6 +154,7 @@ export class MainContainer {
   }
 
   public attachWindow(window: BrowserWindow): void {
+    startTheiaEarly(this.theiaBackend, this.logger);
     this.viewPool.attachToWindow(window);
     this.claudeHibernation.start();
     this.changedFiles.start();

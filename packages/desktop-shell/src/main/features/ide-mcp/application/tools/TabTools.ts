@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAX_WORKTREES_PER_CALL, type OpenTabFolderChoice, type WorktreeWish } from '@bento/core-domain';
+import { MAX_SKIP_FOLDERS, MAX_WORKTREES_PER_CALL, type OpenTabFolderChoice, type SkippedFolder, type WorktreeWish } from '@bento/core-domain';
 import { type McpTool, type TabsGateway, type ToolContext } from '../ToolTypes';
 import { asJson } from './ToolHelpers';
 
@@ -7,7 +7,8 @@ const name = z.string().trim().min(1).max(100);
 const worktreeFields = {
   branch: name.optional(),
   base: name.optional(),
-  repositories: z.array(z.string().trim().min(1).max(1024)).min(1).max(MAX_WORKTREES_PER_CALL).optional()
+  repositories: z.array(z.string().trim().min(1).max(1024)).min(1).max(MAX_WORKTREES_PER_CALL).optional(),
+  skip_folders: z.array(z.string().trim().min(1).max(1024)).min(1).max(MAX_SKIP_FOLDERS).optional()
 };
 const createSchema = z.object({ task: name, ...worktreeFields }).strict();
 const openSchema = z
@@ -27,11 +28,37 @@ const WORKTREE_PROPERTIES = {
     items: { type: 'string' },
     maxItems: MAX_WORKTREES_PER_CALL,
     description: 'Pasta mãe: repositórios (caminho relativo), até 3; padrão os marcados na aba.'
+  },
+  skip_folders: {
+    type: 'array',
+    items: { type: 'string' },
+    maxItems: MAX_SKIP_FOLDERS,
+    description:
+      'Opcional, desligado por padrão: pastas pesadas que a worktree não baixa (sparse checkout só nela), relativas à pasta ' +
+      'do projeto (na pasta mãe, com o repositório na frente). Só quando a pessoa pedir; a resposta diz o tamanho de cada uma.'
   }
 };
 
-function wishOf(task: string, input: { readonly branch?: string | undefined; readonly base?: string | undefined; readonly repositories?: ReadonlyArray<string> | undefined }): WorktreeWish {
-  return { task, branchName: input.branch, baseBranch: input.base, repositories: input.repositories };
+type WorktreeInput = z.infer<z.ZodObject<typeof worktreeFields>>;
+
+function wishOf(task: string, input: WorktreeInput): WorktreeWish {
+  return { task, branchName: input.branch, baseBranch: input.base, repositories: input.repositories, skipFolders: input.skip_folders };
+}
+
+function sizeText(bytes: number): string {
+  const mb = bytes / (1024 * 1024);
+  return `${mb >= 10 ? Math.round(mb) : mb.toFixed(1)} MB`;
+}
+
+/** Pastas que ficaram fora, com o tamanho e como trazer de volta. */
+function skippedReport(skipped: ReadonlyArray<SkippedFolder> | undefined): object {
+  if (!skipped || skipped.length === 0) {
+    return {};
+  }
+  return {
+    skipped: skipped.map((item) => ({ folder: item.path, size: sizeText(item.bytes) })),
+    skipped_note: 'Essas pastas não foram baixadas só nesta worktree. Para trazer de volta: git sparse-checkout disable na pasta da worktree.'
+  };
 }
 
 function gatewayOf(context: ToolContext): TabsGateway {
@@ -47,7 +74,8 @@ async function createWorktree(args: unknown, context: ToolContext): Promise<stri
   return asJson({
     directory: created.directory,
     worktrees: created.checkouts.map((checkout) => ({ repository: checkout.repositoryPath, directory: checkout.directory, branch: checkout.branchName, base: checkout.baseBranch })),
-    note: 'Gravada nesta aba (barra, Modificados e Recursos já mostram). Links e .env do projeto já aplicados; trabalhe na pasta acima.'
+    note: 'Gravada nesta aba (barra, Modificados e Recursos já mostram). Links e .env do projeto já aplicados; trabalhe na pasta acima.',
+    ...skippedReport(created.skipped)
   });
 }
 

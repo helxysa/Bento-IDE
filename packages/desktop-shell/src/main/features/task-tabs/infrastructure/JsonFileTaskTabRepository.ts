@@ -1,4 +1,3 @@
-import fs from 'node:fs/promises';
 import {
   TaskTab,
   type TaskTabRepository,
@@ -9,11 +8,15 @@ import {
   taskTabRegistryFileSchema
 } from './TaskTabRegistrySchema';
 import { isFileNotFound } from '../../../shared/fsErrors';
-import { writeJsonAtomically } from '../../../shared/jsonFile';
+import { MtimeCachedJsonFile } from '../../../shared/cachedJsonFile';
 
-
+/** `tabs.json` em memória, relido só quando muda no disco (troca de aba e Central sem reler a cada chamada). */
 export class JsonFileTaskTabRepository implements TaskTabRepository {
-  public constructor(private readonly filePath: string) {}
+  private readonly file: MtimeCachedJsonFile<ReadonlyArray<TaskTabSnapshot>>;
+
+  public constructor(private readonly filePath: string) {
+    this.file = new MtimeCachedJsonFile(filePath, (raw) => taskTabRegistryFileSchema.parse(raw).tabs);
+  }
 
   public async findAll(): Promise<ReadonlyArray<TaskTab>> {
     return (await this.readSnapshots()).map((snapshot) => this.rehydrateOrThrow(snapshot));
@@ -57,10 +60,7 @@ export class JsonFileTaskTabRepository implements TaskTabRepository {
 
   private async readSnapshots(): Promise<ReadonlyArray<TaskTabSnapshot>> {
     try {
-      const rawContent = await fs.readFile(this.filePath, 'utf-8');
-      const parsed: unknown = JSON.parse(rawContent);
-      const validated = taskTabRegistryFileSchema.parse(parsed);
-      return validated.tabs;
+      return await this.file.read();
     } catch (error: unknown) {
       if (isFileNotFound(error)) {
         return [];
@@ -82,6 +82,6 @@ export class JsonFileTaskTabRepository implements TaskTabRepository {
   }
 
   private writeAtomically(payload: TaskTabRegistryFile): Promise<void> {
-    return writeJsonAtomically(this.filePath, payload);
+    return this.file.write(payload);
   }
 }

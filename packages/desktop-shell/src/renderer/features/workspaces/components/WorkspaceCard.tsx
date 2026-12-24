@@ -25,6 +25,8 @@ export interface WorkspaceCardProps {
     readonly onDragOver: () => void;
     readonly onDragEnd: () => void;
   };
+  /** Mouse no cartão: pré-carrega a view que o clique abriria. */
+  readonly hover?: { readonly onEnter: () => void; readonly onLeave: () => void };
 }
 
 const ICON_BUTTON =
@@ -45,7 +47,8 @@ export function WorkspaceCard({
   onRequestDeleteWorkspace,
   onConfigureBranches,
   organize,
-  drag
+  drag,
+  hover
 }: WorkspaceCardProps) {
   const openBoard = useOpenAgentBoard();
   return (
@@ -62,6 +65,8 @@ export function WorkspaceCard({
         drag.onDragOver();
       }}
       onDragEnd={drag.onDragEnd}
+      onMouseEnter={hover?.onEnter}
+      onMouseLeave={hover?.onLeave}
       className={`group/ws relative flex min-w-0 flex-col gap-1.5 rounded-md border bg-[#1b1d23] p-2.5 focus-within:border-white/[0.14] hover:border-white/[0.14] ${drag.dragging ? 'border-dashed border-violet-300/50 opacity-40' : 'cursor-grab border-white/[0.08] active:cursor-grabbing'}`}
     >
       <WorkspaceColorEdge color={workspace.color} side="left" />

@@ -3,6 +3,8 @@ import { type ProjectResourcesDto, type WorktreeResourceDto } from '@bento/core-
 import { useProjectResources } from '../hooks/useProjectResources';
 import { useResourceActions } from '../hooks/useResourceActions';
 import { ContainersSection } from './ContainersSection';
+import { reclaimConfirmation } from './reclaimConfirmation';
+import { ReclaimSection } from './ReclaimSection';
 import { ResourceConfirmModal, type ResourceConfirmation } from './ResourceConfirmModal';
 import { volumeConfirmation, worktreeConfirmation } from './resourceConfirmations';
 import { formatBytes } from './resourceFormat';
@@ -17,17 +19,18 @@ export interface ResourcesModalProps {
   readonly onEnterWorktree: (worktree: WorktreeResourceDto) => void;
 }
 
-function summaryOf(resources: ProjectResourcesDto | null): string {
+function summaryOf(resources: ProjectResourcesDto | null, fromCache: boolean): string {
   if (!resources) {
     return 'Lendo…';
   }
   const disk = resources.diskBytes === null ? 'disco calculando…' : `${formatBytes(resources.diskBytes)} em disco`;
-  return `${resources.worktrees.length} worktrees · ${disk} · ${formatBytes(resources.memoryBytes)} de RAM`;
+  const summary = `${resources.worktrees.length} worktrees · ${disk} · ${formatBytes(resources.memoryBytes)} de RAM`;
+  return fromCache ? `${summary} · atualizando…` : summary;
 }
 
 /** Tela "Recursos": worktrees e containers do projeto da aba ativa, com ligar/desligar e apagar. Lê só enquanto aberta. */
 export function ResourcesModal({ open, tabId, onClose, onEnterWorktree }: ResourcesModalProps) {
-  const { resources, error, refresh } = useProjectResources(open, tabId);
+  const { resources, error, fromCache, refresh } = useProjectResources(open, tabId);
   const actions = useResourceActions(tabId, refresh);
   const [confirmation, setConfirmation] = useState<ResourceConfirmation | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -77,7 +80,7 @@ export function ResourcesModal({ open, tabId, onClose, onEnterWorktree }: Resour
         <header className="flex h-9 shrink-0 items-center gap-1 border-b border-white/[0.08] bg-[#1b1d23] px-1.5">
           <span className="flex h-6 shrink-0 items-center rounded-md bg-violet-300 px-2.5 font-medium text-zinc-900">Recursos</span>
           <span className="flex h-6 flex-1 items-center truncate px-2.5 text-zinc-300" data-testid="resources-summary">
-            {summaryOf(resources)}
+            {summaryOf(resources, fromCache)}
           </span>
           <button
             type="button"
@@ -93,6 +96,11 @@ export function ResourcesModal({ open, tabId, onClose, onEnterWorktree }: Resour
           {message ? <p role="alert" className="text-rose-300">{message}</p> : null}
           {resources ? (
             <>
+              <ReclaimSection
+                items={resources.reclaim}
+                pending={actions.pending}
+                onReclaim={(item) => confirmThen(reclaimConfirmation(item, () => actions.reclaim(item.id)))}
+              />
               <WorktreesSection
                 worktrees={resources.worktrees}
                 pending={actions.pending}

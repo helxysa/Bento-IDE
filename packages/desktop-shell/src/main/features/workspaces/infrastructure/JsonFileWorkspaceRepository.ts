@@ -1,4 +1,3 @@
-import fs from 'node:fs/promises';
 import {
   Workspace,
   type WorkspaceRepository,
@@ -9,11 +8,21 @@ import {
   workspaceRegistryFileSchema
 } from './WorkspaceRegistrySchema';
 import { isFileNotFound } from '../../../shared/fsErrors';
-import { writeJsonAtomically } from '../../../shared/jsonFile';
+import { MtimeCachedJsonFile } from '../../../shared/cachedJsonFile';
 
+function snapshotsOf(raw: unknown): ReadonlyArray<WorkspaceSnapshot> {
+  return workspaceRegistryFileSchema
+    .parse(raw)
+    .workspaces.map(({ color, reminders, ...rest }) => ({ ...rest, ...(color ? { color } : {}), ...(reminders?.length ? { reminders } : {}) }));
+}
 
+/** `registry.json` em memória, relido só quando muda no disco. */
 export class JsonFileWorkspaceRepository implements WorkspaceRepository {
-  public constructor(private readonly filePath: string) {}
+  private readonly file: MtimeCachedJsonFile<ReadonlyArray<WorkspaceSnapshot>>;
+
+  public constructor(private readonly filePath: string) {
+    this.file = new MtimeCachedJsonFile(filePath, snapshotsOf);
+  }
 
   public async findAll(): Promise<ReadonlyArray<Workspace>> {
     const snapshots = await this.readSnapshots();
@@ -54,10 +63,7 @@ export class JsonFileWorkspaceRepository implements WorkspaceRepository {
 
   private async readSnapshots(): Promise<ReadonlyArray<WorkspaceSnapshot>> {
     try {
-      const rawContent = await fs.readFile(this.filePath, 'utf-8');
-      const parsedJson: unknown = JSON.parse(rawContent);
-      const validated = workspaceRegistryFileSchema.parse(parsedJson);
-      return validated.workspaces.map(({ color, reminders, ...rest }) => ({ ...rest, ...(color ? { color } : {}), ...(reminders?.length ? { reminders } : {}) }));
+      return await this.file.read();
     } catch (error: unknown) {
       if (isFileNotFound(error)) {
         return [];
@@ -79,6 +85,6 @@ export class JsonFileWorkspaceRepository implements WorkspaceRepository {
   }
 
   private writeAtomically(payload: WorkspaceRegistryFile): Promise<void> {
-    return writeJsonAtomically(this.filePath, payload);
+    return this.file.write(payload);
   }
 }

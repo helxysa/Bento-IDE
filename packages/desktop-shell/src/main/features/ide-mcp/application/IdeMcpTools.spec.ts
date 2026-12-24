@@ -21,7 +21,7 @@ const bridge: IdeBridge = {
   }
 };
 
-const container = { image: 'api:dev', health: null, startedAt: null, restartCount: 0, cpuPercent: null, memoryBytes: null };
+const container = { image: 'api:dev', health: null, startedAt: null, restartCount: 0, cpuPercent: null, memoryBytes: null, owner: null };
 const resources = {
   forTab: async (): Promise<ProjectResourcesDto> => ({
     generatedAt: '2026-12-14T00:00:00Z',
@@ -38,7 +38,8 @@ const resources = {
       volumes: [],
       images: [],
       alerts: [{ kind: 'orphan-volume', message: 'Volume órfão (nenhum container usa): p_cache' }]
-    }
+    },
+    reclaim: []
   })
 };
 
@@ -177,7 +178,7 @@ describe('list_environment_resources', () => {
       project: root,
       yourEnvironment: '.',
       dockerAvailable: true,
-      running: [{ service: 'api', container: 'p-api-1', environment: 'raiz do projeto', ports: ['8000→8000/tcp'], health: null }],
+      running: [{ service: 'api', container: 'p-api-1', environment: 'raiz do projeto', owner: null, ports: ['8000→8000/tcp'], health: null }],
       stoppedInProject: ['fl1-api-1'],
       alerts: ['Volume órfão (nenhum container usa): p_cache'],
       recommendation: REUSE_RECOMMENDATION

@@ -36,7 +36,7 @@ export class SwitchActiveTabUseCase {
     });
 
     const projectTabs = await this.repository.findByProject(targetTab.projectId);
-    const lruDecision = this.lruPolicy.touch(targetTab.id);
+    const lruDecision = this.lruPolicy.touch(targetTab.id, targetTab.workspaceId);
     applyLruStatuses(projectTabs, lruDecision);
     await this.repository.saveMany(projectTabs);
 

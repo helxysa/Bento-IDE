@@ -1,3 +1,4 @@
+import { type TabMemory } from '../../resources';
 import { type AgentStatus } from '../domain/AgentStatus';
 
 export interface AgentNodeDto {
@@ -33,4 +34,21 @@ export interface AgentWorkspaceDto {
 export interface AgentsOverviewDto {
   readonly generatedAt: string;
   readonly workspaces: ReadonlyArray<AgentWorkspaceDto>;
+}
+
+/**
+ * Memória de uma aba (bytes): as partes do `TabMemoryGateway` (Claude e MCPs, navegador, terminal,
+ * terminais de comando) e a view do Theia.
+ */
+export interface TabMemoryDto extends TabMemory {
+  readonly tabId: string;
+  /** Processo da view do Theia; null = aba sem view agora (fora do pool ou aberta sem tela). */
+  readonly view: number | null;
+  /** Soma de tudo, view inclusa. */
+  readonly all: number;
+}
+
+export interface TabsMemoryDto {
+  readonly generatedAt: string;
+  readonly tabs: ReadonlyArray<TabMemoryDto>;
 }

@@ -15,6 +15,7 @@ export {
   worktreeFolderName
 } from './domain/TabWorktreeGateway';
 export { type PreparedTabFolder, type WorktreeWish } from './domain/TabHandoff';
+export { MAX_SKIP_FOLDERS, type SkippedFolder } from './domain/SkipFolders';
 export type {
   EnvironmentGateway,
   EnvironmentRepositoryChoice,
@@ -49,9 +50,10 @@ export type {
   EnsureTerminalSessionRequest
 } from './domain/TerminalSessionGateway';
 export type { TaskTabRepository } from './domain/TaskTabRepository';
-export { claudeSessionName, COMMAND_SESSION_LIMIT, commandSessionName, commandSessionsOverLimit, isCommandSessionOf, sessionsOfTab } from './domain/TabSessions';
+export { baseSessionName, claudeSessionName, COMMAND_SESSION_LIMIT, commandSessionName, commandSessionsOverLimit, isCommandSessionOf, sessionsOfTab } from './domain/TabSessions';
 
 export { ListProjectTabsUseCase } from './application/ListProjectTabsUseCase';
+export { PreloadTabViewUseCase, type PreloadTabViewInput } from './application/PreloadTabViewUseCase';
 export { ReapOrphanSessionsUseCase } from './application/ReapOrphanSessionsUseCase';
 export {
   RestoreAfterRebootUseCase,
@@ -98,6 +100,8 @@ export {
   type RenameTaskTabInput,
   type RenameTaskTabError
 } from './application/RenameTaskTabUseCase';
+export { RenameTaskUseCase, type RenameTaskInput } from './application/RenameTaskUseCase';
+export { type BranchRenameGateway, ownTaskBranches, taskBranchName } from './domain/TaskRename';
 export {
   toTaskTabDto,
   type TaskTabDto,

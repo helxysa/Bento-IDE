@@ -4,6 +4,7 @@ import { type NewTabChoice } from '../../../../shared/contracts/task-tabs-ipc';
 import { rememberProjectTabs } from '../model/projectTabsMemory';
 import { useExternalTabChanges } from './useExternalTabChanges';
 import { useProjectTabsBootstrap } from './useProjectTabsBootstrap';
+import { useRenameTask } from './useRenameTask';
 import { useTabClosing } from './useTabClosing';
 import { useTabShortcuts } from './useTabShortcuts';
 
@@ -23,6 +24,8 @@ export interface TaskTabsControllerState {
   readonly requestCloseTab: (tab: TaskTabDto) => Promise<void>;
   /** Só muda o nome mostrado: branch, pasta e sessão tmux continuam os mesmos. */
   readonly renameTab: (tabId: string, title: string) => Promise<void>;
+  /** "Renomear tarefa": nome e branches juntos; devolve o erro (o form mostra) ou null. */
+  readonly renameTask: (tabId: string, title: string) => Promise<string | null>;
   readonly confirmForceClose: () => Promise<void>;
   readonly cancelForceClose: () => void;
   readonly hideViews: () => Promise<void>;
@@ -106,6 +109,7 @@ export function useTaskTabsController(
     }
     setTabs((current) => current.map((tab) => (tab.id === tabId ? response.data : tab)));
   }, []);
+  const renameTask = useRenameTask(project.id, setTabs);
   const hideViews = useCallback(async () => {
     await window.bentoApi.taskTabs.hideViews();
   }, []);
@@ -127,6 +131,7 @@ export function useTaskTabsController(
     switchTab,
     requestCloseTab: closing.requestCloseTab,
     renameTab,
+    renameTask,
     confirmForceClose: closing.confirmForceClose,
     cancelForceClose: closing.cancelForceClose,
     hideViews,

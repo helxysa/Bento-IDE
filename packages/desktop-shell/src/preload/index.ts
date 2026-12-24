@@ -10,7 +10,7 @@ import {
   type ActiveClaudeSessionSelection,
   CLAUDE_ACCOUNT_IPC_CHANNELS
 } from '../shared/contracts/claude-accounts-ipc';
-import { AGENTS_IPC_CHANNELS, type BoardFlowAddedDto } from '../shared/contracts/agents-ipc';
+import { agentsBridge } from './agentsBridge';
 import { RESOURCES_IPC_CHANNELS } from '../shared/contracts/resources-ipc';
 import { BROWSER_ACTIVITY_IPC_CHANNELS, type BrowserActivityDto } from '../shared/contracts/browser-activity-ipc';
 import { TOOLS_SETTINGS_IPC_CHANNELS } from '../shared/contracts/tools-settings-ipc';
@@ -94,12 +94,12 @@ const bentoApi: BentoApi = {
       ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.UNLINK_SHARED_PATHS, { projectId, projectRootPath, paths }),
     listAutomaticShares: (projectRootPath: string) =>
       ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.LIST_AUTOMATIC_SHARES, { projectRootPath }),
-    switch: (tabId: string) =>
-      ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SWITCH, { tabId }),
+    switch: (tabId: string) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SWITCH, { tabId }),
+    preloadView: (projectId: string, preferredTabId?: string) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.PRELOAD_VIEW, { projectId, preferredTabId }),
     close: (tabId: string, force?: boolean) =>
       ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.CLOSE, { tabId, force }),
-    rename: (tabId: string, title: string) =>
-      ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.RENAME, { tabId, title }),
+    rename: (tabId: string, title: string, branches?: boolean) =>
+      ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.RENAME, { tabId, title, branches }),
     hideViews: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.HIDE_VIEWS),
     captureView: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.CAPTURE_VIEW),
     setRightInset: (widthPx: number) =>
@@ -190,25 +190,19 @@ const bentoApi: BentoApi = {
     reportRendererError: (report: RendererErrorReport) =>
       ipcRenderer.invoke(DIAGNOSTICS_IPC_CHANNELS.REPORT_RENDERER_ERROR, report)
   },
-  agents: {
-    list: () => ipcRenderer.invoke(AGENTS_IPC_CHANNELS.LIST),
-    loadBoard: (workspaceId) => ipcRenderer.invoke(AGENTS_IPC_CHANNELS.LOAD_BOARD, { workspaceId }),
-    saveBoard: (workspaceId, scene) => ipcRenderer.invoke(AGENTS_IPC_CHANNELS.SAVE_BOARD, { workspaceId, scene }),
-    boardDigest: (workspaceId, filter) => ipcRenderer.invoke(AGENTS_IPC_CHANNELS.BOARD_DIGEST, filter ? { workspaceId, filter } : { workspaceId }),
-    onFlowAdded: (listener) => subscribe<BoardFlowAddedDto>(AGENTS_IPC_CHANNELS.FLOW_ADDED, listener)
-  },
+  agents: agentsBridge(subscribe),
   resources: {
     get: (tabId) => ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.GET, { tabId }),
+    lastReading: (tabId) => ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.LAST_READING, { tabId }),
+    reclaim: (tabId, itemId) => ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.RECLAIM, { tabId, itemId }),
     setContainerRunning: (tabId, name, running) => ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.SET_CONTAINER_RUNNING, { tabId, name, running }),
     removeVolume: (tabId, name) => ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.REMOVE_VOLUME, { tabId, name }),
     removeWorktree: (tabId, directory, force) => ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.REMOVE_WORKTREE, { tabId, directory, force }),
     watchChanges: (listener) => {
       const unsubscribe = subscribe<undefined>(RESOURCES_IPC_CHANNELS.CHANGED, () => listener());
       void ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.WATCH);
-      return () => {
-        unsubscribe();
-        void ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.UNWATCH);
-      };
+      // Para de ouvir e avisa o main (o último a sair encerra o `docker events`).
+      return () => void Promise.all([unsubscribe(), ipcRenderer.invoke(RESOURCES_IPC_CHANNELS.UNWATCH)]);
     }
   },
   toolsSettings: {

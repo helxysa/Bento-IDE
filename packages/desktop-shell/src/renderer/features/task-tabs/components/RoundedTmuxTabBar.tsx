@@ -6,6 +6,7 @@ import { BranchMetaSegment } from './BranchMetaSegment';
 import { CreatingTabSegment } from './CreatingTabSegment';
 import { NewTabBranchMenu } from './NewTabBranchMenu';
 import { PillTabItem } from './PillTabItem';
+import { RenameTaskMenu } from './RenameTaskMenu';
 
 export interface RoundedTmuxTabBarProps {
   readonly tabs: ReadonlyArray<TaskTabDto>;
@@ -13,6 +14,8 @@ export interface RoundedTmuxTabBarProps {
   readonly onSelectTab: (tabId: string) => void;
   readonly onCloseTab: (tab: TaskTabDto) => void;
   readonly onRenameTab: (tabId: string, title: string) => void;
+  /** "Renomear tarefa": aba e branches juntos; devolve o erro ou null. */
+  readonly onRenameTask: (tabId: string, title: string) => Promise<string | null>;
   readonly onOpenNewTab: (choice?: NewTabChoice) => void;
   readonly newTabSource: NewTabSource;
   readonly onMenuOpenChange: (isOpen: boolean) => void;
@@ -28,6 +31,7 @@ export function RoundedTmuxTabBar({
   onSelectTab,
   onCloseTab,
   onRenameTab,
+  onRenameTask,
   onOpenNewTab,
   newTabSource,
   onMenuOpenChange,
@@ -65,6 +69,7 @@ export function RoundedTmuxTabBar({
       <div className="flex shrink-0 items-stretch">
         {reviewSlot}
         {activeTab ? <BranchMetaSegment tab={activeTab} /> : null}
+        {activeTab ? <RenameTaskMenu tab={activeTab} onRenameTask={onRenameTask} onMenuOpenChange={onMenuOpenChange} /> : null}
       </div>
     </div>
   );

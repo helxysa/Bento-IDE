@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { TaskTab } from '../../task-tabs/domain/TaskTab';
 import { TaskTabTitle } from '../../task-tabs/domain/TaskTabTitle';
-import { type DiskUsageRequest, type TabProcesses } from '../domain/ResourcePorts';
+import { type DiskUsageRequest, type ResourcesReadingStore, type SnapshotOptions, type TabProcesses } from '../domain/ResourcePorts';
 import { GetProjectResourcesUseCase } from './GetProjectResourcesUseCase';
+import { type ProjectResourcesDto } from './ResourcesDto';
 
 function tab(id: string, index: number, directory: string): TaskTab {
   const title = TaskTabTitle.create(`Aba ${index}`);
@@ -33,9 +34,18 @@ const repo = {
   delete: async () => undefined
 };
 
-function useCase(diskCalls: DiskUsageRequest[][], memoryCalls: TabProcesses[][], pending = false, tabRepo = repo) {
+interface Extras {
+  readonly pending?: boolean;
+  readonly snapshots?: SnapshotOptions[];
+  readonly readings?: ResourcesReadingStore<ProjectResourcesDto>;
+  readonly tabRepo?: typeof repo;
+}
+
+function useCase(diskCalls: DiskUsageRequest[][], memoryCalls: TabProcesses[][], extras: Extras = {}) {
+  const pending = extras.pending === true;
   return new GetProjectResourcesUseCase({
-    tabs: tabRepo,
+    ...(extras.readings ? { readings: extras.readings } : {}),
+    tabs: extras.tabRepo ?? repo,
     inventory: {
       inventory: async () => ({
         projectRoot: '/p',
@@ -59,7 +69,12 @@ function useCase(diskCalls: DiskUsageRequest[][], memoryCalls: TabProcesses[][],
         return new Map([['t1', parts(300)], ['t2', parts(200)]]);
       }
     },
-    docker: { snapshot: async () => ({ available: false }) },
+    docker: {
+      snapshot: async (options) => {
+        extras.snapshots?.push(options ?? {});
+        return { available: false };
+      }
+    },
     directoryExists: async () => true,
     now: () => new Date('2026-12-14T00:00:00Z')
   });
@@ -90,7 +105,7 @@ describe('GetProjectResourcesUseCase', () => {
     root.addCheckouts([{ repositoryPath: '.', directory: '/p/worktrees/fl-2', branchName: 'feat/fl-2', baseBranch: 'main' }]);
     const own = [root, tabs[1] as TaskTab];
     const ownRepo = { ...repo, findByProject: async () => own, findById: async (id: string) => own.find((item) => item.id === id) ?? null };
-    const result = await useCase([], [], false, ownRepo).execute('t1');
+    const result = await useCase([], [], { tabRepo: ownRepo }).execute('t1');
     expect(result.worktrees.map((item) => [item.label, item.tabTitles, item.memoryBytes])).toEqual([
       ['.', ['Aba 1'], 300],
       ['worktrees/fl-1', ['Aba 2'], 200],
@@ -99,7 +114,7 @@ describe('GetProjectResourcesUseCase', () => {
   });
 
   it('disco ainda sendo medido deixa o total em aberto', async () => {
-    const result = await useCase([], [], true).execute('t1');
+    const result = await useCase([], [], { pending: true }).execute('t1');
     expect(result.diskBytes).toBeNull();
   });
 
@@ -112,5 +127,31 @@ describe('GetProjectResourcesUseCase', () => {
 
   it('aba desconhecida é erro', async () => {
     await expect(useCase([], []).execute('nada')).rejects.toThrow('Aba não encontrada.');
+  });
+
+  it('tela aberta guarda a leitura do projeto e lê o docker stats; a IA e as ações não', async () => {
+    const saved: Array<[string, ProjectResourcesDto]> = [];
+    const readings: ResourcesReadingStore<ProjectResourcesDto> = {
+      load: async (projectId) => saved.find(([id]) => id === projectId)?.[1] ?? null,
+      save: async (projectId, reading) => void saved.push([projectId, reading])
+    };
+    const snapshots: SnapshotOptions[] = [];
+    const subject = useCase([], [], { readings, snapshots });
+    expect(await subject.lastReading('t1')).toBeNull();
+    await subject.execute('t1', { measureDisk: false, fresh: true });
+    expect(saved).toEqual([]);
+    const reading = await subject.execute('t1');
+    expect(saved.map(([id]) => id)).toEqual(['p1']);
+    expect(await subject.lastReading('t2')).toEqual(reading);
+    expect(snapshots).toEqual([
+      { stats: false, fresh: true },
+      { stats: true, fresh: false }
+    ]);
+  });
+
+  it('o que dá para liberar inclui a worktree sem aba e sem mudança, como "Confira"', async () => {
+    const result = await useCase([], []).execute('t1');
+    expect(result.reclaim.find((item) => item.id === 'worktree:/p/worktrees/fl-2')).toMatchObject({ tag: 'check', sizeBytes: 3000 });
+    expect(result.reclaim.find((item) => item.id === 'worktree:/p/worktrees/fl-1')?.tag).toBe('in-use');
   });
 });

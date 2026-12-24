@@ -1,4 +1,4 @@
-import { type AgentWorkspaceDto } from '@bento/core-domain';
+import { type AgentWorkspaceDto, type TabMemoryDto } from '@bento/core-domain';
 import { type AgentTarget } from '../types';
 import { WorkspaceColorEdge, WorkspaceReminders } from '../../../shared/ui';
 import { AgentNode } from './AgentNode';
@@ -6,11 +6,12 @@ import { AgentNode } from './AgentNode';
 export interface AgentFlowLaneProps {
   readonly workspace: AgentWorkspaceDto;
   readonly now: number;
+  readonly memory: ReadonlyMap<string, TabMemoryDto>;
   readonly onSelect: (target: AgentTarget) => void;
 }
 
 /** Bloco de um workspace: cada projeto vira uma fileira de blocos ligados, na ordem das abas. */
-export function AgentFlowLane({ workspace, now, onSelect }: AgentFlowLaneProps) {
+export function AgentFlowLane({ workspace, now, memory, onSelect }: AgentFlowLaneProps) {
   return (
     <section data-testid={`agent-lane-${workspace.workspaceId}`} className="relative rounded-md border border-white/[0.08]">
       <WorkspaceColorEdge color={workspace.color} side="left" />
@@ -51,6 +52,7 @@ export function AgentFlowLane({ workspace, now, onSelect }: AgentFlowLaneProps) 
                         key={agent.tabId}
                         agent={agent}
                         now={now}
+                        memory={memory.get(agent.tabId)}
                         onSelect={() =>
                           onSelect({
                             workspaceId: workspace.workspaceId,
