@@ -1,11 +1,20 @@
-# Publica o AppImage numa Release do GitHub a cada tag vX.Y.Z. O Bento instalado procura essa
-# Release (latest-linux.yml) e se atualiza sozinho. Primeiro confere a tag; depois roda o mesmo
-# pipeline do CI e só publica com tudo verde. Ver docs/distribuicao.md.
+# Publica o AppImage numa Release do GitHub quando a main avança (a versão é a próxima, patch a mais)
+# ou quando sobe uma tag vX.Y.Z à mão (para pular de versão). O Bento instalado procura essa Release
+# (latest-linux.yml) e se atualiza sozinho. A tag automática só nasce na publicação, com tudo verde;
+# tag criada com o GITHUB_TOKEN não dispara outro workflow. Ver docs/distribuicao.md.
 name: Release
 
 on:
   push:
+    branches: [main]
     tags: ['v*.*.*']
+    # Só documentação não vira versão (o filtro de caminho não vale para push de tag).
+    paths-ignore: ['docs/**', '**/*.md']
+
+# Uma de cada vez: duas publicações juntas pegariam o mesmo número.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -21,16 +30,27 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Conferir a tag (formato, maior que a anterior, commit na main)
+      - name: Conferir a tag enviada (formato, maior que a anterior, commit na main)
+        if: github.ref_type == 'tag'
         run: yarn ci:verify-tag "$GITHUB_REF_NAME"
 
+      # Versão vazia = o commit já tem tag: nada a publicar.
       - id: version
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+        name: Escolher a versão
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag="$(node scripts/release/next-tag.mjs | sed 's/^tag=//')"
+          fi
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
 
   pipeline:
     needs: tag
+    if: needs.tag.outputs.version != ''
     uses: ./.github/workflows/pipeline.yml
     with:
       version: ${{ needs.tag.outputs.version }}
       publish: true
+      create_tag: ${{ github.ref_type != 'tag' }}
     secrets: inherit

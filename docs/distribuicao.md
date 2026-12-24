@@ -5,15 +5,17 @@ O Bento é distribuído como um AppImage. Cada versão é uma Release do reposit
 ## Lançar uma versão
 
 1. Suba a branch (`git push origin <branch>`) e espere o CI desse commit ficar verde.
-2. Avance a `main` com fast-forward (`git push origin HEAD:main`). Se a `main` tiver commit que a branch não tem, o push recusa: pare e resolva antes, sem forçar. Depois crie a tag: `git tag v0.2.0 && git push origin v0.2.0`.
-3. O workflow `.github/workflows/release.yml` confere a tag, roda o mesmo pipeline do CI e só então publica a Release `v0.2.0` com o `Bento-IDE.AppImage` e o `latest-linux.yml`. O nome do arquivo não tem versão: o updater troca o arquivo no lugar, e atalhos para ele continuam valendo.
+2. Avance a `main` com fast-forward (`git push origin HEAD:main`). Se a `main` tiver commit que a branch não tem, o push recusa: pare e resolva antes, sem forçar.
+3. O workflow `.github/workflows/release.yml` escolhe a próxima versão (patch a mais, `scripts/release/next-tag.mjs`), roda o mesmo pipeline do CI e só então cria a tag e publica a Release com o `Bento-IDE.AppImage` e o `latest-linux.yml`. O nome do arquivo não tem versão: o updater troca o arquivo no lugar, e atalhos para ele continuam valendo.
 4. A versão do app vem da tag. O `version` do `package.json` não precisa mudar.
+
+Avanço só de documentação (`docs/`, `.md`) não gera versão. Para pular de versão, suba a tag à mão (`git tag v0.2.0 && git push origin v0.2.0`) num commit já na `main`.
 
 A tag precisa ser maior que a anterior (semver). O updater ignora versão igual ou menor.
 
 ## CI a cada push: o mesmo pipeline da Release
 
-`ci.yml` (cada push, em qualquer branch, e cada PR) e `release.yml` (tag) chamam o mesmo `pipeline.yml`, no Ubuntu 22.04. Só a Release publica, então o que quebraria a Release quebra antes, no push. A preparação comum (Node 22, dependências do sistema com o tmux 3.2, `yarn install`, identidade git dos testes) fica em `.github/actions/setup`.
+`ci.yml` (cada push de branch, menos a `main`, e cada PR) e `release.yml` (push na `main` ou tag) chamam o mesmo `pipeline.yml`, no Ubuntu 22.04. Só a Release publica, então o que quebraria a Release quebra antes, no push. A preparação comum (Node 22, dependências do sistema com o tmux 3.2, `yarn install`, identidade git dos testes) fica em `.github/actions/setup`.
 
 Cada etapa é um job com nome e chama um script do `package.json`. Na máquina, `yarn ci:local` roda as mesmas etapas na mesma ordem, e cada uma também roda sozinha. As etapas 1 a 4 correm em paralelo:
 
@@ -28,9 +30,9 @@ O `verify-package.mjs` confere:
 - o que o main procura no pacote: Theia, extensões do editor, TypeScript do Volar, MCP do Playwright fora do asar e `app-update.yml`;
 - um teste sem janela com o Electron do pacote: as dependências do main no asar e o backend do Theia carregando.
 
-Antes do pipeline, a Release roda `yarn ci:verify-tag <tag>`: formato `vX.Y.Z`, maior que todas as anteriores e com o commit já na `main`.
+Antes do pipeline, a Release de uma tag enviada à mão roda `yarn ci:verify-tag <tag>`: formato `vX.Y.Z`, maior que todas as anteriores e com o commit já na `main`.
 
-O push da branch e o fast-forward da `main` levam o mesmo commit; o grupo de concorrência por commit faz o segundo cancelar o primeiro, então cada commit roda uma vez.
+O push da branch roda o CI e o fast-forward da `main` roda a Release, com o mesmo commit. As releases entram em fila, uma de cada vez.
 
 ## Conferir se está tudo enviado e publicado
 

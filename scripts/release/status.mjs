@@ -42,7 +42,8 @@ report(mainOnly.length === 0, mainOnly.length ? `main tem ${mainOnly.length} com
 
 // 3. Main x última release.
 const latestTag = lines(git('tag', '--list', 'v*', '--sort=-v:refname'))[0] ?? null;
-const unreleased = latestTag ? lines(git('log', '--oneline', `${latestTag}..origin/main`)) : [];
+// Só documentação não gera versão (paths-ignore do release.yml).
+const unreleased = latestTag ? lines(git('log', '--oneline', `${latestTag}..origin/main`, '--', '.', ':(exclude)docs', ':(exclude,glob)**/*.md')) : [];
 report(unreleased.length === 0, unreleased.length ? `${unreleased.length} commit(s) na main depois da ${latestTag} (sem release)` : `main = ${latestTag}`, unreleased);
 
 // 4. GitHub: CI do topo da main e a Release publicada.

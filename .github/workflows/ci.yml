@@ -1,11 +1,11 @@
-# A cada push (qualquer branch) e PR: o pipeline inteiro da Release, inclusive gerar e conferir o
-# AppImage, só sem publicar. Fluxo: push da branch e depois fast-forward da main com o mesmo commit;
-# o grupo por commit faz o segundo push cancelar o primeiro, e cada commit roda uma vez só.
+# A cada push de branch (menos a main, que publica pela Release) e PR: o pipeline inteiro, inclusive
+# gerar e conferir o AppImage, sem publicar. Fluxo: push da branch e depois fast-forward da main.
 name: CI
 
 on:
   push:
-    branches: ['**']
+    # A main roda o mesmo pipeline pela Release (release.yml).
+    branches: ['**', '!main']
   pull_request:
 
 concurrency:

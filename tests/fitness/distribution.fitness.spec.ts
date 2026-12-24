@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { nextTag } from '../../scripts/release/next-tag.mjs';
 import { collectFiles, REPO_ROOT, toRelativeRepoPath } from './fitness-helpers';
 
 const MAIN_DIR = path.join(REPO_ROOT, 'packages/desktop-shell/src/main');
@@ -105,14 +106,23 @@ describe('FF-34: a fonte do código (JetBrains Mono) vai embutida no app', () =>
   });
 });
 
+describe('FF-40: a versão automática é a próxima', () => {
+  it('patch a mais que a maior tag (ordem numérica); commit já com tag não publica', () => {
+    expect(nextTag(['v0.1.9', 'v0.1.40', 'v0.1.8', 'rascunho'], [])).toBe('v0.1.41');
+    expect(nextTag(['v0.1.40', 'v0.2.0'], [])).toBe('v0.2.1');
+    expect(nextTag(['v0.1.40'], ['v0.1.40'])).toBe('');
+    expect(() => nextTag([], [])).toThrow();
+  });
+});
+
 describe('FF-40: CI e Release rodam o mesmo pipeline; só a Release publica, depois de tudo conferido', () => {
   const workflow = (name: string) => fs.readFileSync(path.join(REPO_ROOT, '.github/workflows', name), 'utf-8');
   const pipeline = workflow('pipeline.yml');
   const ci = workflow('ci.yml');
   const release = workflow('release.yml');
 
-  it('CI dispara em push de qualquer branch e em PR, uma vez por commit (fast-forward da main)', () => {
-    expect(ci).toMatch(/push:\s*\n\s*branches: \['\*\*'\]/);
+  it('CI dispara em push de branch (menos a main, que é da Release) e em PR', () => {
+    expect(ci).toContain("branches: ['**', '!main']");
     expect(ci).toMatch(/^\s*pull_request:/m);
     expect(ci).toContain('group: ci-${{ github.event.pull_request.head.sha || github.sha }}');
     expect(ci).toContain('cancel-in-progress: true');
@@ -125,6 +135,16 @@ describe('FF-40: CI e Release rodam o mesmo pipeline; só a Release publica, dep
     expect(release).toContain('needs: tag');
     expect(release).toContain('uses: ./.github/workflows/pipeline.yml');
     expect(release).toContain('publish: true');
+  });
+
+  it('avançar a main publica a próxima versão sozinho, sem repetir número nem publicar só documentação', () => {
+    expect(release).toContain('branches: [main]');
+    expect(release).toContain("paths-ignore: ['docs/**', '**/*.md']");
+    expect(release).toContain('group: release');
+    expect(release).toContain('cancel-in-progress: false');
+    expect(release).toContain('scripts/release/next-tag.mjs');
+    expect(release).toContain("if: needs.tag.outputs.version != ''");
+    expect(pipeline).toContain('--target "$GITHUB_SHA"');
   });
 
   it('pipeline: cada etapa é um script do package.json, e o ci:local roda as mesmas', () => {
@@ -143,7 +163,7 @@ describe('FF-40: CI e Release rodam o mesmo pipeline; só a Release publica, dep
     const scripts = (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf-8')) as { scripts: Record<string, string> }).scripts;
     expect(scripts['release:status']).toBe('node scripts/release/status.mjs');
     const status = fs.readFileSync(path.join(REPO_ROOT, 'scripts/release/status.mjs'), 'utf-8');
-    for (const check of ["'status', '--porcelain'", '@{u}', 'origin/main..HEAD', 'HEAD..origin/main', '..origin/main`', '/releases/latest', '/actions/runs?head_sha=']) {
+    for (const check of ["'status', '--porcelain'", '@{u}', 'origin/main..HEAD', 'HEAD..origin/main', '..origin/main`', "':(exclude)docs'", '/releases/latest', '/actions/runs?head_sha=']) {
       expect(status, check).toContain(check);
     }
   });
