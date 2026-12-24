@@ -82,6 +82,22 @@ describe('TmuxCliSessionAdapter (Integração Real tmux)', () => {
     expect(shown).toContain('FOO=chamada\n');
   });
 
+  it('cada sessão recebe o índice e o offset da própria aba, não os da primeira que abriu o tmux', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-tmux-test-'));
+    const socket = path.join(dir, 'bento.sock');
+    const adapter = new TmuxCliSessionAdapter(socket);
+    const tabs = [1, 2].map((index) => ({ index, sessionName: `bento_test_${crypto.randomUUID().slice(0, 8)}`, seen: path.join(dir, `aba-${index}`) }));
+    cleanupItems.push(...tabs.map(({ sessionName }) => ({ adapter, sessionName, dir })));
+
+    for (const { index, sessionName, seen } of tabs) {
+      const command = `echo "$BENTO_TAB_INDEX $BENTO_PORT_OFFSET" > '${seen}'; sleep 30`;
+      await adapter.ensureSession({ sessionName, workingDirectory: dir, tabIndex: index, portOffset: index * 20, command });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    expect(await Promise.all(tabs.map(({ seen }) => fs.readFile(seen, 'utf-8')))).toEqual(['1 20\n', '2 40\n']);
+  });
+
   it('comando que termina deixa a saída na tela, sem processo vivo, até a sessão fechar', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-tmux-test-'));
     const socket = path.join(dir, 'bento.sock');

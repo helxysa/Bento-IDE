@@ -104,13 +104,10 @@ export class TmuxCliSessionAdapter implements TerminalSessionGateway {
     await fs.mkdir(path.dirname(this.socketPath), { recursive: true, mode: 0o700 });
 
     const environment = { ...(await this.projectEnvironment(request.workingDirectory)), ...request.environment };
-    await execFileAsync(this.tmuxBinary, buildNewSessionArgs(this.socketPath, { ...request, environment }), {
-      env: {
-        ...process.env,
-        BENTO_TAB_INDEX: String(request.tabIndex),
-        BENTO_PORT_OFFSET: String(request.portOffset)
-      }
-    });
+    // Por `-e`: o ambiente do processo `tmux` só vale para quem sobe o servidor, e as abas seguintes
+    // herdariam o índice e o offset da primeira.
+    const tabEnvironment = { BENTO_TAB_INDEX: String(request.tabIndex), BENTO_PORT_OFFSET: String(request.portOffset) };
+    await execFileAsync(this.tmuxBinary, buildNewSessionArgs(this.socketPath, { ...request, environment: { ...environment, ...tabEnvironment } }));
   }
 
   public async killSession(sessionName: string): Promise<void> {
