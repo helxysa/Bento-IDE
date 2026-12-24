@@ -69,7 +69,7 @@ describe('TmuxCliSessionAdapter (Integração Real tmux)', () => {
     expect(sleepPids()).toEqual([]);
   });
 
-  it('encerra 150 sessões em lote (blocos, sem "command too long"), com a árvore, e deixa as outras', async () => {
+  it('encerra 110 sessões em lote (mais de um bloco de 100, sem "command too long"), com a árvore, e deixa as outras', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-tmux-test-'));
     const adapter = new TmuxCliSessionAdapter(path.join(dir, 'bento.sock'));
     const keep = `bento_keep_${crypto.randomUUID().slice(0, 6)}`;
@@ -77,8 +77,11 @@ describe('TmuxCliSessionAdapter (Integração Real tmux)', () => {
     const base = { workingDirectory: os.tmpdir(), tabIndex: 1, portOffset: 0 };
     await adapter.ensureSession({ ...base, sessionName: keep });
     await adapter.ensureSession({ ...base, sessionName: 'bento_lote_0', command: 'nohup sleep 6061 >/dev/null 2>&1 & sleep 6061' });
-    const names = ['bento_lote_0', ...Array.from({ length: 149 }, (_, i) => `bento_lote_${i + 1}`)];
-    await Promise.all(names.slice(1).map((sessionName) => adapter.ensureSession({ ...base, sessionName })));
+    const names = ['bento_lote_0', ...Array.from({ length: 109 }, (_, i) => `bento_lote_${i + 1}`)];
+    // De 10 em 10: 100+ criações de uma vez travam o runner do CI (e os testes ao lado).
+    for (let start = 1; start < names.length; start += 10) {
+      await Promise.all(names.slice(start, start + 10).map((sessionName) => adapter.ensureSession({ ...base, sessionName })));
+    }
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(sleepPids()).toHaveLength(2);
 
@@ -87,7 +90,7 @@ describe('TmuxCliSessionAdapter (Integração Real tmux)', () => {
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(await adapter.listSessions()).toEqual([keep]);
     expect(sleepPids()).toEqual([]);
-  });
+  }, 60_000);
 
   it('sessão nasce com o ambiente do projeto (virtualenv), e o da chamada vence', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-tmux-test-'));
