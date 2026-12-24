@@ -1,12 +1,14 @@
 # Terminal próprio no lugar do tmux (caminho para o Windows)
 
-Pesquisa e plano. Nada foi implementado nem testado no Windows. Data: 23/12/2026.
+Pesquisa e plano. Nada foi implementado nem testado no Windows. Data: 23/12/2026. Medições feitas com o app anterior ao commit 6f6114b.
 
 ## 1. O que precisa fazer
 
 O Bento usa uma sessão tmux com um painel só: criar (pasta, ambiente, comando), saber se existe, listar, encerrar com a árvore de processos, reconectar a tela, ler PID, morte, título e última atividade, e manter a saída depois que o comando acaba.
 
-`TerminalSessionGateway` e `AgentSessionProbe` cobrem parte disso. Chamam o tmux por fora delas: os dois `attach-session` da extensão Theia, o `TmuxSessionResolver` e o `ProcTabMemoryAdapter`.
+Desde 6f6114b há também a foto das telas (`capture-pane`, a cada 15 min e ao fechar o app, em `SessionSnapshots`), reexibida depois de reiniciar o PC (`replayFile`). No serviço próprio isso sai do mesmo instantâneo do xterm headless, e é requisito das fases 3 e 4.
+
+`TerminalSessionGateway` e `AgentSessionProbe` cobrem parte disso. Chamam o tmux por fora delas: os dois `attach-session` da extensão Theia, o `TmuxSessionResolver` o `ProcTabMemoryAdapter` e o `SessionSnapshots`.
 
 ## 2. Memória hoje (medida na máquina de desenvolvimento)
 
