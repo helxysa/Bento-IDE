@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { buildIdeGuidance, DEFAULT_TOOLS_SETTINGS } from '@bento/core-domain';
 import { collectFiles, REPO_ROOT } from './fitness-helpers';
+import { browserToolSections, IDE_SCHEMAS, ideVocabulary, readyCalls, schemaProblems, type SkillCall } from './skill-calls';
 
 const SHELL_DIR = path.join(REPO_ROOT, 'packages/desktop-shell');
 const CATALOG_DIR = path.join(SHELL_DIR, 'resources/skills');
@@ -16,30 +18,83 @@ interface CatalogEntry {
 
 const catalog = (): CatalogEntry[] => (JSON.parse(read(path.join(CATALOG_DIR, 'catalog.json'))) as { skills: CatalogEntry[] }).skills;
 
+const skillOf = (name: string): string => read(path.join(CATALOG_DIR, name, 'SKILL.md'));
+const TOOL_WORD = /^[a-z]+(?:_[a-z]+)+$/;
+
+/** Ferramentas e palavras de esquema citadas fora das chamadas prontas que nenhum MCP do Bento conhece. */
+function unknownMentions(skill: string, browserTools: ReadonlyMap<string, string>, vocabulary: ReadonlySet<string>): string[] {
+  const ide = [...skill.matchAll(/mcp__bento-ide__([a-z_]+)/g)].map((match) => match[1] ?? '').filter((name) => !IDE_SCHEMAS.has(name));
+  const browser = [...skill.matchAll(/mcp__bento-browser__([a-z_]+)/g)].map((match) => match[1] ?? '').filter((name) => !browserTools.has(name));
+  const quoted = [...skill.matchAll(/`([^`\n]+)`/g)]
+    .map((match) => match[1] ?? '')
+    .filter((word) => TOOL_WORD.test(word) && !IDE_SCHEMAS.has(word) && !browserTools.has(word) && !vocabulary.has(word));
+  return [...ide, ...browser, ...quoted];
+}
+
+function callProblems(call: SkillCall, browserTools: ReadonlyMap<string, string>): string[] {
+  const schema = IDE_SCHEMAS.get(call.tool);
+  if (schema) {
+    return schemaProblems(call.args, schema, call.tool);
+  }
+  const section = browserTools.get(call.tool);
+  if (!section) {
+    return [`${call.tool} não é ferramenta do bento-ide nem do bento-browser`];
+  }
+  return Object.keys(call.args).filter((key) => !section.includes(`\`${key}\``)).map((key) => `${call.tool}: ${key} não existe`);
+}
+
 describe('FF-73: skills do Bento instaláveis por projeto (R74)', () => {
-  it('o catálogo tem bento-abas e cada entrada tem a pasta com SKILL.md do mesmo nome, curto', () => {
+  it('cada entrada do catálogo tem a pasta com SKILL.md do mesmo nome, curto e nas seções certas, e nenhuma pasta sobra', () => {
     const entries = catalog();
-    expect(entries.map((entry) => entry.name)).toContain('bento-abas');
+    expect(entries.map((entry) => entry.name)).toEqual(expect.arrayContaining(['bento-abas', 'bento-quadro', 'bento-navegador', 'bento-fluxos-e-gravacao', 'bento-editor', 'bento-ambiente']));
+    const folders = fs.readdirSync(CATALOG_DIR, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+    expect(folders.sort()).toEqual(entries.map((entry) => entry.name).sort());
     for (const entry of entries) {
       expect(entry.name).toMatch(/^bento-[a-z0-9-]+$/);
       expect(entry.version).toBeGreaterThan(0);
-      const skill = read(path.join(CATALOG_DIR, entry.name, 'SKILL.md'));
-      expect(skill, entry.name).toMatch(new RegExp(`^---\\nname: ${entry.name}\\ndescription: .+\\n---\\n`));
+      expect(entry.summary.length, entry.name).toBeGreaterThan(20);
+      const skill = skillOf(entry.name);
+      expect(skill, entry.name).toMatch(new RegExp(`^---\\nname: ${entry.name}\\ndescription: .+"[^"]+".+\\n---\\n`));
       expect(skill.split('\n').length, entry.name).toBeLessThanOrEqual(60);
+      for (const heading of ['## Qual usar', '## Chamadas prontas', '## Limites', '## Não faça']) {
+        expect(skill, `${entry.name}: ${heading}`).toContain(heading);
+      }
     }
   });
 
-  it('bento-abas cita as duas ferramentas e só usa parâmetros que o open_tab/create_worktree aceitam', () => {
-    const skill = read(path.join(CATALOG_DIR, 'bento-abas/SKILL.md'));
-    expect(skill).toContain('open_tab');
-    expect(skill).toContain('create_worktree');
-    expect(skill).toContain('new_worktree');
-    const tools = read(path.join(SHELL_DIR, 'src/main/features/ide-mcp/application/tools/TabTools.ts'));
-    const params = [...skill.matchAll(/"([a-z_]+)":/g)].map((match) => match[1] ?? '');
-    expect(params.length).toBeGreaterThan(0);
-    for (const param of new Set(params)) {
-      expect(tools, `parâmetro ${param}`).toMatch(new RegExp(`\\b${param}[:?]`));
+  it('toda ferramenta citada existe e cada chamada pronta só usa parâmetros (e valores) que o esquema dela aceita', () => {
+    const browserTools = browserToolSections();
+    expect(browserTools.has('browser_find')).toBe(true);
+    const vocabulary = ideVocabulary();
+    for (const { name } of catalog()) {
+      const skill = skillOf(name);
+      const calls = readyCalls(skill);
+      expect(calls.length, name).toBeGreaterThan(0);
+      expect(calls.flatMap((call) => callProblems(call, browserTools)), name).toEqual([]);
+      expect(unknownMentions(skill, browserTools, vocabulary), name).toEqual([]);
     }
+  });
+
+  it('bento-abas cita as duas ferramentas e a pasta nova da aba', () => {
+    const skill = skillOf('bento-abas');
+    for (const word of ['open_tab', 'create_worktree', 'new_worktree']) {
+      expect(skill).toContain(word);
+    }
+  });
+
+  it('a checagem das chamadas pega parâmetro inventado, obrigatório faltando e valor fora do enum', () => {
+    const schema = IDE_SCHEMAS.get('write_on_board');
+    expect(schema).toBeDefined();
+    const problems = schema ? schemaProblems({ texto: 'x', format: 'tabela' }, schema, 'write_on_board') : [];
+    expect(problems).toEqual(expect.arrayContaining([expect.stringContaining('falta text'), expect.stringContaining('texto não existe'), expect.stringContaining('fora de')]));
+    expect(readyCalls('## Chamadas prontas\n```json\nread_board {"filter": "x"}\n```\n')).toEqual([{ tool: 'read_board', args: { filter: 'x' } }]);
+  });
+
+  it('a orientação do Claude só resume e aponta skills que existem no catálogo, e toda skill nova é apontada', () => {
+    const guidance = buildIdeGuidance({ ...DEFAULT_TOOLS_SETTINGS, browserEnabled: true });
+    const pointed = new Set([...guidance.matchAll(/skills? (bento-[a-z-]+)(?: e (bento-[a-z-]+))?/g)].flatMap((match) => [match[1], match[2]]).filter(Boolean));
+    expect([...pointed].sort()).toEqual(catalog().map((entry) => entry.name).sort());
+    expect(guidance.length).toBeLessThan(2600);
   });
 
   it('o catálogo vai empacotado fora do app.asar (extraResources) e o main resolve o mesmo caminho', () => {

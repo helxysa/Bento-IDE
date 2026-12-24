@@ -1,58 +1,48 @@
 import { type ToolsSettingsDto } from './ToolsSettings';
 
+/**
+ * Só o essencial, que vale mesmo sem skill instalada; o passo a passo e as chamadas prontas ficam
+ * nas skills do Bento (`resources/skills`, R74), que o Claude só carrega quando o pedido bate.
+ */
 const IDE_PART =
-  'Você está no Bento IDE, com o MCP bento-ide. Para saber o que a pessoa está vendo ("este arquivo", ' +
-  '"isto", "o que selecionei"), chame get_workspace_context: arquivo ativo, cursor, seleção e erros numa ' +
-  'chamada só. Para propor edição, apply_edit: ela aprova no editor e a resposta já traz os erros do ' +
-  'arquivo; se vier pending, check_edit com o edit_id, sem repetir a edição.';
+  'Você está no Bento IDE, com o MCP bento-ide. Para "este arquivo", "isto", "o que selecionei": get_workspace_context ' +
+  '(arquivo ativo, cursor, seleção e erros numa chamada). Propor edição: apply_edit (a pessoa aprova no editor e a ' +
+  'resposta já traz os erros); se vier pending, check_edit com o edit_id, sem repetir. Detalhes na skill bento-editor.';
 
 const EFFICIENCY_PART =
   'Para gastar menos chamadas: as ferramentas mais usadas do bento-ide já vêm carregadas; as outras, carregue ' +
-  'numa busca só as que for usar (pelo nome do servidor, se forem várias). Prefira as ferramentas que fazem várias etapas numa chamada e faça em ' +
-  'paralelo o que não depende de outra chamada.';
+  'numa busca só as que for usar. Prefira as que fazem várias etapas numa chamada e faça em paralelo o que não depende de outra.';
 
 const BROWSER_PART =
-  'Para abrir e testar páginas, use só o bento-browser (a pessoa assiste na aba Navegador), nunca o ' +
-  'MCP do playwright nem o Claude in Chrome. Para começar num app local, open_local_app com a porta: ' +
-  'confere se o servidor está de pé e já abre a página; se não estiver, suba o servidor ou avise. Print de página ' +
-  'inteira ou em resolução de dispositivo e lista de requisições estáticas são bloqueados: rolar é scroll_page. Se o ' +
-  'bento-browser falhar ou mostrar página de outra aba ou worktree, chame browser_here antes de tudo; close_browser fecha o desta aba.';
+  'Páginas: só o bento-browser (a pessoa assiste na aba Navegador), nunca o MCP do playwright nem o Claude in Chrome. ' +
+  'App local: open_local_app com a porta (confere o servidor e já abre). Print de página inteira ou em resolução de ' +
+  'dispositivo, requisições estáticas e file:// são bloqueados: rolar é scroll_page. bento-browser falhando ou na ' +
+  'página de outra aba: browser_here antes de tudo. Detalhes na skill bento-navegador.';
 
 const TEST_PLAN_PART =
-  'Passo inicial obrigatório, antes de montar cenários de teste ou usar o bento-browser (navegar custa caro): ' +
-  '(1) leia o código antes da página (rotas, componentes, data-testid) para já saber onde clicar; ' +
-  '(2) separe verificar de explorar: fluxo já salvo, run_saved_flow (repete sem IA e só aponta o passo ' +
-  'que falhou); verificação nova, script Playwright headless pelo terminal; explorar, bento-browser; ' +
-  '(3) pergunte em vez de despejar: browser_find no lugar de browser_snapshot; ' +
-  '(4) junte passos: browser_fill_form para formulários, browser_run_code_unsafe para vários de uma vez; ' +
-  '(5) print só como prova para a pessoa, salvo em arquivo, nunca para você ver a tela; ' +
-  '(6) defina um teto de N ações: se não chegou em N, pare e pergunte. Explorou e deu certo um fluxo ' +
-  'que vai ser verificado de novo: save_flow com checks do resultado final, para repetir sem gastar tokens. ' +
-  'Para conferir, browser_verify_text_visible/element_visible/value (passou ou falhou), não evaluate; corpo de ' +
-  'resposta: browser_network_request com part response-body; console: browser_console_messages level error; ' +
-  'esperar: browser_wait_for. Clique que falha ou não faz nada: click_smart (diz o motivo e contorna). Trocar de papel: ' +
-  'use_session com check (save_session depois do primeiro login). browser_evaluate e browser_run_code_unsafe executam ' +
-  'código livre: só se nada disso servir.';
+  'Passo inicial obrigatório, antes de montar cenários de teste ou usar o bento-browser (navegar custa caro): leia o ' +
+  'código antes da página; fluxo já salvo é run_saved_flow (repete sem IA); browser_find no lugar de browser_snapshot; ' +
+  'junte passos (browser_fill_form; vários de uma vez com browser_run_code_unsafe); print só como prova para a pessoa, ' +
+  'salvo em arquivo; teto de N ações, e chegando nele pare e pergunte. Fluxo explorado que vai ser verificado de novo: ' +
+  'save_flow com checks. Detalhes nas skills bento-navegador e bento-fluxos-e-gravacao.';
 
 const LEAN_PART = 'As ações do navegador não devolvem a página: use browser_find ou browser_snapshot quando precisar ver.';
 
 const RECORDING_PART =
-  'Para gravar um fluxo: prepare_recording (dá o size certo e avisa de janela errada), browser_start_video com esse size e cursor true, ' +
-  'browser_video_show_actions, browser_video_chapter a cada etapa e browser_stop_video; depois ' +
-  'finish_recording do bento-ide com o título, os passos e o size, que confere o vídeo, gera o GIF e desenha o fluxo no Quadro.';
+  'Gravar: prepare_recording, browser_start_video com o size dele e cursor true, browser_video_chapter a cada etapa, ' +
+  'browser_stop_video e finish_recording (GIF e fluxo no Quadro). Detalhes na skill bento-fluxos-e-gravacao.';
 
 const FLOW_PART =
-  'Quadro do workspace: escrever é write_on_board (lembrete e to-do: format text ou checklist, sem caixa; ' +
-  'fluxo com prints: draw_flow_on_board); ler é read_board e apagar ou corrigir é erase_from_board, nunca pelo arquivo .excalidraw.';
+  'Quadro do workspace: write_on_board (lembrete e to-do: format text ou checklist), draw_flow_on_board (fluxo com ' +
+  'prints), read_board e erase_from_board, nunca pelo arquivo .excalidraw. Detalhes na skill bento-quadro.';
 
 const RESOURCES_PART =
-  'Antes de subir containers (docker compose up, docker run), consulte list_environment_resources ' +
-  'do bento-ide e prefira reaproveitar os que já estão up no projeto; crie novos quando necessário.';
+  'Antes de subir containers (docker compose up, docker run), consulte list_environment_resources e prefira ' +
+  'reaproveitar os que já estão up no projeto; crie novos quando necessário. Detalhes na skill bento-ambiente.';
 
 const TABS_PART =
-  'Worktree só por create_worktree do bento-ide (git worktree add pelo Bash é negado): ela já sai com links e .env do ' +
-  'projeto e aparece nesta aba. Aba nova só quando a pessoa pedir uma aba: open_tab (segundo plano, com navegador e ' +
-  'editor próprios); pesquisa rápida que só devolve texto continua num subagente.';
+  'Worktree só por create_worktree (git worktree add pelo Bash é negado); aba nova só quando a pessoa pedir: open_tab; ' +
+  'pesquisa rápida que só devolve texto vai num subagente. Detalhes na skill bento-abas.';
 
 /** Texto do `--append-system-prompt` do Claude do Bento, conforme as ferramentas ligadas. */
 export function buildIdeGuidance(settings: ToolsSettingsDto): string {

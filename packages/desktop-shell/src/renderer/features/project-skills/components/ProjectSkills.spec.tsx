@@ -67,8 +67,10 @@ describe('painel das skills', () => {
 
 describe('pergunta da barra', () => {
   it('oferece instalar, agora não e nunca neste projeto', () => {
-    const html = renderToStaticMarkup(<SkillsOffer busy={false} error={null} onInstall={noop} onLater={noop} onNever={noop} />);
+    const html = renderToStaticMarkup(<SkillsOffer newSkills={[]} busy={false} error={null} onInstall={noop} onLater={noop} onNever={noop} />);
     expect(html).toContain('Este projeto ainda não tem as skills do Bento.');
+    const fresh = renderToStaticMarkup(<SkillsOffer newSkills={['bento-quadro', 'bento-editor']} busy={false} error={null} onInstall={noop} onLater={noop} onNever={noop} />);
+    expect(fresh).toContain('Skills novas do Bento para este projeto: bento-quadro, bento-editor.');
     for (const id of ['skills-offer-install', 'skills-offer-later', 'skills-offer-never']) {
       expect(html).toContain(`data-testid="${id}"`);
     }

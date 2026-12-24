@@ -10,7 +10,7 @@ export interface SkillsPopupsOptions {
 }
 
 /**
- * O que aparece por cima da barra: o painel (chip), a pergunta de instalar (projeto sem nenhuma, não
+ * O que aparece por cima da barra: o painel (chip), a pergunta de instalar (projeto sem nenhuma ou com skill nova, não
  * dispensada nesta sessão) e o "Reabrir o Claude" depois de instalar com o Claude aberto.
  */
 export function useSkillsPopups(state: ProjectSkillsState, options: SkillsPopupsOptions) {

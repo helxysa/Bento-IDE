@@ -87,6 +87,19 @@ describe('skills do Bento no projeto', () => {
     expect(world.calls).toEqual([]);
   });
 
+  it('projeto que já tinha só uma do Bento: oferece a nova do catálogo, sem instalar sozinho; pasta alheia não conta', async () => {
+    const { world, deps } = setup({ 'bento-abas': installed(2, 'h2') });
+    world.autoInstall = true;
+    const dto = await new GetProjectSkillsUseCase(deps).execute('t1');
+    expect(dto.skills.map((skill) => skill.status)).toEqual(['installed', 'missing']);
+    expect(dto.offerInstall).toBe(true);
+    expect(world.calls).toEqual([]);
+    const foreign = setup({ 'bento-abas': { exists: true, marker: null, hash: 'dela' } });
+    expect((await new GetProjectSkillsUseCase(foreign.deps).execute('t1')).offerInstall).toBe(false);
+    await new DeclineProjectSkillsUseCase(deps).execute('t1');
+    expect((await new GetProjectSkillsUseCase(deps).execute('t1')).offerInstall).toBe(false);
+  });
+
   it('com a opção de Ferramentas ligada instala tudo sozinho na pasta do projeto e liga nas worktrees das abas', async () => {
     const { world, deps } = setup();
     world.autoInstall = true;

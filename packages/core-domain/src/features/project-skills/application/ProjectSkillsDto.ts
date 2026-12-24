@@ -13,7 +13,10 @@ export interface ProjectSkillDto {
 export interface ProjectSkillsDto {
   readonly projectId: string;
   readonly skills: ReadonlyArray<ProjectSkillDto>;
-  /** Nenhuma skill do Bento no projeto e a pessoa não disse "Nunca neste projeto": a barra pergunta. */
+  /**
+   * A barra pergunta (se a pessoa não disse "Nunca neste projeto"): projeto sem nenhuma skill do Bento,
+   * ou com alguma instalada pelo Bento e outra do catálogo faltando (skill nova numa versão nova).
+   */
   readonly offerInstall: boolean;
   /** Instaladas ou atualizadas sozinhas nesta leitura: o Claude já aberto só as vê depois de reabrir. */
   readonly changedNow: ReadonlyArray<string>;

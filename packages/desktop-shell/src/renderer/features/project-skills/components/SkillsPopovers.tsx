@@ -3,6 +3,8 @@ import { SkillButton } from './SkillButton';
 const POPOVER = 'absolute right-0 top-full z-50 mt-1 w-[22rem] rounded-md border border-white/[0.14] bg-[#181a1f] p-2.5 text-[11px] shadow-2xl';
 
 export interface SkillsOfferProps {
+  /** Faltam só estas num projeto que já tem alguma; vazio = projeto sem nenhuma. */
+  readonly newSkills: ReadonlyArray<string>;
   readonly busy: boolean;
   readonly error: string | null;
   readonly onInstall: () => void;
@@ -10,12 +12,12 @@ export interface SkillsOfferProps {
   readonly onNever: () => void;
 }
 
-/** Pergunta ao abrir um projeto sem as skills do Bento: uma vez por sessão, "Nunca" fica gravado no projeto. */
-export function SkillsOffer({ busy, error, onInstall, onLater, onNever }: SkillsOfferProps) {
+/** Pergunta ao abrir um projeto sem as skills do Bento (ou com skill nova no catálogo): uma vez por sessão, "Nunca" fica gravado no projeto. */
+export function SkillsOffer({ newSkills, busy, error, onInstall, onLater, onNever }: SkillsOfferProps) {
   return (
     <div role="alertdialog" aria-label="Skills do Bento" data-testid="skills-offer" className={POPOVER}>
-      <p className="text-zinc-200">Este projeto ainda não tem as skills do Bento.</p>
-      <p className="mt-1 text-zinc-500">Ficam em .claude/skills, fora do git, e ensinam o Claude a usar abas e worktrees sem gastar tokens descobrindo.</p>
+      <p className="text-zinc-200">{newSkills.length > 0 ? `Skills novas do Bento para este projeto: ${newSkills.join(', ')}.` : 'Este projeto ainda não tem as skills do Bento.'}</p>
+      <p className="mt-1 text-zinc-500">Ficam em .claude/skills, fora do git, e ensinam o Claude a usar abas, quadro, navegador, editor e ambiente do Bento sem gastar tokens descobrindo.</p>
       {error ? <p role="alert" className="mt-1 text-rose-300">{error}</p> : null}
       <div className="mt-2.5 flex justify-end gap-2">
         <SkillButton tone="quiet" testId="skills-offer-never" disabled={busy} onClick={onNever}>

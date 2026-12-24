@@ -60,13 +60,18 @@ async function installAll(deps: ProjectSkillsDeps, target: SkillsTarget, skills:
   await deps.skills.linkInto(target.directory, target.tabDirectories);
 }
 
+/** Pergunta num projeto sem nenhuma, ou que já tem skills do Bento e o catálogo trouxe uma nova. */
+function wantsOffer(rows: ReadonlyArray<SkillRow>): boolean {
+  const missing = rows.filter((row) => row.verdict.status === 'missing').length;
+  return missing > 0 && (missing === rows.length || rows.some((row) => row.verdict.owned));
+}
+
 async function toDto(deps: ProjectSkillsDeps, target: SkillsTarget, changedNow: ReadonlyArray<string>): Promise<ProjectSkillsDto> {
   const rows = await readRows(deps, target.directory);
-  const none = rows.length > 0 && rows.every((row) => row.verdict.status === 'missing');
   return {
     projectId: target.projectId,
     skills: rows.map(({ skill, verdict }) => ({ name: skill.name, summary: skill.summary, version: skill.version, status: verdict.status, owned: verdict.owned })),
-    offerInstall: none && !(await deps.prompts.isDeclined(target.projectId)),
+    offerInstall: wantsOffer(rows) && !(await deps.prompts.isDeclined(target.projectId)),
     changedNow
   };
 }

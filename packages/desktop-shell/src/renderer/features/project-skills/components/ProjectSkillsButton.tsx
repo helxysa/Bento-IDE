@@ -1,6 +1,6 @@
 import { useProjectSkills } from '../hooks/useProjectSkills';
 import { useSkillsPopups } from '../hooks/useSkillsPopups';
-import { chipStateOf } from '../model/skillsView';
+import { chipStateOf, newSkillsOf } from '../model/skillsView';
 import { SkillsChip } from './SkillsChip';
 import { SkillsPanel } from './SkillsPanel';
 import { ReopenClaudeOffer, SkillsOffer } from './SkillsPopovers';
@@ -23,7 +23,14 @@ export function ProjectSkillsButton({ tabId, claudeOpen, onReopenClaude, onOverl
     <div className="relative flex h-full shrink-0">
       <SkillsChip state={chipStateOf(state.skills)} open={popups.panelOpen} onClick={popups.togglePanel} />
       {popups.offer ? (
-        <SkillsOffer busy={state.pending !== null} error={state.error} onInstall={() => state.install(null)} onLater={popups.later} onNever={state.decline} />
+        <SkillsOffer
+          newSkills={newSkillsOf(state.skills)}
+          busy={state.pending !== null}
+          error={state.error}
+          onInstall={() => state.install(null)}
+          onLater={popups.later}
+          onNever={state.decline}
+        />
       ) : null}
       {!popups.offer && !popups.panelOpen && popups.reopen ? <ReopenClaudeOffer onReopen={popups.reopenClaude} onDismiss={state.clearChanged} /> : null}
       {popups.panelOpen ? (

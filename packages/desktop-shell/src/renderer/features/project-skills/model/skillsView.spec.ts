@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type ProjectSkillsDto } from '@bento/core-domain';
-import { canInstallAll, chipStateOf, dismissOfferForSession, primaryActionOf, shouldOfferInstall } from './skillsView';
+import { canInstallAll, chipStateOf, dismissOfferForSession, newSkillsOf, primaryActionOf, shouldOfferInstall } from './skillsView';
 
 const dto = (statuses: ProjectSkillsDto['skills'][number]['status'][], offerInstall = false, projectId = 'p1'): ProjectSkillsDto => ({
   projectId,
@@ -24,6 +24,15 @@ describe('chip e painel das skills', () => {
     expect(edited && primaryActionOf(edited)).toBeNull();
     expect(canInstallAll(dto(['installed', 'missing']))).toBe(true);
     expect(canInstallAll(dto(['installed', 'update-available']))).toBe(false);
+  });
+
+  it('projeto com só uma instalada: bolinha, "Instalar todas" e as que faltam como novas', () => {
+    const onlyFirst = dto(['installed', 'missing', 'missing', 'missing', 'missing', 'missing'], true);
+    expect(chipStateOf(onlyFirst)).toBe('attention');
+    expect(canInstallAll(onlyFirst)).toBe(true);
+    expect(newSkillsOf(onlyFirst)).toEqual(['bento-1', 'bento-2', 'bento-3', 'bento-4', 'bento-5']);
+    expect(newSkillsOf(dto(['missing', 'missing']))).toEqual([]);
+    expect(newSkillsOf(null)).toEqual([]);
   });
 
   it('"Agora não" some com a pergunta só daquele projeto nesta sessão', () => {

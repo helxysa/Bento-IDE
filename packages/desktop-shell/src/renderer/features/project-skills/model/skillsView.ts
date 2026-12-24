@@ -32,6 +32,12 @@ export function canInstallAll(skills: ProjectSkillsDto | null): boolean {
   return skills?.skills.some((skill) => skill.status === 'missing') === true;
 }
 
+/** Skills que faltam num projeto que já tem alguma: a pergunta da barra fala delas como novas. */
+export function newSkillsOf(skills: ProjectSkillsDto | null): ReadonlyArray<string> {
+  const list = skills?.skills ?? [];
+  return list.some((skill) => skill.status !== 'missing') ? list.filter((skill) => skill.status === 'missing').map((skill) => skill.name) : [];
+}
+
 /** "Agora não" vale só nesta sessão do app (memória do renderer, por projeto). */
 const dismissedThisSession = new Set<string>();
 
