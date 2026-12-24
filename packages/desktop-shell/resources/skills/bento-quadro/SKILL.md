@@ -5,6 +5,7 @@ description: Use quando pedirem algo no Quadro (Excalidraw) do Bento, como "anot
 
 # Quadro do Bento
 
+Regra do projeto vence: se o CLAUDE.md, uma skill ou um hook do projeto define o fluxo (quando abrir aba, base, nome de branch, esperar ok, review), siga o projeto; esta skill só diz como chamar as ferramentas do Bento.
 O Quadro é o Excalidraw do workspace da aba. Mexa nele só por `mcp__bento-ide__write_on_board`, `mcp__bento-ide__draw_flow_on_board`, `mcp__bento-ide__read_board` e `mcp__bento-ide__erase_from_board`.
 Sem essas ferramentas (Claude fora do Bento IDE), diga em uma linha que o Quadro só existe dentro dele.
 
@@ -42,6 +43,7 @@ erase_from_board {"all": true}
 - `erase_from_board` tira os itens que contêm algum termo, com as setas deles; o resto fica. Use termos específicos (título do bloco).
 - `all: true` limpa o quadro inteiro: só quando pedirem com essas palavras.
 - `read_board` sem `filter` traz tudo (pode vir `truncated`); com filtro gasta menos.
+- O projeto registra tarefas e decisões noutro lugar (card, issue, doc): o quadro é rascunho da pessoa e não substitui esse registro.
 
 ## Não faça
 - Abrir, ler ou editar o arquivo `.excalidraw` direto.

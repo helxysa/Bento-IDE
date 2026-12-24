@@ -75,7 +75,9 @@ export function buildTabHandoff(deps: TabHandoffDeps): TabsGateway {
       const output = await openTab.execute({ sourceTabId: tabId, ...request });
       notify(output.tab.projectId);
       const claudeStarted = await startClaude(deps, output.tab, output.prompt);
-      return { title: output.tab.title, directory: output.tab.workspaceDirectory, worktrees: output.created?.checkouts ?? [], claudeStarted } satisfies OpenedTab;
+      const notices = output.created?.notices;
+      const opened: OpenedTab = { title: output.tab.title, directory: output.tab.workspaceDirectory, worktrees: output.created?.checkouts ?? [], claudeStarted };
+      return notices && notices.length > 0 ? { ...opened, notices } : opened;
     },
     listTabs: (tabId, all) => listTabs.execute({ callerTabId: tabId, all, visibleTabId: deps.visibleTabId() })
   };

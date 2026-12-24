@@ -20,25 +20,6 @@ export async function refExists(gitBinary: string, repoDir: string, ref: string)
   }
 }
 
-/**
- * Local primeiro, depois remota (`origin/<branch>`). Nunca cai silenciosamente em outra branch:
- * se a base foi removida, o usuário precisa saber.
- */
-export async function resolveStartPoint(gitBinary: string, repoDir: string, branch: string): Promise<string> {
-  if (await refExists(gitBinary, repoDir, `refs/heads/${branch}`)) {
-    return branch;
-  }
-  const remotes = (await runGit(gitBinary, repoDir, ['remote'])).split('\n').map((r) => r.trim());
-  for (const remote of remotes.filter((name) => name.length > 0)) {
-    if (await refExists(gitBinary, repoDir, `refs/remotes/${remote}/${branch}`)) {
-      return `${remote}/${branch}`;
-    }
-  }
-  throw new Error(
-    `A branch base "${branch}" não existe mais. Reconfigure as branches principais do projeto.`
-  );
-}
-
 /** Branch atual do projeto (origem quando nenhuma base foi escolhida); null em HEAD destacado. */
 export async function currentBranchName(gitBinary: string, repoDir: string): Promise<string | null> {
   try {

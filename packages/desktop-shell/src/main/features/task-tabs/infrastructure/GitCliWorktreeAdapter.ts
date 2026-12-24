@@ -10,6 +10,7 @@ import {
 import { findEnvironmentRoot, removeEnvironmentIfEmpty } from '../../../shared/environmentDirectory';
 import { removeExcludeEntries } from './GitInfoExclude';
 import { unlinkProjectSharedPaths } from './SharedPathsLinker';
+import { resolveBaseStartPoint } from './baseStartPoint';
 import { checkoutWithoutFolders, skippedFolderSizes } from './SparseCheckout';
 import { applyWorktreeSetup } from './WorktreeSetup';
 import {
@@ -18,7 +19,6 @@ import {
   isTaskWorktreeOfOwnRepository,
   refExists,
   resolveCommonGitDir,
-  resolveStartPoint,
   runGit
 } from './gitRepoQueries';
 
@@ -70,13 +70,14 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
       throw new Error(`A branch "${branchName}" já existe. Escolha outro nome (ou abra a worktree dela pela tela Recursos).`);
     }
 
-    const startPoint = request.baseBranch
-      ? await resolveStartPoint(this.gitBinary, request.projectRootPath, request.baseBranch)
-      : 'HEAD';
+    const start = request.baseBranch
+      ? await resolveBaseStartPoint(this.gitBinary, request.projectRootPath, request.baseBranch)
+      : { ref: 'HEAD' };
 
-    const skipped = await this.addWorktree(request, { targetDir, branchName, startPoint });
+    const skipped = await this.addWorktree(request, { targetDir, branchName, startPoint: start.ref });
     try {
-      return await this.prepareWorktree(request, { targetDir, branchName }, skipped);
+      const result = await this.prepareWorktree(request, { targetDir, branchName }, skipped);
+      return start.notice ? { ...result, notices: [start.notice] } : result;
     } catch (error) {
       await this.discardFreshWorktree(request.projectRootPath, targetDir, branchName);
       throw error;

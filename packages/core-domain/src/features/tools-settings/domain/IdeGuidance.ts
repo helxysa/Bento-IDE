@@ -43,7 +43,7 @@ const RESOURCES_PART =
 
 const TABS_PART =
   'Worktree só por create_worktree (git worktree add pelo Bash é negado); aba nova só quando a pessoa pedir: open_tab (antes, list_tabs mostra as abertas); ' +
-  'pesquisa rápida que só devolve texto vai num subagente. Detalhes na skill bento-abas.';
+  'pesquisa rápida que só devolve texto vai num subagente. Regra do projeto vence a do Bento. Detalhes na skill bento-abas.';
 
 /** Texto do `--append-system-prompt` do Claude do Bento, conforme as ferramentas ligadas. */
 export function buildIdeGuidance(settings: ToolsSettingsDto): string {

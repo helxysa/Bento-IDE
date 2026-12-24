@@ -107,6 +107,8 @@ export interface OpenedTab {
   readonly worktrees: CreatedWorktrees['checkouts'];
   /** Claude da aba nova já rodando com o pedido; false = a aba abriu, mas o Claude só sobe quando a pessoa entrar. */
   readonly claudeStarted: boolean;
+  /** Avisos da criação da worktree (ex.: base do servidor sem atualizar). */
+  readonly notices?: ReadonlyArray<string>;
 }
 
 /** Worktree e aba nova pedidas pelo Claude da aba (sempre no projeto dela). */
