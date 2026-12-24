@@ -1,0 +1,9 @@
+{
+  "skills": [
+    {
+      "name": "bento-abas",
+      "version": 1,
+      "summary": "Ensina o Claude a abrir abas e worktrees do Bento (open_tab, create_worktree) já com as chamadas prontas, sem gastar tokens descobrindo."
+    }
+  ]
+}

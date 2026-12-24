@@ -1,5 +1,6 @@
 import { AgentBoardButton, type AgentBoardButtonProps } from '../../agents';
 import { BrowserButton } from '../../browser-preview';
+import { ProjectSkillsButton } from '../../project-skills';
 import { useToolsSettings } from '../../tools-settings';
 import { type ClaudePanelState } from '../hooks/useClaudePanelLayout';
 import { ClaudeAccountIndicator } from './ClaudeAccountIndicator';
@@ -20,10 +21,12 @@ export interface ClaudePanelActionsProps {
   /** Aba ativa (bolinha do globo). */
   readonly activeTabId: string | null;
   readonly board: AgentBoardButtonProps;
+  /** Popover e painel do chip "Skills" escondem a view do Theia enquanto abertos. */
+  readonly onOverlayToggle: (isOpen: boolean) => void;
 }
 
 /** Botões Terminal (ícone), CLI e, se o chat estiver ligado, Chat da barra de abas. O chat só é aberto/fechado, nunca alterado. */
-export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAgents, onOpenResources, onOpenBrowser, activeTabId, board }: ClaudePanelActionsProps) {
+export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAgents, onOpenResources, onOpenBrowser, activeTabId, board, onOverlayToggle }: ClaudePanelActionsProps) {
   // Tela "Ferramentas": navegador desligado esconde o globo.
   const browserEnabled = useToolsSettings().settings?.browserEnabled !== false;
   const toggleChat = () => {
@@ -55,6 +58,12 @@ export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAg
       {browserEnabled ? <BrowserButton onOpen={onOpenBrowser} tabId={activeTabId} /> : null}
       <AgentsButton onOpen={onOpenAgents} />
       <ResourcesButton onOpen={onOpenResources} />
+      <ProjectSkillsButton
+        tabId={activeTabId}
+        claudeOpen={claudeCli.terminalMode}
+        onReopenClaude={claudeCli.reopenTerminalKeepingConversation}
+        onOverlayToggle={onOverlayToggle}
+      />
       <AgentBoardButton open={board.open} onToggle={board.onToggle} />
       <ClaudeCliToggleButton
         active={claudeCli.terminalMode}

@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { type ProjectSkillsDto } from '@bento/core-domain';
+import { canInstallAll, chipStateOf, dismissOfferForSession, primaryActionOf, shouldOfferInstall } from './skillsView';
+
+const dto = (statuses: ProjectSkillsDto['skills'][number]['status'][], offerInstall = false, projectId = 'p1'): ProjectSkillsDto => ({
+  projectId,
+  offerInstall,
+  changedNow: [],
+  skills: statuses.map((status, at) => ({ name: `bento-${at}`, summary: 's', version: 1, status, owned: status !== 'missing' }))
+});
+
+describe('chip e painel das skills', () => {
+  it('verde com tudo em dia (editada conta como em dia); bolinha com falta ou atualização', () => {
+    expect(chipStateOf(null)).toBe('unknown');
+    expect(chipStateOf(dto(['installed', 'edited']))).toBe('ok');
+    expect(chipStateOf(dto(['installed', 'missing']))).toBe('attention');
+    expect(chipStateOf(dto(['update-available']))).toBe('attention');
+  });
+
+  it('botão da linha e "Instalar todas"', () => {
+    const [missing, update, edited] = dto(['missing', 'update-available', 'edited']).skills;
+    expect(missing && primaryActionOf(missing)).toBe('install');
+    expect(update && primaryActionOf(update)).toBe('update');
+    expect(edited && primaryActionOf(edited)).toBeNull();
+    expect(canInstallAll(dto(['installed', 'missing']))).toBe(true);
+    expect(canInstallAll(dto(['installed', 'update-available']))).toBe(false);
+  });
+
+  it('"Agora não" some com a pergunta só daquele projeto nesta sessão', () => {
+    expect(shouldOfferInstall(dto(['missing'], true, 'a'))).toBe(true);
+    dismissOfferForSession('a');
+    expect(shouldOfferInstall(dto(['missing'], true, 'a'))).toBe(false);
+    expect(shouldOfferInstall(dto(['missing'], true, 'b'))).toBe(true);
+    expect(shouldOfferInstall(dto(['missing'], false, 'b'))).toBe(false);
+  });
+});

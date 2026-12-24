@@ -31,6 +31,19 @@ export function resolveTheiaAppDir(): string {
   return path.resolve(__dirname, '../../../ide-workbench/app-browser');
 }
 
+/** Catálogo de skills do Bento (R74): arquivo de verdade, fora do app.asar, copiado para o projeto ao instalar. */
+export function resolveSkillsCatalogDir(): string {
+  const overrideDir = process.env['BENTO_SKILLS_CATALOG_DIR']?.trim();
+  if (overrideDir && overrideDir.length > 0) {
+    return overrideDir;
+  }
+  if (isPackagedApp()) {
+    // electron-builder copia `resources/skills` para resources/skills (extraResources).
+    return path.join(process.resourcesPath, 'skills');
+  }
+  return path.resolve(__dirname, '../../resources/skills');
+}
+
 export interface BentoPaths {
   readonly logPath: string;
   readonly registryPath: string;

@@ -14,6 +14,8 @@ export interface ToolsSettingsDto {
   readonly hotRelease: boolean;
   /** Depois de reiniciar o computador: telas voltam pela foto e os comandos marcados religam (R65). */
   readonly restoreAfterReboot: boolean;
+  /** Instala as skills do Bento sem perguntar em projeto que ainda não tem nenhuma (desligado: a barra pergunta). */
+  readonly autoInstallSkills: boolean;
 }
 
 export const DEFAULT_TOOLS_SETTINGS: ToolsSettingsDto = {
@@ -23,7 +25,8 @@ export const DEFAULT_TOOLS_SETTINGS: ToolsSettingsDto = {
   mirrorReadOnlyCommands: false,
   browserLean: false,
   hotRelease: false,
-  restoreAfterReboot: true
+  restoreAfterReboot: true,
+  autoInstallSkills: false
 };
 
 /** Servidores MCP de navegador que competem com o bento-browser (nomes como o Claude Code os registra). */

@@ -12,7 +12,8 @@ const patchSchema = z
     mirrorReadOnlyCommands: z.boolean().optional(),
     hotRelease: z.boolean().optional(),
     browserLean: z.boolean().optional(),
-    restoreAfterReboot: z.boolean().optional()
+    restoreAfterReboot: z.boolean().optional(),
+    autoInstallSkills: z.boolean().optional()
   })
   .strict();
 

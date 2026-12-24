@@ -9,3 +9,4 @@ export * from './features/browser-preview';
 export * from './features/tools-settings';
 export * from './features/resources';
 export * from './features/command-mirror';
+export * from './features/project-skills';

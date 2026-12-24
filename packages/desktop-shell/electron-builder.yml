@@ -25,6 +25,9 @@ extraResources:
   # TypeScript para o Volar, onde ele procura (`<appRoot>/extensions/node_modules/typescript`).
   - from: ../ide-workbench/app-browser/plugins/vscode.typescript-language-features/extension/deps/typescript
     to: theia/extensions/node_modules/typescript
+  # Catálogo de skills do Bento: o main copia para `<projeto>/.claude/skills` ao instalar (R74).
+  - from: resources/skills
+    to: skills
 linux:
   target: AppImage
   category: Development

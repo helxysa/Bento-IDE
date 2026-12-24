@@ -56,6 +56,7 @@ check(/owner: helxysa/.test(update) && /repo: Bento-IDE/.test(update), 'app-upda
 check(exists('theia/lib/backend/main.js'), 'Theia empacotado em resources/theia/lib');
 check(exists('theia/extensions/node_modules/typescript/package.json'), 'TypeScript do Volar em theia/extensions');
 check(exists('app.asar.unpacked/node_modules/@playwright/mcp/cli.js'), 'MCP do Playwright fora do asar');
+check(exists('skills/catalog.json') && exists('skills/bento-abas/SKILL.md'), 'Catálogo de skills do Bento em resources/skills');
 const plugins = Object.keys(JSON.parse(fs.readFileSync(path.join(ROOT, 'packages/ide-workbench/app-browser/package.json'), 'utf-8')).theiaPlugins ?? {});
 const missing = plugins.filter((id) => !exists(path.join('theia/plugins', id)));
 check(missing.length === 0, `extensões do editor no pacote (${plugins.length})${missing.length ? `: faltam ${missing.join(', ')}` : ''}`);

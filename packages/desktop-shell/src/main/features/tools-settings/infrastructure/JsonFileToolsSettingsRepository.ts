@@ -13,7 +13,8 @@ const toolsSettingsFileSchema = z.object({
   mirrorReadOnlyCommands: z.boolean().default(DEFAULT_TOOLS_SETTINGS.mirrorReadOnlyCommands),
   hotRelease: z.boolean().default(DEFAULT_TOOLS_SETTINGS.hotRelease),
   browserLean: z.boolean().default(DEFAULT_TOOLS_SETTINGS.browserLean),
-  restoreAfterReboot: z.boolean().default(DEFAULT_TOOLS_SETTINGS.restoreAfterReboot)
+  restoreAfterReboot: z.boolean().default(DEFAULT_TOOLS_SETTINGS.restoreAfterReboot),
+  autoInstallSkills: z.boolean().default(DEFAULT_TOOLS_SETTINGS.autoInstallSkills)
 });
 
 /** `tools-settings.json` lido a cada uso: a próxima abertura do Claude já pega a mudança. */

@@ -41,9 +41,21 @@ export async function applyWorktreeSetup(gitBinary: string, request: WorktreeSet
   const dependencySource = await resolveDependencySource(gitBinary, request.projectRootPath, request.baseBranch);
   const report = await linkSharedDependencies(dependencySource, targetDir);
   const shared = await linkProjectSharedPaths(request.projectRootPath, targetDir, [...AUTOMATIC_CLAUDE_PATHS, ...(request.sharedPaths ?? [])]);
-  const toExclude = [...report.linked, ...shared.linked.map((item) => `/${item}`)];
+  await excludeFromGit(gitBinary, targetDir, [...report.linked, ...shared.linked.map((item) => `/${item}`)]);
+}
+
+async function excludeFromGit(gitBinary: string, targetDir: string, toExclude: ReadonlyArray<string>): Promise<void> {
   const commonGitDir = toExclude.length > 0 ? await resolveCommonGitDir(gitBinary, targetDir) : null;
   if (commonGitDir) {
     await addExcludeEntries(commonGitDir, toExclude);
   }
+}
+
+/**
+ * Skills instaladas depois de a worktree existir (R74): o mesmo link de `.claude/skills` da criação,
+ * fora do git. Nunca sobrescreve: pasta própria da worktree ganha só os itens que faltam.
+ */
+export async function linkProjectSkills(gitBinary: string, projectRootPath: string, targetDir: string): Promise<void> {
+  const shared = await linkProjectSharedPaths(projectRootPath, targetDir, ['.claude/skills']);
+  await excludeFromGit(gitBinary, targetDir, shared.linked.map((item) => `/${item}`));
 }

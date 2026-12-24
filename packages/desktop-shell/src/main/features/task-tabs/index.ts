@@ -4,6 +4,8 @@ export { GitCliEnvironmentAdapter } from './infrastructure/GitCliEnvironmentAdap
 export { GitTabWorktreeAdapter } from './infrastructure/GitTabWorktreeAdapter';
 export { GitCliBranchRenameAdapter } from './infrastructure/GitCliBranchRenameAdapter';
 export { AUTOMATIC_CLAUDE_PATHS } from './infrastructure/SharedPathsLinker';
+export { linkProjectSkills } from './infrastructure/WorktreeSetup';
+export { addExcludeEntries, removeExcludeEntries } from './infrastructure/GitInfoExclude';
 export { TmuxCliSessionAdapter, resolveDefaultTmuxSocketPath } from './infrastructure/TmuxCliSessionAdapter';
 export { ClaudeTerminalLauncher } from './infrastructure/ClaudeTerminalLauncher';
 export { readClaudeVersion } from './infrastructure/claudeCliVersion';

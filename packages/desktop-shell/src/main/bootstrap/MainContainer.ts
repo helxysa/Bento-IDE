@@ -22,6 +22,7 @@ import {
   type TheiaBackendProcessManager
 } from '../features/task-tabs';
 import { type ToolsSettingsIpcController } from '../features/tools-settings';
+import { type ProjectSkillsIpcController } from '../features/project-skills';
 import {
   CryptoIdGenerator,
   JsonFileWorkspaceRepository,
@@ -32,6 +33,7 @@ import { buildAgents } from './buildAgents';
 import { type BrowserPreviewWiring } from './buildBrowserPreview';
 import { buildClaudeAccounts } from './buildClaudeAccounts';
 import { buildClaudeTerminal } from './buildClaudeTerminal';
+import { buildProjectSkills } from './buildProjectSkills';
 import { type CommandMirrorIpcController } from '../features/command-mirror';
 import { buildChangedFileBaseIpc, buildChangedFilesFeed, buildCodeReview } from './buildCodeReview';
 import { LateTabsGateway } from './buildTabHandoff';
@@ -56,6 +58,7 @@ export class MainContainer {
   private readonly commandMirrorIpc: CommandMirrorIpcController;
   private readonly browserPreview: BrowserPreviewWiring;
   private readonly toolsSettingsIpc: ToolsSettingsIpcController;
+  private readonly projectSkillsIpc: ProjectSkillsIpcController;
   private readonly theiaBackend: TheiaBackendProcessManager;
   private readonly viewPool: LruWebContentsViewPool;
   private readonly claudeHibernation: ClaudeHibernation;
@@ -124,6 +127,7 @@ export class MainContainer {
     this.codeReviewIpcController = buildCodeReview(touchLog);
     this.changedFiles = buildChangedFilesFeed({ taskTabRepo, tabClaims, viewPool: this.viewPool });
     this.chatIpcController = new BentoChatIpcController(claudeAccounts.runtime, this.logger);
+    this.projectSkillsIpc = buildProjectSkills(taskTabRepo, workspaceRepo);
     this.agentsIpcController = buildAgents({ workspaceRepo, taskTabRepo, tmuxSocketPath, viewPool: this.viewPool });
   }
 
@@ -150,6 +154,7 @@ export class MainContainer {
     this.resourcesIpcController.register();
     this.browserPreview.ipc.register();
     this.toolsSettingsIpc.register();
+    this.projectSkillsIpc.register();
     this.commandMirrorIpc.register();
   }
 

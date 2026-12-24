@@ -111,17 +111,7 @@ export function ProjectIdeShellPage({
         onBackToOverview: () => void handleBack(),
         onSelectProject
       }),
-    [
-      workspace,
-      project.name,
-      controller,
-      codeReview,
-      bentoChat,
-      handleBack,
-      openAccounts,
-      openDiagnostics,
-      onSelectProject
-    ]
+    [workspace, project.name, controller, codeReview, bentoChat, handleBack, openAccounts, openDiagnostics, onSelectProject]
   );
 
   const palette = useCommandPalette(paletteActions, handleOverlayToggle);
@@ -189,6 +179,7 @@ export function ProjectIdeShellPage({
                 onOpenBrowser={() => void controller.openBrowser()}
                 board={{ open: board.open, onToggle: () => void board.toggle() }}
                 activeTabId={controller.activeTabId}
+                onOverlayToggle={handleOverlayToggle}
               />
             </div>
           }
