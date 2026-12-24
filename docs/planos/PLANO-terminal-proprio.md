@@ -113,3 +113,4 @@ Se a fase 1 falhar, avaliar psmux ou WSL2.
 
 - **Serviço em Node** (decidido em 23/12/2026): reusa `node-pty` e xterm, com o mesmo comportamento de tela do Theia. O protocolo fica independente, para trocar por Rust se vazamentos ou memória incomodarem.
 - **Pontos em aberto** não impedem o avanço por enquanto: divisão de tela e janelas no terminal comum, e os bugs de variáveis e caminhos (ver `PLANO-dependencias-sem-regressao.md`). Os bugs continuam precisando de correção antes de o gabarito da etapa 2A registrar ambiente.
+- **Entrega por PR** (só para este trabalho): a implementação fica numa branch e entra na `main` por um pull request. Sem push direto na `main` e sem tag até o merge.
