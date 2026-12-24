@@ -23,7 +23,8 @@ afterEach(() => {
     // Servidor já parado.
   }
   process.env['SHELL'] = originalShell;
-  fs.rmSync(dir, { recursive: true, force: true });
+  // O shell do tmux morto ainda grava o histórico na saída: a limpeza tenta de novo.
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
