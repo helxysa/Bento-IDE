@@ -57,7 +57,7 @@
 
 ## Skills
 
-> Chegam na próxima versão: a `v0.1.41` ainda não tem as skills.
+> Chegam numa próxima versão: a release publicada ainda não tem as skills.
 
 As skills do Bento ensinam o Claude a usar os recursos do IDE sem gastar tokens descobrindo como.
 
