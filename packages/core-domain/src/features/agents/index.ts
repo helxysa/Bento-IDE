@@ -27,3 +27,6 @@ export { BOARD_FORMATS, type BoardFormat } from './domain/BoardTextFormats';
 export { AddFlowToBoardUseCase } from './application/AddFlowToBoardUseCase';
 export { EraseFromBoardUseCase } from './application/EraseFromBoardUseCase';
 export { type BoardEraseRequest, markRemoved } from './domain/BoardErase';
+export { ListOpenTabsUseCase, OPEN_TABS_LIMIT, type ListOpenTabsInput } from './application/ListOpenTabsUseCase';
+export type { OpenTabDto, OpenTabsDto, OpenTabsWorkspaceDto } from './application/OpenTabsDto';
+export type { ClaudeSessionState, SessionPaneState, TabSessionStateGateway } from './domain/TabSessionStates';

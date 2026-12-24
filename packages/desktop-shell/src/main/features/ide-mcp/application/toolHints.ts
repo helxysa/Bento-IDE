@@ -15,7 +15,8 @@ const READ_ONLY = new Set([
   'check_edit',
   'check_video',
   'prepare_recording',
-  'read_board'
+  'read_board',
+  'list_tabs'
 ]);
 
 /** Muda algo, mas repetir com os mesmos argumentos dá o mesmo resultado. */

@@ -1,4 +1,4 @@
-import { type BoardDigest, type BoardEraseRequest, type CreatedWorktrees, type FlowDiagram, type OpenTabFolderChoice, type ProjectResourcesDto, type WorktreeWish } from '@bento/core-domain';
+import { type BoardDigest, type BoardEraseRequest, type CreatedWorktrees, type FlowDiagram, type OpenTabFolderChoice, type OpenTabsDto, type ProjectResourcesDto, type WorktreeWish } from '@bento/core-domain';
 import { type IdeBridgeMethod } from './IdeBridgeMethods';
 import { type PageGateway, type VideoFacts } from './PageTypes';
 
@@ -113,6 +113,8 @@ export interface OpenedTab {
 export interface TabsGateway {
   createWorktree(tabId: string, wish: WorktreeWish): Promise<CreatedWorktrees>;
   openTab(tabId: string, request: { readonly title: string; readonly prompt: string; readonly folder: OpenTabFolderChoice }): Promise<OpenedTab>;
+  /** Só lê: abas do registro (do workspace da aba ou, com `all`, de todos) e as sessões delas (R76). */
+  listTabs?(tabId: string, all: boolean): Promise<OpenTabsDto>;
 }
 
 /** Pastas da aba: escrever só em `workspaceDirectory`; ver também em `projectDirectory`. */

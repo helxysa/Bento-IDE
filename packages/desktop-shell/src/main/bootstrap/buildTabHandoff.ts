@@ -1,9 +1,12 @@
 import {
   CreateTabWorktreeUseCase,
   type EnvironmentGateway,
+  ListOpenTabsUseCase,
   type OpenTaskTabUseCase,
   OpenTabFromSessionUseCase,
+  type OpenTabsDto,
   type TabProjectLocator,
+  type TabSessionStateGateway,
   type TaskTabDto,
   type TaskTabRepository,
   type WorkspaceRepository,
@@ -24,6 +27,9 @@ export interface TabHandoffDeps {
   /** Avisa a barra do Bento (janela principal) que a lista de abas do projeto mudou. */
   readonly sendToHost: (channel: string, payload: TabsChangedEvent) => void;
   readonly logger?: Pick<BentoDiagnosticsLogger, 'error'>;
+  /** `list_tabs`: estado das sessões do tmux numa leitura só e a aba na tela (a view ativa do pool). */
+  readonly tabSessions: TabSessionStateGateway;
+  readonly visibleTabId: () => string | null;
 }
 
 /** Projeto da aba pelo registro de workspaces (pasta vinculada, pastas compartilhadas, branches principais). */
@@ -53,6 +59,11 @@ export function buildTabHandoff(deps: TabHandoffDeps): TabsGateway {
     projects,
     automaticSharedPaths: AUTOMATIC_CLAUDE_PATHS
   });
+  const listTabs = new ListOpenTabsUseCase({
+    tabs: deps.taskTabRepo,
+    workspaces: deps.workspaceRepo,
+    sessions: deps.tabSessions
+  });
   const notify = (projectId: string) => deps.sendToHost(TASK_TAB_IPC_CHANNELS.TABS_CHANGED, { projectId });
   return {
     createWorktree: async (tabId, wish) => {
@@ -65,7 +76,8 @@ export function buildTabHandoff(deps: TabHandoffDeps): TabsGateway {
       notify(output.tab.projectId);
       const claudeStarted = await startClaude(deps, output.tab, output.prompt);
       return { title: output.tab.title, directory: output.tab.workspaceDirectory, worktrees: output.created?.checkouts ?? [], claudeStarted } satisfies OpenedTab;
-    }
+    },
+    listTabs: (tabId, all) => listTabs.execute({ callerTabId: tabId, all, visibleTabId: deps.visibleTabId() })
   };
 }
 
@@ -95,6 +107,14 @@ export class LateTabsGateway implements TabsGateway {
 
   public openTab(...args: Parameters<TabsGateway['openTab']>): ReturnType<TabsGateway['openTab']> {
     return this.ready().openTab(...args);
+  }
+
+  public listTabs(tabId: string, all: boolean): Promise<OpenTabsDto> {
+    const target = this.ready();
+    if (!target.listTabs) {
+      return Promise.reject(new Error('A lista de abas não está disponível nesta sessão.'));
+    }
+    return target.listTabs(tabId, all);
   }
 
   private ready(): TabsGateway {

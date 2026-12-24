@@ -133,6 +133,7 @@ describe('IdeMcpHttpServer', () => {
       'list_environment_resources',
       'create_worktree',
       'open_tab',
+      'list_tabs',
       'convert_video_to_gif',
       'draw_flow_on_board',
       'finish_recording',

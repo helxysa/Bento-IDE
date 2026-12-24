@@ -59,7 +59,8 @@ export const IDE_TOOL_GROUPS: ReadonlyArray<McpToolGroup> = [
     title: 'Abas e worktrees',
     tools: [
       { name: 'create_worktree', summary: 'Cria a worktree em worktrees/<tarefa>, já com links e .env, e a mostra nesta aba.', composite: true },
-      { name: 'open_tab', summary: 'Abre uma aba nova em segundo plano com um Claude próprio já no pedido.', composite: true }
+      { name: 'open_tab', summary: 'Abre uma aba nova em segundo plano com um Claude próprio já no pedido.', composite: true },
+      { name: 'list_tabs', summary: 'Lista as abas abertas do workspace (ou de todos) e o que roda em cada uma: terminal, Claude e comandos.' }
     ]
   },
   {

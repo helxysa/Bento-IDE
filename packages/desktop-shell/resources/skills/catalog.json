@@ -2,8 +2,8 @@
   "skills": [
     {
       "name": "bento-abas",
-      "version": 1,
-      "summary": "Ensina o Claude a abrir abas e worktrees do Bento (open_tab, create_worktree) já com as chamadas prontas, sem gastar tokens descobrindo."
+      "version": 2,
+      "summary": "Ensina o Claude a ver as abas abertas e o que roda nelas (list_tabs) e a abrir abas e worktrees do Bento (open_tab, create_worktree) já com as chamadas prontas, sem gastar tokens descobrindo."
     },
     {
       "name": "bento-quadro",

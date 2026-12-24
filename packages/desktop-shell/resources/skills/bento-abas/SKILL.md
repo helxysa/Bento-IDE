@@ -1,14 +1,15 @@
 ---
 name: bento-abas
-description: Use quando pedirem uma aba nova do Bento ou uma worktree/branch, como "abre uma aba nova pra X", "joga isso numa aba", "manda pra outra aba", "cria uma worktree/branch pra tarefa Y", "investiga isso em paralelo", ou para tarefa longa ou que precisa de navegador, editor ou quadro próprios. Diz qual ferramenta do MCP bento-ide usar (open_tab, create_worktree ou subagente) e traz as chamadas prontas.
+description: Use quando pedirem uma aba nova do Bento ou uma worktree/branch, como "abre uma aba nova pra X", "joga isso numa aba", "manda pra outra aba", "cria uma worktree/branch pra tarefa Y", "investiga isso em paralelo", para tarefa longa ou que precisa de navegador, editor ou quadro próprios, ou para saber "quantas abas tenho abertas" e o que roda nelas. Diz qual ferramenta do MCP bento-ide usar (list_tabs, open_tab, create_worktree ou subagente) e traz as chamadas prontas.
 ---
 
 # Abas e worktrees no Bento
 
-Use as ferramentas `mcp__bento-ide__open_tab` e `mcp__bento-ide__create_worktree`. Não é preciso descobrir mais nada: o esquema está aqui.
+Use as ferramentas `mcp__bento-ide__list_tabs`, `mcp__bento-ide__open_tab` e `mcp__bento-ide__create_worktree`. Não é preciso descobrir mais nada: o esquema está aqui.
 Sem essas ferramentas (Claude aberto fora do Bento IDE), diga em uma linha que abas e worktrees do Bento só existem dentro dele.
 
 ## Qual usar
+- "quais abas tenho", "o que está rodando", antes de abrir aba (para não repetir uma que já existe) → `list_tabs` (só lê).
 - "abre uma aba", "joga numa aba", "em paralelo" com acompanhamento → `open_tab`.
 - Tarefa longa ou com navegador/editor/quadro próprios, sem pedido de aba → ofereça a aba em uma linha; só abra com o sim.
 - "cria uma worktree/branch pra Y" e seguir trabalhando aqui → `create_worktree`.
@@ -22,6 +23,8 @@ Sem essas ferramentas (Claude aberto fora do Bento IDE), diga em uma linha que a
 
 ## Chamadas prontas
 ```json
+list_tabs {}
+list_tabs {"all": true}
 open_tab {"title": "Investigar login lento", "prompt": "<pedido completo>"}
 open_tab {"title": "Pix", "prompt": "<pedido completo>", "folder": "new_worktree", "branch": "feat/pix"}
 open_tab {"title": "Testes do pix", "prompt": "<pedido completo>", "folder": "worktree", "worktree": "/caminho/devolvido/worktrees/pix"}
@@ -32,6 +35,7 @@ create_worktree {"task": "pix", "branch": "feat/pix", "base": "develop"}
 - `task` vira a pasta `<projeto>/worktrees/<task>` e, sem `branch`, o nome da branch. Branch ou pasta que já existe é recusada.
 - `repositories` (pasta mãe, até 3, caminho relativo): sem ele valem os marcados na aba.
 - `skip_folders` (até 10): só se pedirem para não baixar pastas pesadas.
+- `list_tabs`: `current` é esta aba, `visible` a da tela; `claude` running/exited/absent; `cmds` = terminais de comando vivos. `all` = todos os workspaces da pessoa; até 50 abas.
 
 ## O prompt da aba nova
 O Claude de lá não vê esta conversa. Escreva o pedido inteiro:
@@ -42,7 +46,7 @@ O Claude de lá não vê esta conversa. Escreva o pedido inteiro:
 
 ## Limites
 - Uma aba por chamada, e só quando pedirem. Nunca repita o `open_tab` para o mesmo pedido.
-- A aba abre em segundo plano: a pessoa continua aqui e acompanha entrando nela. Não fique consultando a aba nova.
+- A aba abre em segundo plano: a pessoa continua aqui e acompanha entrando nela. Não fique consultando a aba nova (nem com `list_tabs` em loop: ele não mostra a tela).
 - `same` divide a pasta; worktree é isolada.
 - Fechar a aba apaga a worktree e a branch que o Bento criou para ela (worktree com mudanças pede confirmação).
 - Se a resposta disser que o Claude não subiu, avise: ele abre quando a pessoa entrar na aba.
