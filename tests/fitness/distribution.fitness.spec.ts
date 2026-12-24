@@ -139,6 +139,15 @@ describe('FF-40: CI e Release rodam o mesmo pipeline; só a Release publica, dep
     }
   });
 
+  it('revalidar a versão é um script só (release:status) que confere máquina, main, tag, CI e Release', () => {
+    const scripts = (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf-8')) as { scripts: Record<string, string> }).scripts;
+    expect(scripts['release:status']).toBe('node scripts/release/status.mjs');
+    const status = fs.readFileSync(path.join(REPO_ROOT, 'scripts/release/status.mjs'), 'utf-8');
+    for (const check of ["'status', '--porcelain'", '@{u}', 'origin/main..HEAD', 'HEAD..origin/main', '..origin/main`', '/releases/latest', '/actions/runs?head_sha=']) {
+      expect(status, check).toContain(check);
+    }
+  });
+
   it('publicar depende de todas as etapas e sobe só o pacote conferido', () => {
     expect(pipeline).toContain('if: inputs.publish');
     expect(pipeline).toContain('needs: [workflows, quality, tests, package]');

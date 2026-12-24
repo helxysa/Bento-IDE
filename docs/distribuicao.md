@@ -4,8 +4,8 @@ O Bento é distribuído como um AppImage. Cada versão é uma Release do reposit
 
 ## Lançar uma versão
 
-1. Suba a branch e avance a `main` com fast-forward: `git push origin <branch> && git push origin HEAD:main`. Se a `main` tiver commit que a branch não tem, o push recusa: pare e resolva antes, sem forçar.
-2. Espere o CI do commit ficar verde e crie a tag: `git tag v0.2.0 && git push origin v0.2.0`.
+1. Suba a branch (`git push origin <branch>`) e espere o CI desse commit ficar verde.
+2. Avance a `main` com fast-forward (`git push origin HEAD:main`). Se a `main` tiver commit que a branch não tem, o push recusa: pare e resolva antes, sem forçar. Depois crie a tag: `git tag v0.2.0 && git push origin v0.2.0`.
 3. O workflow `.github/workflows/release.yml` confere a tag, roda o mesmo pipeline do CI e só então publica a Release `v0.2.0` com o `Bento-IDE.AppImage` e o `latest-linux.yml`. O nome do arquivo não tem versão: o updater troca o arquivo no lugar, e atalhos para ele continuam valendo.
 4. A versão do app vem da tag. O `version` do `package.json` não precisa mudar.
 
@@ -31,6 +31,10 @@ O `verify-package.mjs` confere:
 Antes do pipeline, a Release roda `yarn ci:verify-tag <tag>`: formato `vX.Y.Z`, maior que todas as anteriores e com o commit já na `main`.
 
 O push da branch e o fast-forward da `main` levam o mesmo commit; o grupo de concorrência por commit faz o segundo cancelar o primeiro, então cada commit roda uma vez.
+
+## Conferir se está tudo enviado e publicado
+
+`yarn release:status` não muda nada e mostra: arquivos sem commit e commits sem push (fora `docs/planos/`, que é só local), commits da branch que ainda não estão na `main`, commits da `main` depois da última tag (sem release), o CI do topo da `main` e a Release publicada.
 
 ## Como o Bento se atualiza
 
