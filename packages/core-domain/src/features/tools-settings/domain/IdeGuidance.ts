@@ -34,8 +34,8 @@ const RECORDING_PART =
   'browser_stop_video e finish_recording (GIF e fluxo no Quadro). Detalhes na skill bento-fluxos-e-gravacao.';
 
 const FLOW_PART =
-  'Quadro do workspace: write_on_board (lembrete e to-do: format text ou checklist), draw_flow_on_board (fluxo com ' +
-  'prints), read_board e erase_from_board, nunca pelo arquivo .excalidraw. Detalhes na skill bento-quadro.';
+  'Quadro: write_on_board (nota e to-do: format text ou checklist), draw_flow_on_board (fluxo com prints), ' +
+  'read_board e erase_from_board, nunca pelo .excalidraw; lembretes: add_reminder. Detalhes na skill bento-quadro.';
 
 const RESOURCES_PART =
   'Antes de subir containers (docker compose up, docker run), consulte list_environment_resources e prefira ' +

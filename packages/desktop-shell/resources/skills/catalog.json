@@ -7,8 +7,8 @@
     },
     {
       "name": "bento-quadro",
-      "version": 2,
-      "summary": "Ensina o Claude a escrever, desenhar, ler e apagar no Quadro do workspace (formato certo para lembrete, to-do, post-its e fluxo) sem mexer no arquivo do Excalidraw."
+      "version": 3,
+      "summary": "Ensina o Claude a escrever, desenhar, ler e apagar no Quadro do workspace e a criar, concluir e listar os lembretes dele (cartões na área Lembretes), sem mexer no arquivo do Excalidraw."
     },
     {
       "name": "bento-navegador",

@@ -84,6 +84,15 @@ export const IDE_TOOL_GROUPS: ReadonlyArray<McpToolGroup> = [
       { name: 'read_board', summary: 'Lê o Quadro só em texto (itens e ligações), com filtro, sem gastar com a cena inteira.', composite: true },
       { name: 'draw_flow_on_board', summary: 'Desenha um fluxo no Quadro com o print de cada tela.' }
     ]
+  },
+  {
+    title: 'Lembretes',
+    tools: [
+      { name: 'add_reminder', summary: 'Cria um lembrete do workspace (título e texto com ☐/☑), com cartão na área Lembretes do Quadro.' },
+      { name: 'update_reminder', summary: 'Edita título ou texto de um lembrete, ou marca como feito (fica riscado no Quadro).' },
+      { name: 'list_reminders', summary: 'Lista os lembretes do workspace com id, título, estado e o começo do texto.' },
+      { name: 'remove_reminder', summary: 'Remove um lembrete e o cartão dele; só quando você pedir.' }
+    ]
   }
 ];
 

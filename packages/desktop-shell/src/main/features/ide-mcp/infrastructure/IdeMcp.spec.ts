@@ -150,7 +150,11 @@ describe('IdeMcpHttpServer', () => {
       'scroll_page',
       'write_on_board',
       'read_board',
-      'erase_from_board'
+      'erase_from_board',
+      'add_reminder',
+      'update_reminder',
+      'list_reminders',
+      'remove_reminder'
     ]);
     expect((await rpc({ jsonrpc: '2.0', method: 'notifications/initialized' })).status).toBe(202);
   });
