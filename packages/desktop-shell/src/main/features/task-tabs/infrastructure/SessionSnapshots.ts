@@ -45,8 +45,11 @@ interface Target {
 }
 
 /** Texto da tela pronto para guardar: sem o vazio do fim, só o fim se for grande, reset de cor no final. */
+/** O tmux 3.2 (Ubuntu 22.04) escreve o aviso de painel morto dentro da tela; ele não é da saída. */
+const DEAD_PANE_NOTICE = new RegExp(`^(?:${ESC}\\[[0-9;]*m)*Pane is dead \\(status [^)]*\\)(?:${ESC}\\[[0-9;]*m)*$`, 'gm');
+
 export function photoText(raw: string, maxBytes = MAX_PHOTO_BYTES): string {
-  const trimmed = raw.replace(TRAILING_BLANK, '');
+  const trimmed = raw.replace(DEAD_PANE_NOTICE, '').replace(TRAILING_BLANK, '');
   if (trimmed.trim().length === 0) {
     return '';
   }

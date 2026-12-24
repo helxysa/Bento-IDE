@@ -62,7 +62,10 @@ export function buildNewSessionArgs(
 function initialScript(request: EnsureTerminalSessionRequest): string | null {
   const replay = request.replayFile ? `cat ${shellQuote(request.replayFile)} 2>/dev/null` : null;
   const main = request.command ?? (replay && !request.keepOutputOnExit ? 'exec "${SHELL:-/bin/sh}" -l' : null);
-  const steps = [replay, main].filter((step): step is string => step !== null);
+  // Terminal que fica só com a saída: processo que termina na hora (cat, echo) perde o fim no tmux 3.2,
+  // que fecha o painel antes de ler tudo (2 em 30 sem a pausa, 0 com ela, no Ubuntu 22.04).
+  const settle = request.keepOutputOnExit ? 'sleep 0.5' : null;
+  const steps = [replay, main, settle].filter((step): step is string => step !== null);
   if (steps.length === 0) {
     return null;
   }

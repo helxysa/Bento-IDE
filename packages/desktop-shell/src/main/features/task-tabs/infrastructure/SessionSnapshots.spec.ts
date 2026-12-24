@@ -45,6 +45,7 @@ describe('SessionSnapshots (tmux real, socket isolado)', () => {
   it('foto sem o vazio do fim; grande guarda só o fim, começando numa linha inteira', () => {
     expect(photoText('a\nb\n\n   \n\x1b[0m\n')).toBe('a\nb\x1b[0m\n');
     expect(photoText('\n  \n')).toBe('');
+    expect(photoText('saida\n\n\nPane is dead (status 0, Thu Dec 24 00:28:12 2026)\n')).toBe('saida\x1b[0m\n');
     expect(photoText('linha-1\nlinha-2\nlinha-3', 12)).toBe('linha-3\x1b[0m\n');
   });
 
@@ -106,6 +107,6 @@ describe('SessionSnapshots (tmux real, socket isolado)', () => {
     const args = buildNewSessionArgs('/s.sock', { sessionName: 'bento_x', workingDirectory: '/w', tabIndex: 1, portOffset: 0, replayFile: "/fotos/d'ela x.txt" });
     expect(args.slice(-3)).toEqual(['sh', '-c', `cat '/fotos/d'\\''ela x.txt' 2>/dev/null; exec "\${SHELL:-/bin/sh}" -l`]);
     const command = buildNewSessionArgs('/s.sock', { sessionName: 'bento_x_cmd1', workingDirectory: '/w', tabIndex: 1, portOffset: 0, replayFile: '/f.txt', keepOutputOnExit: true });
-    expect(command.slice(8, 11)).toEqual(['sh', '-c', "cat '/f.txt' 2>/dev/null"]);
+    expect(command.slice(8, 11)).toEqual(['sh', '-c', "cat '/f.txt' 2>/dev/null; sleep 0.5"]);
   });
 });
