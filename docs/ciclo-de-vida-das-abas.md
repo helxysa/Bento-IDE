@@ -1,6 +1,15 @@
 # Ciclo de vida das abas (processos e memória)
 
-Cada aba tem uma pasta (a do projeto ou uma worktree), duas sessões tmux fixas, os terminais de comando e um navegador headless. Esta página diz o que nasce e morre com ela.
+Cada aba tem uma pasta, duas sessões tmux fixas, os terminais de comando e um navegador headless. Esta página diz o que nasce e morre com ela.
+
+## Pasta da aba e worktrees (R66)
+- A aba não tem mais uma worktree própria. O "+" abre na pasta do projeto (repositório único) ou na pasta mãe, em menos de 1 s, e grava na aba a branch base escolhida e, na pasta mãe, os repositórios marcados. Várias abas podem ficar na mesma pasta: mexem nos mesmos arquivos e na mesma branch (o "+" avisa). Abrir numa worktree que já existe ("Entrar" em Recursos) continua igual.
+- Worktree só pelo Claude da aba, com a ferramenta `create_worktree` do bento-ide: `<projeto>/worktrees/<tarefa>` (pasta mãe: `<projeto>/worktrees/<tarefa>/<repo>`, até 3 repositórios em paralelo), branch nova com o nome pedido, base = a pedida, senão a da aba, senão a principal do projeto. A pasta `worktrees/` sai do git do projeto pelo `.git/info/exclude`. Falha no meio desfaz o que foi criado.
+- Configuração do projeto, sozinha, em toda worktree que o Bento cria ou adota: `.env` copiado, `node_modules`/`.venv` por link quando o lockfile bate, as pastas compartilhadas da pasta vinculada e `.claude/skills`/`.claude/commands` por link. Nada é sobrescrito.
+- A worktree criada é gravada nos checkouts da aba que pediu: a branch da barra, a lista "Modificados" (com o caminho `worktrees/<tarefa>/...`) e Recursos (com a aba como dona) passam a mostrá-la. A conversa do Claude continua a mesma; como a pasta fica dentro da pasta da aba, o explorador do Theia já mostra e o Claude edita sem pedir permissão por arquivo.
+- `git worktree add` pelo Bash do Claude fica negado (`--disallowedTools`) quando o MCP do IDE sobe junto; sem o MCP, volta a valer.
+- `open_tab`: o Claude abre uma aba nova (uma por chamada) no mesmo projeto, em segundo plano, na pasta da aba de origem (`same`), numa worktree dela (`worktree`) ou numa worktree nova (`new_worktree`). O main cria o tmux e a sessão `<aba>_claude` já com o pedido e um cabeçalho (de qual aba veio, as worktrees e branches dela e o que já vem por link); quando a pessoa entra na aba, a view só se conecta. O pedido vale uma vez: ↺ e a retomada abrem sem ele.
+- Limite: ferramentas do projeto que varrem a pasta inteira (tsconfig com `**/*`, testes, lint) podem enxergar `worktrees/`; se atrapalhar, ponha `worktrees/` no ignore delas.
 
 ## O que é de cada aba
 - Sessão `<aba>`: o terminal comum.
@@ -12,7 +21,7 @@ Cada aba tem uma pasta (a do projeto ou uma worktree), duas sessões tmux fixas,
 - Regras no `core-domain/features/task-tabs/domain/TabSessions.ts`; a decisão de hibernar no `core-domain/features/agents/domain/IdleClaudePolicy.ts`.
 
 ## Fechar a aba
-1. `CloseTaskTabUseCase` encerra as duas sessões (`sessionsOfTab`). Vale também para remover projeto do workspace (`ReleaseProjectTabsUseCase`).
+1. `CloseTaskTabUseCase` encerra as duas sessões (`sessionsOfTab`) e apaga só as worktrees da aba (os checkouts gravados e a worktree das abas antigas), nunca a pasta do projeto, worktree adotada nem pasta que outra aba usa; com alteração não commitada ou commit só naquela branch, pergunta antes (R20). Vale também para remover projeto do workspace (`ReleaseProjectTabsUseCase`).
 2. `TmuxCliSessionAdapter.killSession` lê a árvore de processos dos panes antes do `kill-session`, e depois manda `SIGTERM`, espera 1,5 s e `SIGKILL` no que sobrou. Processo que ignora `SIGHUP` (MCP, `nohup`) não fica para trás.
 3. O navegador da aba para, o perfil é apagado e o proxy fecha a porta.
 4. O histórico de comandos e as fotos das telas da aba são apagados.
@@ -57,7 +66,8 @@ Compartilhar exigiria duas coisas que esbarram nas regras:
 O que já reduz sem mexer em credenciais: o `bento-browser` virou um processo por aba (sem npx), Claude parado de aba hibernada é encerrado, e fechar a aba mata a árvore inteira. Se quiser ir além, a decisão é sua: por exemplo, desligar MCPs pesados no `.mcp.json` do projeto, ou aceitar um `--strict-mcp-config` que só leve os MCPs sem token.
 
 ## Testes (sem janela)
-- `TaskTabUseCases.spec.ts`: fechar a aba encerra `<aba>` e `<aba>_claude`; limpeza de órfãs na abertura.
+- `TaskTabUseCases.spec.ts`: aba nova não chama `provision`; fechar a aba encerra `<aba>` e `<aba>_claude`; limpeza de órfãs na abertura.
+- `TabHandoffUseCases.spec.ts` (`create_worktree` e `open_tab`), `GitTabWorktreeAdapter.spec.ts` (git real: links, `.env`, exclude, desfazer), `TabTools.spec.ts`, `buildTabHandoff.spec.ts`, FF-42.
 - `TmuxCliSessionAdapter.spec.ts`: tmux real em socket temporário; processo com `nohup` morre junto com a sessão.
 - `processTree.spec.ts`, `IdleClaudePolicy.spec.ts`, `ClaudeHibernation.spec.ts` (retomada com `--resume` da aba e o `--continue` de aba antiga), `ClaudeConversations.spec.ts`.
 - `RestorePolicy.spec.ts`, `RestoreAfterRebootUseCase.spec.ts`, `SessionSnapshots.spec.ts` (tmux real: grava a foto, mata o servidor do socket de teste e a tela volta), `CommandRerun.spec.ts`, FF-41.

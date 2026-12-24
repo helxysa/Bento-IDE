@@ -48,7 +48,7 @@ Consequência direta: **a premissa "a pasta vinculada É o repositório" está e
 ### 1.3 Seleção de branches
 - "Branches principais" (`MainBranchesModal.tsx` + `useMainBranchesController.ts`) chama `ListProjectBranchesUseCase`, que lista as branches (locais + remotas sem cópia local, com `isCurrent`) e cruza com `Project.mainBranches` salvas (`selected` e `missing`).
 - `SetProjectMainBranchesUseCase` salva a lista por pasta vinculada.
-- No "+" da barra de abas (`NewTabBranchMenu.tsx`): sem branches principais, abre aba direto; com elas, mostra "Criar a partir de" e passa `baseBranch`.
+- No "+" da barra de abas (`NewTabBranchMenu.tsx`): sem branches principais, abre aba direto; com elas, mostra a base e passa `baseBranch`. Desde a R66 o "+" não cria worktree: a branch escolhida vira a base do `create_worktree` da aba e, na pasta mãe, os repositórios marcados viram o escopo dele (ver `ciclo-de-vida-das-abas.md`).
 
 ### 1.4 Criação de branches
 - **Não existe criar branch avulsa.** A única branch criada pelo Bento é a da worktree: `bento/<slug-da-aba>-<6 chars do id>`, via `git worktree add -b`.
