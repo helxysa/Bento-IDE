@@ -1,5 +1,6 @@
 import { RotateCcw } from 'lucide-react';
 import { ToolbarButton } from '../../../shared/ui';
+import { type AppUpdateState, restartTooltip } from '../../app-release';
 import { type ClaudePanelState } from '../hooks/useClaudePanelLayout';
 
 /** Por que este Claude precisa reabrir (abriu antes da atualização do Bento), ou null. */
@@ -14,11 +15,30 @@ export function claudeReopenReason(claudeCli: ClaudePanelState): string | null {
   return null;
 }
 
+export interface ClaudeRestartButtonProps {
+  readonly claudeCli: ClaudePanelState;
+  /** Versão nova do Bento baixada: o único aviso dela é este ↺ (R75). */
+  readonly appUpdate: Pick<AppUpdateState, 'pending' | 'restarting' | 'error' | 'restartNow'>;
+}
+
 /**
- * ↺ do Claude CLI da aba. Normal: nova sessão com a conta e as ferramentas atuais. Laranja (aviso):
- * o Claude abriu antes da atualização do Bento; o clique reabre na mesma conversa (nunca automático).
+ * ↺ do Claude CLI da aba. Normal: nova sessão com a conta e as ferramentas atuais. Laranja (aviso), nesta ordem:
+ * versão nova do Bento baixada (o clique reinicia o Bento no mesmo lugar) ou Claude aberto antes da
+ * atualização (o clique reabre na mesma conversa). Nada é automático.
  */
-export function ClaudeRestartButton({ claudeCli }: { readonly claudeCli: ClaudePanelState }) {
+export function ClaudeRestartButton({ claudeCli, appUpdate }: ClaudeRestartButtonProps) {
+  const { pending, restarting, error, restartNow } = appUpdate;
+  if (pending) {
+    return (
+      <ToolbarButton
+        icon={<RotateCcw size={12} strokeWidth={1.6} />}
+        title={restartTooltip({ pending, restarting, error })}
+        onClick={restartNow}
+        testId="restart-claude-cli-button"
+        tone="warning"
+      />
+    );
+  }
   const reason = claudeReopenReason(claudeCli);
   if (reason) {
     return (

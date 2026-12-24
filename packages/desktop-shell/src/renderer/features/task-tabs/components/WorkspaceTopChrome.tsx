@@ -2,7 +2,6 @@ import { type ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { type ProjectDto } from '@bento/core-domain';
 import { WorkspaceColorEdge, WorkspaceReminders } from '../../../shared/ui';
-import { AppUpdateNotice } from '../../app-release';
 import { type IdeMenuActions, IdeMenuBar } from './IdeMenuBar';
 
 export interface WorkspaceTopChromeProps {
@@ -15,8 +14,6 @@ export interface WorkspaceTopChromeProps {
   readonly workspaceColor?: string | null | undefined;
   /** Lembretes do workspace (ícone com bolinha à direita). */
   readonly reminders?: { readonly workspaceId: string; readonly workspaceName: string; readonly list: ReadonlyArray<string> | undefined } | undefined;
-  /** Aba ativa: onde o app reabre depois do "Reiniciar agora" do aviso de versão nova. */
-  readonly activeTabId?: string | null;
 }
 
 export function WorkspaceTopChrome({
@@ -26,8 +23,7 @@ export function WorkspaceTopChrome({
   onBackToOverview,
   rightSlot,
   workspaceColor,
-  reminders,
-  activeTabId = null
+  reminders
 }: WorkspaceTopChromeProps) {
   const centerLabel = activeFileName
     ? `${activeProject.name} - ${activeFileName}`
@@ -58,7 +54,6 @@ export function WorkspaceTopChrome({
       </div>
 
       <div className="bento-no-drag ml-auto flex items-center gap-2">
-        <AppUpdateNotice tabId={activeTabId} />
         {reminders ? <WorkspaceReminders workspaceId={reminders.workspaceId} workspaceName={reminders.workspaceName} reminders={reminders.list} /> : null}
         {rightSlot}
       </div>

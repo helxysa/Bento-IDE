@@ -4,10 +4,11 @@ Desde a v0.1.45, atualizar o Bento funciona assim. O serviço que troca o tmux (
 
 ## 1. O que a pessoa vê hoje
 
-- O Bento baixa a versão nova sozinho, e o chip "Bento atualizado para vX · Reiniciar agora / Depois" aparece na barra (R75).
-- "Reiniciar agora" reabre no mesmo projeto e na mesma aba. Terminais e Claudes continuam rodando, com a tela e a conversa.
-- "Depois", ou nunca clicar: segue na versão antiga, e a nova entra quando o Bento fechar.
-- Depois de reiniciar, o ↺ do Claude fica laranja quando aquele Claude abriu antes da atualização. O clique reabre na mesma conversa e ele passa a ver as ferramentas novas. Nunca é automático.
+- O Bento baixa a versão nova sozinho, e o ↺ do Claude fica laranja com a dica "Bento vX pronto" (R75). É o único aviso: nada aparece na barra da janela. O ↺ só existe com o painel do CLI aberto.
+- Clicar no ↺ laranja reinicia o Bento no mesmo projeto e na mesma aba. Terminais e Claudes continuam rodando, com a tela e a conversa. Se não reiniciar, a dica mostra o erro.
+- Nunca clicar: segue na versão antiga, e a nova entra quando o Bento fechar.
+- Depois de reiniciar, o ↺ continua laranja quando aquele Claude abriu antes da atualização (a versão nova vem antes desse aviso). O clique reabre na mesma conversa e ele passa a ver as ferramentas novas. Nunca é automático.
+- O backend do Theia do app anterior não sobra vivo depois do reinício (R78).
 - As skills do Bento instaladas no projeto se atualizam sozinhas, menos as editadas à mão (R74). O Claude aberto lê a versão nova depois do ↺.
 
 ## 2. Invariantes e quem garante hoje
@@ -25,12 +26,12 @@ Desde a v0.1.45, atualizar o Bento funciona assim. O serviço que troca o tmux (
 
 - Com o adaptador do tmux e com o do serviço, pela mesma porta (`TerminalSessionGateway`):
   - fechar o app (shutdown) e abrir de novo: as sessões continuam vivas, com o mesmo nome, e a tela volta;
-  - "Reiniciar agora" com o relaunch simulado: o lugar é gravado antes de o app sair e lido uma vez só na abertura;
+  - ↺ laranja de versão nova com o relaunch simulado: o lugar é gravado antes de o app sair e lido uma vez só na abertura;
   - Claude lançado, app reiniciado: a marca de lançamento existe, o ↺ fica laranja com catálogo novo e normal com o mesmo catálogo;
   - ↺ laranja: só a sessão `_claude` da aba é relançada, com `--resume`; o terminal comum e os `_cmd` não mudam;
   - instalar ao sair com uma sessão viva: o arquivo do app é trocado e o relaunch abre a versão nova.
 - No app instalado, a cada onda, o roteiro do item 1 feito à mão com duas abas: uma com Claude rodando uma tarefa longa e outra com servidor de dev.
-- Fitness que já valem e continuam valendo: `app-update.fitness.spec.ts` (R75) e `project-skills.fitness.spec.ts` (R74). Quando o serviço entrar, a regra da sobrevivência ao app vira fitness própria.
+- Fitness que já valem e continuam valendo: `app-update.fitness.spec.ts` (R75), `theia-backend-orphans.fitness.spec.ts` (R78) e `project-skills.fitness.spec.ts` (R74). Quando o serviço entrar, a regra da sobrevivência ao app vira fitness própria.
 
 ## 4. Quando para a troca
 

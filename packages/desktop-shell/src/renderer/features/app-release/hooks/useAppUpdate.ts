@@ -1,15 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { type AppUpdateStatusDto } from '@bento/core-domain';
-import { dismissUpdate, versionToAnnounce } from '../model/appUpdateView';
+import { versionToAnnounce } from '../model/appUpdateView';
 
 export interface AppUpdateState {
   readonly status: AppUpdateStatusDto | null;
-  /** Versão nova a anunciar (null = esconde o chip). */
+  /** Versão nova baixada (null = em dia; o ↺ do Claude segue o aviso dele). */
   readonly pending: string | null;
   readonly restarting: boolean;
   readonly error: string | null;
   readonly restartNow: () => void;
-  readonly later: () => void;
 }
 
 /** Versão do Bento (lida ao montar e avisada pelo main quando a nova termina de baixar). */
@@ -36,15 +35,20 @@ export function useAppVersionLabel(): string {
   return running ? ` · Bento v${running}` : '';
 }
 
-/** Chip "Bento atualizado · Reiniciar" (R75): `tabId` é onde o app reabre (null = tela de Workspaces). */
+/** Versão nova no ↺ do Claude (R75): `tabId` é onde o app reabre depois de reiniciar. */
 export function useAppUpdate(tabId: string | null): AppUpdateState {
   const status = useAppVersionStatus();
-  const [, setDismissed] = useState(0);
   const [restarting, setRestarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const busy = useRef(false);
   const pending = versionToAnnounce(status);
 
   const restartNow = useCallback(() => {
+    // Segundo clique enquanto reinicia não pede outro reinício.
+    if (busy.current) {
+      return;
+    }
+    busy.current = true;
     setRestarting(true);
     setError(null);
     void window.bentoApi.appUpdate
@@ -54,18 +58,12 @@ export function useAppUpdate(tabId: string | null): AppUpdateState {
       .then((message) => {
         // Deu certo: o app já está fechando. Só a falha volta para a tela.
         if (message) {
+          busy.current = false;
           setError(message);
           setRestarting(false);
         }
       });
   }, [tabId]);
 
-  const later = useCallback(() => {
-    if (pending) {
-      dismissUpdate(pending);
-      setDismissed((count) => count + 1);
-    }
-  }, [pending]);
-
-  return { status, pending, restarting, error, restartNow, later };
+  return { status, pending, restarting, error, restartNow };
 }

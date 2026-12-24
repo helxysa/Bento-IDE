@@ -1,3 +1,3 @@
-export { AppUpdateNotice } from './components/AppUpdateChip';
-export { useAppVersionLabel } from './hooks/useAppUpdate';
+export { type AppUpdateState, useAppUpdate, useAppVersionLabel } from './hooks/useAppUpdate';
+export { restartTooltip } from './model/appUpdateView';
 export { useRestartPlace } from './hooks/useRestartPlace';

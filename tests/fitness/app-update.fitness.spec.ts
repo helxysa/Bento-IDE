@@ -40,9 +40,15 @@ describe('FF-76: aviso de versão nova e reiniciar sem perder nada (R75)', () =>
     expect(read('preload/appUpdateBridge.ts')).toContain('{ tabId }');
   });
 
-  it('o chip está na barra da janela da IDE e da tela de Workspaces', () => {
-    expect(read('renderer/features/task-tabs/components/WorkspaceTopChrome.tsx')).toContain('<AppUpdateNotice');
-    expect(read('renderer/features/workspaces/components/WorkspacesOverviewPage.tsx')).toContain('<AppUpdateNotice');
+  it('o aviso de versão nova é só o ↺ do Claude: nada de chip na barra da janela', () => {
+    const sources = productionSources().filter((file) => file.rel.startsWith(`${SHELL}/renderer`));
+    expect(sources.filter((file) => /AppUpdateNotice|AppUpdateChip|app-update-chip|Depois</.test(file.content)).map((file) => file.rel)).toEqual([]);
+    expect(read('renderer/features/task-tabs/components/ClaudePanelActions.tsx')).toContain('useAppUpdate(activeTabId)');
+    const button = read('renderer/features/task-tabs/components/ClaudeRestartButton.tsx');
+    expect(button).toContain('onClick={restartNow}');
+    // Versão nova vence o aviso do Claude desatualizado (que volta depois do reinício).
+    expect(button.indexOf('if (pending)')).toBeGreaterThan(0);
+    expect(button.indexOf('if (pending)')).toBeLessThan(button.indexOf('claudeReopenReason(claudeCli);'));
   });
 
   it('Claude de outra versão: ferramenta desconhecida pede para reiniciar e o Claude vivo ganha marca de abertura', () => {

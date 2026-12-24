@@ -1,18 +1,18 @@
 import { type AppUpdateStatusDto } from '@bento/core-domain';
 
-/** "Depois" vale até o app fechar: na abertura seguinte, se a versão ainda estiver pendente, o aviso volta. */
-const dismissedVersions = new Set<string>();
-
-export function dismissUpdate(version: string): void {
-  dismissedVersions.add(version);
-}
-
-/** Versão a anunciar no chip; null = nada (em dia, ou a pessoa disse "Depois" para esta versão). */
+/** Versão nova baixada que pede reinício (deixa o ↺ do Claude laranja); null = em dia. */
 export function versionToAnnounce(status: AppUpdateStatusDto | null): string | null {
   const pending = status?.pending ?? null;
-  return pending && pending !== status?.running && !dismissedVersions.has(pending) ? pending : null;
+  return pending && pending !== status?.running ? pending : null;
 }
 
-export function restartTooltip(status: AppUpdateStatusDto, pending: string): string {
-  return `Rodando a v${status.running}. Reiniciar instala a v${pending} e reabre nesta aba; Claude e terminais continuam rodando.`;
+/** Dica do ↺ laranja com versão nova baixada (R75); a falha ao reiniciar vence a dica. */
+export function restartTooltip(update: { readonly pending: string; readonly restarting: boolean; readonly error: string | null }): string {
+  if (update.error) {
+    return `Não reiniciou: ${update.error}`;
+  }
+  if (update.restarting) {
+    return `Reiniciando o Bento para a v${update.pending}…`;
+  }
+  return `Bento v${update.pending} pronto. Clique para reiniciar o Bento no mesmo lugar (terminais e Claude seguem rodando).`;
 }

@@ -17,6 +17,7 @@ export { SessionSnapshots } from './infrastructure/SessionSnapshots';
 export { JsonFileTaskTabRepository } from './infrastructure/JsonFileTaskTabRepository';
 export { type MemorySource, projectRootOf, SharedProjectMemory } from './infrastructure/SharedProjectMemory';
 export { TheiaBackendProcessManager } from './infrastructure/TheiaBackendProcessManager';
+export { reapOrphanTheiaBackends } from './infrastructure/orphanTheiaBackends';
 export { LruWebContentsViewPool } from './infrastructure/LruWebContentsViewPool';
 export { TaskTabIpcController } from './ipc/TaskTabIpcController';
 export { ClaudePanelWidthIpcController } from './ipc/ClaudePanelWidthIpcController';
