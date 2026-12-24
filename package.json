@@ -25,7 +25,8 @@
     "ci:package": "yarn workspace @bento/desktop-shell electron-builder --linux AppImage --publish never -c.extraMetadata.version=\"${BENTO_VERSION:-0.0.0-local}\"",
     "ci:verify-package": "node scripts/release/verify-package.mjs \"${BENTO_VERSION:-0.0.0-local}\"",
     "ci:verify-tag": "node scripts/release/verify-tag.mjs",
-    "ci:local": "yarn ci:workflows && yarn check:all && yarn build:ide && yarn build && yarn ci:package && yarn ci:verify-package"
+    "ci:local": "yarn ci:workflows && yarn check:all && yarn build:ide && yarn build && yarn ci:package && yarn ci:verify-package",
+    "release:status": "node scripts/release/status.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.25.0",
