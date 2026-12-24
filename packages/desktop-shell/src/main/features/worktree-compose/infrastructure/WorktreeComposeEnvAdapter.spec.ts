@@ -8,10 +8,15 @@ import { WorktreeComposeEnvAdapter } from './WorktreeComposeEnvAdapter';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-compose-unit-'));
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
-/** Docker falso: grava os argumentos e o COMPOSE_* que recebeu; `config` devolve um JSON fixo. */
-function fakeDocker(name: string, script: string): string {
+/**
+ * Docker falso; `config` devolve um JSON fixo. `record` grava os argumentos e o COMPOSE_* recebidos, só
+ * onde o teste lê: o adapter roda três em paralelo e, se um falha, os outros ainda gravariam na pasta
+ * enquanto ela é apagada.
+ */
+function fakeDocker(name: string, script: string, record = false): string {
   const file = path.join(dir, name);
-  fs.writeFileSync(file, `#!/bin/sh\necho "$* | $(env | grep '^COMPOSE_' | sort | tr '\\n' ' ')" >> "${file}.log"\n${script}\n`, { mode: 0o755 });
+  const log = record ? `echo "$* | $(env | grep '^COMPOSE_' | sort | tr '\\n' ' ')" >> "${file}.log"\n` : '';
+  fs.writeFileSync(file, `#!/bin/sh\n${log}${script}\n`, { mode: 0o755 });
   return file;
 }
 
@@ -58,7 +63,7 @@ describe('DockerComposeCliAdapter', () => {
   });
 
   it('não herda COMPOSE_* do Bento e erro do compose vira mensagem curta', async () => {
-    const fake = fakeDocker('docker-erro', 'echo "linha 1" >&2; echo "yaml: line 3: bad" >&2; exit 1');
+    const fake = fakeDocker('docker-erro', 'echo "linha 1" >&2; echo "yaml: line 3: bad" >&2; exit 1', true);
     process.env.COMPOSE_PROJECT_NAME = 'vazou';
     try {
       await expect(new DockerComposeCliAdapter(fake).config(dir, { COMPOSE_FILE: '/x.yaml' })).rejects.toThrow('docker compose: yaml: line 3: bad');

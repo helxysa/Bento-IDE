@@ -70,6 +70,9 @@ describe('SessionSnapshots (tmux real, socket isolado)', { timeout: 30_000 }, ()
     await adapter.ensureSession({ ...base, sessionName: TAB_SESSION, command: "printf 'tela-antes-6070 hunter2-qa\\n'; exec sleep 600" });
     await adapter.ensureSession({ ...base, sessionName: `${TAB_SESSION}_cmd1`, command: 'echo saida-cmd-6070', keepOutputOnExit: true });
     await adapter.ensureSession({ ...base, sessionName: `${TAB_SESSION}_claude`, command: 'echo claude-6070; exec sleep 600' });
+    // O comando termina um pouco depois de escrever; a tela só para de mudar com o painel já morto.
+    const dead = () => tmux('list-panes', '-t', `${TAB_SESSION}_cmd1`, '-F', '#{pane_dead}').trim();
+    await vi.waitFor(() => expect(dead()).toBe('1'), { timeout: 10_000, interval: 100 });
     await settled(tmux, [TAB_SESSION, `${TAB_SESSION}_cmd1`]);
 
     expect(await snapshots.capture()).toBe(2);
@@ -89,8 +92,6 @@ describe('SessionSnapshots (tmux real, socket isolado)', { timeout: 30_000 }, ()
     const repo = { findAll: async () => [tab as unknown as TaskTab] } as unknown as TaskTabRepository;
     const restore = new RestoreAfterRebootUseCase(repo, { terminal: adapter, snapshots, commands: { list: async () => [], settle }, rerunner: { rerun: async () => false } });
     expect(await restore.execute({ enabled: true })).toMatchObject({ rebooted: true, screens: 2 });
-    // O comando terminado vira painel morto um pouco depois: espera, sem tempo fixo.
-    const dead = () => tmux('list-panes', '-t', `${TAB_SESSION}_cmd1`, '-F', '#{pane_dead}').trim();
     await vi.waitFor(() => expect(dead()).toBe('1'), { timeout: 10_000, interval: 100 });
     await settled(tmux, [TAB_SESSION, `${TAB_SESSION}_cmd1`]);
 
