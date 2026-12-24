@@ -23,8 +23,10 @@ const MAX_LINE = 30;
 export function wrapText(text: string, max: number = MAX_LINE): string {
   return text
     .split('\n')
-    .map((paragraph) =>
-      paragraph.split(/\s+/).reduce<string[]>((lines, word) => {
+    .map((paragraph) => {
+      // O recuo do subitem continua na linha quebrada.
+      const indent = /^ */.exec(paragraph)?.[0] ?? '';
+      const wrapped = paragraph.trim().split(/\s+/).reduce<string[]>((lines, word) => {
         const last = lines[lines.length - 1];
         if (last !== undefined && `${last} ${word}`.trim().length <= max) {
           lines[lines.length - 1] = `${last} ${word}`.trim();
@@ -32,8 +34,9 @@ export function wrapText(text: string, max: number = MAX_LINE): string {
           lines.push(word);
         }
         return lines;
-      }, [])
-    )
+      }, []);
+      return wrapped.map((line) => `${indent}${line}`);
+    })
     .flat()
     .join('\n');
 }
@@ -135,8 +138,20 @@ function arrowElements(link: FlowLink, ends: ArrowEnds, options: FlowLayoutOptio
   return { arrow, label, startId, endId };
 }
 
+/** Texto corrido: só o elemento de texto, sem caixa nem agrupamento. */
+function plainElement(placed: PlacedStep, id: string, now: number): SceneElement {
+  const text = wrapText(placed.step.label, CARD_LINE);
+  const lines = text.split('\n');
+  const width = Math.max(...lines.map((line) => line.length)) * 16 * 0.55;
+  const box = { x: placed.box.x, y: placed.box.y, width, height: lines.length * 20 };
+  return textElement({ id, box, now }, text, { textAlign: 'left', verticalAlign: 'top' });
+}
+
 function stepElements(placed: PlacedStep, ids: StepIds, options: FlowLayoutOptions, files: Record<string, SceneElement>): SceneElement[] {
   const { step, box } = placed;
+  if (step.plain) {
+    return [plainElement(placed, ids.text, options.now)];
+  }
   const text = wrapText(step.description ? `${step.label}\n${step.description}` : step.label, step.card ? CARD_LINE : undefined);
   // Cartão: texto à esquerda, colado no topo, como numa folha.
   const textBox = step.card ? { x: box.x + 16, y: box.y + 14, width: box.width - 32, height: box.height - 28 } : textBoxIn(box, text, 16);
@@ -166,15 +181,17 @@ function withBoundArrows(element: SceneElement, arrowsByElement: Map<string, str
 
 /**
  * Fluxo desenhado no Quadro: título, uma caixa por passo (com o print em cima, se houver) e setas
- * ligadas às caixas (mover a caixa leva a seta). Entra abaixo do que já existe; nada é apagado.
+ * ligadas às caixas (mover a caixa leva a seta). Passo `plain` é só texto; sem título, nada no topo. Entra abaixo do que já existe; nada é apagado.
  */
 export function buildFlowPatch(diagram: FlowDiagram, options: FlowLayoutOptions): FlowBoardPatch {
   const links = checkedLinks(diagram);
   const origin = originBelow(options.existing);
   const title = wrapText(diagram.title, 60);
   const titleBox = { x: origin.x, y: origin.y, width: Math.min(900, title.length * 24 * 0.55), height: title.split('\n').length * 30 };
-  const titleElement = textElement({ id: options.newId(), box: titleBox, now: options.now }, title, { fontSize: 24, textAlign: 'left', verticalAlign: 'top' });
-  const placed = placeSteps(diagram.steps, { x: origin.x, y: origin.y + titleBox.height + 40 });
+  const header = diagram.title
+    ? [textElement({ id: options.newId(), box: titleBox, now: options.now }, title, { fontSize: 24, textAlign: 'left', verticalAlign: 'top' })]
+    : [];
+  const placed = placeSteps(diagram.steps, { x: origin.x, y: origin.y + (header.length > 0 ? titleBox.height + 40 : 0) });
   const ids = new Map<string, StepIds>(
     placed.map((item) => [item.step.id, { rect: options.newId(), text: options.newId(), image: item.step.image ? options.newId() : null, group: options.newId() }])
   );
@@ -189,6 +206,6 @@ export function buildFlowPatch(diagram: FlowDiagram, options: FlowLayoutOptions)
     }
     return [built.arrow, ...built.label];
   });
-  return { elements: [titleElement, ...steps.map((element) => withBoundArrows(element, arrowsByElement)), ...arrows], files };
+  return { elements: [...header, ...steps.map((element) => withBoundArrows(element, arrowsByElement)), ...arrows], files };
 }
 

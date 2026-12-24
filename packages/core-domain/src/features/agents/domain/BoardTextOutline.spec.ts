@@ -25,7 +25,7 @@ describe('parseBoardText', () => {
 
   it('um parágrafo vira uma nota inteira, num cartão que cresce', () => {
     const thought = 'Talvez a gente devesse guardar as abas por projeto para não piscar a tela ao trocar de workspace e também não perder o foco do editor';
-    const diagram = parseBoardText(thought);
+    const diagram = parseBoardText(thought, undefined, 'note');
     expect(diagram.steps).toEqual([{ id: 'p1', label: thought, card: true }]);
     expect(diagram.connect).toBe(false);
     const ids = Array.from({ length: 20 }, (_, at) => `id${at}`);

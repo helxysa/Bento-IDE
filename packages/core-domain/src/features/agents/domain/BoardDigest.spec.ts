@@ -24,6 +24,12 @@ describe('quadro resumido', () => {
     });
   });
 
+  it('checklist longo volta inteiro; só o exagero é cortado, e o corte aparece', () => {
+    const read = (text: string) => digestBoard([{ id: 'n', type: 'text', text, x: 0, y: 0 }]).items[0] ?? '';
+    expect(read('a'.repeat(900))).toHaveLength(900);
+    expect(read('a'.repeat(2000))).toMatch(/^a{1499}…$/);
+  });
+
   it('filtra pelo texto sem acento nem maiúscula e mantém só as ligações dos itens achados', () => {
     const digest = digestBoard(BOARD, ' revisao ');
     expect(digest.items).toEqual(['Revisão / do PR']);

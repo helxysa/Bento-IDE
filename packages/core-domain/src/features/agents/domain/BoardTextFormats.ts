@@ -1,10 +1,11 @@
 import { type FlowDiagram, type FlowStep } from './FlowBoardLayout';
 
 /**
- * Como o texto vai para o Quadro. `flow` é o único com caixas ligadas por setas; os outros são
- * cartões soltos: o pedido diz a forma (checklist não vira fluxograma). `auto` decide pelo texto.
+ * Como o texto vai para o Quadro. `flow` é o único com caixas ligadas por setas; `text` e
+ * `checklist` são texto solto, sem caixa (lembrete e to-do se escrevem, não viram cartão); `list`,
+ * `notes` e `note` são cartões. `auto` decide pelo texto.
  */
-export const BOARD_FORMATS = ['auto', 'flow', 'checklist', 'list', 'notes', 'note'] as const;
+export const BOARD_FORMATS = ['auto', 'flow', 'text', 'checklist', 'list', 'notes', 'note'] as const;
 export type BoardFormat = (typeof BOARD_FORMATS)[number];
 export type CardFormat = Exclude<BoardFormat, 'auto' | 'flow'>;
 
@@ -23,7 +24,7 @@ function indentOf(spaces: string): string {
   return '   '.repeat(Math.floor(spaces.replace(/\t/g, '  ').length / 2));
 }
 
-/** `auto`: seta → fluxo; caixinha `[ ]`/`[x]` → checklist; linha única → nota; só itens → lista; parágrafos → notas. */
+/** `auto`: seta → fluxo; caixinha `[ ]`/`[x]` → checklist; o resto é texto corrido. */
 export function resolveBoardFormat(format: BoardFormat, rows: ReadonlyArray<string>): Exclude<BoardFormat, 'auto'> {
   if (format !== 'auto') {
     return format;
@@ -34,10 +35,7 @@ export function resolveBoardFormat(format: BoardFormat, rows: ReadonlyArray<stri
   if (rows.some((row) => CHECKBOX.test(row))) {
     return 'checklist';
   }
-  if (rows.length === 1) {
-    return 'note';
-  }
-  return rows.every((row) => BULLET.test(row) || /^\s+/.test(row)) ? 'list' : 'notes';
+  return 'text';
 }
 
 /** Checklist: ☑ feito, ☐ a fazer; item sem caixinha vira a fazer; recuo vira subitem. */
@@ -82,11 +80,20 @@ function notesOf(rows: ReadonlyArray<string>): string[] {
   return notes;
 }
 
-/** Cartões soltos, sem setas: checklist e lista num cartão só; notas, um por item. */
+/** `text` fica como foi escrito; só o marcador de item vira "•". */
+const LINE_OF: Record<Exclude<CardFormat, 'notes'>, (row: string) => string> = {
+  text: (row) => (BULLET.test(row) ? listLine(row) : row.trimEnd()),
+  checklist: checklistLine,
+  list: listLine,
+  note: (row) => row.trim()
+};
+
+/** Sem setas: texto, checklist, lista e nota num bloco só (os dois primeiros sem caixa); notas, um post-it por item. */
 export function cardDiagram(format: CardFormat, rows: ReadonlyArray<string>, title: string): FlowDiagram {
   if (format === 'notes') {
     return { title, steps: notesOf(rows).map((text, at) => card(`p${at + 1}`, text)), links: [], connect: false };
   }
-  const lines = format === 'checklist' ? rows.map(checklistLine) : format === 'list' ? rows.map(listLine) : [rows.map((row) => row.trim()).join('\n')];
-  return { title, steps: [card('p1', lines.join('\n'))], links: [], connect: false };
+  const step = card('p1', rows.map(LINE_OF[format]).join('\n'));
+  const plain = format === 'text' || format === 'checklist';
+  return { title, steps: [plain ? { ...step, plain } : step], links: [], connect: false };
 }
