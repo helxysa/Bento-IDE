@@ -42,10 +42,8 @@ const RECORDING_PART =
   'finish_recording do bento-ide com o título, os passos e o size, que confere o vídeo, gera o GIF e desenha o fluxo no Quadro.';
 
 const FLOW_PART =
-  'Para pôr algo no Quadro do workspace: write_on_board só com o texto e o format do pedido (checklist, list, ' +
-  'notes, note; flow só quando pedirem fluxo/fluxograma, aí "A -> B" vira seta), e o Bento monta os cartões ou as ' +
-  'caixas e setas; com prints de tela, draw_flow_on_board. Para ler o Quadro, read_board (com filter ' +
-  'para um assunto ou tag de lembrete), nunca o arquivo .excalidraw.';
+  'Quadro do workspace: escrever é write_on_board (lembrete e to-do: format text ou checklist, sem caixa; ' +
+  'fluxo com prints: draw_flow_on_board); ler é read_board, nunca o arquivo .excalidraw.';
 
 const RESOURCES_PART =
   'Antes de subir containers (docker compose up, docker run), consulte list_environment_resources ' +

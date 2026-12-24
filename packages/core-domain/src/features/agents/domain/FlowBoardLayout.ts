@@ -6,6 +6,8 @@ export interface FlowStep {
   readonly image?: FlowImage;
   /** Cartão de texto (checklist, lista, nota): alinhado à esquerda, mais largo e com outra cor. */
   readonly card?: boolean;
+  /** Texto solto, sem caixa (texto corrido e checklist). */
+  readonly plain?: boolean;
 }
 
 export interface FlowImage {

@@ -9,11 +9,15 @@ export interface BoardDigest {
 }
 
 const MAX_ITEMS = 200;
-const MAX_TEXT = 300;
+/** Um checklist inteiro é um item só: cortar cedo obrigaria a IA a abrir o arquivo do quadro. */
+const MAX_TEXT = 1500;
 const SHAPES = new Set(['rectangle', 'ellipse', 'diamond', 'frame']);
 
 const str = (value: unknown): string => (typeof value === 'string' ? value : '');
-const clean = (text: string): string => text.split('\n').map((line) => line.trim()).filter(Boolean).join(' / ').slice(0, MAX_TEXT);
+const clean = (text: string): string => {
+  const joined = text.split('\n').map((line) => line.trim()).filter(Boolean).join(' / ');
+  return joined.length > MAX_TEXT ? `${joined.slice(0, MAX_TEXT - 1)}…` : joined;
+};
 /** Sem acento e sem maiúscula: "Revisão" acha "revisao". */
 export const foldText = (text: string): string => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
 

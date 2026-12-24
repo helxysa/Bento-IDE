@@ -90,8 +90,8 @@ function fromOutline(lines: ReadonlyArray<OutlineLine>, book: StepBook): FlowLin
 /**
  * Texto livre → Quadro, sem a IA montar ids, caixas nem setas (menos tokens): `# Título` na primeira
  * linha. Só `flow` desenha caixas ligadas (linhas com `->` viram setas; lista com recuo vira passos
- * ligados; "Nome: detalhe" põe o detalhe embaixo). Checklist, lista e notas viram cartões soltos
- * (`BoardTextFormats`); `auto` escolhe pelo texto.
+ * ligados; "Nome: detalhe" põe o detalhe embaixo). Texto e checklist vão soltos, sem caixa; lista e
+ * notas viram cartões (`BoardTextFormats`); `auto` escolhe pelo texto.
  */
 export function parseBoardText(text: string, title?: string, format: BoardFormat = 'auto'): FlowDiagram {
   const rows = text.split('\n').filter((row) => row.trim().length > 0);
@@ -100,11 +100,13 @@ export function parseBoardText(text: string, title?: string, format: BoardFormat
     throw new Error('Mande o texto do que vai para o quadro.');
   }
   const resolved = resolveBoardFormat(format, rows);
-  const finalTitle = titleOf(title?.trim() || heading, resolved === 'checklist' ? 'Checklist' : 'Notas');
+  const finalTitle = titleOf(title?.trim() || heading, resolved);
   return resolved === 'flow' ? flowDiagram(rows, finalTitle) : cardDiagram(resolved, rows, finalTitle);
 }
 
-function titleOf(given: string | undefined, fallback: string): string {
+/** Texto solto só leva título se a pessoa der um; cartões e fluxo sempre têm. */
+function titleOf(given: string | undefined, format: BoardFormat): string {
+  const fallback = format === 'text' || format === 'checklist' ? '' : 'Notas';
   return cut(given || fallback, 120);
 }
 
