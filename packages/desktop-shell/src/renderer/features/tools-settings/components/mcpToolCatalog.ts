@@ -78,6 +78,7 @@ export const IDE_TOOL_GROUPS: ReadonlyArray<McpToolGroup> = [
       { name: 'finish_recording', summary: 'Depois de gravar: confere o vídeo (vazio não vira GIF), gera o GIF e desenha os passos no Quadro.', composite: true },
       { name: 'check_video', summary: 'Confere um vídeo: duração, quadros, resolução, imagem parada e página menor que o vídeo.', composite: true },
       { name: 'convert_video_to_gif', summary: 'Converte um vídeo gravado em GIF.' },
+      { name: 'erase_from_board', summary: 'Apaga do Quadro os itens que contêm um texto, ou tudo; os cartões dos agentes ficam.' },
       { name: 'write_on_board', summary: 'Põe texto no Quadro no formato pedido: texto ou checklist sem caixa, lista, notas, nota ou fluxo com caixas e setas.' },
       { name: 'read_board', summary: 'Lê o Quadro só em texto (itens e ligações), com filtro, sem gastar com a cena inteira.', composite: true },
       { name: 'draw_flow_on_board', summary: 'Desenha um fluxo no Quadro com o print de cada tela.' }

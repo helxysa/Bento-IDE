@@ -33,6 +33,20 @@ async function readBoard(args: unknown, context: ToolContext): Promise<string> {
   return asJson({ summary, items, ...(links.length > 0 ? { links } : {}), ...(truncated ? { truncated } : {}) });
 }
 
+const eraseSchema = z
+  .object({ filters: z.array(z.string().trim().min(2).max(120)).min(1).max(20).optional(), all: z.literal(true).optional() })
+  .strict()
+  .refine((input) => (input.filters === undefined) !== (input.all === undefined), 'Mande filters ou all, um dos dois.');
+
+async function eraseFromBoard(args: unknown, context: ToolContext): Promise<string> {
+  const { filters } = eraseSchema.parse(args);
+  if (!context.recordings.eraseBoard) {
+    throw new Error('Apagar no Quadro indisponível.');
+  }
+  const { removed } = await context.recordings.eraseBoard(context.tabId, filters ? { filters } : { all: true });
+  return asJson({ count: removed.length, removed: removed.slice(0, 10) });
+}
+
 export const BOARD_TOOLS: ReadonlyArray<McpTool> = [
   {
     name: 'write_on_board',
@@ -61,5 +75,16 @@ export const BOARD_TOOLS: ReadonlyArray<McpTool> = [
       properties: { filter: { type: 'string' } }
     },
     run: (args, context) => readBoard(args, context)
+  },
+  {
+    name: 'erase_from_board',
+    description:
+      'Apaga do Quadro os itens que contêm algum dos filters (com as setas deles); all: true limpa tudo, só se pedirem. ' +
+      'Para corrigir algo, apague e escreva de novo, sem duplicar.',
+    inputSchema: {
+      type: 'object',
+      properties: { filters: { type: 'array', items: { type: 'string' } }, all: { type: 'boolean' } }
+    },
+    run: (args, context) => eraseFromBoard(args, context)
   }
 ];

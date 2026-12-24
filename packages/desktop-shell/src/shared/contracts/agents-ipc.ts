@@ -9,11 +9,12 @@ export const AGENTS_IPC_CHANNELS = {
   BOARD_DIGEST: 'bento:agents:board:digest'
 } as const;
 
-/** Fluxo que a ferramenta `draw_flow_on_board` acabou de gravar no quadro do workspace. */
+/** O que as ferramentas do Quadro acabaram de gravar: itens novos ou apagados. */
 export interface BoardFlowAddedDto {
   readonly workspaceId: string;
   readonly elements: ReadonlyArray<unknown>;
   readonly files: Readonly<Record<string, unknown>>;
+  readonly removedIds?: ReadonlyArray<string>;
 }
 
 export interface AgentsBridgeApi {

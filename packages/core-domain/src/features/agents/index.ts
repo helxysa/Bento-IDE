@@ -21,3 +21,5 @@ export type { FlowDiagram, FlowImage, FlowLink, FlowStep } from './domain/FlowBo
 export { parseBoardText } from './domain/BoardTextOutline';
 export { BOARD_FORMATS, type BoardFormat } from './domain/BoardTextFormats';
 export { AddFlowToBoardUseCase } from './application/AddFlowToBoardUseCase';
+export { EraseFromBoardUseCase } from './application/EraseFromBoardUseCase';
+export { type BoardEraseRequest, markRemoved } from './domain/BoardErase';

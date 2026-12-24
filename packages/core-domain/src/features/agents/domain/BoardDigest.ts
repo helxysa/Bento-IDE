@@ -32,7 +32,7 @@ const textOfText = (item: SceneElement): string => str(item['originalText']) || 
 const isBoundText = (item: SceneElement): boolean => item['type'] === 'text' && str(item['containerId']) !== '';
 
 /** Texto preso a cada forma ou seta (id do dono → texto). */
-function boundTexts(visible: ReadonlyArray<SceneElement>): Map<string, string> {
+export function boundTexts(visible: ReadonlyArray<SceneElement>): Map<string, string> {
   return new Map(visible.filter(isBoundText).map((item) => [str(item['containerId']), clean(textOfText(item))]));
 }
 
@@ -45,7 +45,7 @@ function ownText(item: SceneElement, bound: Map<string, string>): string {
   return type === 'text' && !isBoundText(item) ? clean(textOfText(item)) : '';
 }
 
-function textsOf(visible: ReadonlyArray<SceneElement>, bound: Map<string, string>): Map<string, Placed> {
+export function textsOf(visible: ReadonlyArray<SceneElement>, bound: Map<string, string>): Map<string, Placed> {
   const placed = new Map<string, Placed>();
   for (const item of visible) {
     const text = ownText(item, bound);

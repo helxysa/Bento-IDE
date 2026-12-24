@@ -27,6 +27,7 @@ const MUTATING = new Set([
   'execute_ide_command',
   'draw_flow_on_board',
   'write_on_board',
+  'erase_from_board',
   'finish_recording',
   'save_flow',
   'run_saved_flow',
@@ -45,7 +46,7 @@ export const TOOL_HINT_GROUPS = { READ_ONLY, IDEMPOTENT, MUTATING, ALWAYS_LOAD }
 export function toolHints(name: string): Record<string, unknown> {
   const readOnly = READ_ONLY.has(name);
   return {
-    annotations: { readOnlyHint: readOnly, idempotentHint: readOnly || IDEMPOTENT.has(name), destructiveHint: false },
+    annotations: { readOnlyHint: readOnly, idempotentHint: readOnly || IDEMPOTENT.has(name), destructiveHint: name === 'erase_from_board' },
     ...(ALWAYS_LOAD.has(name) ? { _meta: { 'anthropic/alwaysLoad': true } } : {})
   };
 }
