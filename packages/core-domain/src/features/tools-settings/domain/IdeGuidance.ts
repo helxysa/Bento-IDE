@@ -43,7 +43,7 @@ const RECORDING_PART =
 
 const FLOW_PART =
   'Quadro do workspace: escrever é write_on_board (lembrete e to-do: format text ou checklist, sem caixa; ' +
-  'fluxo com prints: draw_flow_on_board); ler é read_board, nunca o arquivo .excalidraw.';
+  'fluxo com prints: draw_flow_on_board); ler é read_board e apagar ou corrigir é erase_from_board, nunca pelo arquivo .excalidraw.';
 
 const RESOURCES_PART =
   'Antes de subir containers (docker compose up, docker run), consulte list_environment_resources ' +

@@ -1,4 +1,4 @@
-import { type BoardDigest, type CreatedWorktrees, type FlowDiagram, type OpenTabFolderChoice, type ProjectResourcesDto, type WorktreeWish } from '@bento/core-domain';
+import { type BoardDigest, type BoardEraseRequest, type CreatedWorktrees, type FlowDiagram, type OpenTabFolderChoice, type ProjectResourcesDto, type WorktreeWish } from '@bento/core-domain';
 import { type IdeBridgeMethod } from './IdeBridgeMethods';
 import { type PageGateway, type VideoFacts } from './PageTypes';
 
@@ -33,6 +33,7 @@ export interface RecordingsGateway {
   /** Fatos do vídeo pelo ffmpeg do Playwright, para conferir antes de virar GIF. */
   inspectVideo?(video: string): Promise<VideoFacts>;
   /** Quadro do workspace da aba só em texto (itens e ligações), com filtro opcional. */
+  eraseBoard?(tabId: string, request: BoardEraseRequest): Promise<{ readonly removed: ReadonlyArray<string> }>;
   readBoard?(tabId: string, filter?: string): Promise<BoardDigest>;
 }
 

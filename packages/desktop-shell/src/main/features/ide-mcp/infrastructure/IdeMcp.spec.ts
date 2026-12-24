@@ -148,7 +148,8 @@ describe('IdeMcpHttpServer', () => {
       'close_browser',
       'scroll_page',
       'write_on_board',
-      'read_board'
+      'read_board',
+      'erase_from_board'
     ]);
     expect((await rpc({ jsonrpc: '2.0', method: 'notifications/initialized' })).status).toBe(202);
   });
