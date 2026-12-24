@@ -16,9 +16,9 @@ function theiaDir(files: ReadonlyArray<string>): string {
   return dir;
 }
 
-afterEach(() => {
+afterEach(async () => {
   for (const dir of dirs.splice(0)) {
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 

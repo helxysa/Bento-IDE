@@ -9,14 +9,14 @@ import { buildNewSessionArgs, TmuxCliSessionAdapter } from './TmuxCliSessionAdap
 
 const dirs: string[] = [];
 
-afterEach(() => {
+afterEach(async () => {
   for (const dir of dirs.splice(0)) {
     try {
       execFileSync('/usr/bin/tmux', ['-S', path.join(dir, 'bento.sock'), 'kill-server'], { stdio: 'ignore' });
     } catch {
       // Servidor já morto (o teste mata de propósito).
     }
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 

@@ -39,7 +39,7 @@ describe('comando do MCP do navegador', () => {
     expect(launch.command).toBe('/m/bento-ide');
   });
 
-  it('o lançador roda o cli.js da montagem nova com os argumentos do MCP', () => {
+  it('o lançador roda o cli.js da montagem nova com os argumentos do MCP', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-launcher-'));
     try {
       const appDir = path.join(root, 'mount');
@@ -54,7 +54,7 @@ describe('comando do MCP do navegador', () => {
       });
       expect(JSON.parse(out)).toEqual([cli, '--cdp-endpoint', 'http://127.0.0.1:41998']);
     } finally {
-      fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      await fs.promises.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   });
 });

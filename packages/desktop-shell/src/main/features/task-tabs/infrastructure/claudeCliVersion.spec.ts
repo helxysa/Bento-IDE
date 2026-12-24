@@ -28,6 +28,6 @@ describe('versão mínima do Claude Code', () => {
     expect(await readClaudeVersion(fake)).toBe('2.1.360');
     expect(await readClaudeVersion(broken)).toBeNull();
     expect(await readClaudeVersion(path.join(dir, 'nao-existe'))).toBeNull();
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 });

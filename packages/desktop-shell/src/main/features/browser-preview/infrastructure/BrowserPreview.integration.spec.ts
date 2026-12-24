@@ -31,7 +31,7 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
   afterAll(async () => {
     await registry.stopAll();
     created.forEach((item) => ('killAllNow' in item ? item.killAllNow() : item.killNow()));
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    await fs.promises.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('sobe, transmite a página aberta por outro cliente CDP e para limpando o perfil', async () => {

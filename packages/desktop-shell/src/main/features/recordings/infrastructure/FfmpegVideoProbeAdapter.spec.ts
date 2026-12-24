@@ -10,7 +10,7 @@ import { findPlaywrightFfmpeg } from './FfmpegGifAdapter';
 import { FfmpegVideoProbeAdapter, parseFfmpegInfo } from './FfmpegVideoProbeAdapter';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-probe-'));
-afterAll(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+afterAll(() => fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 // Saídas reais do ffmpeg do Playwright (revisão 1013).
 const HEADER = `Input #0, matroska,webm, from 'v.webm':

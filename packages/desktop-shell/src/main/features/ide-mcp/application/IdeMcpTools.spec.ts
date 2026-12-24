@@ -73,7 +73,7 @@ beforeAll(() => {
   fs.writeFileSync(file, 'const a = 1;\nconst b = 2;\n');
   fs.writeFileSync(path.join(base, 'fora.ts'), 'segredo');
 });
-afterAll(() => fs.rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+afterAll(() => fs.promises.rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 describe('applyTextEdits', () => {
   it('exige trecho único e aplica em sequência', () => {

@@ -16,7 +16,7 @@ const BASH = '/bin/bash';
 let dir = '';
 const originalShell = process.env['SHELL'];
 
-afterEach(() => {
+afterEach(async () => {
   try {
     execFileSync(TMUX, ['-S', path.join(dir, 'tmux.sock'), 'kill-server'], { stdio: 'ignore' });
   } catch {
@@ -24,7 +24,7 @@ afterEach(() => {
   }
   process.env['SHELL'] = originalShell;
   // O shell do tmux morto ainda grava o histórico na saída: a limpeza tenta de novo.
-  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -92,7 +92,7 @@ describe.skipIf(!fs.existsSync(TMUX))('terminal comum grava os comandos digitado
     expect(trapped.entries).toEqual([]);
     expect(trapped.screen).toContain('bento-vivo-21');
     execFileSync(TMUX, ['-S', path.join(dir, 'tmux.sock'), 'kill-server']);
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     const plain = await typeInRegularTerminal('/bin/sh', {}, ['echo bento-sh-$((40+2))']);
     expect(plain.entries).toEqual([]);
     expect(plain.screen).toContain('bento-sh-42');

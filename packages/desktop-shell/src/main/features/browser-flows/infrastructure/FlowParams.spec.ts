@@ -37,7 +37,7 @@ describe('literais de texto do código gravado', () => {
 
 describe('segredos locais (.bento/segredos.env)', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-secrets-'));
-  afterAll(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  afterAll(() => fs.promises.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('dotenv simples: comentário, export, aspas, chave inválida e vazio ficam de fora', () => {
     const text = '# QA\nSENHA_QA=abc=123\nexport EMAIL_QA="qa@x.dev"\nTOKEN=\'t 1\'\nminuscula=x\nVAZIO=\n  OUTRA = y \n';

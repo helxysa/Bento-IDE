@@ -14,8 +14,8 @@ function makeRepo() {
   return { repo: new JsonFileAgentBoardRepository(dir), dir };
 }
 
-afterEach(() => {
-  roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+afterEach(async () => {
+  await Promise.all(roots.splice(0).map((root) => fs.promises.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })));
 });
 
 describe('JsonFileAgentBoardRepository', () => {

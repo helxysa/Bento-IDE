@@ -10,7 +10,7 @@ beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-history-'));
 });
 
-afterEach(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+afterEach(() => fs.promises.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const RECORD: CommandRecord = { startedAt: 1000, command: 'npm test', cwd: '/proj', status: 'ok', exitCode: 0, durationMs: 1200 };
 

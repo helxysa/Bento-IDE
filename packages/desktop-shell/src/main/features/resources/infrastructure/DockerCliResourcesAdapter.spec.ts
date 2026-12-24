@@ -116,7 +116,7 @@ describe('parsers do Docker', () => {
 
 describe('DockerCliResourcesAdapter', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-docker-'));
-  afterAll(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  afterAll(() => fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('só aceita a lista fechada de subcomandos', () => {
     for (const args of [['stats', '--no-stream', '--format', 'x'], ['volume', 'ls'], ['events'], ['start', 'db'], ['stop', 'db'], ['volume', 'rm', 'x']]) {

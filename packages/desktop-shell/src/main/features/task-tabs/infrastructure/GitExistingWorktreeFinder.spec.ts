@@ -20,7 +20,7 @@ describe('GitExistingWorktreeFinder', () => {
     fs.mkdirSync(path.join(root, 'solta'));
   });
 
-  afterAll(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  afterAll(() => fs.promises.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('acha a worktree do projeto com a branch; raiz e pasta qualquer não contam', async () => {
     const finder = new GitExistingWorktreeFinder();

@@ -6,7 +6,7 @@ import { DockerComposeCliAdapter, parseComposeConfig, supportsMergeTags } from '
 import { WorktreeComposeEnvAdapter } from './WorktreeComposeEnvAdapter';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-compose-unit-'));
-afterAll(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+afterAll(() => fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 /**
  * Docker falso; `config` devolve um JSON fixo. `record` grava os argumentos e o COMPOSE_* recebidos, só

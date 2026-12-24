@@ -74,7 +74,7 @@ describe.skipIf(!enabled)('fluxo Claude → bento-browser → painel', () => {
     await registry.stopAll();
     registry.killAllNow();
     await runtime.stop();
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    await fs.promises.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('o MCP da config da aba navega e clica; o painel recebe os quadros', async () => {

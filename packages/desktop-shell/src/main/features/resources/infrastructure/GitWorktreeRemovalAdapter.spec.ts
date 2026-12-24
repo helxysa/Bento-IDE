@@ -21,7 +21,7 @@ function addWorktree(directory: string, branch: string): void {
 const branches = () => git(repo, 'branch', '--format=%(refname:short)').trim().split('\n');
 
 describe('GitWorktreeRemovalAdapter (git de verdade)', () => {
-  afterAll(() => fs.rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  afterAll(() => fs.promises.rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const adapter = new GitWorktreeRemovalAdapter('git');
 
   it('apaga worktree limpa e mantém a branch', async () => {

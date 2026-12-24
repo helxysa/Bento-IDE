@@ -30,9 +30,9 @@ describe.skipIf(!binary)('navegador sob demanda (proxy CDP)', () => {
     idle: { idleMs: 1500, checkEveryMs: 200 }
   });
 
-  afterAll(() => {
+  afterAll(async () => {
     registry.killAllNow();
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    await fs.promises.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('reservar não sobe o Chromium; a 1ª conexão sobe; o CDP passa pelo proxy; ocioso, ele para', async () => {

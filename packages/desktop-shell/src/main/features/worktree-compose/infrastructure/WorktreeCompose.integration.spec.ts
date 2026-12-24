@@ -92,11 +92,11 @@ describe.skipIf(!hasCompose)('compose compartilhado entre worktrees (integraçã
     run(original, ['compose', 'up', '-d']);
   }, 180_000);
 
-  afterAll(() => {
+  afterAll(async () => {
     try {
       run(base, ['compose', '-p', project, 'down', '-v', '--remove-orphans', '--timeout', '1']);
     } finally {
-      fs.rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      await fs.promises.rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   }, 120_000);
 

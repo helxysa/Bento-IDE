@@ -41,7 +41,7 @@ describe.skipIf(!binary)('fluxo salvo repetido no navegador da aba', () => {
   afterAll(async () => {
     await browser.stop();
     server.close();
-    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    await fs.promises.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('salva os passos gravados e repete: ok, com o resultado na página', async () => {

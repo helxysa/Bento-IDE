@@ -56,7 +56,7 @@ beforeAll(() => {
   fs.mkdirSync(path.join(root, '.bento', 'gravacoes'), { recursive: true });
   fs.writeFileSync(path.join(root, '.bento', 'gravacoes', 'video-1.webm'), 'x');
 });
-afterAll(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+afterAll(() => fs.promises.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 describe('click_smart', () => {
   it('um alvo só; name só com role; navegador desligado vira erro claro', async () => {
