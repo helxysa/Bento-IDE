@@ -4,7 +4,7 @@ Pesquisa e plano. Nada foi implementado nem testado no Windows. Data: 23/12/2026
 
 ## 1. O que precisa fazer
 
-O Bento usa uma sessão tmux com um painel só: criar (pasta, ambiente, comando), saber se existe, listar, encerrar com a árvore de processos, reconectar a tela, ler PID, morte, título e última atividade, e manter a saída depois que o comando acaba.
+O Bento cria uma sessão tmux com um painel só (a pessoa pode dividir a do terminal comum): criar (pasta, ambiente, comando), saber se existe, listar, encerrar com a árvore de processos, reconectar a tela, ler PID, morte, título e última atividade, e manter a saída depois que o comando acaba.
 
 Desde 6f6114b há também a foto das telas (`capture-pane`, a cada 15 min e ao fechar o app, em `SessionSnapshots`), reexibida depois de reiniciar o PC (`replayFile`). No serviço próprio isso sai do mesmo instantâneo do xterm headless, e é requisito das fases 3 e 4.
 
@@ -50,8 +50,10 @@ Não achei artigo no Medium nem resposta no Stack Overflow que trate o caso inte
 - **Serviço (`bento-mux`)**: um por usuário, dono dos PTYs (`node-pty`), com um xterm headless por sessão interativa.
 - **Protocolo**: socket Unix ou *named pipe*, com versão no aperto de mão e token.
 - **Sem processo cliente por terminal**: o backend do Theia fala direto com o serviço. Um cliente `attach` em Node por terminal custaria dezenas de MB cada (hoje são 72 clientes tmux, 52 MB no total).
-- **Comandos do Claude sem PTY**: são só leitura de um arquivo. Viram um terminal virtual no Theia, sem shell, `tail` nem `sleep 0.2`. Eram 66 das 88 sessões.
+- **Comandos do Claude sem PTY**: são só leitura de um arquivo. Viram um terminal virtual no Theia, sem shell, `tail` nem `sleep 0.2`. Eram 66 das 88 sessões. Continuam listados como sessões.
 - **Porta única**: o `TmuxCliSessionAdapter` e o adaptador novo atrás da mesma interface, escolhidos por configuração.
+
+O que depende disso em MCPs, abas e workspaces, e o que não pode regredir, está em `PLANO-dependencias-sem-regressao.md`.
 
 ### Persistência
 
