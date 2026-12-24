@@ -12,6 +12,9 @@ import { resolvePythonTerminalEnv } from './pythonTerminalEnv';
 
 const execFileAsync = promisify(execFile);
 
+/** Sessões por comando do tmux: 777 numa linha só dá "command too long"; 100 por bloco cabe com folga. */
+const KILL_BATCH = 100;
+
 export function resolveDefaultTmuxSocketPath(): string {
   const overrideSocket = process.env['BENTO_TMUX_SOCKET']?.trim();
   if (overrideSocket && overrideSocket.length > 0) {
@@ -124,11 +127,45 @@ export class TmuxCliSessionAdapter implements TerminalSessionGateway {
     await terminateProcesses(tree);
   }
 
+  /** Encerra várias: 1 list-panes e 1 ps para todas, kill-session em blocos (o tmux recusa comando longo). */
+  public async killSessions(sessionNames: ReadonlyArray<string>): Promise<void> {
+    const wanted = new Set(sessionNames);
+    const tree = await this.processTreeOfAll(wanted);
+    for (let start = 0; start < sessionNames.length; start += KILL_BATCH) {
+      const chunk = sessionNames.slice(start, start + KILL_BATCH);
+      const args = chunk.flatMap((name, index) => [...(index > 0 ? [';'] : []), 'kill-session', '-t', `=${name}`]);
+      // Sessão que sumiu no meio faz o bloco parar nela: o resto vai uma a uma.
+      await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, ...args]).catch(async () => {
+        for (const name of chunk) {
+          await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'kill-session', '-t', `=${name}`]).catch(() => undefined);
+        }
+      });
+    }
+    await terminateProcesses(tree);
+  }
+
   /** Nomes de todas as sessões do socket do Bento; sem servidor tmux, lista vazia. */
   public async listSessions(): Promise<string[]> {
     try {
       const { stdout } = await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'list-sessions', '-F', '#{session_name}']);
       return stdout.split('\n').filter((name) => name.length > 0);
+    } catch {
+      return [];
+    }
+  }
+
+  /** Pids dos panes vivos das sessões pedidas e descendentes, numa leitura só. */
+  private async processTreeOfAll(sessionNames: ReadonlySet<string>): Promise<number[]> {
+    try {
+      const panes = await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'list-panes', '-a', '-F', '#{pane_dead} #{pane_pid} #{session_name}']);
+      const roots = panes.stdout
+        .split('\n')
+        .map((line) => line.split(' '))
+        .filter(([dead, , name]) => dead === '0' && name !== undefined && sessionNames.has(name))
+        .map(([, pid]) => Number(pid))
+        .filter((pid) => pid > 0);
+      const ps = await execFileAsync('/bin/ps', ['-eo', 'pid=,ppid=']);
+      return descendantsOf(ps.stdout, roots);
     } catch {
       return [];
     }

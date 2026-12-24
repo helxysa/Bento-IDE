@@ -22,6 +22,8 @@ export interface TerminalSessionGateway {
   ensureSession(request: EnsureTerminalSessionRequest): Promise<void>;
   /** Encerra a sessão e todos os processos dela (MCPs inclusos). */
   killSession(sessionName: string): Promise<void>;
+  /** Várias de uma vez (1 leitura de processos, comandos do tmux em blocos); sem ela, uma a uma. */
+  killSessions?(sessionNames: ReadonlyArray<string>): Promise<void>;
   /** Nomes de todas as sessões existentes. */
   listSessions(): Promise<ReadonlyArray<string>>;
 }

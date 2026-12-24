@@ -30,4 +30,21 @@ describe('ReapOrphanSessionsUseCase', () => {
     expect(await useCase.execute()).toEqual(['bento_velha_2_cd34', 'bento_velha_2_cd34_cmd1']);
     expect(alive).toEqual([OWN, 'pessoal']);
   });
+
+  it('com encerramento em lote, as órfãs vão numa chamada só (sem nenhuma: nem chama)', async () => {
+    const batches: Array<ReadonlyArray<string>> = [];
+    const repo = { findAll: async () => [{ tmuxSessionName: OWN } as TaskTab] } as unknown as TaskTabRepository;
+    const sessions = [OWN, 'bento_velha_2_cd34', 'bento_velha_2_cd34_claude'];
+    const terminal: TerminalSessionGateway = {
+      ensureSession: async () => undefined,
+      killSession: async () => { throw new Error('não deveria encerrar uma a uma'); },
+      killSessions: async (names) => void batches.push(names),
+      listSessions: async () => sessions
+    };
+    expect(await new ReapOrphanSessionsUseCase(repo, terminal).execute()).toHaveLength(2);
+    expect(batches).toEqual([['bento_velha_2_cd34', 'bento_velha_2_cd34_claude']]);
+    sessions.splice(1);
+    await new ReapOrphanSessionsUseCase(repo, terminal).execute();
+    expect(batches).toHaveLength(1);
+  });
 });

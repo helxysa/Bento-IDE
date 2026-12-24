@@ -23,6 +23,14 @@ export class ReapOrphanSessionsUseCase {
       // Na abertura nenhum terminal acompanha comando: os mais antigos saem.
       ...[...owned].flatMap((tab) => commandSessionsOverLimit(tab, names, new Set()))
     ];
+    if (orphans.length === 0) {
+      return orphans;
+    }
+    // Uma a uma eram 3 chamadas de tmux e um ps por sessão: 777 órfãs levavam 32 s travando o tmux.
+    if (this.terminal.killSessions) {
+      await this.terminal.killSessions(orphans);
+      return orphans;
+    }
     for (const name of orphans) {
       await this.terminal.killSession(name);
     }
