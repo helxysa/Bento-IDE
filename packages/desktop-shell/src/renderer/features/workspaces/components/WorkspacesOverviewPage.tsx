@@ -9,6 +9,7 @@ import {
 } from '../../../shared/ui';
 import { AgentsCenterModal, type AgentTarget } from '../../agents';
 import { ToolsSettingsModal } from '../../tools-settings';
+import { AppUpdateNotice } from '../../app-release';
 import {
   ClaudeAccountsSettingsModal,
   useClaudeAccountsController
@@ -103,6 +104,9 @@ export function WorkspacesOverviewPage({
     <div className="min-h-screen bg-[#181a1f] bg-[radial-gradient(ellipse_at_top,_rgba(255,255,255,0.035),_transparent_55%)] text-zinc-200">
       <nav className="bento-drag sticky top-0 z-30 flex h-9 items-center justify-between border-b border-white/[0.06] bg-[#1a1c22]/90 px-3 backdrop-blur-md">
         <span className="text-[11px] font-medium tracking-wider text-zinc-400">Bento IDE</span>
+        <div className="ml-auto mr-2 flex">
+          <AppUpdateNotice tabId={null} />
+        </div>
         <WindowNavbarControls
           onOpenSearch={palette.openPalette}
           onOpenAccounts={() => setAccountsModalOpen(true)}

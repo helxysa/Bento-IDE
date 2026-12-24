@@ -11,6 +11,7 @@ import {
   CLAUDE_ACCOUNT_IPC_CHANNELS
 } from '../shared/contracts/claude-accounts-ipc';
 import { agentsBridge } from './agentsBridge';
+import { appUpdateBridge } from './appUpdateBridge';
 import { projectSkillsBridge } from './projectSkillsBridge';
 import { RESOURCES_IPC_CHANNELS } from '../shared/contracts/resources-ipc';
 import { BROWSER_ACTIVITY_IPC_CHANNELS, type BrowserActivityDto } from '../shared/contracts/browser-activity-ipc';
@@ -211,6 +212,7 @@ const bentoApi: BentoApi = {
     set: (patch) => ipcRenderer.invoke(TOOLS_SETTINGS_IPC_CHANNELS.SET, patch)
   },
   projectSkills: projectSkillsBridge(),
+  appUpdate: appUpdateBridge(subscribe),
   browserActivity: {
     onActivity: (listener) => subscribe<BrowserActivityDto>(BROWSER_ACTIVITY_IPC_CHANNELS.EVENT, listener)
   }

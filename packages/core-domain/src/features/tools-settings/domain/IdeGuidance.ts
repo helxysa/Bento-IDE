@@ -11,7 +11,8 @@ const IDE_PART =
 
 const EFFICIENCY_PART =
   'Para gastar menos chamadas: as ferramentas mais usadas do bento-ide já vêm carregadas; as outras, carregue ' +
-  'numa busca só as que for usar. Prefira as que fazem várias etapas numa chamada e faça em paralelo o que não depende de outra.';
+  'numa busca só as que for usar. Prefira as que fazem várias etapas numa chamada e faça em paralelo o que não depende de outra. ' +
+  'Ferramenta do bento-ide ausente: Claude aberto antes do Bento que a traz; peça para reiniciar o Bento ou reabrir o Claude.';
 
 const BROWSER_PART =
   'Páginas: só o bento-browser (a pessoa assiste na aba Navegador), nunca o MCP do playwright nem o Claude in Chrome. ' +

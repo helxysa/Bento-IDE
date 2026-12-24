@@ -4,7 +4,7 @@ import { ProjectSkillsButton } from '../../project-skills';
 import { useToolsSettings } from '../../tools-settings';
 import { type ClaudePanelState } from '../hooks/useClaudePanelLayout';
 import { ClaudeAccountIndicator } from './ClaudeAccountIndicator';
-import { ClaudeBrowserOutdatedButton, ClaudeCliOutdatedNotice } from './ClaudeBrowserOutdatedButton';
+import { ClaudeCliOutdatedNotice, ClaudeReopenNotices } from './ClaudeBrowserOutdatedButton';
 import { AgentsButton } from './AgentsButton';
 import { ResourcesButton } from './ResourcesButton';
 import { ClaudeCliToggleButton } from './ClaudeCliToggleButton';
@@ -46,9 +46,7 @@ export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAg
         mismatch={claudeCli.accountMismatch}
         onRestart={claudeCli.restartTerminal}
       />
-      {claudeCli.terminalMode && claudeCli.browserOutdated && !claudeCli.accountMismatch ? (
-        <ClaudeBrowserOutdatedButton onReopen={claudeCli.reopenTerminalKeepingConversation} />
-      ) : null}
+      <ClaudeReopenNotices claudeCli={claudeCli} />
       <ClaudeCliOutdatedNotice terminalMode={claudeCli.terminalMode} version={claudeCli.claudeOutdated} />
       <IdeTabActionButtons
         chatOpen={chat.open && !claudeCli.terminalMode}

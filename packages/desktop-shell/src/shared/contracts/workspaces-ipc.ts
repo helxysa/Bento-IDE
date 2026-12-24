@@ -1,3 +1,4 @@
+import { type AppUpdateBridgeApi } from './app-update-ipc';
 import { type AgentsBridgeApi } from './agents-ipc';
 import { type ProjectSkillsBridgeApi } from './project-skills-ipc';
 import { type ResourcesBridgeApi } from './resources-ipc';
@@ -93,6 +94,7 @@ export interface BentoApi {
   readonly toolsSettings: ToolsSettingsBridgeApi;
   readonly projectSkills: ProjectSkillsBridgeApi;
   readonly browserActivity: BrowserActivityBridgeApi;
+  readonly appUpdate: AppUpdateBridgeApi;
 }
 
 declare global {

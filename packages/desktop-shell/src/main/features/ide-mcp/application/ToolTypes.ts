@@ -144,6 +144,8 @@ export interface ToolContext extends TabScope {
   readonly tabs?: TabsGateway;
   /** Espera antes de ler os problemas de um arquivo editado (testes usam 0). */
   readonly settleMs?: number;
+  /** Aviso (uma vez por aba) para o Claude que abriu com o catálogo antigo de ferramentas (R75). */
+  readonly launchNotice?: () => Promise<string | null>;
 }
 
 export interface McpTool {

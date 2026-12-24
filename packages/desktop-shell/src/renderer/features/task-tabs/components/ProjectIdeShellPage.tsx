@@ -124,6 +124,7 @@ export function ProjectIdeShellPage({
           workspaceColor={workspace.color}
           reminders={{ workspaceId: workspace.id, workspaceName: workspace.name, list: workspace.reminders }}
           activeFileName={controller.activeFileName}
+          activeTabId={controller.activeTabId}
           onBackToOverview={() => void handleBack()}
           menuActions={{
             onNewTab: () => void controller.openNewTab(),

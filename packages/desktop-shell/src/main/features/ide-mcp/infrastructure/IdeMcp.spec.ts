@@ -175,7 +175,7 @@ describe('IdeMcpHttpServer', () => {
 
   it('ferramenta desconhecida e método inexistente dão erro', async () => {
     const unknownTool = await (await rpc({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'delete_everything', arguments: {} } })).json();
-    expect(unknownTool.error).toBeDefined();
+    expect(unknownTool.error.message).toContain('reinicie o Bento para usar as ferramentas novas');
     const unknownMethod = await (await rpc({ jsonrpc: '2.0', id: 7, method: 'resources/list' })).json();
     expect(unknownMethod.error.code).toBe(-32601);
   });
