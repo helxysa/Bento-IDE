@@ -10,7 +10,6 @@ function harness(tabs: ReadonlyArray<TaskTabDto>) {
   const deps: BootstrapProjectTabsDeps = {
     list: async () => ({ ok: true, data: tabs }),
     setTabs: (all) => events.push(`tabs:${all.length}`),
-    setActiveTabId: (id) => events.push(`active:${id}`),
     setError: (message) => events.push(`error:${message}`),
     openNewTab: async () => void events.push('new'),
     switchTab: (id) => new Promise<void>((resolve) => { events.push(`switch:${id}`); releaseSwitch = resolve; }),
@@ -21,11 +20,12 @@ function harness(tabs: ReadonlyArray<TaskTabDto>) {
 }
 
 describe('bootstrapProjectTabs', () => {
-  it('barra e aba escolhida aparecem e o "Iniciando" sai antes de a troca (lenta) terminar', async () => {
+  it('a barra aparece e o "Iniciando" sai antes de a troca (lenta) terminar; a aba só fica ativa pela troca', async () => {
     const { deps, events, releaseSwitch } = harness([tab('a', 'background'), tab('b', 'active')]);
     const done = bootstrapProjectTabs(deps, null);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(events).toEqual(['tabs:2', 'active:b', 'finish', 'switch:b']);
+    expect(events).toEqual(['tabs:2', 'finish', 'switch:b']);
+    expect(events).not.toContain('active:b');
     releaseSwitch();
     await done;
   });

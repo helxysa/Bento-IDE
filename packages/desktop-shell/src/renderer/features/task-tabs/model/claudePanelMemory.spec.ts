@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   panelWidthToRequest,
   rememberPanelWidth,
@@ -68,5 +68,20 @@ describe('largura do painel do CLI por projeto (vale para todas as abas do proje
     rememberPanelWidth('wl5:p', 800);
     expect(panelWidthToRequest('wl6:p', 420)).toBe(420);
     expect(panelWidthToRequest('wl5:q', 420)).toBe(420);
+  });
+});
+
+describe('largura do CLI depois de fechar o app', () => {
+  it('fica guardada no localStorage e volta na próxima abertura', async () => {
+    const store = new Map<string, string>();
+    const fake = { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) };
+    vi.stubGlobal('localStorage', fake);
+    vi.resetModules();
+    const first = await import('./claudePanelMemory');
+    expect(first.rememberPanelWidth('w:p', 612)).toBe(true);
+    vi.resetModules();
+    const reopened = await import('./claudePanelMemory');
+    expect(reopened.panelWidthToRequest('w:p', 320)).toBe(612);
+    vi.unstubAllGlobals();
   });
 });

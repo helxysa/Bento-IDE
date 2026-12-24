@@ -148,12 +148,12 @@ export class TaskTabIpcController {
     this.registerHandler(TASK_TAB_IPC_CHANNELS.SET_CLAUDE_TERMINAL, async (payload) => {
       const parsed = claudeTerminalSchema.parse(payload);
       if (!parsed.visible) {
-        await this.deps.viewPool.setClaudeTerminal({ visible: false, widthPx: parsed.widthPx });
+        await this.deps.viewPool.setClaudeTerminal({ tabId: parsed.tab.tabId, visible: false, widthPx: parsed.widthPx });
         return { ok: true, data: { accountLabel: null, browserOutdated: false, claudeOutdated: null } };
       }
       const restart = parsed.restart === true;
       const launch = await this.deps.claudeTerminal.prepare(parsed.tab, restart, parsed.resume === true);
-      await this.deps.viewPool.setClaudeTerminal({ visible: true, widthPx: parsed.widthPx, launch, restart });
+      await this.deps.viewPool.setClaudeTerminal({ tabId: parsed.tab.tabId, visible: true, widthPx: parsed.widthPx, launch, restart });
       return { ok: true, data: { accountLabel: launch.accountLabel, browserOutdated: launch.browserOutdated, claudeOutdated: launch.claudeOutdated } };
     });
 

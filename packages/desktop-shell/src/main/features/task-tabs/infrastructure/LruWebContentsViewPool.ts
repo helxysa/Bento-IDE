@@ -176,12 +176,14 @@ export class LruWebContentsViewPool {
    * tmux preparada pelo main; se o frontend ainda não carregou, o estado fica pendente.
    */
   public async setClaudeTerminal(request: {
+    /** Aba que pediu: o CLI nunca vai para a aba que estiver à vista (troca no meio prendia o Claude de uma aba no Theia de outra). */
+    readonly tabId?: string;
     readonly visible: boolean;
     readonly widthPx: number;
     readonly launch?: ClaudeTerminalLaunch;
     readonly restart?: boolean;
   }): Promise<void> {
-    await this.runInView(this.activeView(), claudeTerminalScript(request), false);
+    await this.runInView(request.tabId ? this.views.get(request.tabId) : this.activeView(), claudeTerminalScript(request), false);
   }
 
   /** Chama a ponte `window.__bentoIde` da view da aba (usada pelo servidor MCP). */

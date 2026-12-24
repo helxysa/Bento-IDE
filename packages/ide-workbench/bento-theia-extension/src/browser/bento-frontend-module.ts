@@ -3,6 +3,8 @@ import { ColorContribution } from '@theia/core/lib/browser/color-application-con
 import { LocalFileLinkProvider } from '@theia/terminal/lib/browser/terminal-file-link-provider';
 import { UrlLinkProvider } from '@theia/terminal/lib/browser/terminal-url-link-provider';
 import { ContainerModule } from '@theia/core/shared/inversify';
+import { ShellLayoutRestorer } from '@theia/core/lib/browser/shell/shell-layout-restorer';
+import { BentoShellLayoutRestorer } from './BentoShellLayoutRestorer';
 import { MonacoTextmateService } from '@theia/monaco/lib/browser/textmate/monaco-textmate-service';
 import { BentoTextmateService } from './syntax/BentoTextmateService.js';
 import { BentoBrowserContribution } from './BentoBrowserContribution.js';
@@ -44,6 +46,7 @@ import '../../src/browser/style/bento-changed-lines.css';
 
 export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
   // Ctrl+click: abre arquivo (com :linha) ou revela pasta no explorador.
+  rebind(ShellLayoutRestorer).to(BentoShellLayoutRestorer).inSingletonScope();
   rebind(LocalFileLinkProvider).to(BentoTerminalLinkProvider).inSingletonScope();
   // Ctrl+click em http/https: navegador do sistema (o main valida e chama shell.openExternal).
   rebind(UrlLinkProvider).to(BentoUrlLinkProvider).inSingletonScope();

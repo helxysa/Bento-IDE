@@ -3,10 +3,32 @@
  * voltar para a primeira página, mas a view do Theia e o tmux continuam vivos.
  * - modo (CLI ou chat): sem isto a página voltava no chat e mandava esconder o CLI aberto;
  * - largura real do painel do CLI: cada aba tem o próprio Theia, então a largura que a pessoa
- *   deixou numa aba precisa valer para as outras abas do mesmo projeto.
+ *   deixou numa aba precisa valer para as outras abas do mesmo projeto (e guardada no localStorage).
  */
 const terminalModes = new Map<string, boolean>();
-const panelWidths = new Map<string, number>();
+const PANEL_WIDTHS_KEY = 'bento.claudePanelWidths';
+const panelWidths = new Map<string, number>(loadPanelWidths());
+
+/** A largura do CLI sobrevive a fechar o app (antes voltava ao padrão, encolhida, a cada abertura). */
+function loadPanelWidths(): Array<[string, number]> {
+  try {
+    const raw: unknown = JSON.parse(globalThis.localStorage?.getItem(PANEL_WIDTHS_KEY) ?? '{}');
+    if (!raw || typeof raw !== 'object') {
+      return [];
+    }
+    return Object.entries(raw).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > 0);
+  } catch {
+    return [];
+  }
+}
+
+function savePanelWidths(): void {
+  try {
+    globalThis.localStorage?.setItem(PANEL_WIDTHS_KEY, JSON.stringify(Object.fromEntries(panelWidths)));
+  } catch {
+    // Sem localStorage (teste): fica só na memória.
+  }
+}
 
 export function terminalModeScope(
   tab: { readonly workspaceId: string; readonly projectId: string } | null | undefined
@@ -31,6 +53,7 @@ export function rememberPanelWidth(scope: string | null, widthPx: number): boole
     return false;
   }
   panelWidths.set(scope, normalized);
+  savePanelWidths();
   return true;
 }
 

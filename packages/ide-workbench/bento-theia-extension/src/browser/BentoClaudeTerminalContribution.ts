@@ -31,6 +31,8 @@ interface PanelHandlerLike extends SidePanelLike {
 
 /** Espera o arrasto/animação terminar antes de avisar a largura. */
 const REPORT_DEBOUNCE_MS = 200;
+/** Tempo para o painel assentar na largura pedida antes de voltar a avisar mudanças. */
+const APPLY_SETTLE_MS = 800;
 
 type BentoWindow = Window & {
   __bentoClaudeTerminalState?: ClaudeTerminalDetail;
@@ -62,6 +64,9 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
   private widthObserver: ResizeObserver | null = null;
 
   private reportTimer: number | undefined;
+
+  /** Até quando a largura ainda está sendo aplicada (abrir, trocar de aba): medida do meio não vale. */
+  private applyingUntil = 0;
 
   public onStart(): void {
     window.addEventListener('bento:claude-terminal', (rawEvent) => {
@@ -130,7 +135,11 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
     this.shell.expandPanel('right');
     await this.shell.revealWidget(terminal.id);
     await this.shell.activateWidget(terminal.id);
+    // Enquanto o painel abre, o Lumino passa por larguras intermediárias: avisadas, elas trocavam a
+    // largura guardada pela pessoa e o CLI voltava encolhido ao trocar de aba ou workspace.
+    this.applyingUntil = performance.now() + APPLY_SETTLE_MS;
     if (widthPx !== null) {
+      this.lastReportedWidth = widthPx;
       // A largura só vale depois que o painel está visível e com o widget revelado.
       this.shell.resize(widthPx, 'right');
       requestAnimationFrame(() => this.shell.resize(widthPx, 'right'));
@@ -177,6 +186,9 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
   }
 
   private reportWidth(): void {
+    if (performance.now() < this.applyingUntil) {
+      return;
+    }
     const width = widthWorthReporting(this.shownWidth(), this.lastReportedWidth);
     if (width !== null) {
       this.lastReportedWidth = width;

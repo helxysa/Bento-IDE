@@ -32,6 +32,19 @@ describe('FF-45: abrir o app e trocar de workspace rápido (R67)', () => {
     );
   });
 
+  it('com a porta fixa, o Theia nunca restaura o layout guardado (o painel do Claude é do Bento)', () => {
+    const module = read('packages/ide-workbench/bento-theia-extension/src/browser/bento-frontend-module.ts');
+    expect(module).toContain('rebind(ShellLayoutRestorer).to(BentoShellLayoutRestorer)');
+    const restorer = read('packages/ide-workbench/bento-theia-extension/src/browser/BentoShellLayoutRestorer.ts');
+    expect(restorer).toMatch(/restoreLayout\([^)]*\): Promise<boolean> \{\s*return false;/);
+  });
+
+  it('o painel do CLI vai para a aba que pediu, nunca para a que estiver à vista', () => {
+    const ipc = read('packages/desktop-shell/src/main/features/task-tabs/ipc/TaskTabIpcController.ts');
+    expect(ipc.match(/setClaudeTerminal\(\{ tabId: parsed\.tab\.tabId,/g)).toHaveLength(2);
+    expect(read(`${TASK_TABS_INFRA}/LruWebContentsViewPool.ts`)).toContain('request.tabId ? this.views.get(request.tabId) : this.activeView()');
+  });
+
   it('tabs.json e registry.json ficam em memória e são relidos só quando mudam no disco', () => {
     for (const rel of [
       `${TASK_TABS_INFRA}/JsonFileTaskTabRepository.ts`,

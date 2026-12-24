@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { type ProjectResourcesDto, type WorktreeResourceDto } from '@bento/core-domain';
 import { useProjectResources } from '../hooks/useProjectResources';
 import { useResourceActions } from '../hooks/useResourceActions';
+import { hideRemoved } from '../model/hideRemoved';
 import { ContainersSection } from './ContainersSection';
 import { reclaimConfirmation } from './reclaimConfirmation';
 import { ReclaimSection } from './ReclaimSection';
@@ -63,6 +64,7 @@ export function ResourcesModal({ open, tabId, onClose, onEnterWorktree }: Resour
       }
     });
   const message = error ?? actions.actionError;
+  const shown = resources ? hideRemoved(resources, actions.removed, Date.now()) : null;
 
   return (
     <div
@@ -94,15 +96,15 @@ export function ResourcesModal({ open, tabId, onClose, onEnterWorktree }: Resour
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
           {message ? <p role="alert" className="text-rose-300">{message}</p> : null}
-          {resources ? (
+          {shown ? (
             <>
               <ReclaimSection
-                items={resources.reclaim}
+                items={shown.reclaim}
                 pending={actions.pending}
                 onReclaim={(item) => confirmThen(reclaimConfirmation(item, () => actions.reclaim(item.id)))}
               />
               <WorktreesSection
-                worktrees={resources.worktrees}
+                worktrees={shown.worktrees}
                 pending={actions.pending}
                 onEnter={(worktree) => {
                   onClose();
@@ -111,7 +113,7 @@ export function ResourcesModal({ open, tabId, onClose, onEnterWorktree }: Resour
                 onRemove={(worktree) => confirmThen(worktreeConfirmation(worktree, (force) => actions.removeWorktree(worktree.directory, force)))}
               />
               <ContainersSection
-                docker={resources.docker}
+                docker={shown.docker}
                 now={now}
                 pending={actions.pending}
                 onToggle={actions.setContainerRunning}

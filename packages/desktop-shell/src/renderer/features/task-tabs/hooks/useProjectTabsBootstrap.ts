@@ -36,7 +36,7 @@ export function useProjectTabsBootstrap(deps: ProjectTabsBootstrapDeps): boolean
       }
     };
     void bootstrapProjectTabs(
-      { list: () => window.bentoApi.taskTabs.list(projectId), setTabs, setActiveTabId, setError, openNewTab, switchTab, isCancelled: () => cancelled, finish },
+      { list: () => window.bentoApi.taskTabs.list(projectId), setTabs, setError, openNewTab, switchTab, isCancelled: () => cancelled, finish },
       remembered?.activeTabId ?? null
     );
     return () => {
