@@ -21,29 +21,38 @@ on:
         default: false
 
 jobs:
+  # Etapa 1: confere se os próprios arquivos de workflow estão certos (erro aqui só apareceria na tag).
   workflows:
     name: 1. Workflows (actionlint)
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     steps:
+      # Baixa o código do commit.
       - uses: actions/checkout@v4
+      # Roda o actionlint (em Docker, versão fixa) nos arquivos de .github/workflows.
       - name: Conferir os workflows
         run: yarn ci:workflows
 
+  # Etapa 2: qualidade do código, sem rodar o app.
   quality:
     name: 2. Qualidade (tipos, lint, fitness)
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      # Node 22, dependências do sistema, yarn install e identidade git (.github/actions/setup).
       - uses: ./.github/actions/setup
+      # TypeScript sem erro de tipo em todos os pacotes.
       - name: Tipos (typecheck)
         run: yarn typecheck
+      # Estilo e boas práticas (ESLint).
       - name: Lint
         run: yarn lint
+      # Regras do projeto (docs/constitution.md) checadas por teste: camadas, tamanhos, segurança.
       - name: Regras de arquitetura (fitness)
         run: yarn test:fitness --reporter=default --reporter=github-actions
 
+  # Etapa 3: testes de unidade e de integração (com tmux, git e Chromium de verdade).
   tests:
     name: 3. Testes de unidade e integração
     runs-on: ubuntu-22.04
@@ -51,29 +60,37 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
+      # Mostra as versões no log: ajuda a achar erro que só acontece numa versão (ex.: tmux 3.2).
       - name: Versões usadas pelos testes reais
         run: tmux -V && git --version && node --version
       - name: Testes
         # github-actions: cada teste que falha vira anotação no commit, com arquivo e linha.
         run: yarn test:unit --reporter=default --reporter=github-actions
 
+  # Etapa 4: gera o executável igual ao da Release e confere se ele está completo e abre.
   package:
     name: 4. Pacote (build, AppImage, conferência)
     runs-on: ubuntu-22.04
     timeout-minutes: 40
     env:
+      # Versão gravada no app: no CI é 0.0.0-ci.N; na Release, a da tag.
       BENTO_VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
+      # Editor (Theia) e extensões do VS Code embutidas.
       - name: Build do Theia
         run: yarn build:ide
+      # App Electron (main, preload e telas).
       - name: Build do app
         run: yarn build
+      # Gera o Bento-IDE.AppImage e o latest-linux.yml, sem publicar nada.
       - name: AppImage (sem publicar)
         run: yarn ci:package
+      # Confere versão, sha512, arquivos dentro do pacote e se o backend do Theia sobe (sem janela).
       - name: Conferir o pacote
         run: yarn ci:verify-package
+      # Guarda o pacote conferido por 7 dias; a etapa 5 publica exatamente este.
       - name: Guardar o pacote conferido
         uses: actions/upload-artifact@v4
         with:
@@ -84,6 +101,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  # Etapa 5: só na Release (tag) e só com as etapas 1 a 4 verdes.
   publish:
     name: 5. Publicar a Release
     if: inputs.publish
@@ -97,6 +115,7 @@ jobs:
         with:
           name: bento-appimage
           path: release
+      # Cria a Release da tag com o AppImage e o latest-linux.yml; o app instalado se atualiza por ela.
       - name: Publicar
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
