@@ -55,7 +55,8 @@ async function settled(tmux: (...args: string[]) => string, sessions: ReadonlyAr
   }
 }
 
-describe('SessionSnapshots (tmux real, socket isolado)', () => {
+// tmux real no runner do CI passa dos 5 s padrão.
+describe('SessionSnapshots (tmux real, socket isolado)', { timeout: 30_000 }, () => {
   it('foto sem o vazio do fim; grande guarda só o fim, começando numa linha inteira', () => {
     expect(photoText('a\nb\n\n   \n\x1b[0m\n')).toBe('a\nb\x1b[0m\n');
     expect(photoText('\n  \n')).toBe('');
@@ -88,7 +89,10 @@ describe('SessionSnapshots (tmux real, socket isolado)', () => {
     const repo = { findAll: async () => [tab as unknown as TaskTab] } as unknown as TaskTabRepository;
     const restore = new RestoreAfterRebootUseCase(repo, { terminal: adapter, snapshots, commands: { list: async () => [], settle }, rerunner: { rerun: async () => false } });
     expect(await restore.execute({ enabled: true })).toMatchObject({ rebooted: true, screens: 2 });
-    await wait(600);
+    // O comando terminado vira painel morto um pouco depois: espera, sem tempo fixo.
+    const dead = () => tmux('list-panes', '-t', `${TAB_SESSION}_cmd1`, '-F', '#{pane_dead}').trim();
+    await vi.waitFor(() => expect(dead()).toBe('1'), { timeout: 10_000, interval: 100 });
+    await settled(tmux, [TAB_SESSION, `${TAB_SESSION}_cmd1`]);
 
     expect(tmux('capture-pane', '-p', '-S', '-', '-t', TAB_SESSION)).toContain('tela-antes-6070 <segredo:SENHA_QA>');
     expect(tmux('list-panes', '-t', TAB_SESSION, '-F', '#{pane_dead}').trim()).toBe('0');
