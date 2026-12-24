@@ -16,7 +16,7 @@ Sondas rodadas em 23/12/2026 no espelho atual, todas corretas: mesmo comando em 
 
 ### 2A. Congelar o comportamento atual (antes de mudar código)
 - Teste com tmux real em socket temporário: roda o caso e guarda o texto da tela (`capture-pane`). É o gabarito.
-- Passa quando todos os casos da seção 3 têm gabarito.
+- Passa quando todos os casos da seção 3 têm gabarito. Os bugs de variáveis (seção 5) são corrigidos antes, para não virarem gabarito.
 
 ### 2B. Espelho sem tmux, atrás de uma chave
 - Terminal virtual no Theia. As sessões `_cmd<n>` continuam na lista de sessões.
@@ -65,7 +65,20 @@ Cada caso confere: tela, pasta, status, código de saída e histórico.
 - Teclado: Ctrl+C, Ctrl+D, Ctrl+Z, setas, colar texto grande, acentos, mouse.
 - Matar o serviço, o app e o Theia, um de cada vez, no meio de uma saída.
 
-## 5. Como testar
+## 5. Variáveis por aba (validar ao corrigir, no tmux e no serviço)
+
+Ler o ambiente do processo (`/proc/<pid>/environ`), não os argumentos passados. Cada teste sobe o servidor já com valores "envenenados" no ambiente.
+
+- **Duas abas em sequência:** cada uma com o seu `BENTO_TAB_INDEX` e `BENTO_PORT_OFFSET`.
+- **Todos os caminhos de criação:** abrir aba, trocar de aba, Claude, reiniciar o Claude (↺), comando espelhado, "Rodar de novo", restauração depois de reiniciar, aba adotada de worktree e ambiente com vários repositórios.
+- **Terminais sem sessão tmux** (`PythonShellEnv`): não herdam os valores de outra aba.
+- **Entre projetos:** duas abas de projetos diferentes não recebem o mesmo offset. Inclui fechar aba e abrir outra, e as abas já salvas em `tabs.json`.
+- **Outras variáveis herdadas do servidor:** `CLAUDE_CONFIG_DIR` (aba sem conta não herda a de outra), `ANTHROPIC_API_KEY`, `VIRTUAL_ENV`, `PWD`.
+- **AppImage:** nenhuma variável do terminal aponta para `/tmp/.mount_*`, inclusive depois de atualizar o app; o que a pessoa já tinha no `PATH` e no `LD_LIBRARY_PATH` continua.
+- **Portas de verdade:** dois servidores de teste usando `BENTO_PORT_OFFSET` sobem ao mesmo tempo.
+- **Sessões antigas:** o que muda para quem já está aberta fica escrito e testado.
+
+## 6. Como testar
 
 - **Unidade:** regras sem processo.
 - **Integração sem janela:** bash, tmux e serviço reais em pasta temporária. É onde ficam as seções 3 e 4.
@@ -73,7 +86,7 @@ Cada caso confere: tela, pasta, status, código de saída e histórico.
 - **Carga:** 90 sessões por 8 horas; medir PSS, CPU parado, descritores abertos e processos sobrando.
 - **App de verdade:** roteiro manual ou e2e, só com o ok para abrir janela.
 
-## 6. Metas medidas
+## 7. Metas medidas
 
 Medir hoje e depois, no mesmo roteiro.
 

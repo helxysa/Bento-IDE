@@ -32,7 +32,9 @@ Complemento do `PLANO-terminal-proprio.md`. Lido do código em 23/12/2026. Regra
 
 ## 4. Problemas que já existem hoje
 
-- **`BENTO_TAB_INDEX` e `BENTO_PORT_OFFSET` iguais em todas as abas (confirmado).** Os 11 Claudes abertos, de abas diferentes, têm 18 e 340. O adaptador passa essas variáveis no ambiente do comando `tmux`, mas a sessão herda o do servidor. Reproduzido num socket temporário. Correção: passar por `-e`, com teste de duas sessões. Sessões já abertas só mudam ao serem recriadas.
+- **`BENTO_TAB_INDEX` e `BENTO_PORT_OFFSET` iguais em todas as abas (confirmado).** Os 11 Claudes abertos, de abas diferentes, têm 18 e 340. O adaptador passa essas variáveis no ambiente do comando `tmux`, mas a sessão herda o do servidor. Reproduzido num socket temporário. Correção: passar por `-e`, com teste de duas sessões. Sessões já abertas só mudam ao serem recriadas. Nas 44 sessões vivas (terminal, Claude e comandos), todas tinham valor errado.
+- **Portas repetidas entre projetos (confirmado).** `portOffset` é `(índice da aba no projeto - 1) * 20`: em 22 abas há só 10 valores, e 10 abas têm 0. Só corrigir o `-e` não evita a colisão. O navegador da aba já procura a porta livre; as variáveis não.
+- **Caminhos do AppImage dentro dos terminais (confirmado).** Os 42 painéis com processo têm `LD_LIBRARY_PATH`, `PATH`, `APPDIR`, `XDG_DATA_DIRS` e `GSETTINGS_SCHEMA_DIR` apontando para `/tmp/.mount_*`, herdados do servidor tmux. Programas do sistema podem carregar bibliotecas do Bento, e a pasta some quando o app atualiza.
 - **Duas abas na mesma pasta (pelo código, não testado na tela):** o resolvedor pega a primeira do `tabs.json`, então o terminal comum da segunda abriria a sessão da primeira.
 
 ## 5. Como garantir que não regride
