@@ -109,6 +109,7 @@ Onde há mais a ganhar, fora deste plano: processos do Theia, do Electron e dos 
 
 Se a fase 1 falhar, avaliar psmux ou WSL2.
 
-## 8. Decisão em aberto
+## 8. Decisões
 
-Serviço em Node (reusa `node-pty` e xterm, mesmo comportamento de tela do Theia) ou em Rust (binário único e menor, mas linguagem nova e outro emulador). Recomendação: Node, com o protocolo independente para trocar depois.
+- **Serviço em Node** (decidido em 23/12/2026): reusa `node-pty` e xterm, com o mesmo comportamento de tela do Theia. O protocolo fica independente, para trocar por Rust se vazamentos ou memória incomodarem.
+- **Pontos em aberto** não impedem o avanço por enquanto: divisão de tela e janelas no terminal comum, e os bugs de variáveis e caminhos (ver `PLANO-dependencias-sem-regressao.md`). Os bugs continuam precisando de correção antes de o gabarito da etapa 2A registrar ambiente.
