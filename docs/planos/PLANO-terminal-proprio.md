@@ -102,8 +102,8 @@ Onde há mais a ganhar, fora deste plano: processos do Theia, do Electron e dos 
 ## 7. Fases
 
 1. **Protótipo no Windows** (decide o resto): Claude num ConPTY, fechar o app, reconectar, atualizar o app com o serviço vivo. 50 aberturas e saídas sem `conhost` sobrando.
-2. **Espelho de comandos sem tmux** (Linux): ganho que vale sozinho. Passa a matriz do `CommandMirror`.
-3. **Serviço no Linux**, com tmux como reserva. Passam os testes atuais do adaptador; memória medida e comparada.
+2. **Espelho de comandos sem tmux** (Linux): etapas 2A a 2C em `PLANO-testes-linux.md`.
+3. **Serviço no Linux**, com tmux como reserva: etapas 3A a 3D no mesmo arquivo.
 4. **Windows**: `/proc`, `ps`, scripts `sh`, caminhos, instalador e atualização.
 5. **Remover o tmux** depois de um período de uso real.
 
