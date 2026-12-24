@@ -7,18 +7,15 @@ import {
   type WorktreeGateway
 } from '@bento/core-domain';
 import { findEnvironmentRoot, removeEnvironmentIfEmpty } from '../../../shared/environmentDirectory';
-import { linkSharedDependencies } from './SharedDependencyLinker';
-import { addExcludeEntries, removeExcludeEntries } from './GitInfoExclude';
-import {
-  AUTOMATIC_CLAUDE_PATHS,
-  linkProjectSharedPaths,
-  unlinkProjectSharedPaths
-} from './SharedPathsLinker';
+import { removeExcludeEntries } from './GitInfoExclude';
+import { unlinkProjectSharedPaths } from './SharedPathsLinker';
+import { applyWorktreeSetup } from './WorktreeSetup';
 import {
   currentBranchName,
   hasValidGitHead,
+  isTaskWorktreeOfOwnRepository,
+  refExists,
   resolveCommonGitDir,
-  resolveDependencySource,
   resolveStartPoint,
   runGit
 } from './gitRepoQueries';
@@ -66,7 +63,10 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     const targetDir =
       request.targetDirectory ?? path.join(this.worktreesRoot, request.projectSlug, request.tabSlug);
     await fs.mkdir(path.dirname(targetDir), { recursive: true });
-    const branchName = `bento/${request.tabSlug}`;
+    const branchName = request.branchName ?? `bento/${request.tabSlug}`;
+    if (request.branchName && (await refExists(this.gitBinary, request.projectRootPath, `refs/heads/${branchName}`))) {
+      throw new Error(`A branch "${branchName}" já existe. Escolha outro nome (ou abra a worktree dela pela tela Recursos).`);
+    }
 
     const startPoint = request.baseBranch
       ? await resolveStartPoint(this.gitBinary, request.projectRootPath, request.baseBranch)
@@ -105,26 +105,10 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     targetDir: string,
     branchName: string
   ): Promise<ProvisionWorktreeResult> {
-    // A branch atual não depende dos arquivos: sai junto. `.env` antes dos links (um `.env`
-    // compartilhado vira link; a cópia não pode escrever através dele).
+    // A branch atual não depende dos arquivos: sai junto.
     const baseBranchPromise = request.baseBranch ?? currentBranchName(this.gitBinary, request.projectRootPath);
-    await this.copyEnvFiles(request.projectRootPath, targetDir);
-    const toExclude = await this.linkShared(request, targetDir);
-    if (toExclude.length > 0) {
-      await this.excludeLocalEntries(targetDir, toExclude);
-    }
+    await applyWorktreeSetup(this.gitBinary, request, targetDir);
     return { workspaceDirectory: targetDir, branchName, baseBranch: await baseBranchPromise };
-  }
-
-  /** Dependências antes das pastas compartilhadas: as duas criam links na raiz da worktree. */
-  private async linkShared(request: ProvisionWorktreeRequest, targetDir: string): Promise<string[]> {
-    const dependencySource = await resolveDependencySource(this.gitBinary, request.projectRootPath, request.baseBranch);
-    const report = await linkSharedDependencies(dependencySource, targetDir);
-    const shared = await linkProjectSharedPaths(request.projectRootPath, targetDir, [
-      ...AUTOMATIC_CLAUDE_PATHS,
-      ...(request.sharedPaths ?? [])
-    ]);
-    return [...report.linked, ...shared.linked.map((item) => `/${item}`)];
   }
 
   public async hasUncommittedChanges(workspaceDirectory: string): Promise<boolean> {
@@ -140,13 +124,17 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     }
   }
 
-  /** Só remove na área gerenciada ou dentro de pasta de ambiente com a marca `.bento-ambiente`. */
+  /**
+   * Só remove na área gerenciada, dentro de pasta de ambiente com a marca `.bento-ambiente` ou na
+   * `worktrees/<tarefa>` do próprio repositório (`create_worktree`).
+   */
   public async remove(
     workspaceDirectory: string,
     branchName: string | null
   ): Promise<void> {
     const environmentRoot = await findEnvironmentRoot(workspaceDirectory);
-    if (!this.isManagedWorktreePath(workspaceDirectory) && !environmentRoot) {
+    const ownTask = await isTaskWorktreeOfOwnRepository(this.gitBinary, workspaceDirectory);
+    if (!this.isManagedWorktreePath(workspaceDirectory) && !environmentRoot && !ownTask) {
       return;
     }
     if (await pathExists(workspaceDirectory)) {
@@ -182,30 +170,6 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     const resolvedTarget = path.resolve(targetDir);
     const relative = path.relative(resolvedRoot, resolvedTarget);
     return relative.length > 0 && !relative.startsWith('..') && !path.isAbsolute(relative);
-  }
-
-  private async copyEnvFiles(sourceDir: string, targetDir: string): Promise<void> {
-    const entries = await fs.readdir(sourceDir, { withFileTypes: true });
-    for (const entry of entries) {
-      if (!entry.isFile() || !entry.name.startsWith('.env')) {
-        continue;
-      }
-      const srcPath = path.join(sourceDir, entry.name);
-      const destPath = path.join(targetDir, entry.name);
-      if (!(await pathExists(destPath))) {
-        await fs.copyFile(srcPath, destPath);
-      }
-    }
-  }
-
-  private async excludeLocalEntries(
-    worktreeDir: string,
-    entries: ReadonlyArray<string>
-  ): Promise<void> {
-    const commonGitDir = await resolveCommonGitDir(this.gitBinary, worktreeDir);
-    if (commonGitDir) {
-      await addExcludeEntries(commonGitDir, entries);
-    }
   }
 
   public async unlinkSharedPaths(

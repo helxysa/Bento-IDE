@@ -165,8 +165,8 @@ export class IdeMcpHttpServer {
   }
 
   private toolContext(session: TabScope & { tabId: string }): ToolContext {
-    const { bridge, fileOrigin, resources, recordings, localApp, usage, flows, sessions, page, outsideFiles } = this.deps;
-    const optional = { ...(outsideFiles ? { outsideFiles } : {}), ...(localApp ? { localApp } : {}), ...(usage ? { usage } : {}), ...(flows ? { flows } : {}), ...(sessions ? { sessions } : {}), ...(page ? { page } : {}) };
+    const { bridge, fileOrigin, resources, recordings, localApp, usage, flows, sessions, page, outsideFiles, tabs } = this.deps;
+    const optional = { ...(outsideFiles ? { outsideFiles } : {}), ...(localApp ? { localApp } : {}), ...(usage ? { usage } : {}), ...(flows ? { flows } : {}), ...(sessions ? { sessions } : {}), ...(page ? { page } : {}), ...(tabs ? { tabs } : {}) };
     return { ...session, bridge, fileOrigin, resources, recordings, ...optional };
   }
 }

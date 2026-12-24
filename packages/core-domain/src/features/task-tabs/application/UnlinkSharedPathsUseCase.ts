@@ -23,7 +23,10 @@ export class UnlinkSharedPathsUseCase {
       return { removedLinks: 0 };
     }
     const tabs = await this.repository.findByProject(input.projectId);
-    const directories = tabs.filter((tab) => !tab.isRootTab).map((tab) => tab.workspaceDirectory);
+    const directories = tabs.flatMap((tab) => [
+      ...(tab.isRootTab ? [] : [tab.workspaceDirectory]),
+      ...tab.checkouts.map((checkout) => checkout.directory)
+    ]);
     const removedLinks = await this.worktreeGateway.unlinkSharedPaths(
       input.projectRootPath,
       directories,

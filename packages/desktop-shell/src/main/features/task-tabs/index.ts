@@ -1,6 +1,8 @@
 export { GitCliWorktreeAdapter } from './infrastructure/GitCliWorktreeAdapter';
 export { GitExistingWorktreeFinder } from './infrastructure/GitExistingWorktreeFinder';
 export { GitCliEnvironmentAdapter } from './infrastructure/GitCliEnvironmentAdapter';
+export { GitTabWorktreeAdapter } from './infrastructure/GitTabWorktreeAdapter';
+export { AUTOMATIC_CLAUDE_PATHS } from './infrastructure/SharedPathsLinker';
 export { TmuxCliSessionAdapter, resolveDefaultTmuxSocketPath } from './infrastructure/TmuxCliSessionAdapter';
 export { ClaudeTerminalLauncher } from './infrastructure/ClaudeTerminalLauncher';
 export { readClaudeVersion } from './infrastructure/claudeCliVersion';

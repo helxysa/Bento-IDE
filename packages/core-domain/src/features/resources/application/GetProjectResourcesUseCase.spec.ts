@@ -33,9 +33,9 @@ const repo = {
   delete: async () => undefined
 };
 
-function useCase(diskCalls: DiskUsageRequest[][], memoryCalls: TabProcesses[][], pending = false) {
+function useCase(diskCalls: DiskUsageRequest[][], memoryCalls: TabProcesses[][], pending = false, tabRepo = repo) {
   return new GetProjectResourcesUseCase({
-    tabs: repo,
+    tabs: tabRepo,
     inventory: {
       inventory: async () => ({
         projectRoot: '/p',
@@ -83,6 +83,19 @@ describe('GetProjectResourcesUseCase', () => {
     expect(memoryCalls[0]?.[0]?.tabSessionName).toBe('bento_p_1');
     expect(result.worktrees[0]?.memoryParts).toEqual({ claude: 250, browser: 0, commandTerminals: 50, commandTerminalCount: 3, terminal: 0 });
     expect(result.worktrees[2]?.memoryParts?.commandTerminalCount).toBe(0);
+  });
+
+  it('worktree gravada numa aba (create_worktree) tem dona: a tela não a oferece para apagar', async () => {
+    const root = tab('t1', 1, '/p');
+    root.addCheckouts([{ repositoryPath: '.', directory: '/p/worktrees/fl-2', branchName: 'feat/fl-2', baseBranch: 'main' }]);
+    const own = [root, tabs[1] as TaskTab];
+    const ownRepo = { ...repo, findByProject: async () => own, findById: async (id: string) => own.find((item) => item.id === id) ?? null };
+    const result = await useCase([], [], false, ownRepo).execute('t1');
+    expect(result.worktrees.map((item) => [item.label, item.tabTitles, item.memoryBytes])).toEqual([
+      ['.', ['Aba 1'], 300],
+      ['worktrees/fl-1', ['Aba 2'], 200],
+      ['worktrees/fl-2', ['Aba 1'], 0]
+    ]);
   });
 
   it('disco ainda sendo medido deixa o total em aberto', async () => {

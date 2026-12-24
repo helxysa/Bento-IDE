@@ -20,6 +20,8 @@ export interface SessionScope {
   readonly projectDirectory: string;
   /** Registro da aba: caminho citado pelo Claude dela → primeira vez (ms). */
   readonly claimed: ReadonlyMap<string, number>;
+  /** Worktrees gravadas na aba (`create_worktree`): entram inteiras, como a pasta da aba. */
+  readonly tabCheckouts?: ReadonlyArray<string>;
 }
 
 interface Checkout {
@@ -51,6 +53,19 @@ function newestFirst(dated: ReadonlyArray<Dated>, limit: number): ChangedFileDto
     .map((item) => item.file);
 }
 
+/** Worktree da aba que a pasta dela ainda não cobre; o rótulo leva o caminho a partir da aba (`worktrees/x/...`). */
+function withTabCheckouts(checkouts: ReadonlyArray<Checkout>, scope: SessionScope): Checkout[] {
+  const known = new Set(checkouts.map((checkout) => checkout.directory));
+  const extra = (scope.tabCheckouts ?? [])
+    .filter((directory) => !known.has(directory))
+    .map((directory) => {
+      const relative = path.relative(scope.workspaceDirectory, directory);
+      const label = relative.length > 0 && !relative.startsWith('..') ? relative : path.basename(directory);
+      return { directory, prefix: `${label.split(path.sep).join('/')}/` };
+    });
+  return [...checkouts, ...extra];
+}
+
 /**
  * Arquivos alterados da sessão do Claude, para a lista "Modificados" do Code:
  * - a pasta da aba inteira (cada repositório, num ambiente com vários);
@@ -70,7 +85,7 @@ export class SessionChangedFilesScanner {
   }
 
   public async scan(scope: SessionScope): Promise<ChangedFileDto[]> {
-    const checkouts = await this.checkoutsOf(scope.workspaceDirectory);
+    const checkouts = withTabCheckouts(await this.checkoutsOf(scope.workspaceDirectory), scope);
     const own = await Promise.all(checkouts.map((checkout) => this.changedIn(checkout.directory, checkout.prefix, '')));
     const outside = scope.claimed.size === 0 ? [] : await this.outsideFiles(scope, checkouts);
     return [...newestFirst(await withDates(own.flat()), MAX_OWN_FILES), ...outside];

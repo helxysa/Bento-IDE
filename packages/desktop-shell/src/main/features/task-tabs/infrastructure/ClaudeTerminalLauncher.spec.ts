@@ -147,7 +147,8 @@ describe('ferramentas do Claude do Bento', () => {
       const { launcher, calls } = launcherWith(ON, version);
       const launch = await launcher.prepare(TAB);
       expect(calls[0]?.command).not.toContain('mcp__bento-browser__');
-      expect(calls[0]?.command).toContain(`'mcp__playwright' 'mcp__claude-in-chrome' '--no-chrome'`);
+      // Sem `*` no meio no CLI antigo: só a regra de prefixo do git worktree add.
+      expect(calls[0]?.command).toContain(`'mcp__playwright' 'mcp__claude-in-chrome' 'Bash(git worktree add:*)' '--no-chrome'`);
       expect(launch.claudeOutdated).toBe(outdated);
     }
     expect((await launcherWith(ON, '2.1.353').launcher.prepare(TAB)).claudeOutdated).toBeNull();
@@ -158,8 +159,35 @@ describe('ferramentas do Claude do Bento', () => {
     await launcher.prepare(TAB);
     const command = calls[0]?.command ?? '';
     expect(command).toContain(`'--disallowedTools' 'mcp__playwright' 'mcp__claude-in-chrome' 'mcp__bento-browser__browser_take_screenshot(fullPage:true)'`);
-    expect(command).toContain(`'mcp__bento-browser__browser_navigate(url:file:*)' '--no-chrome' '--mcp-config'`);
+    expect(command).toContain(`'mcp__bento-browser__browser_navigate(url:file:*)' 'Bash(git worktree add:*)' 'Bash(git -C * worktree add*)' '--no-chrome' '--mcp-config'`);
     expect(command).toContain('bento-browser');
+  });
+
+  it('git worktree add pelo Bash só é negado com o MCP do IDE (worktree pelo create_worktree)', async () => {
+    const withMcp = launcherWith(ON);
+    await withMcp.launcher.prepare(TAB);
+    expect(withMcp.calls[0]?.command).toContain(`'Bash(git worktree add:*)'`);
+    const calls: Array<{ command?: string }> = [];
+    const noMcp = new ClaudeTerminalLauncher({
+      terminalGateway: { ensureSession: async (request) => void calls.push(request), killSession: async () => undefined },
+      socketPath: '/run/bento.sock',
+      findClaudeBinary: async () => '/usr/bin/claude',
+      readClaudeVersion: async () => '2.1.357',
+      getActiveAccount: async () => null,
+      getToolsSettings: async () => ON,
+      prepareMcpConfig: async () => null
+    });
+    await noMcp.prepare(TAB);
+    expect(calls[0]?.command).not.toContain('worktree');
+  });
+
+  it('pedido inicial da aba do open_tab: logo depois do binário, só na conversa que nasce agora', async () => {
+    const { launcher, calls } = launcherWith(ON);
+    await launcher.prepare(TAB, false, false, "Rode os testes do 'login'");
+    expect(calls[0]?.command).toMatch(/^'\/usr\/bin\/claude' 'Rode os testes do '\\''login'\\''' /);
+    // ↺ (restart) e retomada nunca repetem o pedido: ele só vale na abertura.
+    await launcher.prepare(TAB, true, true);
+    expect(calls[1]?.command).not.toContain('Rode os testes');
   });
 
   it('bloqueio desligado: só as variantes caras do bento-browser, sem negar outros navegadores nem --no-chrome', async () => {

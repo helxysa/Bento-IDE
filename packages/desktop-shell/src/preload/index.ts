@@ -22,6 +22,7 @@ import {
 import {
   type OpenTabRequest,
   type ClaudePanelWidthEvent,
+  type TabsChangedEvent,
   type SetClaudeTerminalRequest,
   TASK_TAB_IPC_CHANNELS
 } from '../shared/contracts/task-tabs-ipc';
@@ -106,17 +107,15 @@ const bentoApi: BentoApi = {
     toggleTerminal: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.TOGGLE_TERMINAL),
     openBrowser: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.OPEN_BROWSER),
     openFileInEditor: (workspaceDirectory: string, reference: string) =>
-      ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.OPEN_FILE_IN_EDITOR, {
-        workspaceDirectory,
-        reference
-      }),
+      ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.OPEN_FILE_IN_EDITOR, { workspaceDirectory, reference }),
     runCommandInTerminal: (command: string, execute = false) =>
       ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.RUN_COMMAND_IN_TERMINAL, { command, execute }),
     setClaudeTerminal: (request: SetClaudeTerminalRequest) =>
       ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SET_CLAUDE_TERMINAL, request),
     onActiveFileChanged: (listener: (fileName: string | null) => void) => subscribe<string | null>(TASK_TAB_IPC_CHANNELS.ACTIVE_FILE_CHANGED, listener),
     onTabShortcut: (listener: (shortcut: TabShortcut) => void) => subscribe<TabShortcut>(TASK_TAB_IPC_CHANNELS.TAB_SHORTCUT, listener),
-    onClaudePanelWidth: (listener: (event: ClaudePanelWidthEvent) => void) => subscribe<ClaudePanelWidthEvent>(TASK_TAB_IPC_CHANNELS.CLAUDE_PANEL_WIDTH_CHANGED, listener)
+    onClaudePanelWidth: (listener: (event: ClaudePanelWidthEvent) => void) => subscribe<ClaudePanelWidthEvent>(TASK_TAB_IPC_CHANNELS.CLAUDE_PANEL_WIDTH_CHANGED, listener),
+    onTabsChanged: (listener: (event: TabsChangedEvent) => void) => subscribe<TabsChangedEvent>(TASK_TAB_IPC_CHANNELS.TABS_CHANGED, listener)
   },
   claudeAccounts: {
     list: () => ipcRenderer.invoke(CLAUDE_ACCOUNT_IPC_CHANNELS.LIST),

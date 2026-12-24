@@ -41,6 +41,16 @@ afterEach(async () => {
 });
 
 describe('SessionChangedFilesScanner (git de verdade)', () => {
+  it('worktree gravada na aba (create_worktree) entra inteira, com o caminho a partir da aba', async () => {
+    const { linked, fl1 } = await project();
+    await fs.writeFile(path.join(fl1, 'a.ts'), 'const a = 3;\n');
+    const scanner = new SessionChangedFilesScanner();
+    const files = await scanner.scan({ workspaceDirectory: linked, projectDirectory: linked, claimed: new Map(), tabCheckouts: [fl1] });
+    expect(files).toEqual([{ path: path.join(fl1, 'a.ts'), label: 'worktrees/FL-1/a.ts', group: '', status: 'modified' }]);
+    // Sem a worktree gravada (outra aba na mesma pasta), nada dela aparece.
+    expect(await scanner.scan({ workspaceDirectory: linked, projectDirectory: linked, claimed: new Map() })).toEqual([]);
+  });
+
   it('lista o diff da pasta da aba, mais recente primeiro, com caminho absoluto', async () => {
     const { linked, tab1 } = await project();
     await fs.writeFile(path.join(tab1, 'a.ts'), 'const a = 2;\n');

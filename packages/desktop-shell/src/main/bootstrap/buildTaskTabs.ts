@@ -13,13 +13,16 @@ import {
   type TeardownRunner,
   type TerminalSessionGateway,
   UnlinkSharedPathsUseCase,
+  type WorkspaceRepository,
   type WorktreeGateway
 } from '@bento/core-domain';
+import { buildTabHandoff, type LateTabsGateway } from './buildTabHandoff';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import {
   ClaudePanelWidthIpcController,
   GitCliEnvironmentAdapter,
   GitExistingWorktreeFinder,
+  GitTabWorktreeAdapter,
   type ClaudeTerminalLauncher,
   type LruWebContentsViewPool,
   TaskTabIpcController,
@@ -37,6 +40,9 @@ export interface TaskTabsWiringDeps {
   readonly claudeTerminal: ClaudeTerminalLauncher;
   readonly releaseTab: (tabId: string) => Promise<void>;
   readonly logger: BentoDiagnosticsLogger;
+  readonly workspaceRepo: WorkspaceRepository;
+  /** `create_worktree`/`open_tab` do MCP do IDE, ligados aqui (o MCP nasce antes). */
+  readonly tabsHandoff: LateTabsGateway;
 }
 
 /** Fecha as abas de projetos que vão sair do workspace (worktree, branch, tmux e view). */
@@ -60,7 +66,12 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
   reapOrphanSessions(deps);
   const environment = new GitCliEnvironmentAdapter(worktreeGateway);
   reapOrphanEnvironments(deps, environment);
-  const gateways = { worktree: worktreeGateway, terminal: terminalGateway, environment, existingWorktrees: new GitExistingWorktreeFinder() };
+  const worktreeSetup = new GitTabWorktreeAdapter(worktreeGateway, environment);
+  const gateways = { worktree: worktreeGateway, terminal: terminalGateway, environment, existingWorktrees: new GitExistingWorktreeFinder(), worktreeSetup };
+  const openTaskTab = new OpenTaskTabUseCase(taskTabRepo, gateways, lruPolicy, deps.idGenerator);
+  deps.tabsHandoff.bind(
+    buildTabHandoff({ ...deps, environment, openTaskTab, sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload) })
+  );
   const closeTaskTab = new CloseTaskTabUseCase(taskTabRepo, gateways, lruPolicy, teardownInBackground(deps));
   const releaseUseCase = new ReleaseProjectTabsUseCase(taskTabRepo, worktreeGateway, closeTaskTab);
   const projectTabs: ProjectTabsReleaser = {
@@ -75,7 +86,7 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
   };
   const tabsIpc = new TaskTabIpcController({
     listProjectTabs: new ListProjectTabsUseCase(taskTabRepo),
-    openTaskTab: new OpenTaskTabUseCase(taskTabRepo, gateways, lruPolicy, deps.idGenerator),
+    openTaskTab,
     switchActiveTab: new SwitchActiveTabUseCase(taskTabRepo, terminalGateway, lruPolicy),
     closeTaskTab,
     renameTaskTab: new RenameTaskTabUseCase(taskTabRepo),

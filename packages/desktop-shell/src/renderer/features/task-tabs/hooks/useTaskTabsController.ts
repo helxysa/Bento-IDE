@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { type ProjectDto, type TaskTabDto, type WorkspaceDto } from '@bento/core-domain';
 import { type NewTabChoice } from '../../../../shared/contracts/task-tabs-ipc';
 import { rememberProjectTabs } from '../model/projectTabsMemory';
+import { useExternalTabChanges } from './useExternalTabChanges';
 import { useProjectTabsBootstrap } from './useProjectTabsBootstrap';
 import { useTabClosing } from './useTabClosing';
 import { useTabShortcuts } from './useTabShortcuts';
@@ -74,6 +75,7 @@ export function useTaskTabsController(
   }, []);
 
   const loading = useProjectTabsBootstrap({ projectId: project.id, setTabs, setActiveTabId, setError, openNewTab, switchTab });
+  useExternalTabChanges(project.id, setTabs);
   useEffect(() => rememberProjectTabs(allTabs, activeTabId), [allTabs, activeTabId]);
 
   useEffect(() => {

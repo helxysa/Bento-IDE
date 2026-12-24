@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
@@ -10,7 +11,7 @@ export async function runGit(gitBinary: string, cwd: string, args: ReadonlyArray
   return stdout;
 }
 
-async function refExists(gitBinary: string, repoDir: string, ref: string): Promise<boolean> {
+export async function refExists(gitBinary: string, repoDir: string, ref: string): Promise<boolean> {
   try {
     await runGit(gitBinary, repoDir, ['show-ref', '--verify', '--quiet', ref]);
     return true;
@@ -89,4 +90,18 @@ export async function resolveCommonGitDir(gitBinary: string, directory: string):
   } catch {
     return null;
   }
+}
+
+/**
+ * Worktree de tarefa (`create_worktree`): fica em `<repositório>/worktrees/<tarefa>` e é do próprio
+ * repositório que a contém. Nunca a pasta principal, nunca de outro repositório.
+ */
+export async function isTaskWorktreeOfOwnRepository(gitBinary: string, directory: string): Promise<boolean> {
+  const commonGitDir = await resolveCommonGitDir(gitBinary, directory);
+  if (!commonGitDir || path.basename(commonGitDir) !== '.git') {
+    return false;
+  }
+  const real = await fs.realpath(directory).catch(() => path.resolve(directory));
+  const relative = path.relative(path.dirname(commonGitDir), real).split(path.sep);
+  return relative.length === 2 && relative[0] === 'worktrees' && (relative[1] ?? '').length > 0;
 }

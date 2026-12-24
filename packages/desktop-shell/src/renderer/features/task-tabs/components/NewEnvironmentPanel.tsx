@@ -14,7 +14,7 @@ function defaultOrigin(repository: EnvironmentRepositoryOption): string {
 }
 
 function countLabel(count: number): string {
-  return count === 1 ? 'Criar em 1 repositório' : `Criar em ${count} repositórios`;
+  return count === 1 ? 'Abrir com 1 repositório' : `Abrir com ${count} repositórios`;
 }
 
 interface RowProps {
@@ -83,7 +83,7 @@ export function NewEnvironmentPanel({ repositories, onCreate }: NewEnvironmentPa
 
   return (
     <div data-testid="new-environment-panel" className="w-[340px]">
-      <p className="px-2.5 pb-1 pt-1.5 text-[10px] text-zinc-500">Novo ambiente: worktree só nos marcados</p>
+      <p className="px-2.5 pb-1 pt-1.5 text-[10px] text-zinc-500">Repositórios da aba (worktree só pelo Claude)</p>
       <ul className="max-h-72 overflow-y-auto">
         {repositories.map((repository) => (
           <RepositoryChoiceRow

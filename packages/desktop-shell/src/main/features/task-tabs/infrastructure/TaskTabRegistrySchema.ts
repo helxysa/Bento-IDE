@@ -25,7 +25,11 @@ export const taskTabSnapshotSchema = z.object({
       })
     )
     .readonly()
-    .default([])
+    .default([]),
+  repositories: z
+    .array(z.object({ repositoryPath: z.string().min(1), baseBranch: z.string().nullable() }))
+    .readonly()
+    .optional()
 });
 
 export const taskTabRegistryFileSchema = z.object({

@@ -28,8 +28,8 @@ export class ReleaseProjectTabsUseCase {
     }
     const closed: string[] = [];
     for (const tab of tabs) {
-      // A aba raiz é a pasta do próprio projeto: só o tmux sai, a pasta nunca é removida.
-      const result = await this.closeTab.execute({ tabId: tab.id, force: tab.isRootTab });
+      // Aba sem worktree própria (pasta do projeto, worktree que já existia): só o tmux sai, a pasta fica.
+      const result = await this.closeTab.execute({ tabId: tab.id, force: tab.removableDirectories.length === 0 });
       if (!result.ok) {
         return err(result.error);
       }
@@ -39,12 +39,12 @@ export class ReleaseProjectTabsUseCase {
   }
 
   private async dirtyTabs(tabs: ReadonlyArray<TaskTab>): Promise<TaskTab[]> {
-    const flags = await Promise.all(tabs.map((tab) => (tab.isRootTab ? false : this.isDirty(tab))));
+    const flags = await Promise.all(tabs.map((tab) => this.isDirty(tab)));
     return tabs.filter((_, index) => flags[index]);
   }
 
   private async isDirty(tab: TaskTab): Promise<boolean> {
-    const flags = await Promise.all(tab.workDirectories.map((dir) => this.worktrees.hasUncommittedChanges(dir)));
+    const flags = await Promise.all(tab.removableDirectories.map((dir) => this.worktrees.hasUncommittedChanges(dir)));
     return flags.some(Boolean);
   }
 }

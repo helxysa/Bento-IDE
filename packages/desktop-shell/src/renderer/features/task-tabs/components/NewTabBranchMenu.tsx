@@ -6,6 +6,9 @@ import { type NewTabSource, useEnvironmentRepositories } from '../hooks/useEnvir
 import { FOCUS_RING } from '../../../shared/ui';
 import { NewEnvironmentPanel } from './NewEnvironmentPanel';
 
+/** Aviso do "+": a aba nova divide a pasta com as outras da raiz. */
+const SAME_FOLDER_NOTICE = 'Abre na pasta do projeto: abas aqui mexem nos mesmos arquivos e na mesma branch.';
+
 export interface NewTabBranchMenuProps {
   /** Pasta vinculada: branches principais (repositório único) ou filhos (pasta mãe). */
   readonly source: NewTabSource;
@@ -14,8 +17,9 @@ export interface NewTabBranchMenuProps {
 }
 
 /**
- * "+" da barra de abas. Sem branches principais nem filhos, abre a aba direto (fluxo legado);
- * com branches, "Criar a partir de"; na pasta mãe, "Novo ambiente".
+ * "+" da barra de abas. A aba abre sempre na pasta do projeto, sem worktree (só o Claude cria, pelo
+ * `create_worktree`). Sem branches principais nem filhos, abre direto; com branches, a base das worktrees
+ * da aba; na pasta mãe, os repositórios da aba. Abas na mesma pasta mexem nos mesmos arquivos e branch.
  */
 export function NewTabBranchMenu({ source, onOpenNewTab, onMenuOpenChange }: NewTabBranchMenuProps) {
   const mainBranches = source.project.mainBranches;
@@ -70,6 +74,7 @@ export function NewTabBranchMenu({ source, onOpenNewTab, onMenuOpenChange }: New
         type="button"
         onClick={handleClick}
         aria-label="Abrir nova aba"
+        title={SAME_FOLDER_NOTICE}
         data-testid="new-task-tab-button"
         className={`inline-flex h-full w-9 cursor-pointer items-center justify-center border-r border-white/[0.08] text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100 ${FOCUS_RING}`}
       >
@@ -96,7 +101,7 @@ export function NewTabBranchMenu({ source, onOpenNewTab, onMenuOpenChange }: New
               />
             </li>
           ) : (
-            <li className="px-2.5 pb-1 pt-1.5 text-[10px] text-zinc-500">Criar a partir de</li>
+            <li className="px-2.5 pb-1 pt-1.5 text-[10px] text-zinc-500">Base das worktrees da aba</li>
           )}
           {(repositories.length > 0 ? [] : mainBranches).map((branch) => (
             <li key={branch}>
@@ -115,6 +120,9 @@ export function NewTabBranchMenu({ source, onOpenNewTab, onMenuOpenChange }: New
               </button>
             </li>
           ))}
+          <li data-testid="new-tab-same-folder-notice" className="max-w-[240px] px-2.5 pb-1.5 pt-1 text-[10px] text-zinc-500">
+            {SAME_FOLDER_NOTICE}
+          </li>
         </ul>,
         document.body
       )

@@ -4,7 +4,7 @@ import { type ClaudeBinaryResolver, type JsonFileClaudeAccountRepository } from 
 import { TmuxAgentProbe } from '../features/agents';
 import { findTabsWithStaleBrowserMcp } from '../features/browser-preview';
 import { FileTouchLogAdapter, TabClaimsLogAdapter } from '../features/code-review';
-import { GitFileOriginAdapter, IdeMcpRuntime, OutsideFilesAdapter } from '../features/ide-mcp';
+import { GitFileOriginAdapter, IdeMcpRuntime, OutsideFilesAdapter, type TabsGateway } from '../features/ide-mcp';
 import { buildBrowserFlows } from './buildBrowserFlows';
 import { claudeSessionName, type GetProjectResourcesUseCase, GetToolsSettingsUseCase, UpdateToolsSettingsUseCase, type WorkspaceRepository } from '@bento/core-domain';
 import { type ResourcesIpcController } from '../features/resources';
@@ -46,6 +46,8 @@ export interface ClaudeTerminalWiringDeps {
   /** `~/.config/bento/claude-memory`: memória do Claude compartilhada por projeto. */
   readonly claudeMemoryDir: string;
   readonly logger?: Pick<BentoDiagnosticsLogger, 'info' | 'error'>;
+  /** `create_worktree` e `open_tab` (ligados depois, quando as abas existem). */
+  readonly tabs?: TabsGateway;
 }
 
 /** Liga o terminal do Claude Code ao servidor MCP do IDE (ferramentas que abrem arquivos etc.). */
@@ -158,6 +160,7 @@ function buildIdeTools(
     outsideFiles,
     resources: { forTab: (tabId) => resources.execute(tabId, { measureDisk: false }) },
     commandHooks: commandHook,
+    ...(deps.tabs ? { tabs: deps.tabs } : {}),
     recordings: buildRecordings({ taskTabRepo: deps.taskTabRepo, workspaceRepo: deps.workspaceRepo, sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload) })
   });
   const browserPreview = buildBrowserPreview({

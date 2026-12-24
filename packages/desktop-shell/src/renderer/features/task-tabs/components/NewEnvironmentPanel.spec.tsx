@@ -17,7 +17,7 @@ describe('NewEnvironmentPanel', () => {
     expect(html).toContain('<option value="develop" selected="">develop</option>');
     expect(html).toContain('projetos/frontend');
     expect(html).toContain('title="Branch atual">main<');
-    expect(html).toContain('Criar em 0 repositórios');
+    expect(html).toContain('Abrir com 0 repositórios');
     expect(html).toMatch(/disabled=""[^>]*data-testid="new-env-create"|data-testid="new-env-create"[^>]*disabled=""/);
   });
 });

@@ -27,7 +27,9 @@ export const TASK_TAB_IPC_CHANNELS = {
   LIST_AUTOMATIC_SHARES: 'bento:task-tabs:list-automatic-shares',
   SET_CLAUDE_TERMINAL: 'bento:task-tabs:set-claude-terminal',
   /** Main → barra do Bento: largura real do painel do Claude CLI, com a aba dona (vinda do remetente). */
-  CLAUDE_PANEL_WIDTH_CHANGED: 'bento:task-tabs:claude-panel-width-changed'
+  CLAUDE_PANEL_WIDTH_CHANGED: 'bento:task-tabs:claude-panel-width-changed',
+  /** Main → barra do Bento: a lista de abas do projeto mudou por fora (`open_tab`, `create_worktree`); a ativa não muda. */
+  TABS_CHANGED: 'bento:task-tabs:tabs-changed'
 } as const;
 
 export interface AutomaticShare {
@@ -72,6 +74,10 @@ export interface SetClaudeTerminalResult {
   readonly claudeOutdated: string | null;
 }
 
+export interface TabsChangedEvent {
+  readonly projectId: string;
+}
+
 export interface ClaudePanelWidthEvent {
   readonly tabId: string;
   readonly widthPx: number;
@@ -104,4 +110,5 @@ export interface TaskTabsBridgeApi {
   /** Alt+número ou Alt+T digitado dentro do editor/terminal da aba (a view do Theia não chega ao shell). */
   onTabShortcut(listener: (shortcut: TabShortcut) => void): () => void;
   onClaudePanelWidth(listener: (event: ClaudePanelWidthEvent) => void): () => void;
+  onTabsChanged(listener: (event: TabsChangedEvent) => void): () => void;
 }

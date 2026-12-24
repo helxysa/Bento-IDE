@@ -87,8 +87,11 @@ export class ClaudeTerminalLauncher {
 
   public constructor(private readonly deps: ClaudeTerminalLauncherDeps) {}
 
-  /** `resume` (só com `restart`): o Claude novo volta à mesma conversa (`--continue`). */
-  public async prepare(tab: ClaudeTerminalTab, restart = false, resume?: boolean): Promise<ClaudeTerminalLaunch> {
+  /**
+   * `resume` (só com `restart`): o Claude novo volta à mesma conversa (`--continue`). `initialPrompt`
+   * (aba do `open_tab`, sem view): só se a sessão nascer agora numa conversa nova; ↺ e retomada nunca o repetem.
+   */
+  public async prepare(tab: ClaudeTerminalTab, restart = false, resume?: boolean, initialPrompt?: string): Promise<ClaudeTerminalLaunch> {
     const claudeBin = await this.validate(tab);
     const account = await this.deps.getActiveAccount();
     const sessionName = claudeSessionName(tab.tmuxSessionName);
@@ -103,6 +106,7 @@ export class ClaudeTerminalLauncher {
       paramRules: cli.paramRules,
       cliSettings: await this.cliSettings(tab),
       resume: resumeNow,
+      ...freshPrompt(initialPrompt, resumeNow, existed),
       ...(await this.conversationFlags(tab.tabId, sessionName, resumeNow))
     });
 
@@ -232,6 +236,11 @@ export class ClaudeTerminalLauncher {
     }
     return claudeBin;
   }
+}
+
+/** Pedido inicial só na conversa que nasce agora; retomada e sessão que já existia nunca o recebem. */
+function freshPrompt(initialPrompt: string | undefined, resume: boolean, existed: boolean): { readonly initialPrompt?: string } {
+  return initialPrompt && !resume && !existed ? { initialPrompt } : {};
 }
 
 /**

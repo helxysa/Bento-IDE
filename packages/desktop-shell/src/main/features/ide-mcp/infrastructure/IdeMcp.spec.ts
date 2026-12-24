@@ -131,6 +131,8 @@ describe('IdeMcpHttpServer', () => {
       'check_edit',
       'execute_ide_command',
       'list_environment_resources',
+      'create_worktree',
+      'open_tab',
       'convert_video_to_gif',
       'draw_flow_on_board',
       'finish_recording',
