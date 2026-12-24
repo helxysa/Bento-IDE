@@ -85,6 +85,10 @@ describe('FF-06: Proteção Obrigatória contra Destruição de Worktree Sujo', 
     if (!second.ok) {
       return;
     }
+    // Worktree só pelo create_worktree: gravada na aba, é ela que fechar a aba apagaria.
+    const withWorktree = await repo.findById(second.value.activeTab.id);
+    withWorktree?.addCheckouts([{ repositoryPath: '.', directory: '/home/dev/falcon/worktrees/x', branchName: 'feat/x', baseBranch: 'main' }]);
+    await repo.save(withWorktree as TaskTab);
 
     const blocked = await closeUseCase.execute({ tabId: second.value.activeTab.id });
     expect(blocked.ok).toBe(false);

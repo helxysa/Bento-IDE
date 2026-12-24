@@ -1,4 +1,4 @@
-import { type BoardDigest, type FlowDiagram, type ProjectResourcesDto } from '@bento/core-domain';
+import { type BoardDigest, type CreatedWorktrees, type FlowDiagram, type OpenTabFolderChoice, type ProjectResourcesDto, type WorktreeWish } from '@bento/core-domain';
 import { type IdeBridgeMethod } from './IdeBridgeMethods';
 import { type PageGateway, type VideoFacts } from './PageTypes';
 
@@ -100,6 +100,20 @@ export interface SessionsGateway {
   ): Promise<{ readonly profile: string; readonly restored: boolean; readonly renewed: boolean; readonly ok: boolean; readonly reason?: string }>;
 }
 
+export interface OpenedTab {
+  readonly title: string;
+  readonly directory: string;
+  readonly worktrees: CreatedWorktrees['checkouts'];
+  /** Claude da aba nova já rodando com o pedido; false = a aba abriu, mas o Claude só sobe quando a pessoa entrar. */
+  readonly claudeStarted: boolean;
+}
+
+/** Worktree e aba nova pedidas pelo Claude da aba (sempre no projeto dela). */
+export interface TabsGateway {
+  createWorktree(tabId: string, wish: WorktreeWish): Promise<CreatedWorktrees>;
+  openTab(tabId: string, request: { readonly title: string; readonly prompt: string; readonly folder: OpenTabFolderChoice }): Promise<OpenedTab>;
+}
+
 /** Pastas da aba: escrever só em `workspaceDirectory`; ver também em `projectDirectory`. */
 export interface TabScope {
   readonly workspaceDirectory: string;
@@ -124,6 +138,7 @@ export interface ToolContext extends TabScope {
   readonly page?: PageGateway;
   /** Conta o nome de cada ferramenta chamada (sem argumentos). */
   readonly usage?: { record(tabId: string, name: string): void };
+  readonly tabs?: TabsGateway;
   /** Espera antes de ler os problemas de um arquivo editado (testes usam 0). */
   readonly settleMs?: number;
 }
@@ -137,8 +152,9 @@ export interface McpTool {
 
 export const NO_ARGS_SCHEMA = { type: 'object', properties: {} } as const;
 
-/** Ferramentas do navegador da aba: ausentes quando ele está desligado em Ferramentas. */
+/** Gateways opcionais do servidor: os do navegador somem com ele desligado em Ferramentas; `tabs` é worktree e aba nova. */
 export interface BrowserGateways {
+  readonly tabs?: TabsGateway;
   readonly localApp?: LocalAppGateway;
   readonly flows?: FlowsGateway;
   readonly sessions?: SessionsGateway;

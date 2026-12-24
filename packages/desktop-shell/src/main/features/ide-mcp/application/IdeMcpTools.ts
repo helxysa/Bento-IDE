@@ -11,6 +11,7 @@ import { PAGE_TOOLS } from './tools/PageTools';
 import { BROWSER_CONTROL_TOOLS } from './tools/BrowserControlTools';
 import { SESSION_TOOLS } from './tools/SessionTools';
 import { RESOURCE_TOOLS } from './tools/ResourceTools';
+import { TAB_TOOLS } from './tools/TabTools';
 import { type McpTool } from './ToolTypes';
 
 export type { IdeBridge, McpTool, ToolContext } from './ToolTypes';
@@ -21,6 +22,7 @@ export const IDE_MCP_TOOLS: ReadonlyArray<McpTool> = [
   ...EDIT_TOOLS,
   ...COMMAND_TOOLS,
   ...RESOURCE_TOOLS,
+  ...TAB_TOOLS,
   ...RECORDING_TOOLS,
   ...RECORDING_MACRO_TOOLS,
   ...LOCAL_APP_TOOLS,

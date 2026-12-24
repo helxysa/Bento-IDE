@@ -88,6 +88,7 @@ export class IdeMcpRuntime {
       ...(deps.flows ? { flows: deps.flows } : {}),
       ...(deps.sessions ? { sessions: deps.sessions } : {}),
       ...(deps.page ? { page: deps.page } : {}),
+      ...(deps.tabs ? { tabs: deps.tabs } : {}),
       usage: new ToolUsageLog(path.join(deps.directory, 'tool-usage.json'))
     });
   }

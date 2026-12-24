@@ -9,6 +9,8 @@ export interface ProvisionWorktreeRequest {
   readonly sharedPaths?: ReadonlyArray<string>;
   /** Pasta da worktree; ausente = área gerenciada do Bento (`<worktrees>/<projeto>/<aba>`). */
   readonly targetDirectory?: string;
+  /** Branch nova com este nome (`create_worktree`); ausente = `bento/<aba>`. Já existindo, falha. */
+  readonly branchName?: string;
 }
 
 export interface ProvisionWorktreeResult {

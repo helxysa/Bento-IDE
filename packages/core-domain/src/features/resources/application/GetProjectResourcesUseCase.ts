@@ -64,7 +64,8 @@ export class GetProjectResourcesUseCase {
       throw new Error('Aba não encontrada.');
     }
     const projectTabs = await this.deps.tabs.findByProject(tab.projectId);
-    const inventory = await this.deps.inventory.inventory(tab.workspaceDirectory, projectTabs.map((item) => item.workspaceDirectory));
+    const tabDirectories = projectTabs.flatMap((item) => [item.workspaceDirectory, ...item.checkouts.map((checkout) => checkout.directory)]);
+    const inventory = await this.deps.inventory.inventory(tab.workspaceDirectory, tabDirectories);
     const [sizes, memory, snapshot] = await Promise.all([
       options.measureDisk ? this.deps.disk.sizesOf(diskRequests(inventory.environments)) : new Map<string, number | null>(),
       this.deps.memory.memoryOfTabs(projectTabs.map((item) => ({ tabId: item.id, tabSessionName: item.tmuxSessionName }))),
@@ -94,6 +95,10 @@ function sumParts(memories: ReadonlyArray<TabMemory | undefined>): TabMemoryPart
   return { claude: sum('claude'), browser: sum('browser'), commandTerminals: sum('commandTerminals'), commandTerminalCount: sum('commandTerminalCount'), terminal: sum('terminal') };
 }
 
+function ownsCheckout(checkoutDirectory: string, environmentDirectory: string): boolean {
+  return sameDirectory(checkoutDirectory, environmentDirectory) || checkoutDirectory.startsWith(`${environmentDirectory.replace(/\/+$/, '')}/`);
+}
+
 function toWorktree(
   env: EnvironmentInfo,
   projectRoot: string,
@@ -101,12 +106,14 @@ function toWorktree(
   usage: { readonly disk: number | null; readonly memory: ReadonlyMap<string, TabMemory> }
 ): WorktreeResourceDto {
   const tabs = projectTabs.filter((item) => sameDirectory(item.workspaceDirectory, env.directory));
+  // Worktree gravada numa aba (`create_worktree`): tem dona, então a tela não a oferece para apagar.
+  const owners = projectTabs.filter((item) => tabs.includes(item) || (!env.isRoot && item.checkouts.some((checkout) => ownsCheckout(checkout.directory, env.directory))));
   return {
     directory: env.directory,
     label: relativeLabel(env.directory, projectRoot),
     isRoot: env.isRoot,
     branchName: env.branchName,
-    tabTitles: tabs.map((item) => item.title.value),
+    tabTitles: owners.map((item) => item.title.value),
     dirty: env.dirty,
     diskBytes: usage.disk,
     memoryBytes: tabs.reduce((total, item) => total + (usage.memory.get(item.id)?.total ?? 0), 0),

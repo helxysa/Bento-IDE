@@ -13,6 +13,8 @@ export interface ProvisionEnvironmentRequest {
   readonly repositories: ReadonlyArray<EnvironmentRepositoryChoice>;
   /** Pastas/arquivos da pasta vinculada ligados na raiz do ambiente. */
   readonly sharedPaths?: ReadonlyArray<string>;
+  /** Branch nova com este nome em cada repositório (`create_worktree`); ausente = `bento/<ambiente>`. */
+  readonly branchName?: string;
 }
 
 export interface ProvisionEnvironmentResult {

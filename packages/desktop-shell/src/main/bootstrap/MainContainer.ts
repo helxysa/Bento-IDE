@@ -36,6 +36,7 @@ import { buildClaudeAccounts } from './buildClaudeAccounts';
 import { buildClaudeTerminal } from './buildClaudeTerminal';
 import { type CommandMirrorIpcController } from '../features/command-mirror';
 import { buildChangedFileBaseIpc, buildChangedFilesFeed, buildCodeReview } from './buildCodeReview';
+import { LateTabsGateway } from './buildTabHandoff';
 import { buildTaskTabs, type TaskTabsIpc } from './buildTaskTabs';
 import { buildWorkspaces } from './buildWorkspaces';
 import { startMemorySnapshots } from './memorySnapshots';
@@ -61,6 +62,7 @@ export class MainContainer {
   private readonly terminalGateway = new TmuxCliSessionAdapter(resolveDefaultTmuxSocketPath());
   private readonly binaryResolver = new ClaudeBinaryResolver();
   private readonly sessionSnapshots: SessionSnapshots;
+  private readonly tabsHandoff = new LateTabsGateway();
   private stopMemorySnapshots: (() => void) | null = null;
 
   public constructor() {
@@ -89,7 +91,8 @@ export class MainContainer {
       browserProfileRoot: resolveEnvOrConfigFile('BENTO_BROWSER_DIR', 'browser'),
       toolsSettingsPath: resolveEnvOrConfigFile('BENTO_TOOLS_SETTINGS_PATH', 'tools-settings.json'),
       claudeMemoryDir: resolveEnvOrConfigFile('BENTO_CLAUDE_MEMORY_DIR', 'claude-memory'),
-      logger: this.logger
+      logger: this.logger,
+      tabs: this.tabsHandoff
     });
     this.sessionSnapshots = sessionSnapshots;
     this.browserPreview = browserPreview;
@@ -109,12 +112,23 @@ export class MainContainer {
       viewPool: this.viewPool,
       claudeTerminal,
       releaseTab: releaseTabResources(this.browserPreview.registry, tabLeftovers),
-      logger: this.logger
+      logger: this.logger,
+      workspaceRepo,
+      tabsHandoff: this.tabsHandoff
     });
     this.taskTabIpcController = taskTabs.ipc;
     this.workspaceIpcController = buildWorkspaces(workspaceRepo, idGenerator, taskTabs.projectTabs);
 
-    const claudeAccounts = buildClaudeAccounts({
+    const claudeAccounts = this.buildAccounts(claudeRepo, idGenerator, paths);
+    this.claudeAccountIpcController = claudeAccounts.ipc;
+    this.codeReviewIpcController = buildCodeReview(touchLog);
+    this.changedFiles = buildChangedFilesFeed({ taskTabRepo, tabClaims, viewPool: this.viewPool });
+    this.chatIpcController = new BentoChatIpcController(claudeAccounts.runtime, this.logger);
+    this.agentsIpcController = buildAgents({ workspaceRepo, taskTabRepo, tmuxSocketPath });
+  }
+
+  private buildAccounts(claudeRepo: JsonFileClaudeAccountRepository, idGenerator: CryptoIdGenerator, paths: ReturnType<typeof resolveBentoPaths>) {
+    return buildClaudeAccounts({
       claudeRepo,
       binaryResolver: this.binaryResolver,
       idGenerator,
@@ -122,11 +136,6 @@ export class MainContainer {
       vaultPath: paths.vaultPath,
       claudeProfilesRoot: paths.claudeProfilesRoot
     });
-    this.claudeAccountIpcController = claudeAccounts.ipc;
-    this.codeReviewIpcController = buildCodeReview(touchLog);
-    this.changedFiles = buildChangedFilesFeed({ taskTabRepo, tabClaims, viewPool: this.viewPool });
-    this.chatIpcController = new BentoChatIpcController(claudeAccounts.runtime, this.logger);
-    this.agentsIpcController = buildAgents({ workspaceRepo, taskTabRepo, tmuxSocketPath });
   }
 
   public registerIpcHandlers(): void {

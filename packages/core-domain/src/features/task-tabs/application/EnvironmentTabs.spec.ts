@@ -82,28 +82,49 @@ function harness() {
   const open = new OpenTaskTabUseCase(repo, gateways, lru, { next: () => `tab-${++seq}-abcdef` });
   const close = new CloseTaskTabUseCase(repo, gateways, lru);
   const reap = new ReapOrphanEnvironmentsUseCase(repo, environment);
-  return { repo, open, close, reap, removed, killed, dirty, unshared, failRemoval, release: new ReleaseProjectTabsUseCase(repo, worktree, close) };
+  return { repo, open, close, reap, removed, killed, dirty, unshared, failRemoval, environment, release: new ReleaseProjectTabsUseCase(repo, worktree, close) };
 }
 
 const base = { workspaceId: 'w', projectId: 'p', projectName: 'Flake', projectRootPath: '/flake' };
 
+const CHOICES = [{ repositoryPath: 'backend', baseBranch: 'develop' }, { repositoryPath: 'frontend' }];
+
+/** "+" com repositórios marcados e, depois, o ambiente criado pelo `create_worktree` gravado na aba. */
 async function openEnvironment(h: ReturnType<typeof harness>) {
   await h.open.execute(base);
-  const opened = await h.open.execute({
-    ...base,
-    repositories: [{ repositoryPath: 'backend', baseBranch: 'develop' }, { repositoryPath: 'frontend' }]
-  });
+  const opened = await h.open.execute({ ...base, repositories: CHOICES });
   if (!opened.ok) {
     throw new Error('não abriu');
   }
-  return opened.value.activeTab;
+  const created = await h.environment.provision({ projectRootPath: '/flake', environmentSlug: 'aba-2-tab-2-', repositories: CHOICES });
+  const tab = await h.repo.findById(opened.value.activeTab.id);
+  tab?.addCheckouts(created.checkouts);
+  if (!tab) {
+    throw new Error('sem aba');
+  }
+  await h.repo.save(tab);
+  return tab.toSnapshot();
 }
 
 describe('Ambiente da pasta mãe', () => {
-  it('abre um checkout por repositório, na pasta do ambiente, sem branch única', async () => {
+  it('o "+" abre na pasta mãe, sem worktree, com os repositórios marcados gravados na aba', async () => {
+    const h = harness();
+    await h.open.execute(base);
+    const opened = await h.open.execute({ ...base, repositories: CHOICES });
+    expect(opened.ok && opened.value.activeTab).toMatchObject({
+      workspaceDirectory: '/flake',
+      branchName: null,
+      checkouts: [],
+      repositories: [
+        { repositoryPath: 'backend', baseBranch: 'develop' },
+        { repositoryPath: 'frontend', baseBranch: null }
+      ]
+    });
+  });
+
+  it('as worktrees gravadas na aba são um checkout por repositório, na pasta do ambiente', async () => {
     const tab = await openEnvironment(harness());
-    expect(tab.workspaceDirectory).toBe('/flake/worktrees/aba-2-tab-2-');
-    expect(tab.branchName).toBeNull();
+    expect(tab.workspaceDirectory).toBe('/flake');
     expect(tab.checkouts.map((item) => [item.repositoryPath, item.baseBranch])).toEqual([
       ['backend', 'develop'],
       ['frontend', null]
@@ -128,6 +149,8 @@ describe('Ambiente da pasta mãe', () => {
     expect(!blocked.ok && blocked.error).toBeInstanceOf(DirtyWorktreeOnCloseError);
     expect(h.removed).toEqual([]);
     expect(h.killed).toEqual([]);
+    // A pasta mãe suja não bloqueia a outra aba (ela nunca é apagada); a worktree suja bloqueia a remoção.
+    h.dirty.add('/flake');
     const release = await h.release.execute(['p']);
     expect(release.ok).toBe(false);
   });
@@ -155,9 +178,10 @@ describe('Ambiente da pasta mãe', () => {
     expect((await h.close.execute({ tabId: tab.id })).ok).toBe(true);
   });
 
-  it('na abertura apaga só o ambiente que nenhuma aba usa', async () => {
+  it('na abertura apaga só o ambiente que nenhuma aba usa (o gravado nos checkouts de uma aba fica)', async () => {
     const h = harness();
-    await openEnvironment(h);
+    const tab = await openEnvironment(h);
+    expect(tab.workspaceDirectory).toBe('/flake');
     expect(await h.reap.execute()).toEqual(['/flake/worktrees/caiu-no-meio']);
     expect(h.removed).toEqual(['/flake/worktrees/caiu-no-meio']);
   });

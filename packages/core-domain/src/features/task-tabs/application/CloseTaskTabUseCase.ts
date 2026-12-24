@@ -59,8 +59,9 @@ export class CloseTaskTabUseCase {
       return err(new TaskTabNotFoundError(input.tabId));
     }
 
-    if (!input.force && !targetTab.keepsWorktree) {
-      const blocked = await this.workAtRisk(targetTab);
+    const removable = await this.removableOf(targetTab);
+    if (!input.force) {
+      const blocked = await this.workAtRisk(targetTab, removable);
       if (blocked) {
         return err(blocked);
       }
@@ -68,54 +69,52 @@ export class CloseTaskTabUseCase {
 
     if (this.runInBackground) {
       const output = await this.forget(targetTab);
-      this.runInBackground(() => this.teardown(targetTab));
+      this.runInBackground(() => this.teardown(targetTab, removable));
       return ok(output);
     }
-    await this.teardown(targetTab);
+    await this.teardown(targetTab, removable);
     return ok(await this.forget(targetTab));
   }
 
+  /** O que a aba apaga ao fechar, menos as pastas que outra aba do projeto usa (várias abas na mesma worktree). */
+  private async removableOf(tab: TaskTab): Promise<ReadonlyArray<string>> {
+    const others = (await this.repository.findByProject(tab.projectId)).filter((other) => other.id !== tab.id);
+    const used = new Set(others.flatMap((other) => [other.workspaceDirectory, ...other.checkouts.map((checkout) => checkout.directory)]));
+    return tab.removableDirectories.filter((directory) => !used.has(directory));
+  }
+
   /** Mata o tmux antes: processo com a pasta aberta atrapalharia apagar a worktree. */
-  private async teardown(tab: TaskTab): Promise<void> {
+  private async teardown(tab: TaskTab, removable: ReadonlyArray<string>): Promise<void> {
     const listed = await this.gateways.terminal.listSessions().catch(() => []);
     const commands = listed.filter((name) => isCommandSessionOf(tab.tmuxSessionName, name));
     for (const session of [...sessionsOfTab(tab.tmuxSessionName), ...commands]) {
       await this.gateways.terminal.killSession(session);
     }
-    await this.removeWorktrees(tab);
+    await this.removeWorktrees(tab, removable);
   }
 
-  /** Trabalho que o X apagaria: alteração não commitada (R20) ou commit só na `bento/...`. */
-  private async workAtRisk(tab: TaskTab): Promise<CloseTaskTabError | null> {
-    for (const directory of tab.workDirectories) {
+  /** Trabalho que o X apagaria: alteração não commitada (R20) ou commit só na branch da worktree. */
+  private async workAtRisk(tab: TaskTab, removable: ReadonlyArray<string>): Promise<CloseTaskTabError | null> {
+    for (const directory of removable) {
       if (await this.gateways.worktree.hasUncommittedChanges(directory)) {
         return new DirtyWorktreeOnCloseError(tab.id, directory);
       }
     }
+    const checkouts = tab.checkouts.filter((checkout) => removable.includes(checkout.directory));
     const unshared =
-      tab.checkouts.length > 0 && this.gateways.environment
-        ? await this.gateways.environment.unsharedCommits(tab.checkouts)
-        : [];
+      checkouts.length > 0 && this.gateways.environment ? await this.gateways.environment.unsharedCommits(checkouts) : [];
     return unshared.length > 0 ? new UnsharedCommitsOnCloseError(tab.id, unshared) : null;
   }
 
   /**
-   * Remove todas as worktrees da aba. Se uma falhar, as outras seguem e o erro sobe com a aba ainda
+   * Remove as worktrees da aba. Se uma falhar, as outras seguem e o erro sobe com a aba ainda
    * registrada: fechar de novo tenta só o que sobrou.
    */
-  private async removeWorktrees(tab: TaskTab): Promise<void> {
-    if (tab.keepsWorktree) {
-      return;
-    }
-    if (tab.checkouts.length === 0) {
-      if (!tab.isRootTab && tab.branchName !== null) {
-        await this.gateways.worktree.remove(tab.workspaceDirectory, tab.branchName);
-      }
-      return;
-    }
+  private async removeWorktrees(tab: TaskTab, removable: ReadonlyArray<string>): Promise<void> {
+    const branchOf = new Map(tab.checkouts.map((checkout) => [checkout.directory, checkout.branchName]));
     const failures: unknown[] = [];
-    for (const checkout of tab.checkouts) {
-      await this.gateways.worktree.remove(checkout.directory, checkout.branchName).catch((error: unknown) => {
+    for (const directory of removable) {
+      await this.gateways.worktree.remove(directory, branchOf.get(directory) ?? tab.branchName).catch((error: unknown) => {
         failures.push(error);
       });
     }

@@ -15,6 +15,12 @@ export interface TaskTabCheckout {
   readonly baseBranch: string | null;
 }
 
+/** Pasta mãe: repositório marcado no "+" (escopo da aba), com a branch de origem das worktrees dele. */
+export interface TaskTabRepositoryScope {
+  readonly repositoryPath: string;
+  readonly baseBranch: string | null;
+}
+
 export interface TaskTabSnapshot {
   readonly id: string;
   readonly workspaceId: string;
@@ -32,8 +38,10 @@ export interface TaskTabSnapshot {
   readonly tmuxSessionName: string;
   readonly portOffset: number;
   readonly createdAt: string;
-  /** Pasta mãe: uma worktree por repositório; vazio na aba de repositório único. */
+  /** Worktrees da aba (ambiente da pasta mãe ou criadas pelo `create_worktree`); fechar a aba as apaga. */
   readonly checkouts: ReadonlyArray<TaskTabCheckout>;
+  /** Pasta mãe: repositórios marcados no "+" (escopo do `create_worktree`). */
+  readonly repositories?: ReadonlyArray<TaskTabRepositoryScope> | undefined;
 }
 
 export interface CreateTaskTabParams {
@@ -52,6 +60,7 @@ export interface CreateTaskTabParams {
   readonly createdAt?: string;
   readonly checkouts?: ReadonlyArray<TaskTabCheckout>;
   readonly keepsWorktree?: boolean;
+  readonly repositories?: ReadonlyArray<TaskTabRepositoryScope>;
 }
 
 export class TaskTab extends Entity<string> {
@@ -67,8 +76,9 @@ export class TaskTab extends Entity<string> {
   private readonly _tmuxSessionName: string;
   private readonly _portOffset: number;
   private readonly _createdAt: string;
-  private readonly _checkouts: ReadonlyArray<TaskTabCheckout>;
+  private _checkouts: ReadonlyArray<TaskTabCheckout>;
   private readonly _keepsWorktree: boolean;
+  private readonly _repositories: ReadonlyArray<TaskTabRepositoryScope>;
 
   private constructor(params: CreateTaskTabParams) {
     super(params.id);
@@ -86,6 +96,7 @@ export class TaskTab extends Entity<string> {
     this._createdAt = params.createdAt ?? new Date().toISOString();
     this._checkouts = params.checkouts ?? [];
     this._keepsWorktree = params.keepsWorktree === true;
+    this._repositories = params.repositories ?? [];
   }
 
   public static create(params: CreateTaskTabParams): TaskTab {
@@ -116,7 +127,8 @@ export class TaskTab extends Entity<string> {
         portOffset: snapshot.portOffset,
         createdAt: snapshot.createdAt,
         checkouts: snapshot.checkouts ?? [],
-        keepsWorktree: snapshot.keepsWorktree === true
+        keepsWorktree: snapshot.keepsWorktree === true,
+        repositories: snapshot.repositories ?? []
       })
     );
   }
@@ -173,11 +185,23 @@ export class TaskTab extends Entity<string> {
     return this._checkouts;
   }
 
-  /** Pastas com trabalho da aba: as worktrees do ambiente ou a própria pasta da aba. */
-  public get workDirectories(): ReadonlyArray<string> {
-    return this._checkouts.length > 0
-      ? this._checkouts.map((checkout) => checkout.directory)
-      : [this._workspaceDirectory];
+  public get repositories(): ReadonlyArray<TaskTabRepositoryScope> {
+    return this._repositories;
+  }
+
+  /**
+   * O que fechar a aba apaga: as worktrees dela e, na aba antiga de worktree própria, a pasta da aba.
+   * Pasta do projeto e worktree que já existia (`keepsWorktree`) nunca entram.
+   */
+  public get removableDirectories(): ReadonlyArray<string> {
+    const ownFolder = !this._isRootTab && !this._keepsWorktree && this._branchName !== null && this._checkouts.length === 0;
+    return [...this._checkouts.map((checkout) => checkout.directory), ...(ownFolder ? [this._workspaceDirectory] : [])];
+  }
+
+  /** Worktree criada pela aba (`create_worktree`): passa a aparecer na barra, em Modificados e em Recursos. */
+  public addCheckouts(checkouts: ReadonlyArray<TaskTabCheckout>): void {
+    const known = new Set(this._checkouts.map((checkout) => checkout.directory));
+    this._checkouts = [...this._checkouts, ...checkouts.filter((checkout) => !known.has(checkout.directory))];
   }
 
   public rename(newTitle: TaskTabTitle): void {
@@ -212,7 +236,8 @@ export class TaskTab extends Entity<string> {
       portOffset: this._portOffset,
       createdAt: this._createdAt,
       checkouts: this._checkouts,
-      ...(this._keepsWorktree ? { keepsWorktree: true } : {})
+      ...(this._keepsWorktree ? { keepsWorktree: true } : {}),
+      ...(this._repositories.length > 0 ? { repositories: this._repositories } : {})
     };
   }
 }

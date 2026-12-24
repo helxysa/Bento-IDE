@@ -1,4 +1,4 @@
-import { buildIdeGuidance, competingBrowserArgs, type ToolsSettingsDto } from '@bento/core-domain';
+import { buildIdeGuidance, competingBrowserArgs, type ToolsSettingsDto, worktreeDenyRules } from '@bento/core-domain';
 import { shellQuote } from './TmuxCliSessionAdapter';
 
 export interface ConversationFlags {
@@ -10,6 +10,17 @@ export interface ConversationFlags {
 
 /** Retomada falhou (conversa apagada, conta trocada): avisa no terminal e abre uma nova. */
 const RESUME_FAILED_NOTICE = 'A conversa anterior desta aba não foi encontrada; abrindo uma nova.';
+
+export interface ClaudeCommandOptions extends Partial<ConversationFlags> {
+  readonly cliSettings?: Record<string, unknown> | null;
+  readonly resume?: boolean;
+  readonly paramRules?: boolean;
+  /**
+   * Pedido da aba aberta pelo `open_tab` (argumento posicional: `claude "<pedido>"` abre a sessão
+   * interativa já com a mensagem, conferido no `claude --help`). Só na conversa nova, nunca na retomada.
+   */
+  readonly initialPrompt?: string;
+}
 
 /**
  * Só flags oficiais do CLI (`--continue`, `--resume`, `--session-id`, `--mcp-config`, `--disallowedTools`, `--no-chrome`,
@@ -23,11 +34,13 @@ export function buildClaudeCommand(
   claudeBin: string,
   mcpConfig: string | null,
   settings: ToolsSettingsDto,
-  options: { readonly cliSettings?: Record<string, unknown> | null; readonly resume?: boolean; readonly paramRules?: boolean } & Partial<ConversationFlags> = {}
+  options: ClaudeCommandOptions = {}
 ): string {
   const { resume = false, resumeId = null, sessionId = null } = options;
   const flags = claudeFlags(mcpConfig, settings, options);
-  const fresh = [claudeBin, ...(sessionId ? ['--session-id', sessionId] : []), ...flags].map(shellQuote).join(' ');
+  // Pedido inicial (`open_tab`) logo depois do binário: as listas (`--disallowedTools`) comeriam o que viesse depois.
+  const prompt = options.initialPrompt ? [options.initialPrompt] : [];
+  const fresh = [claudeBin, ...prompt, ...(sessionId ? ['--session-id', sessionId] : []), ...flags].map(shellQuote).join(' ');
   if (resume && resumeId) {
     const notice = `printf '\\n%s\\n\\n' ${shellQuote(RESUME_FAILED_NOTICE)}`;
     return `${[claudeBin, '--resume', resumeId, ...flags].map(shellQuote).join(' ')} || { ${notice}; ${fresh}; }`;
@@ -46,7 +59,8 @@ function claudeFlags(
     flags.push('--settings', JSON.stringify(cliSettings));
   }
   // Sem --mcp-config não há bento-browser; CLI antigo leria a regra por parâmetro como a ferramenta inteira.
-  flags.push(...competingBrowserArgs({ ...settings, browserEnabled: settings.browserEnabled && mcpConfig !== null && paramRules }));
+  const worktreeRules = worktreeDenyRules(mcpConfig !== null, paramRules);
+  flags.push(...competingBrowserArgs({ ...settings, browserEnabled: settings.browserEnabled && mcpConfig !== null && paramRules }, worktreeRules));
   if (mcpConfig) {
     flags.push('--mcp-config', mcpConfig, '--append-system-prompt', buildIdeGuidance(settings));
   }

@@ -45,9 +45,22 @@ export const COSTLY_BROWSER_VARIANTS = [
  * Argumentos extras do `claude` para o bloqueio. `mcp__<servidor>` casa todas as ferramentas do
  * servidor (doc oficial de permissões); `--no-chrome` desliga o Claude in Chrome só nesta sessão.
  */
-export function competingBrowserArgs(settings: ToolsSettingsDto): ReadonlyArray<string> {
+export function competingBrowserArgs(settings: ToolsSettingsDto, extraRules: ReadonlyArray<string> = []): ReadonlyArray<string> {
   const competing = settings.blockCompetingBrowsers ? COMPETING_BROWSER_MCP_SERVERS.map((server) => `mcp__${server}`) : [];
   const costly = settings.browserEnabled ? COSTLY_BROWSER_VARIANTS : [];
-  const rules = [...competing, ...costly];
+  const rules = [...competing, ...costly, ...extraRules];
   return [...(rules.length > 0 ? ['--disallowedTools', ...rules] : []), ...(settings.blockCompetingBrowsers ? ['--no-chrome'] : [])];
+}
+
+/**
+ * Com o MCP do IDE, worktree só pelo `create_worktree` (sai com links e `.env` e aparece na aba).
+ * Conferido com o Claude Code 2.1.357 real: a regra de prefixo também pega `cd x && git worktree add`.
+ * A forma com `*` no meio (`git -C <pasta> worktree add`) só com CLI novo (o mesmo das regras por parâmetro).
+ * Sem o MCP, nada é negado: o Claude volta a poder criar worktree pelo Bash.
+ */
+export function worktreeDenyRules(ideMcp: boolean, wildcard: boolean): ReadonlyArray<string> {
+  if (!ideMcp) {
+    return [];
+  }
+  return ['Bash(git worktree add:*)', ...(wildcard ? ['Bash(git -C * worktree add*)'] : [])];
 }

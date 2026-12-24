@@ -31,7 +31,9 @@ const MUTATING = new Set([
   'save_flow',
   'run_saved_flow',
   'click_smart',
-  'scroll_page'
+  'scroll_page',
+  'create_worktree',
+  'open_tab'
 ]);
 
 /** As mais usadas (tool-usage.json e o fluxo de teste): vêm carregadas sem busca. Poucas, de propósito. */

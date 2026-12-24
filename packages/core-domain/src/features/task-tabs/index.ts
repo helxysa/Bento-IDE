@@ -2,8 +2,19 @@ export {
   TaskTab,
   type TaskTabSnapshot,
   type TaskTabStatus,
-  type TaskTabCheckout
+  type TaskTabCheckout,
+  type TaskTabRepositoryScope
 } from './domain/TaskTab';
+export {
+  MAX_WORKTREES_PER_CALL,
+  type CreateWorktreesRequest,
+  type CreatedWorktrees,
+  type TabProject,
+  type TabProjectLocator,
+  type TabWorktreeGateway,
+  worktreeFolderName
+} from './domain/TabWorktreeGateway';
+export { type PreparedTabFolder, type WorktreeWish } from './domain/TabHandoff';
 export type {
   EnvironmentGateway,
   EnvironmentRepositoryChoice,
@@ -62,7 +73,14 @@ export {
   type UnlinkSharedPathsInput,
   type UnlinkSharedPathsOutput
 } from './application/UnlinkSharedPathsUseCase';
-export { OpenTaskTabUseCase, type OpenTaskTabInput } from './application/OpenTaskTabUseCase';
+export { OpenTaskTabUseCase, type OpenTaskTabGateways, type OpenTaskTabInput } from './application/OpenTaskTabUseCase';
+export { CreateTabWorktreeUseCase, type CreateTabWorktreeOutput } from './application/CreateTabWorktreeUseCase';
+export {
+  OpenTabFromSessionUseCase,
+  type OpenTabFolderChoice,
+  type OpenTabFromSessionInput,
+  type OpenTabFromSessionOutput
+} from './application/OpenTabFromSessionUseCase';
 export {
   SwitchActiveTabUseCase,
   type SwitchActiveTabInput

@@ -37,9 +37,11 @@ function harness() {
   };
   let id = 0;
   const lru = new LruViewSlotPolicy(3);
-  const open = new OpenTaskTabUseCase(repo, { worktree, terminal, existingWorktrees }, lru, { next: () => `tab-${++id}-abcdef` });
+  const setups: Array<[string, string]> = [];
+  const worktreeSetup = { setup: async (root: string, directory: string) => void setups.push([root, directory]) };
+  const open = new OpenTaskTabUseCase(repo, { terminal, existingWorktrees, worktreeSetup }, lru, { next: () => `tab-${++id}-abcdef` });
   const close = new CloseTaskTabUseCase(repo, { worktree, terminal }, lru);
-  return { open, close, removed, provisioned };
+  return { open, close, removed, provisioned, setups };
 }
 
 const BASE = { workspaceId: 'ws', projectId: 'p', projectName: 'Projeto', projectRootPath: ROOT };
@@ -53,7 +55,9 @@ describe('aba numa worktree que já existe', () => {
       throw new Error('não abriu');
     }
     expect(adopted.value.activeTab).toMatchObject({ workspaceDirectory: WORKTREE, branchName: 'fix/login', title: 'fix/login', isRootTab: false, keepsWorktree: true });
-    expect(h.provisioned).toHaveLength(1);
+    expect(h.provisioned).toHaveLength(0);
+    // Adotada, a worktree recebe a configuração do projeto (links e .env), sem sobrescrever nada.
+    expect(h.setups).toEqual([[ROOT, WORKTREE]]);
 
     // Com alterações pendentes, fechar não pergunta: a worktree fica como estava.
     const closed = await h.close.execute({ tabId: adopted.value.activeTab.id });
@@ -61,11 +65,12 @@ describe('aba numa worktree que já existe', () => {
     expect(h.removed).toEqual([]);
   });
 
-  it('pasta que não é worktree do projeto, ou que já tem aba, é recusada', async () => {
+  it('pasta que não é worktree do projeto é recusada; duas abas na mesma worktree, não', async () => {
     const h = harness();
     await expect(h.open.execute({ ...BASE, existingWorktreeDirectory: '/etc' })).rejects.toThrow('não é uma worktree');
-    await h.open.execute({ ...BASE, existingWorktreeDirectory: WORKTREE });
-    await expect(h.open.execute({ ...BASE, existingWorktreeDirectory: WORKTREE })).rejects.toThrow('já tem uma aba');
+    const first = await h.open.execute({ ...BASE, existingWorktreeDirectory: WORKTREE });
+    const second = await h.open.execute({ ...BASE, existingWorktreeDirectory: WORKTREE });
+    expect(first.ok && second.ok && second.value.tabs.map((tab) => tab.workspaceDirectory)).toEqual([WORKTREE, WORKTREE]);
   });
 
   it('a primeira aba do projeto numa worktree não vira aba raiz', async () => {

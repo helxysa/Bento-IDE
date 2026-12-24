@@ -1,12 +1,26 @@
-import { type TaskTabDto } from '@bento/core-domain';
+import { type TaskTabCheckout, type TaskTabDto } from '@bento/core-domain';
 
 /** Acima disto (origem + worktree) o bloco das branches começa recolhido. */
 const LONG_META_CHARS = 48;
 
-/** Ambiente da pasta mãe mostra os repositórios com a branch de origem; o resto, a branch como sempre. */
+/** Worktree do repositório único (`create_worktree`) não repete o nome do repositório. */
+function checkoutText(checkout: TaskTabCheckout, withBranch: boolean): string {
+  const origin = checkout.repositoryPath === '.' ? (checkout.baseBranch ?? 'HEAD') : `${checkout.repositoryPath}: ${checkout.baseBranch ?? 'HEAD'}`;
+  return withBranch ? `${origin} → ${checkout.branchName}` : origin;
+}
+
+/**
+ * Worktrees da aba (ambiente da pasta mãe ou criadas pelo `create_worktree`) com a branch de origem;
+ * aba da pasta mãe sem worktree, os repositórios marcados; o resto, a branch como sempre.
+ */
 export function originOf(tab: TaskTabDto): string {
   if (tab.checkouts.length > 0) {
-    return tab.checkouts.map((checkout) => `${checkout.repositoryPath}: ${checkout.baseBranch ?? 'HEAD'}`).join(' · ');
+    // Branch interna `bento/...` do ambiente antigo não ajuda; a do `create_worktree` é a da tarefa.
+    return tab.checkouts.map((checkout) => checkoutText(checkout, !checkout.branchName.startsWith('bento/'))).join(' · ');
+  }
+  const scope = tab.repositories ?? [];
+  if (scope.length > 0) {
+    return scope.map((item) => `${item.repositoryPath}: ${item.baseBranch ?? 'atual'}`).join(' · ');
   }
   return tab.isRootTab ? 'raiz' : (tab.baseBranch ?? 'HEAD');
 }

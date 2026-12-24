@@ -52,7 +52,8 @@ export function buildChangedFilesFeed(deps: ChangedFilesFeedWiring): ChangedFile
         projectRootOf(tab.workspaceDirectory),
         deps.tabClaims.read(tab.workspaceDirectory)
       ]);
-      return { tabId: tab.id, workspaceDirectory: tab.workspaceDirectory, projectDirectory, claimed };
+      const tabCheckouts = tab.checkouts.map((checkout) => checkout.directory);
+      return { tabId: tab.id, workspaceDirectory: tab.workspaceDirectory, projectDirectory, claimed, tabCheckouts };
     },
     scan: (scope) => scanner.scan(scope),
     publish: (tabId, files) => deps.viewPool.sendToTab(tabId, CHANGED_FILES_IPC_CHANNELS.CHANGED_EVENT, files)

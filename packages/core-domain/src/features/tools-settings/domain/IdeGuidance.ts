@@ -51,9 +51,14 @@ const RESOURCES_PART =
   'Antes de subir containers (docker compose up, docker run), consulte list_environment_resources ' +
   'do bento-ide e prefira reaproveitar os que já estão up no projeto; crie novos quando necessário.';
 
+const TABS_PART =
+  'Worktree só por create_worktree do bento-ide (git worktree add pelo Bash é negado): ela já sai com links e .env do ' +
+  'projeto e aparece nesta aba. Aba nova só quando a pessoa pedir uma aba: open_tab (segundo plano, com navegador e ' +
+  'editor próprios); pesquisa rápida que só devolve texto continua num subagente.';
+
 /** Texto do `--append-system-prompt` do Claude do Bento, conforme as ferramentas ligadas. */
 export function buildIdeGuidance(settings: ToolsSettingsDto): string {
-  const base = [IDE_PART, RESOURCES_PART, FLOW_PART, EFFICIENCY_PART];
+  const base = [IDE_PART, RESOURCES_PART, TABS_PART, FLOW_PART, EFFICIENCY_PART];
   const lean = settings.browserLean ? [LEAN_PART] : [];
   const parts = settings.browserEnabled ? [...base, BROWSER_PART, TEST_PLAN_PART, ...lean, RECORDING_PART] : base;
   return parts.join(' ');

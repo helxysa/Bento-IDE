@@ -25,39 +25,21 @@ import { SwitchActiveTabUseCase } from './SwitchActiveTabUseCase';
 
 class InMemoryTaskTabRepository implements TaskTabRepository {
   private readonly items = new Map<string, TaskTab>();
-
-  public async findAll(): Promise<ReadonlyArray<TaskTab>> {
-    return Array.from(this.items.values());
-  }
-
-  public async findByProject(projectId: string): Promise<ReadonlyArray<TaskTab>> {
-    return Array.from(this.items.values()).filter((tab) => tab.projectId === projectId);
-  }
-
-  public async findById(tabId: string): Promise<TaskTab | null> {
-    return this.items.get(tabId) ?? null;
-  }
-
-  public async save(tab: TaskTab): Promise<void> {
-    this.items.set(tab.id, tab);
-  }
-
-  public async saveMany(tabs: ReadonlyArray<TaskTab>): Promise<void> {
-    for (const tab of tabs) {
-      this.items.set(tab.id, tab);
-    }
-  }
-
-  public async delete(tabId: string): Promise<void> {
-    this.items.delete(tabId);
-  }
+  public findAll = async (): Promise<ReadonlyArray<TaskTab>> => [...this.items.values()];
+  public findByProject = async (projectId: string): Promise<ReadonlyArray<TaskTab>> => [...this.items.values()].filter((tab) => tab.projectId === projectId);
+  public findById = async (tabId: string): Promise<TaskTab | null> => this.items.get(tabId) ?? null;
+  public save = async (tab: TaskTab): Promise<void> => void this.items.set(tab.id, tab);
+  public saveMany = async (tabs: ReadonlyArray<TaskTab>): Promise<void> => tabs.forEach((tab) => this.items.set(tab.id, tab));
+  public delete = async (tabId: string): Promise<void> => void this.items.delete(tabId);
 }
 
 class StubWorktreeGateway implements WorktreeGateway {
   public readonly removedDirs: string[] = [];
   public dirtyDirs = new Set<string>();
+  public provisioned = 0;
 
   public async provision(req: ProvisionWorktreeRequest): Promise<ProvisionWorktreeResult> {
+    this.provisioned += 1;
     if (req.isRootTab) {
       return { workspaceDirectory: req.projectRootPath, branchName: null };
     }
@@ -105,6 +87,17 @@ class SeqId implements IdGenerator {
   }
 }
 
+/** Aba com uma worktree gravada (como o `create_worktree` deixa): é ela que fechar a aba apaga. */
+async function withWorktree(h: ReturnType<typeof createHarness>, tabId: string, name: string): Promise<string> {
+  const tab = await h.repo.findById(tabId);
+  const directory = `/home/dev/projeto-x/worktrees/${name}`;
+  tab?.addCheckouts([{ repositoryPath: '.', directory, branchName: `feat/${name}`, baseBranch: 'main' }]);
+  if (tab) {
+    await h.repo.save(tab);
+  }
+  return directory;
+}
+
 function createHarness() {
   const repo = new InMemoryTaskTabRepository();
   const worktree = new StubWorktreeGateway();
@@ -127,7 +120,7 @@ function createHarness() {
 }
 
 describe('TaskTab Use Cases', () => {
-  it('abre Aba 1 na raiz, Abas 2+ em worktree e renomeia validando título', async () => {
+  it('toda aba nova abre na pasta do projeto, sem worktree (nem provision), e renomeia validando título', async () => {
     const h = createHarness();
     const base = {
       workspaceId: 'ws-1',
@@ -145,8 +138,11 @@ describe('TaskTab Use Cases', () => {
 
     expect(tab1.value.activeTab.isRootTab).toBe(true);
     expect(tab1.value.activeTab.workspaceDirectory).toBe('/home/dev/projeto-x');
-    expect(tab2.value.activeTab.isRootTab).toBe(false);
-    expect(tab2.value.activeTab.branchName).toContain('bento/');
+    // Duas abas na mesma pasta: permitido, com sessões tmux próprias.
+    expect(tab2.value.activeTab.workspaceDirectory).toBe('/home/dev/projeto-x');
+    expect(tab2.value.activeTab.branchName).toBeNull();
+    expect(tab2.value.activeTab.tmuxSessionName).not.toBe(tab1.value.activeTab.tmuxSessionName);
+    expect(h.worktree.provisioned).toBe(0);
 
     const badRename = await h.rename.execute({ tabId: tab1.value.activeTab.id, title: '   ' });
     expect(badRename.ok).toBe(false);
@@ -182,7 +178,11 @@ describe('TaskTab Use Cases', () => {
     const switched = await h.switchTab.execute({ tabId: tab1.value.activeTab.id });
     expect(switched.ok).toBe(true);
 
-    h.worktree.dirtyDirs.add(tab2.value.activeTab.workspaceDirectory);
+    const worktree = await withWorktree(h, tab2.value.activeTab.id, 'login');
+    h.worktree.dirtyDirs.add(worktree);
+    // A pasta do projeto suja não impede fechar: ela nunca é apagada.
+    h.worktree.dirtyDirs.add('/home/dev/projeto-x');
+    expect((await h.close.execute({ tabId: tab1.value.activeTab.id })).ok).toBe(true);
     const blocked = await h.close.execute({ tabId: tab2.value.activeTab.id });
     expect(blocked.ok).toBe(false);
     if (!blocked.ok) {
@@ -191,8 +191,8 @@ describe('TaskTab Use Cases', () => {
 
     const forced = await h.close.execute({ tabId: tab2.value.activeTab.id, force: true });
     expect(forced.ok).toBe(true);
-    expect(h.worktree.removedDirs).toContain(tab2.value.activeTab.workspaceDirectory);
-    expect(h.terminal.killedSessions).toEqual([tab2.value.activeTab.tmuxSessionName, `${tab2.value.activeTab.tmuxSessionName}_claude`]);
+    expect(h.worktree.removedDirs).toEqual([worktree]);
+    expect(h.terminal.killedSessions.slice(-2)).toEqual([tab2.value.activeTab.tmuxSessionName, `${tab2.value.activeTab.tmuxSessionName}_claude`]);
 
     const missing = await h.close.execute({ tabId: 'nao-existe' });
     expect(missing.ok).toBe(false);
@@ -209,6 +209,7 @@ describe('TaskTab Use Cases', () => {
     if (!tab2.ok) {
       throw new Error('aba do teste não abriu');
     }
+    const worktree = await withWorktree(h, tab2.value.activeTab.id, 'bg');
     h.terminal.ensuredSessions.push(`${tab2.value.activeTab.tmuxSessionName}_cmd2`, `${tab2.value.activeTab.tmuxSessionName}_cmd2x`);
     const pending: Array<() => Promise<void>> = [];
     const close = new CloseTaskTabUseCase(h.repo, { worktree: h.worktree, terminal: h.terminal }, new LruViewSlotPolicy(3), (work) => pending.push(work));
@@ -219,7 +220,7 @@ describe('TaskTab Use Cases', () => {
     expect(h.terminal.killedSessions).toEqual([]);
 
     await Promise.all(pending.map((work) => work()));
-    expect(h.worktree.removedDirs).toEqual([tab2.value.activeTab.workspaceDirectory]);
+    expect(h.worktree.removedDirs).toEqual([worktree]);
     expect(h.terminal.killedSessions).toContain(tab2.value.activeTab.tmuxSessionName);
     // Terminais que espelham comandos do Claude saem junto; nome parecido de outra coisa fica.
     expect(h.terminal.killedSessions).toContain(`${tab2.value.activeTab.tmuxSessionName}_cmd2`);
@@ -236,11 +237,12 @@ describe('TaskTab Use Cases', () => {
     if (!root.ok || !tab2.ok || !kept.ok) {
       throw new Error('abas do teste não abriram');
     }
+    const worktree = await withWorktree(h, tab2.value.activeTab.id, 'rel');
     h.worktree.dirtyDirs.add('/home/dev/projeto-x');
 
     const released = await h.release.execute(['proj-1']);
     expect(released.ok && [...released.value].sort()).toEqual([root.value.activeTab.id, tab2.value.activeTab.id].sort());
-    expect(h.worktree.removedDirs).toEqual([tab2.value.activeTab.workspaceDirectory]);
+    expect(h.worktree.removedDirs).toEqual([worktree]);
     expect(h.terminal.killedSessions).toEqual(expect.arrayContaining([root.value.activeTab.tmuxSessionName, tab2.value.activeTab.tmuxSessionName]));
     expect(await h.repo.findByProject('proj-1')).toEqual([]);
     expect(await h.repo.findByProject('proj-2')).toHaveLength(1);
@@ -255,7 +257,7 @@ describe('TaskTab Use Cases', () => {
     if (!tab2.ok || !tab3.ok) {
       throw new Error('abas do teste não abriram');
     }
-    h.worktree.dirtyDirs.add(tab3.value.activeTab.workspaceDirectory);
+    h.worktree.dirtyDirs.add(await withWorktree(h, tab3.value.activeTab.id, 'suja'));
 
     const blocked = await h.release.execute(['proj-1']);
     expect(blocked.ok).toBe(false);

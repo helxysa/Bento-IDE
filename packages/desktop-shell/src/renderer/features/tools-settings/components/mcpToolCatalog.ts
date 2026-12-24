@@ -56,6 +56,13 @@ export const IDE_TOOL_GROUPS: ReadonlyArray<McpToolGroup> = [
     ]
   },
   {
+    title: 'Abas e worktrees',
+    tools: [
+      { name: 'create_worktree', summary: 'Cria a worktree em worktrees/<tarefa>, já com links e .env, e a mostra nesta aba.', composite: true },
+      { name: 'open_tab', summary: 'Abre uma aba nova em segundo plano com um Claude próprio já no pedido.', composite: true }
+    ]
+  },
+  {
     title: 'Fluxos salvos (repetir sem IA)',
     tools: [
       { name: 'save_flow', summary: 'Salva como script os passos do navegador, com asserções finais; senha vira segredo local, nunca fica no arquivo.', composite: true },

@@ -35,8 +35,14 @@ export class GitCliEnvironmentAdapter implements EnvironmentGateway {
     await createEnvironmentDirectory(environmentDirectory, request.environmentSlug);
     const checkouts: TaskTabCheckout[] = [];
     try {
-      for (const choice of request.repositories) {
-        checkouts.push(await this.provisionCheckout(root, environmentDirectory, request.environmentSlug, choice));
+      // Em paralelo (repositórios diferentes); falha em um desfaz os que ficaram prontos.
+      const settled = await Promise.allSettled(
+        request.repositories.map((choice) => this.provisionCheckout(root, environmentDirectory, { slug: request.environmentSlug, branchName: request.branchName }, choice))
+      );
+      checkouts.push(...settled.flatMap((item) => (item.status === 'fulfilled' ? [item.value] : [])));
+      const failed = settled.find((item): item is PromiseRejectedResult => item.status === 'rejected');
+      if (failed) {
+        throw failed.reason;
       }
       const shared = [...AUTOMATIC_CLAUDE_PATHS, ...(request.sharedPaths ?? [])];
       await linkProjectSharedPaths(root, environmentDirectory, shared);
@@ -97,7 +103,7 @@ export class GitCliEnvironmentAdapter implements EnvironmentGateway {
   private async provisionCheckout(
     root: string,
     environmentDirectory: string,
-    environmentSlug: string,
+    names: { readonly slug: string; readonly branchName?: string | undefined },
     choice: EnvironmentRepositoryChoice
   ): Promise<TaskTabCheckout> {
     const repositoryDir = await this.childRepository(root, choice.repositoryPath);
@@ -105,9 +111,10 @@ export class GitCliEnvironmentAdapter implements EnvironmentGateway {
     const result = await this.worktrees.provision({
       projectRootPath: repositoryDir,
       projectSlug: '',
-      tabSlug: environmentSlug,
+      tabSlug: names.slug,
       isRootTab: false,
       targetDirectory: path.join(environmentDirectory, relative),
+      ...(names.branchName ? { branchName: names.branchName } : {}),
       ...(choice.baseBranch ? { baseBranch: choice.baseBranch } : {})
     });
     if (result.branchName === null) {
