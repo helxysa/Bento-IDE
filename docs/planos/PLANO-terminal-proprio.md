@@ -53,6 +53,14 @@ Não achei artigo no Medium nem resposta no Stack Overflow que trate o caso inte
 - **Comandos do Claude sem PTY**: são só leitura de um arquivo. Viram um terminal virtual no Theia, sem shell, `tail` nem `sleep 0.2`. Eram 66 das 88 sessões.
 - **Porta única**: o `TmuxCliSessionAdapter` e o adaptador novo atrás da mesma interface, escolhidos por configuração.
 
+### O que precisa sobreviver (critério de aceite)
+
+- **Fechar e abrir o Bento:** Claude e terminais continuam rodando no serviço; a tela volta como estava. Fechar o app nunca encerra o serviço.
+- **Mesmo mapeamento:** sessões `<aba>`, `<aba>_claude` e `<aba>_cmd<n>`, ligadas às abas pelo `tabs.json` de hoje. Órfãs continuam sendo limpas na abertura.
+- **Comandos do Claude:** sem PTY, a lista e a saída de cada `_cmd<n>` (mesmo a de comando ainda rodando) ficam em disco, para o terminal voltar ao reabrir. Vale o limite de 10 por aba.
+- **Atualizar o Bento:** o serviço antigo segue com as sessões dele.
+- **Reiniciar o PC ou queda do serviço:** os processos morrem, como no tmux. Voltam a foto da tela e a conversa (`--resume`). A foto precisa ir para o disco periodicamente.
+
 ## 5. Problemas previstos e como contornar
 
 ### Windows
