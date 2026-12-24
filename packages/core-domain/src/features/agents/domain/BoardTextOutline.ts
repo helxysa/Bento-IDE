@@ -1,4 +1,5 @@
 import { type FlowDiagram, type FlowLink, type FlowStep } from './FlowBoardLayout';
+import { type BoardFormat, cardDiagram, resolveBoardFormat } from './BoardTextFormats';
 
 const MAX_STEPS = 24;
 /** Texto de um item: a caixa cresce para caber (pensamento inteiro numa nota). */
@@ -87,19 +88,30 @@ function fromOutline(lines: ReadonlyArray<OutlineLine>, book: StepBook): FlowLin
 }
 
 /**
- * Texto livre → fluxo para o Quadro, sem a IA montar ids, caixas nem setas (menos tokens): `# Título`
- * na primeira linha; linhas com `->` viram setas; lista (com recuo) vira passos ligados; um parágrafo
- * só vira uma nota. "Nome: detalhe" põe o detalhe embaixo do nome.
+ * Texto livre → Quadro, sem a IA montar ids, caixas nem setas (menos tokens): `# Título` na primeira
+ * linha. Só `flow` desenha caixas ligadas (linhas com `->` viram setas; lista com recuo vira passos
+ * ligados; "Nome: detalhe" põe o detalhe embaixo). Checklist, lista e notas viram cartões soltos
+ * (`BoardTextFormats`); `auto` escolhe pelo texto.
  */
-export function parseBoardText(text: string, title?: string): FlowDiagram {
+export function parseBoardText(text: string, title?: string, format: BoardFormat = 'auto'): FlowDiagram {
   const rows = text.split('\n').filter((row) => row.trim().length > 0);
   const heading = rows[0]?.trim().startsWith('#') ? rows.shift()?.replace(/^#+\s*/, '').trim() : undefined;
   if (rows.length === 0) {
     throw new Error('Mande o texto do que vai para o quadro.');
   }
+  const resolved = resolveBoardFormat(format, rows);
+  const finalTitle = titleOf(title?.trim() || heading, resolved === 'checklist' ? 'Checklist' : 'Notas');
+  return resolved === 'flow' ? flowDiagram(rows, finalTitle) : cardDiagram(resolved, rows, finalTitle);
+}
+
+function titleOf(given: string | undefined, fallback: string): string {
+  return cut(given || fallback, 120);
+}
+
+/** Caixas ligadas: setas do texto ou a ordem (e o recuo) da lista. */
+function flowDiagram(rows: ReadonlyArray<string>, title: string): FlowDiagram {
   const lines = outlineLines(rows);
   const book = new StepBook();
   const links = lines.some((line) => ARROW.test(line.text)) ? fromArrows(lines, book) : fromOutline(lines, book);
-  const finalTitle = cut(title?.trim() || heading || 'Notas', 120);
-  return { title: finalTitle, steps: book.steps, links };
+  return { title, steps: book.steps, links };
 }

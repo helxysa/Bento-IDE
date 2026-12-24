@@ -19,4 +19,5 @@ export type { BoardDigest } from './domain/BoardDigest';
 export type { BoardFlowNotifier } from './domain/AgentBoardPorts';
 export type { FlowDiagram, FlowImage, FlowLink, FlowStep } from './domain/FlowBoardLayout';
 export { parseBoardText } from './domain/BoardTextOutline';
+export { BOARD_FORMATS, type BoardFormat } from './domain/BoardTextFormats';
 export { AddFlowToBoardUseCase } from './application/AddFlowToBoardUseCase';

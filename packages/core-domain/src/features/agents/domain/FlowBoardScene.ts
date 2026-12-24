@@ -6,6 +6,8 @@ import {
   type FlowLink,
   type PlacedStep,
   type SceneElement,
+  CARD_FILL,
+  CARD_LINE,
   FLOW_FILL,
   FLOW_IMAGE_WIDTH,
   originBelow,
@@ -41,6 +43,9 @@ export function checkedLinks(diagram: FlowDiagram): ReadonlyArray<FlowLink> {
   const ids = diagram.steps.map((step) => step.id);
   if (new Set(ids).size !== ids.length) {
     throw new Error('Cada passo do fluxo precisa de um id diferente.');
+  }
+  if (diagram.connect === false) {
+    return [];
   }
   const links = diagram.links.length > 0 ? diagram.links : ids.slice(1).map((to, at) => ({ from: ids[at] ?? '', to }));
   const unknown = links.find((link) => !ids.includes(link.from) || !ids.includes(link.to));
@@ -132,7 +137,10 @@ function arrowElements(link: FlowLink, ends: ArrowEnds, options: FlowLayoutOptio
 
 function stepElements(placed: PlacedStep, ids: StepIds, options: FlowLayoutOptions, files: Record<string, SceneElement>): SceneElement[] {
   const { step, box } = placed;
-  const text = wrapText(step.description ? `${step.label}\n${step.description}` : step.label);
+  const text = wrapText(step.description ? `${step.label}\n${step.description}` : step.label, step.card ? CARD_LINE : undefined);
+  // Cartão: texto à esquerda, colado no topo, como numa folha.
+  const textBox = step.card ? { x: box.x + 16, y: box.y + 14, width: box.width - 32, height: box.height - 28 } : textBoxIn(box, text, 16);
+  const align = step.card ? { textAlign: 'left', verticalAlign: 'top' } : {};
   const elements: SceneElement[] = [];
   if (step.image && ids.image) {
     const fileId = options.newId();
@@ -141,8 +149,8 @@ function stepElements(placed: PlacedStep, ids: StepIds, options: FlowLayoutOptio
     elements.push(sceneElement('image', { id: ids.image, box: imageBox, now: options.now }, { fileId, status: 'saved', scale: [1, 1], crop: null, groupIds: [ids.group], strokeColor: 'transparent' }));
   }
   elements.push(
-    sceneElement('rectangle', { id: ids.rect, box, now: options.now }, { backgroundColor: FLOW_FILL, roundness: { type: 3 }, groupIds: [ids.group], boundElements: [{ type: 'text', id: ids.text }] }),
-    textElement({ id: ids.text, box: textBoxIn(box, text, 16), now: options.now }, text, { containerId: ids.rect, groupIds: [ids.group] })
+    sceneElement('rectangle', { id: ids.rect, box, now: options.now }, { backgroundColor: step.card ? CARD_FILL : FLOW_FILL, roundness: { type: 3 }, groupIds: [ids.group], boundElements: [{ type: 'text', id: ids.text }] }),
+    textElement({ id: ids.text, box: textBox, now: options.now }, text, { containerId: ids.rect, groupIds: [ids.group], ...align })
   );
   return elements;
 }

@@ -1,21 +1,23 @@
 import { z } from 'zod';
-import { parseBoardText } from '@bento/core-domain';
+import { BOARD_FORMATS, parseBoardText } from '@bento/core-domain';
 import { type McpTool, type ToolContext } from '../ToolTypes';
 import { asJson } from './ToolHelpers';
 
 const boardTextSchema = z
   .object({
     text: z.string().min(1).max(8000),
-    title: z.string().min(1).max(120).optional()
+    title: z.string().min(1).max(120).optional(),
+    format: z.enum(BOARD_FORMATS).optional()
   })
   .strict();
 
-/** Só o texto vem da IA: caixas, setas e posição são montadas aqui (menos tokens que o fluxo em JSON). */
+/** Só o texto vem da IA: cartões, caixas, setas e posição são montados aqui (menos tokens que JSON). */
 async function writeOnBoard(args: unknown, context: ToolContext): Promise<string> {
   const input = boardTextSchema.parse(args);
-  const diagram = parseBoardText(input.text, input.title);
+  const diagram = parseBoardText(input.text, input.title, input.format);
   const result = await context.recordings.addFlow(context.tabId, diagram);
-  return asJson({ board: 'Quadro do workspace da aba', items: diagram.steps.length, elements: result.elements });
+  const drawn = diagram.connect === false ? 'cartões sem setas' : 'caixas ligadas por setas';
+  return asJson({ board: 'Quadro do workspace da aba', drawn, items: diagram.steps.length, elements: result.elements });
 }
 
 const readSchema = z.object({ filter: z.string().min(1).max(60).optional() }).strict();
@@ -32,15 +34,19 @@ export const BOARD_TOOLS: ReadonlyArray<McpTool> = [
   {
     name: 'write_on_board',
     description:
-      'Põe uma ideia, pensamento, lista ou fluxo no Quadro (Excalidraw) do workspace da aba a partir de texto simples; ' +
-      'o Bento monta caixas e setas. Formato: "# Título" na 1a linha (opcional); itens de lista viram caixas ligadas ' +
-      'em ordem e item recuado sai do item de cima; "A -> B" (ou "A -[rótulo]-> B") vira seta; "Nome: detalhe" põe o ' +
-      'detalhe embaixo; um parágrafo só vira uma nota. Só acrescenta abaixo do que já existe no quadro.',
+      'Põe texto no Quadro (Excalidraw) do workspace da aba na forma que o pedido pede; o Bento desenha. "# Título" ' +
+      'na 1a linha (opcional). format: checklist ("- [ ] a fazer", "- [x] feito"; vira um cartão com ☐/☑), list (um ' +
+      'cartão com a lista, recuo vira subitem), notes (um post-it por item ou parágrafo), note (um cartão com o texto ' +
+      'todo), flow (SÓ quando pedirem fluxo/fluxograma/diagrama: itens viram caixas ligadas em ordem, item recuado ' +
+      'sai do de cima, "A -> B" ou "A -[rótulo]-> B" vira seta, "Nome: detalhe" põe o detalhe embaixo). Sem format ' +
+      '(auto): seta → flow, caixinha → checklist, linha única → note, só itens → list, parágrafos → notes. Só ' +
+      'acrescenta abaixo do que já existe no quadro.',
     inputSchema: {
       type: 'object',
       properties: {
         text: { type: 'string', description: 'O conteúdo, no formato acima.' },
-        title: { type: 'string', description: 'Título (opcional; senão o "# " da 1a linha).' }
+        title: { type: 'string', description: 'Título (opcional; senão o "# " da 1a linha).' },
+        format: { type: 'string', enum: [...BOARD_FORMATS], description: 'Forma do desenho (padrão auto).' }
       },
       required: ['text']
     },

@@ -4,6 +4,8 @@ export interface FlowStep {
   readonly label: string;
   readonly description?: string;
   readonly image?: FlowImage;
+  /** Cartão de texto (checklist, lista, nota): alinhado à esquerda, mais largo e com outra cor. */
+  readonly card?: boolean;
 }
 
 export interface FlowImage {
@@ -22,8 +24,10 @@ export interface FlowLink {
 export interface FlowDiagram {
   readonly title: string;
   readonly steps: ReadonlyArray<FlowStep>;
-  /** Sem ligações, liga os passos na ordem. */
+  /** Sem ligações, liga os passos na ordem (a menos que `connect` seja false). */
   readonly links: ReadonlyArray<FlowLink>;
+  /** false: só cartões soltos, sem setas (checklist, lista, notas). Padrão: liga. */
+  readonly connect?: boolean;
 }
 
 export type SceneElement = Readonly<Record<string, unknown>>;
@@ -48,6 +52,10 @@ const PER_ROW = 4;
 const IMAGE_GAP = 12;
 const STROKE = '#1e1e1e';
 export const FLOW_FILL = '#e5dbff';
+/** Cartão de texto: largo para a linha de checklist caber, amarelo de post-it. */
+export const CARD_WIDTH = 440;
+export const CARD_FILL = '#fff3bf';
+export const CARD_LINE = 54;
 
 export interface FlowBox {
   readonly x: number;
@@ -78,7 +86,8 @@ export function originBelow(existing: ReadonlyArray<SceneElement>): { x: number;
 /** Caixa alta o bastante para o texto (~28 caracteres por linha a 16 px); nunca menor que a padrão. */
 export function boxHeightOf(step: FlowStep): number {
   const text = step.description ? `${step.label}\n${step.description}` : step.label;
-  const lines = text.split('\n').reduce((total, paragraph) => total + Math.max(1, Math.ceil(paragraph.length / 28)), 0);
+  const perLine = step.card ? CARD_LINE - 4 : 28;
+  const lines = text.split('\n').reduce((total, paragraph) => total + Math.max(1, Math.ceil(paragraph.length / perLine)), 0);
   return Math.max(FLOW_BOX.height, lines * 20 + 28);
 }
 
@@ -88,7 +97,7 @@ function imageHeightOf(step: FlowStep): number {
 
 export function placeSteps(steps: ReadonlyArray<FlowStep>, origin: { x: number; y: number }): PlacedStep[] {
   // Com prints, a caixa tem a largura do print, logo abaixo dele.
-  const width = steps.some((step) => step.image) ? FLOW_IMAGE_WIDTH : FLOW_BOX.width;
+  const width = steps.some((step) => step.image) ? FLOW_IMAGE_WIDTH : steps.some((step) => step.card) ? CARD_WIDTH : FLOW_BOX.width;
   const column = width + GAP_X;
   const placed: PlacedStep[] = [];
   let rowTop = origin.y;

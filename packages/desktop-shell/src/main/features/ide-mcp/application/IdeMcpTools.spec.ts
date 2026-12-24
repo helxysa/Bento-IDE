@@ -215,12 +215,17 @@ describe('gravações: GIF e fluxo no Quadro', () => {
     expect((await tool('draw_flow_on_board', { title: 'x', steps: [{ id: 'a', label: 'A', image: 'falso.png' }] })).isError).toBe(true);
   });
 
-  it('write_on_board: só o texto vem da IA; o Bento monta os passos e as setas', async () => {
-    const reply = await tool('write_on_board', { text: '# Deploy\n- Build\n- Testes\n- Publicar' });
+  it('write_on_board: só o texto vem da IA; fluxo vira passos ligados e checklist vira um cartão', async () => {
+    const reply = await tool('write_on_board', { text: '# Deploy\n- Build\n- Testes\n- Publicar', format: 'flow' });
     expect(reply.isError).toBe(false);
-    const diagram = flows[flows.length - 1] as { title: string; steps: Array<{ label: string }> } | undefined;
+    const diagram = flows[flows.length - 1] as { title: string; steps: Array<{ label: string }>; connect?: boolean } | undefined;
     expect(diagram?.title).toBe('Deploy');
     expect(diagram?.steps.map((step) => step.label)).toEqual(['Build', 'Testes', 'Publicar']);
+    expect(diagram?.connect).toBeUndefined();
+    expect(JSON.parse((await tool('write_on_board', { text: '- [x] Build\n- [ ] Publicar' })).text).drawn).toBe('cartões sem setas');
+    const checklist = flows[flows.length - 1] as { steps: Array<{ label: string }>; connect?: boolean } | undefined;
+    expect(checklist?.steps.map((step) => step.label)).toEqual(['☑ Build\n☐ Publicar']);
     expect((await tool('write_on_board', { text: '' })).isError).toBe(true);
+    expect((await tool('write_on_board', { text: 'a', format: 'mapa' })).isError).toBe(true);
   });
 });

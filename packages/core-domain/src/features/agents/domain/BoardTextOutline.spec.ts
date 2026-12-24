@@ -4,7 +4,7 @@ import { buildFlowPatch } from './FlowBoardScene';
 
 describe('parseBoardText', () => {
   it('lista com recuo: título do #, passos em ordem e filho saindo do pai', () => {
-    const diagram = parseBoardText('# Checkout\n1. Carrinho\n2. Pagamento: cartão ou pix\n  - Pix\n  - Cartão\n3. Recibo');
+    const diagram = parseBoardText('# Checkout\n1. Carrinho\n2. Pagamento: cartão ou pix\n  - Pix\n  - Cartão\n3. Recibo', undefined, 'flow');
     expect(diagram.title).toBe('Checkout');
     expect(diagram.steps.map((step) => step.label)).toEqual(['Carrinho', 'Pagamento', 'Pix', 'Cartão', 'Recibo']);
     expect(diagram.steps[1]?.description).toBe('cartão ou pix');
@@ -23,10 +23,11 @@ describe('parseBoardText', () => {
     expect(diagram.links).toEqual([{ from: 'p1', to: 'p2' }, { from: 'p1', to: 'p3', label: 'erro' }]);
   });
 
-  it('um parágrafo vira uma nota inteira, numa caixa que cresce', () => {
-    const thought = 'Talvez a gente devesse guardar as abas por projeto para não piscar a tela ao trocar de workspace';
+  it('um parágrafo vira uma nota inteira, num cartão que cresce', () => {
+    const thought = 'Talvez a gente devesse guardar as abas por projeto para não piscar a tela ao trocar de workspace e também não perder o foco do editor';
     const diagram = parseBoardText(thought);
-    expect(diagram.steps).toEqual([{ id: 'p1', label: thought }]);
+    expect(diagram.steps).toEqual([{ id: 'p1', label: thought, card: true }]);
+    expect(diagram.connect).toBe(false);
     const ids = Array.from({ length: 20 }, (_, at) => `id${at}`);
     const patch = buildFlowPatch(diagram, { existing: [], newId: () => ids.shift() ?? 'x', now: 1 });
     const box = patch.elements.find((element) => element['type'] === 'rectangle');
