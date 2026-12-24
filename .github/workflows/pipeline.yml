@@ -1,6 +1,6 @@
 # Pipeline único do CI (cada push e PR) e da Release (tag vX.Y.Z). Cada etapa é um script do
 # package.json que roda igual na máquina (`yarn ci:local` roda todas, na mesma ordem). Só a Release
-# publica, e só depois de todas as etapas verdes. Ver docs/distribuicao.md.
+# publica, sem nenhuma etapa vermelha; 1 a 3 só são puladas com o CI do mesmo commit já verde. Ver docs/distribuicao.md.
 #
 #   workflows ─┐
 #   qualidade ─┼─────────────► publicar (só Release)
@@ -24,10 +24,16 @@ on:
         type: boolean
         default: false
 
+      tested:
+        description: O CI já aprovou este commit; pula as etapas 1 a 3.
+        type: boolean
+        default: false
+
 jobs:
   # Etapa 1: confere se os próprios arquivos de workflow estão certos (erro aqui só apareceria na tag).
   workflows:
     name: 1. Workflows (actionlint)
+    if: ${{ !inputs.tested }}
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     steps:
@@ -40,6 +46,7 @@ jobs:
   # Etapa 2: qualidade do código, sem rodar o app.
   quality:
     name: 2. Qualidade (tipos, lint, fitness)
+    if: ${{ !inputs.tested }}
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     steps:
@@ -59,6 +66,7 @@ jobs:
   # Etapa 3: testes de unidade e de integração (com tmux, git e Chromium de verdade).
   tests:
     name: 3. Testes de unidade e integração
+    if: ${{ !inputs.tested }}
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
@@ -105,10 +113,13 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  # Etapa 5: só na Release (tag) e só com as etapas 1 a 4 verdes.
+  # Etapa 5: só na Release, com a etapa 4 verde e nenhuma etapa com falha ou cancelada. O !cancelled()
+  # é o que deixa publicar com as etapas 1 a 3 puladas.
   publish:
     name: 5. Publicar a Release
-    if: inputs.publish
+    if: >-
+      ${{ !cancelled() && inputs.publish && needs.package.result == 'success'
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     needs: [workflows, quality, tests, package]
     runs-on: ubuntu-22.04
     timeout-minutes: 10

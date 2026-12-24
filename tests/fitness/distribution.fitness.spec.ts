@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ciApproved } from '../../scripts/release/ci-approved.mjs';
 import { nextTag } from '../../scripts/release/next-tag.mjs';
 import { collectFiles, REPO_ROOT, toRelativeRepoPath } from './fitness-helpers';
 
@@ -115,6 +116,26 @@ describe('FF-40: a versão automática é a próxima', () => {
   });
 });
 
+describe('FF-40: a Release só pula o que o CI aprovou neste commit', () => {
+  const commit = { repository: 'dono/repo', sha: 'abc', token: 't' };
+  const run = { head_sha: 'abc', event: 'push', conclusion: 'success' };
+  const reply = (runs: unknown[], ok = true) => async () => ({ ok, status: ok ? 200 : 403, json: async () => ({ workflow_runs: runs }) });
+
+  it('só com um run do CI por push, verde, do mesmo SHA', async () => {
+    await expect(ciApproved(commit, reply([run]))).resolves.toBe(true);
+    for (const other of [{ head_sha: 'def' }, { event: 'pull_request' }, { conclusion: 'failure' }]) {
+      await expect(ciApproved(commit, reply([{ ...run, ...other }]))).resolves.toBe(false);
+    }
+    await expect(ciApproved(commit, reply([]))).resolves.toBe(false);
+  });
+
+  it('consulta que falha roda tudo', async () => {
+    await expect(ciApproved(commit, reply([run], false))).resolves.toBe(false);
+    await expect(ciApproved(commit, async () => Promise.reject(new Error('sem rede')))).resolves.toBe(false);
+    await expect(ciApproved(commit, async () => ({ ok: true, status: 200, json: async () => ({}) }))).resolves.toBe(false);
+  });
+});
+
 describe('FF-40: CI e Release rodam o mesmo pipeline; só a Release publica, depois de tudo conferido', () => {
   const workflow = (name: string) => fs.readFileSync(path.join(REPO_ROOT, '.github/workflows', name), 'utf-8');
   const pipeline = workflow('pipeline.yml');
@@ -147,6 +168,19 @@ describe('FF-40: CI e Release rodam o mesmo pipeline; só a Release publica, dep
     expect(pipeline).toContain('--target "$GITHUB_SHA"');
   });
 
+  it('CI já verde pula só as etapas 1 a 3; publica apenas com o pacote verde e nada falho ou cancelado', () => {
+    expect(release).toContain('actions: read');
+    expect(release).toContain('scripts/release/ci-approved.mjs');
+    expect(release).toContain("tested: ${{ needs.tag.outputs.tested == 'true' }}");
+    expect(pipeline.match(/if: \$\{\{ !inputs\.tested \}\}/g)).toHaveLength(3);
+    const packageJob = pipeline.slice(pipeline.indexOf('\n  package:'), pipeline.indexOf('\n  publish:'));
+    expect(packageJob).not.toMatch(/^ {4}(if|needs):/m);
+    const publishJob = pipeline.slice(pipeline.indexOf('\n  publish:'));
+    for (const guard of ['!cancelled()', 'inputs.publish', "needs.package.result == 'success'", "!contains(needs.*.result, 'failure')", "!contains(needs.*.result, 'cancelled')"]) {
+      expect(publishJob, guard).toContain(guard);
+    }
+  });
+
   it('pipeline: cada etapa é um script do package.json, e o ci:local roda as mesmas', () => {
     const scripts = (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf-8')) as { scripts: Record<string, string> }).scripts;
     const stages = ['ci:workflows', 'typecheck', 'lint', 'test:fitness', 'test:unit', 'build:ide', 'build', 'ci:package', 'ci:verify-package'];
@@ -169,7 +203,7 @@ describe('FF-40: CI e Release rodam o mesmo pipeline; só a Release publica, dep
   });
 
   it('publicar depende de todas as etapas e sobe só o pacote conferido', () => {
-    expect(pipeline).toContain('if: inputs.publish');
+    expect(pipeline).toContain('!cancelled() && inputs.publish');
     expect(pipeline).toContain('needs: [workflows, quality, tests, package]');
     expect(pipeline).toContain('actions/download-artifact');
     expect(pipeline.indexOf('yarn ci:verify-package')).toBeLessThan(pipeline.indexOf('actions/upload-artifact'));

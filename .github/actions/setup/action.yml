@@ -13,7 +13,10 @@ runs:
 
     - name: Dependências do sistema
       shell: bash
-      run: sudo apt-get update && sudo apt-get install -y libx11-dev libxkbfile-dev libsecret-1-dev tmux
+      # O `apt-get update` é a parte lenta: só roda se a instalação direta falhar (lista velha).
+      run: |
+        pacotes='libx11-dev libxkbfile-dev libsecret-1-dev tmux'
+        sudo apt-get install -y $pacotes || { sudo apt-get update && sudo apt-get install -y $pacotes; }
 
     - name: Dependências do projeto
       shell: bash

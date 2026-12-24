@@ -16,8 +16,10 @@ concurrency:
   group: release
   cancel-in-progress: false
 
+# actions: read só para consultar o CI do commit; o pipeline.yml herda estas permissões.
 permissions:
   contents: write
+  actions: read
 
 jobs:
   tag:
@@ -25,6 +27,7 @@ jobs:
     runs-on: ubuntu-22.04
     outputs:
       version: ${{ steps.version.outputs.version }}
+      tested: ${{ steps.ci.outputs.tested }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,6 +48,13 @@ jobs:
           fi
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
 
+      # CI verde neste mesmo commit: as etapas 1 a 3 não rodam de novo.
+      - id: ci
+        name: Conferir se o CI já aprovou este commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/release/ci-approved.mjs >> "$GITHUB_OUTPUT"
+
   pipeline:
     needs: tag
     if: needs.tag.outputs.version != ''
@@ -52,5 +62,6 @@ jobs:
     with:
       version: ${{ needs.tag.outputs.version }}
       publish: true
+      tested: ${{ needs.tag.outputs.tested == 'true' }}
       create_tag: ${{ github.ref_type != 'tag' }}
     secrets: inherit
