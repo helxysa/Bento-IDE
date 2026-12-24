@@ -4,6 +4,7 @@ import { type CommandContribution, type CommandRegistry } from '@theia/core/lib/
 import { inject, injectable } from '@theia/core/shared/inversify';
 import { BentoCommandHistoryWidget } from './BentoCommandHistoryWidget.js';
 import { historyEntries } from './commandHistory.js';
+import { type PendingActions } from './commandHistoryPending.js';
 import { isBottomTerminalId } from './terminalToggle.js';
 
 /** Parte de `window.bentoCommandMirror` com o histórico (app antigo não tem: o painel não aparece). */
@@ -11,6 +12,9 @@ interface BentoCommandHistoryApi {
   historyList?(): Promise<unknown>;
   historyOutput?(entryId: string): Promise<string | null>;
   onHistoryChanged?(listener: () => void): () => void;
+  /** Ausentes em app antigo: o topo "Interrompidos pelo desligamento" não aparece. */
+  historyRerun?(entryId: string): Promise<boolean>;
+  historyAutoRestart?(entryId: string, on: boolean): Promise<boolean>;
 }
 
 export const SHOW_COMMAND_HISTORY = { id: 'bento.commandHistory.show', label: 'Mostrar comandos que o Claude rodou' };
@@ -31,9 +35,28 @@ export class BentoCommandHistoryContribution implements FrontendApplicationContr
   public get widget(): BentoCommandHistoryWidget {
     this.widgetInstance ??= new BentoCommandHistoryWidget({
       list: async () => historyEntries(await this.api?.historyList?.()),
-      output: async (entryId) => (await this.api?.historyOutput?.(entryId)) ?? null
+      output: async (entryId) => (await this.api?.historyOutput?.(entryId)) ?? null,
+      ...this.pendingActions()
     });
     return this.widgetInstance;
+  }
+
+  private pendingActions(): { readonly pending?: PendingActions } {
+    const api = this.api;
+    if (!api?.historyRerun || !api.historyAutoRestart) {
+      return {};
+    }
+    const refreshAfter = async (done: Promise<boolean>): Promise<boolean> => {
+      const ok = await done.catch(() => false);
+      await this.widget.refresh();
+      return ok;
+    };
+    return {
+      pending: {
+        rerun: (entryId) => refreshAfter(api.historyRerun?.(entryId) ?? Promise.resolve(false)),
+        setAutoRestart: (entryId, on) => refreshAfter(api.historyAutoRestart?.(entryId, on) ?? Promise.resolve(false))
+      }
+    };
   }
 
   public onStart(): void {

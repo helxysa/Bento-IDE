@@ -11,6 +11,11 @@ export interface EnsureTerminalSessionRequest {
   readonly command?: string;
   /** Ao sair o comando, a tela fica com a saída e sem processo nenhum (`remain-on-exit` do tmux). */
   readonly keepOutputOnExit?: boolean;
+  /**
+   * Foto da tela guardada antes de o computador desligar: a sessão nova mostra o arquivo e só então
+   * abre o shell (ou, com `keepOutputOnExit` e sem comando, fica só com a tela). Só vale ao criar.
+   */
+  readonly replayFile?: string;
 }
 
 export interface TerminalSessionGateway {

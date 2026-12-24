@@ -12,6 +12,8 @@ export interface ToolsSettingsDto {
   readonly browserLean: boolean;
   /** Release rápida: o app procura versão nova a cada 3 min (dias de muitos fixes), em vez de a cada 6 h. */
   readonly hotRelease: boolean;
+  /** Depois de reiniciar o computador: telas voltam pela foto e os comandos marcados religam (R65). */
+  readonly restoreAfterReboot: boolean;
 }
 
 export const DEFAULT_TOOLS_SETTINGS: ToolsSettingsDto = {
@@ -20,7 +22,8 @@ export const DEFAULT_TOOLS_SETTINGS: ToolsSettingsDto = {
   commandMirror: true,
   mirrorReadOnlyCommands: false,
   browserLean: false,
-  hotRelease: false
+  hotRelease: false,
+  restoreAfterReboot: true
 };
 
 /** Servidores MCP de navegador que competem com o bento-browser (nomes como o Claude Code os registra). */

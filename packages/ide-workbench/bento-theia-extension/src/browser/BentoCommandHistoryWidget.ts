@@ -1,11 +1,14 @@
 import { BaseWidget } from '@theia/core/lib/browser/widgets/widget';
 import { type CommandHistoryEntry, formatClock, formatDuration, plainOutput, shortFolder, statusLabel } from './commandHistory.js';
+import { element, pendingNode, type PendingActions } from './commandHistoryPending.js';
 
 export const BENTO_COMMAND_HISTORY_WIDGET_ID = 'bento-command-history';
 
 export interface CommandHistoryWidgetDeps {
   readonly list: () => Promise<ReadonlyArray<CommandHistoryEntry>>;
   readonly output: (entryId: string) => Promise<string | null>;
+  /** "Rodar de novo" e "Religar sozinho" (app antigo sem as duas: o topo não aparece). */
+  readonly pending?: PendingActions;
 }
 
 /**
@@ -15,6 +18,7 @@ export interface CommandHistoryWidgetDeps {
 export class BentoCommandHistoryWidget extends BaseWidget {
   private entries: ReadonlyArray<CommandHistoryEntry> = [];
   private openId: string | null = null;
+  private readonly pendingSlot = element('div', 'bento-command-history-pending-slot', '');
   private readonly listNode = element('div', 'bento-command-history-list', '');
   private readonly outputNode = element('pre', 'bento-command-history-output', '');
 
@@ -27,7 +31,7 @@ export class BentoCommandHistoryWidget extends BaseWidget {
     this.title.closable = true;
     this.addClass('bento-command-history');
     this.node.tabIndex = 0;
-    this.node.append(this.listNode, this.outputNode);
+    this.node.append(this.pendingSlot, this.listNode, this.outputNode);
     this.render();
   }
 
@@ -38,6 +42,8 @@ export class BentoCommandHistoryWidget extends BaseWidget {
 
   private render(): void {
     this.title.label = this.entries.length > 0 ? `Comandos (${this.entries.length})` : 'Comandos';
+    const pending = this.deps.pending ? pendingNode(this.entries, this.deps.pending) : null;
+    this.pendingSlot.replaceChildren(...(pending ? [pending] : []));
     this.listNode.replaceChildren();
     if (this.entries.length === 0) {
       this.listNode.appendChild(element('p', 'bento-command-history-empty', 'Nenhum comando ainda. Os comandos que o Claude rodar nesta aba aparecem aqui.'));
@@ -76,11 +82,4 @@ export class BentoCommandHistoryWidget extends BaseWidget {
     this.outputNode.textContent = raw === null ? 'Saída não encontrada.' : `$ ${entry.command}\n${cut}${plainOutput(raw)}`;
     this.render();
   }
-}
-
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text: string): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  node.className = className;
-  node.textContent = text;
-  return node;
 }

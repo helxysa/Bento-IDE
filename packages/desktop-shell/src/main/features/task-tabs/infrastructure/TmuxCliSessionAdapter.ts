@@ -41,9 +41,9 @@ export function buildNewSessionArgs(
   for (const [key, value] of Object.entries(request.environment ?? {})) {
     args.push('-e', `${key}=${value}`);
   }
-  if (request.command) {
-    const unsets = (request.unsetEnvironment ?? []).map((key) => `unset ${key}`);
-    args.push('sh', '-c', [...unsets, request.command].join('; '));
+  const script = initialScript(request);
+  if (script !== null) {
+    args.push('sh', '-c', script);
   }
   if (request.keepOutputOnExit) {
     // Na mesma chamada do tmux: vale antes de o comando terminar. O formato vazio tira o "Pane is dead";
@@ -52,6 +52,22 @@ export function buildNewSessionArgs(
     args.push(';', 'set-option', '-w', ...target, 'remain-on-exit', 'on', ';', 'set-option', '-q', '-w', ...target, 'remain-on-exit-format', ' ');
   }
   return args;
+}
+
+/**
+ * Roteiro inicial da sessão. Com foto (`replayFile`, depois de reiniciar o computador): mostra a
+ * tela guardada e então o comando; sem comando, abre o shell da pessoa como o tmux abriria (login);
+ * terminal de comando (`keepOutputOnExit`) fica só com a tela.
+ */
+function initialScript(request: EnsureTerminalSessionRequest): string | null {
+  const replay = request.replayFile ? `cat ${shellQuote(request.replayFile)} 2>/dev/null` : null;
+  const main = request.command ?? (replay && !request.keepOutputOnExit ? 'exec "${SHELL:-/bin/sh}" -l' : null);
+  const steps = [replay, main].filter((step): step is string => step !== null);
+  if (steps.length === 0) {
+    return null;
+  }
+  const unsets = (request.unsetEnvironment ?? []).map((key) => `unset ${key}`);
+  return [...unsets, ...steps].join('; ');
 }
 
 export { shellQuote };

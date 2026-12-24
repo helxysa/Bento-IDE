@@ -42,6 +42,20 @@ export { claudeSessionName, COMMAND_SESSION_LIMIT, commandSessionName, commandSe
 
 export { ListProjectTabsUseCase } from './application/ListProjectTabsUseCase';
 export { ReapOrphanSessionsUseCase } from './application/ReapOrphanSessionsUseCase';
+export {
+  RestoreAfterRebootUseCase,
+  type CommandRerunner,
+  type InterruptedCommandStore,
+  type RestoreAfterRebootResult,
+  type ScreenSnapshotSource
+} from './application/RestoreAfterRebootUseCase';
+export {
+  canAutoRestart,
+  canRerun,
+  RUNNING_STATUS,
+  snapshotSessionsOfTab,
+  type RestorableCommand
+} from './domain/RestorePolicy';
 export { ReapOrphanEnvironmentsUseCase } from './application/ReapOrphanEnvironmentsUseCase';
 export {
   UnlinkSharedPathsUseCase,

@@ -85,4 +85,29 @@ describe('CommandHistory', () => {
     await store.record('tab-1', RECORD, 'x');
     expect(await store.output('tab-1', '../../comandos')).toBeNull();
   });
+
+  it('comando entra como rodando já no começo e o fim troca o mesmo registro, sem perder "Religar sozinho"', async () => {
+    const store = history();
+    const id = await store.begin('tab-1', { startedAt: 5, command: 'npm run dev', cwd: '/proj' });
+    expect(await store.list('tab-1')).toMatchObject([{ id, status: 'rodando', exitCode: null, autoRestart: false, autoRestartAllowed: true }]);
+    expect(await store.setAutoRestart('tab-1', id, true)).toBe(true);
+    await store.record('tab-1', { ...RECORD, command: 'npm run dev', status: 'erro', exitCode: 1 }, 'caiu\n', id);
+    const entries = await store.list('tab-1');
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ id, status: 'erro', exitCode: 1, autoRestart: true });
+    expect(await store.output('tab-1', id)).toBe('caiu\n');
+  });
+
+  it('"Religar sozinho" é recusado nos perigosos, mesmo pedido no começo; status de vários muda de uma vez', async () => {
+    const store = history();
+    const migration = await store.begin('tab-1', { startedAt: 1, command: 'npx prisma migrate dev', cwd: '/proj', autoRestart: true });
+    const dev = await store.begin('tab-1', { startedAt: 2, command: 'npm run dev', cwd: '/proj', autoRestart: true });
+    expect(await store.setAutoRestart('tab-1', migration, true)).toBe(false);
+    expect(await store.setAutoRestart('tab-1', migration, false)).toBe(true);
+    await store.settle('tab-1', [migration, dev], 'desligado');
+    const byId = new Map((await store.list('tab-1')).map((entry) => [entry.id, entry]));
+    expect(byId.get(migration)).toMatchObject({ status: 'desligado', autoRestart: false, autoRestartAllowed: false });
+    expect(byId.get(dev)).toMatchObject({ status: 'desligado', autoRestart: true, autoRestartAllowed: true });
+    expect(await store.entry('tab-1', dev)).toMatchObject({ command: 'npm run dev' });
+  });
 });

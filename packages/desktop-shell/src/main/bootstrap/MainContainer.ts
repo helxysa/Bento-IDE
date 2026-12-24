@@ -19,6 +19,7 @@ import {
   JsonFileTaskTabRepository,
   LruWebContentsViewPool,
   resolveDefaultTmuxSocketPath,
+  type SessionSnapshots,
   TheiaBackendProcessManager,
   TmuxCliSessionAdapter
 } from '../features/task-tabs';
@@ -58,6 +59,8 @@ export class MainContainer {
   private readonly viewPool: LruWebContentsViewPool;
   private readonly claudeHibernation: ClaudeHibernation;
   private readonly terminalGateway = new TmuxCliSessionAdapter(resolveDefaultTmuxSocketPath());
+  private readonly binaryResolver = new ClaudeBinaryResolver();
+  private readonly sessionSnapshots: SessionSnapshots;
   private stopMemorySnapshots: (() => void) | null = null;
 
   public constructor() {
@@ -70,16 +73,14 @@ export class MainContainer {
 
     const tmuxSocketPath = this.terminalGateway.getSocketPath();
     const taskTabRepo = new JsonFileTaskTabRepository(paths.tabsPath);
-    const terminalGateway = this.terminalGateway;
     this.theiaBackend = new TheiaBackendProcessManager(resolveTheiaAppDir(), paths.tabsPath, tmuxSocketPath, paths.claudeAccountsPath);
     this.viewPool = new LruWebContentsViewPool(path.join(__dirname, '../preload/ideView.js'), (event, ms) => this.logger.timing(event, ms));
 
     const claudeRepo = new JsonFileClaudeAccountRepository(paths.claudeAccountsPath);
-    const binaryResolver = new ClaudeBinaryResolver();
-    const { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc, tabLeftovers } = buildClaudeTerminal({
-      terminalGateway,
+    const { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc, tabLeftovers, sessionSnapshots } = buildClaudeTerminal({
+      terminalGateway: this.terminalGateway,
       tmuxSocketPath,
-      binaryResolver,
+      binaryResolver: this.binaryResolver,
       claudeRepo,
       taskTabRepo,
       workspaceRepo,
@@ -87,8 +88,10 @@ export class MainContainer {
       mcpDirectory: resolveEnvOrConfigFile('BENTO_MCP_DIR', 'mcp'),
       browserProfileRoot: resolveEnvOrConfigFile('BENTO_BROWSER_DIR', 'browser'),
       toolsSettingsPath: resolveEnvOrConfigFile('BENTO_TOOLS_SETTINGS_PATH', 'tools-settings.json'),
-      claudeMemoryDir: resolveEnvOrConfigFile('BENTO_CLAUDE_MEMORY_DIR', 'claude-memory')
+      claudeMemoryDir: resolveEnvOrConfigFile('BENTO_CLAUDE_MEMORY_DIR', 'claude-memory'),
+      logger: this.logger
     });
+    this.sessionSnapshots = sessionSnapshots;
     this.browserPreview = browserPreview;
     this.toolsSettingsIpc = toolsSettingsIpc;
     this.ideMcp = ideMcp;
@@ -99,7 +102,7 @@ export class MainContainer {
     const taskTabs = buildTaskTabs({
       taskTabRepo,
       worktreeGateway: new GitCliWorktreeAdapter(),
-      terminalGateway,
+      terminalGateway: this.terminalGateway,
       lruPolicy: memoryAwareLruPolicy(),
       idGenerator,
       theiaBackend: this.theiaBackend,
@@ -113,7 +116,7 @@ export class MainContainer {
 
     const claudeAccounts = buildClaudeAccounts({
       claudeRepo,
-      binaryResolver,
+      binaryResolver: this.binaryResolver,
       idGenerator,
       logger: this.logger,
       vaultPath: paths.vaultPath,
@@ -145,10 +148,12 @@ export class MainContainer {
     this.viewPool.attachToWindow(window);
     this.claudeHibernation.start();
     this.changedFiles.start();
-    this.stopMemorySnapshots ??= startMemorySnapshots(this.logger, this.terminalGateway);
+    this.stopMemorySnapshots ??= startMemorySnapshots(this.logger, this.terminalGateway, this.sessionSnapshots);
   }
 
   public shutdown(): void {
+    // Antes de tudo: a foto das telas é o que volta se o computador desligar depois (R65).
+    this.sessionSnapshots.captureSync();
     this.stopMemorySnapshots?.();
     this.stopMemorySnapshots = null;
     this.claudeHibernation.stop();

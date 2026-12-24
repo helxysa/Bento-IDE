@@ -13,11 +13,16 @@ export const COMMAND_MIRROR_IPC_CHANNELS = {
   /** Histórico de comandos da aba (painel "Comandos"): lista e a saída gravada de um comando. */
   HISTORY_LIST: 'bento:command-mirror:history-list',
   HISTORY_OUTPUT: 'bento:command-mirror:history-output',
+  /** Roda de novo um comando do histórico (id) num terminal de comando, na pasta original. */
+  HISTORY_RERUN: 'bento:command-mirror:history-rerun',
+  /** Marca ou desmarca "Religar sozinho" ({ entryId, on }); recusado nos perigosos. */
+  HISTORY_AUTO_RESTART: 'bento:command-mirror:history-auto-restart',
   /** Um comando entrou no histórico: o painel atualiza a lista. */
   HISTORY_EVENT: 'bento:command-mirror:history-changed'
 } as const;
 
-export type CommandHistoryStatus = 'ok' | 'erro' | 'interrompido' | 'fim';
+/** `rodando`: gravado no início, o fim troca. `desligado`: rodava quando o computador desligou (R65). */
+export type CommandHistoryStatus = 'rodando' | 'ok' | 'erro' | 'interrompido' | 'fim' | 'desligado';
 
 /** Um comando do histórico da aba (sem a saída, que vem à parte). */
 export interface CommandHistoryEntryDto {
@@ -32,6 +37,10 @@ export interface CommandHistoryEntryDto {
   readonly durationMs: number;
   /** A saída passou do limite e só o fim foi guardado. */
   readonly truncated: boolean;
+  /** "Religar sozinho" depois de reiniciar o computador (nunca true se `canAutoRestart` recusa). */
+  readonly autoRestart?: boolean;
+  /** `canAutoRestart` aceita o comando (a marca fica desabilitada nos perigosos). */
+  readonly autoRestartAllowed?: boolean;
 }
 
 export interface CommandMirrorSessionDto {
@@ -54,4 +63,6 @@ export interface IdeCommandMirrorBridgeApi {
   historyList(): Promise<ReadonlyArray<CommandHistoryEntryDto>>;
   historyOutput(entryId: string): Promise<string | null>;
   onHistoryChanged(listener: () => void): () => void;
+  historyRerun(entryId: string): Promise<boolean>;
+  historyAutoRestart(entryId: string, on: boolean): Promise<boolean>;
 }

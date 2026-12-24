@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatClock, shortFolder, formatDuration, historyEntries, plainOutput, statusLabel, type CommandHistoryEntry } from './commandHistory.js';
+import { formatClock, shortFolder, formatDuration, historyEntries, pendingSections, plainOutput, statusLabel, type CommandHistoryEntry } from './commandHistory.js';
 
 const ENTRY: CommandHistoryEntry = { id: 'a', startedAt: 0, command: 'npm test', cwd: '/p', status: 'ok', exitCode: 0, durationMs: 400, truncated: false };
 
@@ -15,6 +15,20 @@ describe('histórico de comandos (painel "Comandos")', () => {
     expect(statusLabel({ ...ENTRY, status: 'erro', exitCode: null }).text).toBe('Terminou com erro');
     expect(statusLabel({ ...ENTRY, status: 'interrompido' }).icon).toBe('■');
     expect(statusLabel({ ...ENTRY, status: 'fim' }).icon).toBe('●');
+    expect(statusLabel({ ...ENTRY, status: 'rodando' }).text).toBe('Rodando');
+    expect(statusLabel({ ...ENTRY, status: 'desligado' }).text).toBe('Interrompido pelo desligamento do computador');
+  });
+
+  it('topo do painel: interrompidos pelo desligamento e os que rodam agora', () => {
+    const entries = historyEntries([
+      { ...ENTRY, id: 'd', status: 'desligado', autoRestart: true, autoRestartAllowed: true },
+      { ...ENTRY, id: 'r', status: 'rodando' },
+      ENTRY
+    ]);
+    expect(entries).toHaveLength(3);
+    const sections = pendingSections(entries);
+    expect(sections.interrupted.map((entry) => entry.id)).toEqual(['d']);
+    expect(sections.running.map((entry) => entry.id)).toEqual(['r']);
   });
 
   it('duração e hora curtas', () => {

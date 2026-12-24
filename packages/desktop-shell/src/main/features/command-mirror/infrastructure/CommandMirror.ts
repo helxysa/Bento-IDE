@@ -1,6 +1,5 @@
 import path from 'node:path';
 import {
-  commandSessionName,
   commandSessionsOverLimit,
   commandTitle,
   isCommandSessionOf,
@@ -11,7 +10,8 @@ import {
 import { type CommandMirrorSessionDto } from '../../../../shared/contracts/command-mirror-ipc';
 import { type CommandHookEvent, parseCommandHookEvent } from './CommandHookEvent';
 import { type ClaudeTaskOutputs, commandLineRuns } from './ClaudeTaskOutputs';
-import { type CommandRecord } from './CommandHistory';
+import { type CommandRecord, type CommandStart } from './CommandHistory';
+import { CommandNumbers } from './CommandNumbers';
 import { MirrorRun, type MirrorTab } from './MirrorRun';
 
 const POLL_MS = 150;
@@ -31,8 +31,12 @@ export interface CommandMirrorDeps {
   readonly opened: (tabId: string, session: CommandMirrorSessionDto) => void;
   /** Avisa a view da aba que um terminal fechou pelo main (limite por aba, hibernação). */
   readonly closed?: (tabId: string, sessionName: string) => void;
-  /** Histórico da aba (painel "Comandos"); `recorded` avisa a view para atualizar a lista. */
-  readonly history?: { record(tabId: string, record: CommandRecord, output: string): Promise<void> };
+  /** Histórico da aba (painel "Comandos"): entra como `rodando` no começo, o fim troca o mesmo registro. */
+  readonly history?: {
+    begin(tabId: string, start: CommandStart): Promise<string>;
+    record(tabId: string, record: CommandRecord, output: string, entryId?: string): Promise<void>;
+  };
+  /** `recorded` avisa a view para atualizar a lista. */
   readonly recorded?: (tabId: string) => void;
   /** Terminais de comando por aba (padrão `COMMAND_SESSION_LIMIT`). */
   readonly limit?: number;
@@ -56,14 +60,17 @@ export class CommandMirror {
   private readonly runs = new Map<string, MirrorRun>();
   private readonly taken = new Set<string>();
   private readonly titles = new Map<string, string>();
-  private readonly counters = new Map<string, number>();
+  /** Numeração dos terminais da aba, compartilhada com "Rodar de novo" (`CommandRerun`). */
+  public readonly numbers: CommandNumbers;
   /** Fim que chegou enquanto o terminal do comando ainda abria. */
   private readonly earlyEnds = new Map<string, CommandHookEvent>();
   private timer: ReturnType<typeof setInterval> | null = null;
   private polling = false;
   private events: Promise<void> = Promise.resolve();
 
-  public constructor(private readonly deps: CommandMirrorDeps) {}
+  public constructor(private readonly deps: CommandMirrorDeps) {
+    this.numbers = new CommandNumbers(deps.terminals);
+  }
 
   /** Corpo do hook; nunca lança (o hook já respondeu). */
   public handle(tabId: string, raw: unknown): void {
@@ -214,8 +221,8 @@ export class CommandMirror {
     if (!tab) {
       return null;
     }
-    const sessionName = commandSessionName(tab.tmuxSessionName, await this.nextNumber(tab.tmuxSessionName));
-    const title = commandTitle(event.command);
+    const sessionName = await this.numbers.nextSession(tab.tmuxSessionName);
+    const entryId = this.begin(tabId, event);
     const run = await MirrorRun.open({
       tab,
       event,
@@ -225,12 +232,11 @@ export class CommandMirror {
       scriptPath: this.deps.scriptPath,
       terminals: this.deps.terminals,
       onFinished: () => this.runs.delete(sessionName),
-      record: (record, output) => void this.deps.history?.record(tabId, record, output).then(() => this.deps.recorded?.(tabId))
+      record: (record, output) =>
+        void entryId.then((id) => this.deps.history?.record(tabId, record, output, id)).then(() => this.deps.recorded?.(tabId))
     });
     this.runs.set(sessionName, run);
-    this.titles.set(sessionName, title);
-    this.deps.opened(tabId, { sessionName, title });
-    await this.trim(tabId, tab.tmuxSessionName).catch(() => undefined);
+    await this.adopt(tabId, { tabSessionName: tab.tmuxSessionName, sessionName, title: commandTitle(event.command) });
     const early = this.earlyEnds.get(event.toolUseId);
     if (early) {
       this.earlyEnds.delete(event.toolUseId);
@@ -239,14 +245,17 @@ export class CommandMirror {
     return run;
   }
 
-  private async nextNumber(tabSessionName: string): Promise<number> {
-    let last = this.counters.get(tabSessionName);
-    if (last === undefined) {
-      const listed = (await this.deps.terminals.listSessions()).filter((name) => isCommandSessionOf(tabSessionName, name));
-      last = Math.max(0, ...listed.map((name) => Number(/_cmd(\d+)$/.exec(name)?.[1] ?? 0)));
-    }
-    this.counters.set(tabSessionName, last + 1);
-    return last + 1;
+  /** Terminal novo da aba (espelho ou "Rodar de novo"): ganha título, aparece na view e respeita o limite. */
+  public async adopt(tabId: string, session: { readonly tabSessionName: string; readonly sessionName: string; readonly title: string }): Promise<void> {
+    this.titles.set(session.sessionName, session.title);
+    this.deps.opened(tabId, { sessionName: session.sessionName, title: session.title });
+    await this.trim(tabId, session.tabSessionName).catch(() => undefined);
   }
 
+  /** O comando entra no histórico como `rodando` já no começo (sobrevive a um desligamento no meio). */
+  private async begin(tabId: string, event: CommandHookEvent): Promise<string | undefined> {
+    const id = await this.deps.history?.begin(tabId, { startedAt: this.now(), command: event.command, cwd: event.cwd }).catch(() => undefined);
+    this.deps.recorded?.(tabId);
+    return id;
+  }
 }

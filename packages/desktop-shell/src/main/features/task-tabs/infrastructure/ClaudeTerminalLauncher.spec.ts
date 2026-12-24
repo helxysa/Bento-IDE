@@ -122,7 +122,7 @@ describe('conta da sessão do Claude', () => {
 });
 
 describe('ferramentas do Claude do Bento', () => {
-  const ON = { browserEnabled: true, blockCompetingBrowsers: true, commandMirror: true, mirrorReadOnlyCommands: false, browserLean: false, hotRelease: false };
+  const ON = { browserEnabled: true, blockCompetingBrowsers: true, commandMirror: true, mirrorReadOnlyCommands: false, browserLean: false, hotRelease: false, restoreAfterReboot: true };
 
   function launcherWith(settings: ToolsSettingsDto, version: string | null = '2.1.354') {
     const calls: EnsureTerminalSessionRequest[] = [];
@@ -222,7 +222,7 @@ describe('memória compartilhada do projeto', () => {
     const failing = makeLauncher({ memory: async () => Promise.reject(new Error('EACCES')) });
     await failing.launcher.prepare(TAB);
     expect(failing.calls[0]?.command).not.toContain('--settings');
-    expect(buildClaudeCommand('/usr/bin/claude', null, { browserEnabled: true, blockCompetingBrowsers: true, commandMirror: true, mirrorReadOnlyCommands: false, browserLean: false, hotRelease: false })).not.toContain('--settings');
+    expect(buildClaudeCommand('/usr/bin/claude', null, { browserEnabled: true, blockCompetingBrowsers: true, commandMirror: true, mirrorReadOnlyCommands: false, browserLean: false, hotRelease: false, restoreAfterReboot: true })).not.toContain('--settings');
   });
 });
 

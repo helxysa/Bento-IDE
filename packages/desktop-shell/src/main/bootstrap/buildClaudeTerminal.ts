@@ -17,6 +17,7 @@ import {
   type LruWebContentsViewPool,
   type MemorySource,
   projectRootOf,
+  type SessionSnapshots,
   readClaudeVersion,
   SharedProjectMemory,
   type TmuxCliSessionAdapter
@@ -25,6 +26,7 @@ import { resolveEnvOrConfigFile } from './bentoPaths';
 import { type BrowserPreviewWiring, buildBrowserPreview } from './buildBrowserPreview';
 import { buildCommandMirror } from './buildCommandMirror';
 import { browserToolHookEntries, type CommandHistory, commandMirrorHookEntries, conversationHookEntries, type CommandMirrorIpcController, type HookEntries, mergeHookEntries } from '../features/command-mirror';
+import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import { buildRecordings } from './buildRecordings';
 import { buildResources } from './buildResources';
 
@@ -43,6 +45,7 @@ export interface ClaudeTerminalWiringDeps {
   readonly toolsSettingsPath: string;
   /** `~/.config/bento/claude-memory`: memória do Claude compartilhada por projeto. */
   readonly claudeMemoryDir: string;
+  readonly logger?: Pick<BentoDiagnosticsLogger, 'info' | 'error'>;
 }
 
 /** Liga o terminal do Claude Code ao servidor MCP do IDE (ferramentas que abrem arquivos etc.). */
@@ -61,9 +64,10 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
   readonly resourcesIpc: ResourcesIpcController;
   /** Terminais que espelham os comandos do Claude de cada aba. */
   readonly commandMirrorIpc: CommandMirrorIpcController;
-  /** Histórico de comandos de cada aba (apagado ao fechar a aba). */
-  /** O que sai quando a aba fecha: histórico de comandos e cópias só leitura de arquivos de fora. */
+  /** O que sai quando a aba fecha: histórico de comandos, fotos das telas e cópias de arquivos de fora. */
   readonly tabLeftovers: { remove(tabId: string): Promise<void> };
+  /** Fotos das telas dos terminais (a cada 15 min e ao fechar o app; voltam depois de reiniciar). */
+  readonly sessionSnapshots: SessionSnapshots;
 } {
   const touchDir = resolveEnvOrConfigFile('BENTO_REVIEW_TOUCH_DIR', 'review-touches');
   const touchLog = new FileTouchLogAdapter(touchDir);
@@ -107,7 +111,7 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): {
     findTabsWithStaleBrowser: findTabsWithStaleBrowserMcp
   });
   const resourcesIpc = resources.ipc;
-  return { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc: commandMirror.ipc, tabLeftovers: leftoversOf(commandMirror.history, outsideFiles) };
+  return { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc: commandMirror.ipc, tabLeftovers: leftoversOf(commandMirror.history, commandMirror.snapshots, outsideFiles), sessionSnapshots: commandMirror.snapshots };
 }
 
 /** Conversa do Claude de cada aba (`--session-id`/`--resume`); na abertura, sai a de abas fechadas. */
@@ -219,10 +223,10 @@ function buildOutsideFiles(deps: ClaudeTerminalWiringDeps): OutsideFilesAdapter 
   return outsideFiles;
 }
 
-function leftoversOf(history: CommandHistory, outsideFiles: OutsideFilesAdapter): { remove(tabId: string): Promise<void> } {
+function leftoversOf(history: CommandHistory, snapshots: SessionSnapshots, outsideFiles: OutsideFilesAdapter): { remove(tabId: string): Promise<void> } {
   return {
     remove: async (tabId) => {
-      await Promise.all([history.remove(tabId).catch(() => undefined), outsideFiles.removeTab(tabId).catch(() => undefined)]);
+      await Promise.all([history.remove(tabId), snapshots.remove(tabId), outsideFiles.removeTab(tabId)].map((done) => done.catch(() => undefined)));
     }
   };
 }

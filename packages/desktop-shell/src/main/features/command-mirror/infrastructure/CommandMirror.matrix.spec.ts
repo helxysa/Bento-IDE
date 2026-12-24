@@ -248,12 +248,35 @@ describe('espelho de comandos: limite por aba e histórico', () => {
     expect(sessions.every((session) => session.keepOutputOnExit === true)).toBe(true);
 
     let entries = await history.list('tab-1');
-    for (let tries = 0; entries.length < 3 && tries < 40; tries += 1) {
+    for (let tries = 0; !(entries.length === 3 && entries.every((entry) => entry.status === 'ok')) && tries < 40; tries += 1) {
       await new Promise((resolve) => setTimeout(resolve, 50));
       entries = await history.list('tab-1');
     }
     expect(entries.map((entry) => entry.command)).toEqual(['echo saida-3', 'echo saida-2', 'echo saida-1']);
     expect(entries.every((entry) => entry.status === 'ok' && entry.cwd === tabDir)).toBe(true);
     expect(await history.output('tab-1', entries[2]?.id ?? '')).toContain('saida-1');
+  });
+
+  it('o comando entra no histórico como rodando já no começo; o fim troca o mesmo registro', async () => {
+    const history = new CommandHistory({ root: path.join(root, `historico-${counter}`), scrub: async (_tab, text) => text });
+    const { mirror } = harness({ mirrorReadOnlyCommands: true }, { history });
+    counter += 1;
+    const toolUseId = `toolu_${counter}`;
+    mirror.handle('tab-1', hookBody('PreToolUse', toolUseId, 'echo longo', tabDir));
+    const running = runLikeClaude('echo longo', tabDir, 1500);
+    let entries = await history.list('tab-1');
+    for (let tries = 0; entries.length === 0 && tries < 60; tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      entries = await history.list('tab-1');
+    }
+    expect(entries).toMatchObject([{ command: 'echo longo', status: 'rodando' }]);
+    const id = entries[0]?.id;
+    const result = await running;
+    mirror.handle('tab-1', hookBody('PostToolUse', toolUseId, 'echo longo', tabDir, { tool_response: { stdout: result.output, stderr: '', interrupted: false } }));
+    for (let tries = 0; entries[0]?.status !== 'ok' && tries < 60; tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      entries = await history.list('tab-1');
+    }
+    expect(entries).toMatchObject([{ id, status: 'ok' }]);
   });
 });

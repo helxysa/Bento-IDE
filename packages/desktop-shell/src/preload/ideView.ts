@@ -70,7 +70,15 @@ const bentoCommandMirror: IdeCommandMirrorBridgeApi = {
     const response = (await ipcRenderer.invoke(COMMAND_MIRROR_IPC_CHANNELS.HISTORY_OUTPUT, entryId)) as { ok: boolean; data?: string | null };
     return response.ok ? (response.data ?? null) : null;
   },
-  onHistoryChanged: (listener) => subscribe<null>(COMMAND_MIRROR_IPC_CHANNELS.HISTORY_EVENT, () => listener())
+  onHistoryChanged: (listener) => subscribe<null>(COMMAND_MIRROR_IPC_CHANNELS.HISTORY_EVENT, () => listener()),
+  historyRerun: async (entryId) => {
+    const response = (await ipcRenderer.invoke(COMMAND_MIRROR_IPC_CHANNELS.HISTORY_RERUN, entryId)) as { ok: boolean; data?: boolean };
+    return response.ok && response.data === true;
+  },
+  historyAutoRestart: async (entryId, on) => {
+    const response = (await ipcRenderer.invoke(COMMAND_MIRROR_IPC_CHANNELS.HISTORY_AUTO_RESTART, { entryId, on })) as { ok: boolean; data?: boolean };
+    return response.ok && response.data === true;
+  }
 };
 
 contextBridge.exposeInMainWorld('bentoBrowser', bentoBrowser);

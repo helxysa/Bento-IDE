@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { type CommandHistoryEntryDto } from '../../../../shared/contracts/command-mirror-ipc';
+import { canAutoRestart, RUNNING_STATUS } from '@bento/core-domain';
+import { type CommandHistoryEntryDto, type CommandHistoryStatus } from '../../../../shared/contracts/command-mirror-ipc';
 
 /** Saída guardada por comando: o fim, que é onde fica o erro. */
 const MAX_OUTPUT_BYTES = 200 * 1024;
@@ -11,7 +12,15 @@ const TAB_ID = /^[A-Za-z0-9_-]{1,100}$/;
 const ENTRY_ID = /^[a-f0-9-]{36}$/;
 const LIST_FILE = 'comandos.jsonl';
 
-export type CommandRecord = Omit<CommandHistoryEntryDto, 'id' | 'truncated'>;
+export type CommandRecord = Omit<CommandHistoryEntryDto, 'id' | 'truncated' | 'autoRestartAllowed'>;
+
+/** Começo de um comando: entra na lista já como `rodando` (o fim troca o mesmo registro). */
+export interface CommandStart {
+  readonly startedAt: number;
+  readonly command: string;
+  readonly cwd: string;
+  readonly autoRestart?: boolean;
+}
 
 export interface CommandHistoryDeps {
   /** `<config do Bento>/command-history` (pasta 0700; arquivos 0600). */
@@ -31,16 +40,47 @@ export class CommandHistory {
 
   public constructor(private readonly deps: CommandHistoryDeps) {}
 
-  /** Grava um comando que terminou; falha aqui nunca chega ao comando nem ao terminal. */
-  public record(tabId: string, record: CommandRecord, output: string): Promise<void> {
-    this.writes = this.writes.then(() => this.write(tabId, record, output)).catch(() => undefined);
-    return this.writes;
+  /**
+   * Grava um comando que terminou; com `entryId` (do `begin`), troca o mesmo registro. Falha aqui
+   * nunca chega ao comando nem ao terminal.
+   */
+  public record(tabId: string, record: CommandRecord, output: string, entryId?: string): Promise<void> {
+    return this.enqueue(() => this.write(tabId, record, output, entryId));
   }
 
-  /** Do mais novo para o mais antigo. */
+  /** Comando começou: entra como `rodando` e devolve o id (o fim usa o mesmo). */
+  public async begin(tabId: string, start: CommandStart): Promise<string> {
+    const id = crypto.randomUUID();
+    const record: CommandRecord = { ...start, status: RUNNING_STATUS, exitCode: null, durationMs: 0, autoRestart: start.autoRestart === true && canAutoRestart(start.command) };
+    await this.enqueue(() => this.write(tabId, record, '', id));
+    return id;
+  }
+
+  /** Do mais novo para o mais antigo; diz em cada um se "Religar sozinho" é aceito. */
   public async list(tabId: string): Promise<CommandHistoryEntryDto[]> {
     const dir = this.dirOf(tabId);
-    return dir ? (await this.readEntries(dir)).reverse() : [];
+    const entries = dir ? (await this.readEntries(dir)).reverse() : [];
+    return entries.map((entry) => ({ ...entry, autoRestartAllowed: canAutoRestart(entry.command) }));
+  }
+
+  public async entry(tabId: string, entryId: string): Promise<CommandHistoryEntryDto | null> {
+    return (await this.list(tabId)).find((entry) => entry.id === entryId) ?? null;
+  }
+
+  /** Troca o status de vários registros (rodando → desligado na abertura depois de reiniciar). */
+  public settle(tabId: string, entryIds: ReadonlyArray<string>, status: string): Promise<void> {
+    const ids = new Set(entryIds);
+    return this.mutate(tabId, (entry) => (ids.has(entry.id) ? { ...entry, status: status as CommandHistoryStatus } : entry));
+  }
+
+  /** "Religar sozinho": marcar é recusado (false) quando `canAutoRestart` recusa o comando. */
+  public async setAutoRestart(tabId: string, entryId: string, on: boolean): Promise<boolean> {
+    const found = await this.entry(tabId, entryId);
+    if (!found || (on && !canAutoRestart(found.command))) {
+      return false;
+    }
+    await this.mutate(tabId, (entry) => (entry.id === entryId ? { ...entry, autoRestart: on } : entry));
+    return true;
   }
 
   public async output(tabId: string, entryId: string): Promise<string | null> {
@@ -74,7 +114,21 @@ export class CommandHistory {
     return TAB_ID.test(tabId) ? path.join(this.deps.root, tabId) : null;
   }
 
-  private async write(tabId: string, record: CommandRecord, output: string): Promise<void> {
+  private enqueue(task: () => Promise<void>): Promise<void> {
+    this.writes = this.writes.then(task).catch(() => undefined);
+    return this.writes;
+  }
+
+  private mutate(tabId: string, change: (entry: CommandHistoryEntryDto) => CommandHistoryEntryDto): Promise<void> {
+    return this.enqueue(async () => {
+      const dir = this.dirOf(tabId);
+      if (dir) {
+        await this.rewrite(dir, (await this.readEntries(dir)).map(change));
+      }
+    });
+  }
+
+  private async write(tabId: string, record: CommandRecord, output: string, entryId: string | undefined): Promise<void> {
     const dir = this.dirOf(tabId);
     if (!dir) {
       return;
@@ -83,15 +137,27 @@ export class CommandHistory {
     const max = this.deps.maxOutputBytes ?? MAX_OUTPUT_BYTES;
     const bytes = Buffer.from(await this.deps.scrub(tabId, output), 'utf8');
     const kept = bytes.length > max ? bytes.subarray(bytes.length - max) : bytes;
+    const entries = await this.readEntries(dir);
+    const previous = entries.find((entry) => entry.id === entryId);
     const entry: CommandHistoryEntryDto = {
       ...record,
       command: await this.deps.scrub(tabId, record.command),
-      id: crypto.randomUUID(),
-      truncated: bytes.length > max
+      id: entryId !== undefined && ENTRY_ID.test(entryId) ? entryId : crypto.randomUUID(),
+      truncated: bytes.length > max,
+      // A marca vem do começo (ou da pessoa enquanto rodava); o fim não a apaga.
+      autoRestart: (previous?.autoRestart ?? record.autoRestart) === true
     };
     await fs.writeFile(path.join(dir, `${entry.id}.log`), kept, { mode: 0o600 });
-    await fs.appendFile(path.join(dir, LIST_FILE), `${JSON.stringify(entry)}\n`, { mode: 0o600 });
+    if (previous) {
+      await this.rewrite(dir, entries.map((item) => (item.id === entry.id ? entry : item)));
+    } else {
+      await fs.appendFile(path.join(dir, LIST_FILE), `${JSON.stringify(entry)}\n`, { mode: 0o600 });
+    }
     await this.enforceTabLimit(dir);
+  }
+
+  private async rewrite(dir: string, entries: ReadonlyArray<CommandHistoryEntryDto>): Promise<void> {
+    await fs.writeFile(path.join(dir, LIST_FILE), entries.map((entry) => `${JSON.stringify(entry)}\n`).join(''), { mode: 0o600 });
   }
 
   /** Acima do limite da aba, tira os comandos mais antigos (lista e saída). */
@@ -110,8 +176,7 @@ export class CommandHistory {
     for (const entry of entries.slice(0, drop)) {
       await fs.rm(path.join(dir, `${entry.id}.log`), { force: true });
     }
-    const rest = entries.slice(drop).map((entry) => `${JSON.stringify(entry)}\n`).join('');
-    await fs.writeFile(path.join(dir, LIST_FILE), rest, { mode: 0o600 });
+    await this.rewrite(dir, entries.slice(drop));
   }
 
   private async readEntries(dir: string): Promise<CommandHistoryEntryDto[]> {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { closeFor, historyFor, historyOutputFor, mirrorStateFor } from './CommandMirrorIpcController';
+import { autoRestartFor, closeFor, historyFor, historyOutputFor, mirrorStateFor, rerunFor } from './CommandMirrorIpcController';
 
 function deps(tabId: string | null) {
   const close = vi.fn(async () => 1);
@@ -42,5 +42,26 @@ describe('CommandMirrorIpcController', () => {
     expect(await historyFor(unknown, 7)).toEqual({ ok: true, data: [] });
     expect(await historyOutputFor(unknown, 7, id)).toEqual({ ok: true, data: null });
     expect(output).toHaveBeenCalledTimes(1);
+  });
+
+  it('"Rodar de novo" e "Religar sozinho" só na aba do remetente, com id e payload validados', async () => {
+    const id = '0f8e7d6c-1234-4abc-9def-001122334455';
+    const record = { id, startedAt: 1, command: 'npm run dev', cwd: '/a', status: 'desligado' as const, exitCode: null, durationMs: 0, truncated: false };
+    const entry = vi.fn(async (tabId: string, entryId: string) => (tabId === 'tab-1' && entryId === id ? record : null));
+    const setAutoRestart = vi.fn(async () => true);
+    const rerun = vi.fn(async () => true);
+    const history = { list: async () => [], output: async () => null, entry, setAutoRestart };
+    const known = { ...deps('tab-1').deps, history, rerunner: { rerun } };
+    expect(await rerunFor(known, 7, id)).toEqual({ ok: true, data: true });
+    expect(rerun).toHaveBeenCalledWith('tab-1', record);
+    expect(await rerunFor(known, 7, '0f8e7d6c-1234-4abc-9def-000000000000')).toEqual({ ok: true, data: false });
+    expect(await rerunFor(known, 7, 'rm -rf /')).toEqual({ ok: true, data: false });
+    expect(await autoRestartFor(known, 7, { entryId: id, on: true })).toEqual({ ok: true, data: true });
+    expect(await autoRestartFor(known, 7, { entryId: id, on: 'sim' })).toEqual({ ok: true, data: false });
+    expect(setAutoRestart.mock.calls).toEqual([['tab-1', id, true]]);
+    const unknown = { ...deps(null).deps, history, rerunner: { rerun } };
+    expect(await rerunFor(unknown, 7, id)).toEqual({ ok: true, data: false });
+    expect(await autoRestartFor(unknown, 7, { entryId: id, on: true })).toEqual({ ok: true, data: false });
+    expect(rerun).toHaveBeenCalledTimes(1);
   });
 });

@@ -5,7 +5,9 @@ import { COMMAND_MIRROR_IPC_CHANNELS } from '../../shared/contracts/command-mirr
 import { readSecrets, scrubSecrets } from '../features/browser-flows';
 import { ClaudeTaskOutputs, CommandHistory, CommandMirror, CommandMirrorIpcController, MIRROR_TERMINAL_SCRIPT, pruneMirrorFiles } from '../features/command-mirror';
 import { resolveEnvOrConfigFile } from './bentoPaths';
-import { type JsonFileTaskTabRepository, type LruWebContentsViewPool, type TmuxCliSessionAdapter } from '../features/task-tabs';
+import { buildSessionRestore } from './buildSessionRestore';
+import { type BentoDiagnosticsLogger } from '../features/diagnostics';
+import { type JsonFileTaskTabRepository, type LruWebContentsViewPool, type SessionSnapshots, type TmuxCliSessionAdapter } from '../features/task-tabs';
 
 export interface CommandMirrorWiringDeps {
   readonly terminalGateway: TmuxCliSessionAdapter;
@@ -13,6 +15,7 @@ export interface CommandMirrorWiringDeps {
   readonly taskTabRepo: JsonFileTaskTabRepository;
   readonly viewPool: LruWebContentsViewPool;
   readonly settings: () => Promise<ToolsSettingsDto>;
+  readonly logger?: Pick<BentoDiagnosticsLogger, 'info' | 'error'>;
 }
 
 /**
@@ -23,11 +26,14 @@ export function buildCommandMirror(deps: CommandMirrorWiringDeps): {
   readonly mirror: CommandMirror;
   readonly ipc: CommandMirrorIpcController;
   readonly history: CommandHistory;
+  /** Fotos das telas para depois de reiniciar o computador (R65). */
+  readonly snapshots: SessionSnapshots;
 } {
   const history = buildCommandHistory(deps);
   const runtimeDir = path.dirname(deps.tmuxSocketPath);
   const scriptPath = path.join(runtimeDir, 'command-terminal.sh');
   const directory = path.join(runtimeDir, 'commands');
+  const recorded = (tabId: string): void => deps.viewPool.sendToTab(tabId, COMMAND_MIRROR_IPC_CHANNELS.HISTORY_EVENT, null);
   const mirror = new CommandMirror({
     settings: deps.settings,
     tabOf: (tabId) => deps.taskTabRepo.findById(tabId),
@@ -38,16 +44,18 @@ export function buildCommandMirror(deps: CommandMirrorWiringDeps): {
     opened: (tabId, session) => deps.viewPool.sendToTab(tabId, COMMAND_MIRROR_IPC_CHANNELS.OPENED_EVENT, session),
     closed: (tabId, sessionName) => deps.viewPool.sendToTab(tabId, COMMAND_MIRROR_IPC_CHANNELS.CLOSED_EVENT, sessionName),
     history,
-    recorded: (tabId) => deps.viewPool.sendToTab(tabId, COMMAND_MIRROR_IPC_CHANNELS.HISTORY_EVENT, null)
+    recorded
   });
+  const { snapshots, rerun } = buildSessionRestore({ ...deps, mirror, history, recorded });
   void prepare(runtimeDir, scriptPath, () => pruneMirrorFiles(directory, deps.terminalGateway));
   const ipc = new CommandMirrorIpcController({
     mirror,
     tabIdForWebContents: (id) => deps.viewPool.tabIdForWebContents(id),
     socketPath: deps.tmuxSocketPath,
-    history
+    history,
+    rerunner: rerun
   });
-  return { mirror, ipc, history };
+  return { mirror, ipc, history, snapshots };
 }
 
 /**

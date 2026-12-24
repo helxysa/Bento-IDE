@@ -4,13 +4,17 @@ export interface CommandHistoryEntry {
   readonly startedAt: number;
   readonly command: string;
   readonly cwd: string;
-  readonly status: 'ok' | 'erro' | 'interrompido' | 'fim';
+  readonly status: 'rodando' | 'ok' | 'erro' | 'interrompido' | 'fim' | 'desligado';
   readonly exitCode: number | null;
   readonly durationMs: number;
   readonly truncated: boolean;
+  /** "Religar sozinho" depois de reiniciar o computador. */
+  readonly autoRestart?: boolean;
+  /** O main aceita "Religar sozinho" para este comando (perigosos chegam false). */
+  readonly autoRestartAllowed?: boolean;
 }
 
-const STATUSES = new Set(['ok', 'erro', 'interrompido', 'fim']);
+const STATUSES = new Set(['rodando', 'ok', 'erro', 'interrompido', 'fim', 'desligado']);
 
 function isEntry(value: unknown): value is CommandHistoryEntry {
   const entry = value as Partial<CommandHistoryEntry> | null;
@@ -40,9 +44,24 @@ export function statusLabel(entry: CommandHistoryEntry): { readonly icon: string
       return { icon: '✗', text: entry.exitCode === null ? 'Terminou com erro' : `Terminou com erro (código ${entry.exitCode})` };
     case 'interrompido':
       return { icon: '■', text: 'Interrompido' };
+    case 'rodando':
+      return { icon: '◌', text: 'Rodando' };
+    case 'desligado':
+      return { icon: '⏻', text: 'Interrompido pelo desligamento do computador' };
     default:
       return { icon: '●', text: 'Fim sem status' };
   }
+}
+
+/**
+ * Topo do painel: os interrompidos pelo desligamento (com "Rodar de novo") e os que estão rodando
+ * (para marcar "Religar sozinho" antes de um desligamento).
+ */
+export function pendingSections(entries: ReadonlyArray<CommandHistoryEntry>): {
+  readonly interrupted: ReadonlyArray<CommandHistoryEntry>;
+  readonly running: ReadonlyArray<CommandHistoryEntry>;
+} {
+  return { interrupted: entries.filter((entry) => entry.status === 'desligado'), running: entries.filter((entry) => entry.status === 'rodando') };
 }
 
 /** "0,4 s", "12 s", "3 min 05 s". */

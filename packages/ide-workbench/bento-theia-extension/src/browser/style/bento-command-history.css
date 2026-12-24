@@ -93,3 +93,49 @@
   word-break: break-word;
   user-select: text;
 }
+
+/* Topo: interrompidos pelo desligamento (Rodar de novo) e os que rodam agora (Religar sozinho). */
+.bento-command-history-pending {
+  padding: 2px 0 4px;
+  border-bottom: 1px solid var(--theia-panel-border);
+}
+
+.bento-command-history-heading {
+  margin: 4px 12px 2px;
+  font-size: 11px;
+  color: var(--theia-descriptionForeground);
+}
+
+.bento-command-history-pending-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.bento-command-history-auto {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--theia-descriptionForeground);
+  cursor: pointer;
+}
+
+.bento-command-history-auto-disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.bento-command-history-rerun.theia-button {
+  flex-shrink: 0;
+  min-width: 0;
+  height: 20px;
+  margin: 0;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 20px;
+}

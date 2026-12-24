@@ -5,6 +5,7 @@ import { BLOCK_DESCRIPTION, BROWSER_DESCRIPTION, IDE_DESCRIPTION, LEAN_DESCRIPTI
 import { BROWSER_TOOL_GROUPS, IDE_TOOL_GROUPS } from './mcpToolCatalog';
 import { CommandMirrorBlocks } from './CommandMirrorBlocks';
 import { HotReleaseBlock } from './HotReleaseBlock';
+import { RestoreAfterRebootBlock } from './RestoreAfterRebootBlock';
 import { SwitchToggle } from '../../../shared/ui';
 import { ToolBlock } from './ToolsSettingsParts';
 
@@ -111,6 +112,7 @@ export function ToolsSettingsModal({ open, onClose }: ToolsSettingsModalProps) {
             }
           />
           <CommandMirrorBlocks settings={settings} onChange={(patch) => void change(patch)} />
+          <RestoreAfterRebootBlock settings={settings} onChange={(patch) => void change(patch)} />
           <HotReleaseBlock settings={settings} onChange={(patch) => void change(patch)} />
           {error ? <p role="alert" className="px-1 text-[11px] text-rose-300">{error}</p> : null}
         </div>
