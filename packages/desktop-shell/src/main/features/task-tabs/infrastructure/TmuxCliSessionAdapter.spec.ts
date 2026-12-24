@@ -69,6 +69,26 @@ describe('TmuxCliSessionAdapter (Integração Real tmux)', () => {
     expect(sleepPids()).toEqual([]);
   });
 
+  it('encerra 150 sessões em lote (blocos, sem "command too long"), com a árvore, e deixa as outras', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-tmux-test-'));
+    const adapter = new TmuxCliSessionAdapter(path.join(dir, 'bento.sock'));
+    const keep = `bento_keep_${crypto.randomUUID().slice(0, 6)}`;
+    cleanupItems.push({ adapter, sessionName: keep, dir });
+    const base = { workingDirectory: os.tmpdir(), tabIndex: 1, portOffset: 0 };
+    await adapter.ensureSession({ ...base, sessionName: keep });
+    await adapter.ensureSession({ ...base, sessionName: 'bento_lote_0', command: 'nohup sleep 6061 >/dev/null 2>&1 & sleep 6061' });
+    const names = ['bento_lote_0', ...Array.from({ length: 149 }, (_, i) => `bento_lote_${i + 1}`)];
+    await Promise.all(names.slice(1).map((sessionName) => adapter.ensureSession({ ...base, sessionName })));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(sleepPids()).toHaveLength(2);
+
+    const started = Date.now();
+    await adapter.killSessions([...names, 'bento_lote_nao_existe']);
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(await adapter.listSessions()).toEqual([keep]);
+    expect(sleepPids()).toEqual([]);
+  });
+
   it('sessão nasce com o ambiente do projeto (virtualenv), e o da chamada vence', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-tmux-test-'));
     const project = async (): Promise<Record<string, string>> => ({ VIRTUAL_ENV: '/proj/.venv', PATH: '/proj/.venv/bin:/usr/bin', FOO: 'projeto' });
