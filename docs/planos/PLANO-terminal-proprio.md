@@ -55,6 +55,8 @@ Não achei artigo no Medium nem resposta no Stack Overflow que trate o caso inte
 
 O que depende disso em MCPs, abas e workspaces, e o que não pode regredir, está em `PLANO-dependencias-sem-regressao.md`.
 
+Atualizar e reiniciar o Bento sem perder sessões, conversa nem o ↺ laranja (como funciona desde a v0.1.45) está em `PLANO-terminal-atualizacao-sem-regressao.md`.
+
 ### Persistência
 
 O que sobrevive a cada evento, as lacunas e os critérios de aceite estão em `PLANO-persistencia-sessoes.md`. Ele é requisito das fases 3 a 5.
