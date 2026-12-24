@@ -4,7 +4,7 @@ import { ProjectSkillsButton } from '../../project-skills';
 import { useToolsSettings } from '../../tools-settings';
 import { type ClaudePanelState } from '../hooks/useClaudePanelLayout';
 import { ClaudeAccountIndicator } from './ClaudeAccountIndicator';
-import { ClaudeCliOutdatedNotice, ClaudeReopenNotices } from './ClaudeBrowserOutdatedButton';
+import { ClaudeCliOutdatedNotice } from './ClaudeCliOutdatedNotice';
 import { AgentsButton } from './AgentsButton';
 import { ResourcesButton } from './ResourcesButton';
 import { ClaudeCliToggleButton } from './ClaudeCliToggleButton';
@@ -46,7 +46,6 @@ export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAg
         mismatch={claudeCli.accountMismatch}
         onRestart={claudeCli.restartTerminal}
       />
-      <ClaudeReopenNotices claudeCli={claudeCli} />
       <ClaudeCliOutdatedNotice terminalMode={claudeCli.terminalMode} version={claudeCli.claudeOutdated} />
       <IdeTabActionButtons
         chatOpen={chat.open && !claudeCli.terminalMode}
@@ -69,7 +68,7 @@ export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAg
         error={claudeCli.error}
         onToggle={() => claudeCli.setTerminalMode(!claudeCli.terminalMode)}
       />
-      {claudeCli.terminalMode && !claudeCli.accountMismatch ? <ClaudeRestartButton onRestart={claudeCli.restartTerminal} /> : null}
+      {claudeCli.terminalMode && !claudeCli.accountMismatch ? <ClaudeRestartButton claudeCli={claudeCli} /> : null}
     </>
   );
 }

@@ -14,8 +14,8 @@ function noticeText(version: string): string {
   const opened = version === UNKNOWN_LAUNCH_VERSION ? 'numa versão anterior do Bento' : `no Bento v${version}`;
   return (
     `Aviso do Bento: este Claude abriu ${opened} e não vê as ferramentas novas do bento-ide. Se faltar uma ferramenta ` +
-    'do Bento, não diga só que está indisponível: diga à pessoa para reabrir o Claude na mesma conversa (botão ' +
-    '"Ferramentas novas · reabrir Claude" na barra) ou reiniciar o Bento se houver o aviso de versão nova.'
+    'do Bento, não diga só que está indisponível: diga à pessoa para reabrir o Claude na mesma conversa (o ↺ do ' +
+    'Claude, laranja na barra) ou reiniciar o Bento se houver o aviso de versão nova.'
   );
 }
 
