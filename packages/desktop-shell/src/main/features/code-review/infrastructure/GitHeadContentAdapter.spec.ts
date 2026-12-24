@@ -8,7 +8,7 @@ import { GitHeadContentAdapter } from './GitHeadContentAdapter';
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-head-'));
 const git = (...args: string[]) => execFileSync('/usr/bin/git', ['-C', root, ...args], { stdio: 'ignore' });
 
-afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+afterAll(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 describe('GitHeadContentAdapter', () => {
   it('alterado: texto do último commit; novo: vazio; apagado: null', async () => {

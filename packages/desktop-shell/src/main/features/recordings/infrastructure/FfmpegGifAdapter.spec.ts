@@ -6,7 +6,7 @@ import { FfmpegGifAdapter, findPlaywrightFfmpeg } from './FfmpegGifAdapter';
 import { ensureRecordingsFolder } from './RecordingsFolder';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-rec-'));
-afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+afterAll(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 describe('findPlaywrightFfmpeg', () => {
   it('escolhe a revisão mais nova que tem o binário; sem pasta, null', async () => {

@@ -72,7 +72,7 @@ describe.skipIf(!binary)('click_smart e prepare_recording no navegador da aba (C
     await browser.close().catch(() => undefined);
     await chrome.stop();
     server.close();
-    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('scroll_page rola até o fim, volta ao topo e acha um texto', async () => {

@@ -24,6 +24,6 @@ describe('ToolUsageLog', () => {
     const again = new ToolUsageLog(file);
     again.record('t1', 'apply_edit');
     expect((await again.snapshot()).calls['apply_edit']).toBe(2);
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 });

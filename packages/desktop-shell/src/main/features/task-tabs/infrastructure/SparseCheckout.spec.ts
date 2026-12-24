@@ -11,7 +11,7 @@ import { GitTabWorktreeAdapter } from './GitTabWorktreeAdapter';
 const execGit = promisify(execFile);
 const made: string[] = [];
 afterEach(async () => {
-  await Promise.all(made.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
+  await Promise.all(made.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })));
 });
 
 async function gitIn(cwd: string, args: ReadonlyArray<string>): Promise<string> {

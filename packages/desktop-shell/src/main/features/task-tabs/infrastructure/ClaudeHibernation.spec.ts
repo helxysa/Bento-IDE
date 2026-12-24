@@ -16,7 +16,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  fs.rmSync(dir, { recursive: true, force: true });
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 function probeOf(lastActivityEpochSec: number, paneTitle = '✳ Revisar PR'): AgentProbe {

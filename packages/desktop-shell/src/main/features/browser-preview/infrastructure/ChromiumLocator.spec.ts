@@ -19,6 +19,6 @@ describe('ChromiumLocator', () => {
     fs.writeFileSync(path.join(dir, 'chrome'), '#!/bin/sh\n', { mode: 0o755 });
     expect(await findChromiumBinary({ PLAYWRIGHT_BROWSERS_PATH: root })).toBe(path.join(dir, 'chrome'));
     expect(await findChromiumBinary({ PLAYWRIGHT_BROWSERS_PATH: path.join(root, 'nada') })).toBeNull();
-    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 });

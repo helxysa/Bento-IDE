@@ -12,7 +12,7 @@ const leaked: HeadlessBrowserProcess[] = [];
 
 afterAll(() => {
   leaked.forEach((browser) => browser.killNow());
-  fs.rmSync(root, { recursive: true, force: true });
+  fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 describe('browserGroupsIn', () => {

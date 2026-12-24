@@ -176,7 +176,7 @@ test.describe('E2 E2E — Abas estilo tmux, Smart Worktree, Pool LRU & Proteçã
           tab.tmuxSessionName
         ]).catch(() => undefined);
       }
-      await fs.rm(tempRoot, { recursive: true, force: true });
+      await fs.rm(tempRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   });
 });

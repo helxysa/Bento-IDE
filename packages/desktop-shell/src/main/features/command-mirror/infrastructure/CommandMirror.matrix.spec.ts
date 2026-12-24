@@ -33,7 +33,7 @@ beforeAll(() => {
   }
 });
 
-afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+afterAll(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 /** Por padrão espelha tudo (inclusive `echo`), para a matriz não depender da lista de só leitura. */
 function harness(settings: Partial<ToolsSettingsDto> = { mirrorReadOnlyCommands: true }, extra: { readonly limit?: number; readonly history?: CommandHistory } = {}) {

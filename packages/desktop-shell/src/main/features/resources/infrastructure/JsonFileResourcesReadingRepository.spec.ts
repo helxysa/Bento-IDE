@@ -17,7 +17,7 @@ const reading: ProjectResourcesDto = {
 
 describe('JsonFileResourcesReadingRepository', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-readings-'));
-  afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('guarda a última leitura por projeto em 0600 (pasta 0700) e lê de volta depois de reabrir', async () => {
     const base = path.join(dir, 'readings');

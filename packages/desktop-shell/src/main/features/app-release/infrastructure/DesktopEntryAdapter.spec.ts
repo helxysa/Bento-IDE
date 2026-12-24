@@ -22,7 +22,7 @@ function setup() {
 
 afterEach(() => {
   for (const dir of dirs.splice(0)) {
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 

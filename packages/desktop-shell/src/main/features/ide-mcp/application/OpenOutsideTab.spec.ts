@@ -62,7 +62,7 @@ beforeAll(() => {
     listWorktrees: async () => `worktree ${linked}\nHEAD abc\n\nworktree ${path.dirname(farWorktree)}\nHEAD def\n`
   });
 });
-afterAll(() => fs.rmSync(base, { recursive: true, force: true }));
+afterAll(() => fs.rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 describe('resolveForViewing', () => {
   it('aceita a aba, worktree vizinha e raiz da pasta vinculada; relativo parte da aba', async () => {

@@ -12,6 +12,6 @@ describe('HeadlessBrowserProcess sem o executável', () => {
     await expect(browser.start(() => (exited += 1))).rejects.toThrow(/Não deu para abrir o Chromium \(.*ENOENT/);
     expect(browser.isRunning()).toBe(false);
     expect(exited).toBe(1);
-    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 });

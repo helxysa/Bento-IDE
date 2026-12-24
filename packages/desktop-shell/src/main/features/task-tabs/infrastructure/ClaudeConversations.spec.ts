@@ -14,7 +14,7 @@ beforeEach(() => {
   file = path.join(dir, 'bento', 'claude-conversations.json');
 });
 
-afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+afterEach(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 describe('ClaudeConversations', () => {
   it('guarda o id por aba (0600) e lê de novo depois de reabrir o app', async () => {

@@ -18,7 +18,7 @@ beforeEach(() => {
   fs.mkdirSync(spool, { mode: 0o700 });
 });
 
-afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+afterEach(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 function setup() {
   const scrub = async (_tabId: string, text: string) => text.split('hunter2').join('<segredo:SENHA>');

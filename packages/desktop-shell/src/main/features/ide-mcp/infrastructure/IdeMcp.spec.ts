@@ -23,7 +23,7 @@ beforeAll(() => {
   fs.symlinkSync(outside, path.join(root, 'atalho'));
 });
 
-afterAll(() => fs.rmSync(path.dirname(root), { recursive: true, force: true }));
+afterAll(() => fs.rmSync(path.dirname(root), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 describe('resolveInsideWorkspace', () => {
   it('aceita relativo e absoluto dentro da pasta', async () => {
@@ -210,7 +210,7 @@ describe('IdeMcpRuntime.writeConfigForTab', () => {
     fs.writeFileSync(path.join(dir, 't3.json'), '{quebrado');
     expect(await runtime.readBrowserPort('t3')).toBeNull();
     await runtime.stop();
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 });
 

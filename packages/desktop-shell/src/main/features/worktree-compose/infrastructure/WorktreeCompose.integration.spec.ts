@@ -96,7 +96,7 @@ describe.skipIf(!hasCompose)('compose compartilhado entre worktrees (integraçã
     try {
       run(base, ['compose', '-p', project, 'down', '-v', '--remove-orphans', '--timeout', '1']);
     } finally {
-      fs.rmSync(base, { recursive: true, force: true });
+      fs.rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   }, 120_000);
 

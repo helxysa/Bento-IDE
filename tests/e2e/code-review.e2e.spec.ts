@@ -104,7 +104,7 @@ test.describe('E4 E2E — Card Review (N files changed +X -Y) & Diff Accept/Reje
       await execFileAsync('/usr/bin/tmux', ['-S', tmuxSocketPath, 'kill-server']).catch(
         () => undefined
       );
-      await fs.rm(tempRoot, { recursive: true, force: true });
+      await fs.rm(tempRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   });
 });

@@ -18,7 +18,7 @@ describe('DuDiskUsageAdapter com du real', () => {
   fs.writeFileSync(path.join(root, 'src/f'), Buffer.alloc(300_000, 1));
   fs.writeFileSync(path.join(root, 'worktrees/a/g'), Buffer.alloc(600_000, 1));
   fs.symlinkSync('/usr', path.join(root, 'node_modules'));
-  afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+  afterAll(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('mede depois do primeiro pedido, sem seguir links e sem a pasta excluída, e guarda em cache', async () => {
     let now = 0;

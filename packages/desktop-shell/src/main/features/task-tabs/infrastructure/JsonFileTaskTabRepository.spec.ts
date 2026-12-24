@@ -14,7 +14,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await fs.rm(tempDir, { recursive: true, force: true });
+  await fs.rm(tempDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 function tabOf(id: string, projectId = 'proj-1'): TaskTab {

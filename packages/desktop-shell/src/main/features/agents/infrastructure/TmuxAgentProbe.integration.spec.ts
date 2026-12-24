@@ -33,7 +33,7 @@ describe.skipIf(!hasTmux)('TmuxAgentProbe com tmux real', () => {
 
   afterAll(async () => {
     await tmux('kill-server').catch(() => undefined);
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('distingue claude ativo, claude encerrado e sem sessão', async () => {

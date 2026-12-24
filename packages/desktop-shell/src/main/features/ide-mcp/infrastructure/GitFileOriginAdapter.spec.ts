@@ -66,7 +66,7 @@ describe('GitFileOriginAdapter', () => {
       fs.writeFileSync(path.join(dir, 'worktrees', 'FL-1', 'a.py'), '');
       expect(await new GitFileOriginAdapter().describe(path.join(dir, 'worktrees', 'FL-1', 'a.py'), dir)).toBe('worktrees/FL-1 · branch fix/x');
     } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   });
 });

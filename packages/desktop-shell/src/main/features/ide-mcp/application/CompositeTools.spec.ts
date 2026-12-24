@@ -46,7 +46,7 @@ beforeAll(() => {
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-composite-')));
   fs.writeFileSync(path.join(root, 'a.ts'), 'const a = 1;\n');
 });
-afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+afterAll(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 describe('open_local_app', () => {
   const gateway: LocalAppGateway = {
@@ -115,7 +115,7 @@ describe('finish_recording', () => {
     const before = flows.length;
     expect((await tool('finish_recording', { title: 'Só GIF' })).json).not.toHaveProperty('board');
     expect(flows).toHaveLength(before);
-    fs.rmSync(path.join(root, '.bento'), { recursive: true });
+    fs.rmSync(path.join(root, '.bento'), { recursive: true, maxRetries: 10, retryDelay: 100 });
     expect((await tool('finish_recording', { title: 'x' })).text).toContain('Nenhum vídeo');
   });
 });

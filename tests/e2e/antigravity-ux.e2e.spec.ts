@@ -122,7 +122,7 @@ test.describe('E5 E2E — Antigravity UX (Turn Dots, @Contexto, /compact & Start
       await execFileAsync('/usr/bin/tmux', ['-S', tmuxSocketPath, 'kill-server']).catch(
         () => undefined
       );
-      await fs.rm(tempRoot, { recursive: true, force: true });
+      await fs.rm(tempRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   });
 });

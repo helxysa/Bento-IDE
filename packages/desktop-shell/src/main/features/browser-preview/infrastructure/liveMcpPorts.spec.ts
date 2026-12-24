@@ -70,11 +70,11 @@ describe('portas dos MCPs bento-browser vivos', () => {
           live = (await findLiveMcpPorts()).has('aba-velha');
         }
         expect((await findTabsWithStaleBrowserMcp()).has('aba-velha')).toBe(false);
-        fs.rmSync(dir, { recursive: true, force: true });
+        fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
         expect((await findTabsWithStaleBrowserMcp()).has('aba-velha')).toBe(true);
       } finally {
         process.kill(-(old.pid ?? 0), 'SIGKILL');
-        fs.rmSync(dir, { recursive: true, force: true });
+        fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
       }
     });
   });

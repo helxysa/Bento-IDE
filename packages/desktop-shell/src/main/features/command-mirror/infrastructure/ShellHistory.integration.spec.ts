@@ -92,7 +92,7 @@ describe.skipIf(!fs.existsSync(TMUX))('terminal comum grava os comandos digitado
     expect(trapped.entries).toEqual([]);
     expect(trapped.screen).toContain('bento-vivo-21');
     execFileSync(TMUX, ['-S', path.join(dir, 'tmux.sock'), 'kill-server']);
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     const plain = await typeInRegularTerminal('/bin/sh', {}, ['echo bento-sh-$((40+2))']);
     expect(plain.entries).toEqual([]);
     expect(plain.screen).toContain('bento-sh-42');

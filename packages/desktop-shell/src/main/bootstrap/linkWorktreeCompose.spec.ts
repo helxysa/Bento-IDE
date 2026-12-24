@@ -34,7 +34,7 @@ describe('linkWorktreeCompose', () => {
       expect(await h.resolve(name, h.worktree)).toEqual({ COMPOSE_PROJECT_NAME: 'orig' });
     }
     expect(h.calls[0]).toEqual({ tabId: 't1', directory: h.worktree, tabIndex: 2, portOffset: 20 });
-    await fs.rm(h.root, { recursive: true, force: true });
+    await fs.rm(h.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('pasta normal (.git pasta), outra pasta ou sessão sem aba: nada muda e o compose nem é lido', async () => {
@@ -42,6 +42,6 @@ describe('linkWorktreeCompose', () => {
     expect(await h.resolve('bento_p_2_ab', h.plain)).toEqual({});
     expect(await h.resolve('bento_outra_1_cd', h.worktree)).toEqual({});
     expect(h.calls).toEqual([]);
-    await fs.rm(h.root, { recursive: true, force: true });
+    await fs.rm(h.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 });

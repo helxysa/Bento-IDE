@@ -37,7 +37,7 @@ describe('hook do Bash que alimenta o espelho', () => {
 
   afterAll(async () => {
     await runtime.stop();
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('só avisa o Bento: sai com 0, sem nada no stdout ou stderr, e o token fica num arquivo 0600', async () => {

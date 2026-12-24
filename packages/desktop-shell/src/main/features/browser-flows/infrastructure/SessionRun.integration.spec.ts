@@ -90,7 +90,7 @@ describe.skipIf(!binary)('perfis de sessão e fluxos com parâmetros e segredos'
   afterAll(async () => {
     await browser.stop();
     server.close();
-    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('parâmetro e segredo: nada de senha no arquivo nem nas respostas; parâmetro faltando tem nome', async () => {

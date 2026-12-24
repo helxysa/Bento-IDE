@@ -52,7 +52,7 @@ async function simulateWrites(repo: string): Promise<void> {
 }
 
 afterEach(async () => {
-  await Promise.all(cleanup.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
+  await Promise.all(cleanup.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })));
 });
 
 describe('revisão: lista completa e diff real (git temporário)', () => {

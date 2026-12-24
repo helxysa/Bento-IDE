@@ -143,7 +143,7 @@ test.describe('Toggle Chat / Claude Code no terminal do Theia', () => {
         app.process().kill('SIGKILL');
       }
       await execFileAsync('/usr/bin/tmux', ['-S', tmuxSocketPath, 'kill-server']).catch(() => undefined);
-      await fs.rm(tempRoot, { recursive: true, force: true });
+      await fs.rm(tempRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   });
 });
@@ -255,7 +255,7 @@ test.describe('MCP do IDE com o Theia real'
         app.process().kill('SIGKILL');
       }
       await execFileAsync('/usr/bin/tmux', ['-S', tmuxSocketPath, 'kill-server']).catch(() => undefined);
-      await fs.rm(tempRoot, { recursive: true, force: true });
+      await fs.rm(tempRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   });
 });

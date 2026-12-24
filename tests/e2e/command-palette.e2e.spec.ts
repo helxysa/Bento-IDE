@@ -60,7 +60,7 @@ test.describe('Navbar Config & Search Everywhere (estilo JetBrains)', () => {
       await expect(page.getByTestId('workspace-name-input')).toBeVisible();
     } finally {
       await app?.close();
-      await fs.rm(tempRoot, { recursive: true, force: true });
+      await fs.rm(tempRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   });
 });

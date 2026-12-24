@@ -67,7 +67,7 @@ describe('rota do hook do navegador', () => {
   });
   afterAll(async () => {
     await runtime.stop();
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('204 vazio para o hook, que só olha ferramentas do bento-browser e nunca decide nada', async () => {

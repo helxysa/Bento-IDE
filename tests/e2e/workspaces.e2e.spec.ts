@@ -95,7 +95,7 @@ test.describe('E1 E2E — Overview de Workspaces & Vínculo de Projetos (Electro
       if (app) {
         await app.close();
       }
-      await fs.rm(tempRoot, { recursive: true, force: true });
+      await fs.rm(tempRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   });
 });

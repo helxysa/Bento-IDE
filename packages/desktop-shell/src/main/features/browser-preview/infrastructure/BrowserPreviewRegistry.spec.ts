@@ -32,7 +32,7 @@ describe('BrowserPreviewRegistry: porta da aba e aviso de uso pela IA', () => {
 
   afterAll(() => {
     registry.killAllNow();
-    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('restore abre a porta que o Claude vivo já conhece; reservas simultâneas não abrem 2 proxies', async () => {

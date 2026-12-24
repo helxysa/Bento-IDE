@@ -12,7 +12,7 @@ const cleanupItems: Array<{ adapter: TmuxCliSessionAdapter; sessionName: string;
 afterEach(async () => {
   for (const item of cleanupItems.splice(0)) {
     await item.adapter.killSession(item.sessionName);
-    await fs.rm(item.dir, { recursive: true, force: true });
+    await fs.rm(item.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 

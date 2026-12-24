@@ -15,7 +15,7 @@ function makeRepo() {
 }
 
 afterEach(() => {
-  roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true }));
+  roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 });
 
 describe('JsonFileAgentBoardRepository', () => {

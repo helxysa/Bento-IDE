@@ -30,7 +30,7 @@ describe.skipIf(!binary)('atividade do navegador da aba (bolinha do globo)', () 
 
   afterAll(async () => {
     await registry.stopAll();
-    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('página aberta por outro cliente (o Claude) sem a aba Navegador: avisa; com a aba aberta: não', async () => {

@@ -34,7 +34,7 @@ describe.skipIf(!fs.existsSync(TMUX))('ProcTabMemoryAdapter com tmux real', () =
   const socket = path.join(dir, 'tmux.sock');
   afterAll(async () => {
     await execFileAsync(TMUX, ['-S', socket, 'kill-server']).catch(() => undefined);
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('soma a RAM por parte (terminal, Claude, terminais de comando) e dá zero para aba sem sessão', async () => {

@@ -22,7 +22,7 @@ describe('parseWorktreePorcelain', () => {
 
 describe('GitWorktreeInventoryAdapter com git real', () => {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-inv-')));
-  afterAll(() => fs.rmSync(base, { recursive: true, force: true }));
+  afterAll(() => fs.rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('lista raiz e worktree git com branch e pendência', async () => {
     const root = path.join(base, 'repo');
