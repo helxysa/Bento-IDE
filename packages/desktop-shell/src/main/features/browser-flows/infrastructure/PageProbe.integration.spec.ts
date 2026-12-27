@@ -15,8 +15,8 @@ import { PageProbe } from './PageProbe';
 const binary = await findTestChromium();
 
 // Os três casos do relatório de QA: botão que só responde depois da animação, botão coberto por uma
-// camada transparente, botão normal; e um com animação sem fim. A animação de 6 s precisa durar mais que abrir
-// o Node (mais de 1 s no CI do Windows) e os 2 s do clique normal: acabando antes, o caso testado é outro.
+// camada transparente, botão normal; e um com animação sem fim. A animação de 6 s precisa durar mais que ligar
+// no navegador e os 2 s do clique normal: acabando antes, o caso testado é outro.
 const PAGE = `<!doctype html><title>t</title>
 <style>
 @keyframes slide { from { transform: translateX(0) } to { transform: translateX(200px) } }
@@ -89,17 +89,32 @@ describe.skipIf(!binary)('click_smart e prepare_recording no navegador da aba (C
   }, 30_000);
 
   it('botão animando: espera a animação e clica de verdade (o clique pega)', async () => {
-    // Recomeça a animação agora: carregada no início, ela podia acabar antes (máquina carregada).
-    await page.evaluate(() => {
-      const button = document.getElementById('anim') as HTMLElement;
-      (window as unknown as { ready: boolean }).ready = false;
-      button.style.animation = 'none';
-      void button.offsetWidth;
-      button.style.animation = '';
+    const restart = () =>
+      page.evaluate(() => {
+        const button = document.getElementById('anim') as HTMLElement;
+        (window as unknown as { ready: boolean }).ready = false;
+        button.style.animation = 'none';
+        void button.offsetWidth;
+        button.style.animation = '';
+      });
+    // A animação recomeça quando o processo do clique chega ao navegador: em máquina carregada, só abrir o
+    // Node já passou dos 4 s que sobravam, e ela acabava antes do clique.
+    const direct = endpoint;
+    const gate = http.createServer((req, res) => {
+      void restart()
+        .then(() => fetch(new URL(req.url ?? '', direct)))
+        .then(async (answer) => res.end(await answer.text()), () => res.destroy());
     });
-    const result = await tool('click_smart', { role: 'button', name: 'Animado' });
-    expect(result).toMatchObject({ clicked: true, method: 'after-wait', animating: 'slide' });
-    expect(await page.title()).toBe('t anim');
+    await new Promise<void>((resolve) => gate.listen(0, '127.0.0.1', resolve));
+    endpoint = `http://127.0.0.1:${(gate.address() as AddressInfo).port}`;
+    try {
+      const result = await tool('click_smart', { role: 'button', name: 'Animado' });
+      expect(result).toMatchObject({ clicked: true, method: 'after-wait', animating: 'slide' });
+      expect(await page.title()).toBe('t anim');
+    } finally {
+      endpoint = direct;
+      gate.close();
+    }
   }, 30_000);
 
   it('botão coberto por camada transparente: clique por DOM, dizendo o que está por cima', async () => {
