@@ -7878,10 +7878,10 @@ node-int64@^0.4.0:
   resolved "https://registry.yarnpkg.com/node-int64/-/node-int64-0.4.0.tgz#87a9065cdb355d3182d8f94ce11188b825c68a3b"
   integrity sha512-O5lz91xSOeoXP6DulyHfllpq+Eg00MWitZIbtPfoSEvqIHdl5gfcY6hYzDWnj0qD5tz52PI08u9qUvSVeUBeHw==
 
-node-pty@1.2.0-beta.12:
-  version "1.2.0-beta.12"
-  resolved "https://registry.yarnpkg.com/node-pty/-/node-pty-1.2.0-beta.12.tgz#4ea572e1b655e19c005f6e34e948e18ffd040d21"
-  integrity sha512-uExTCG/4VmSJa4+TjxFwPXv8BfacmfFEBL6JpxCMDghcwqzvD0yTcGmZ1fKOK6HY33tp0CelLblqTECJizc+Yw==
+node-pty@1.2.0-beta.12, node-pty@1.2.0-beta.13:
+  version "1.2.0-beta.13"
+  resolved "https://registry.yarnpkg.com/node-pty/-/node-pty-1.2.0-beta.13.tgz#fe367d0f5afd7a004eabb6318f6d5907a9927533"
+  integrity sha512-ZbbJ7aJdmvRA53bw30D6YSJJKqo1IXTojD0kJeHZ/xZIxr7p1DCmvOmrOnjUo/rn1z4MDwKQGpx0C7K+cRKETw==
   dependencies:
     node-addon-api "^7.1.0"
 

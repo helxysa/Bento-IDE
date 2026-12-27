@@ -8,7 +8,7 @@ Aprovado em 24/12/2026. Sem WSL, Cygwin, MSYS2 nem `tmux`. O Linux continua como
 - Symlink de arquivo: `EPERM` sem privilégio. Hardlink funciona no mesmo volume.
 - `rename` por cima de arquivo aberto: `EPERM`. Arquivo apagado e ainda aberto tem `nlink` 0, como no Linux.
 - Antes do port: build e typecheck quebrados (`SessionTimings.tsx` e `sessionTimings.ts` viram o mesmo nome), 137 testes unitários e 8 de fitness falhando.
-- `node-pty` 1.2.0-beta.12 já vem com o Theia, com binário N-API pronto: carrega no Node e no Electron 35 sem recompilar. `useConpty` é ignorado nessa versão (ConPTY é sempre usado).
+- `node-pty` 1.2.0-beta.12 já vem com o Theia, com binário N-API pronto: carrega no Node e no Electron 35 sem recompilar. Desde 27/12/2026 o `resolutions` do `package.json` da raiz põe a beta.13 no lugar, para o Bento e o Theia: na beta.12, programas que saíam no mesmo instante derrubavam o serviço e todas as sessões ([#921](https://github.com/microsoft/node-pty/issues/921)). Quando o Theia pedir a beta.13 ou mais nova, o `resolutions` sai. `useConpty` é ignorado nessa versão (ConPTY é sempre usado).
 - Serviço destacado (`detached`, `windowsHide`) com ConPTY sobrevive a quem o criou, responde por named pipe, e `kill()` leva o shell e o neto.
 - ConPTY do Windows: shell que sai sozinho deixa um `conhost.exe` (25 em 50 ciclos, só nas saídas naturais); com `kill()`, nenhum. A `conpty.dll` do pacote não deixa sobra, mas demora cerca de 3 s para avisar a saída.
 - Hook de PowerShell (`-NoExit -EncodedCommand`, `PSConsoleHostReadLine` + `prompt`): comando, pasta, código de saída e acentos corretos no 7 e no 5.1, sem tocar no perfil.

@@ -171,6 +171,19 @@ describe('serviço de sessões do Windows', { timeout: 60_000 }, () => {
     expect(await sessions.screen('bento_viva')).toContain('VIVA');
   });
 
+  it('programas encerrados no mesmo instante não derrubam o serviço nem as outras sessões', async () => {
+    const { client, launch, sessions } = await setup();
+    const cmd = path.join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'cmd.exe');
+    const running = async () => (await client.list()).filter((session) => session.alive && session.name !== 'bento_base');
+    // O node-pty 1.2.0-beta.12 caía numa parte das rodadas (microsoft/node-pty#921), com todas as sessões junto.
+    for (let round = 0; round < 3; round += 1) {
+      await Promise.all(Array.from({ length: 24 }, (_, index) => client.create(launch(`bento_${round}_${index}`, '', { steps: [{ program: cmd, args: ['/d', '/q'] }] }))));
+      (await running()).flatMap((session) => session.pid ?? []).forEach((pid) => process.kill(pid));
+      await vi.waitFor(async () => expect(await running()).toEqual([]), WAIT);
+    }
+    expect(await sessions.terminals.listSessions()).toContain('bento_base');
+  });
+
   it('serviço de outra versão do Bento: é encerrado, o app vê que não há sessão e abre o dele no lugar', async () => {
     const { address, sessions } = await setup();
     await sessions.powerOff();
