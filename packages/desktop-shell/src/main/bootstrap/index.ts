@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { app, BrowserWindow, ipcMain, nativeTheme } from 'electron';
 import { WINDOW_CONTROLS_IPC_CHANNELS } from '../../shared/contracts/window-controls-ipc';
+import { isPackagedApp } from '../shared/nodeRuntime';
 import { buildAppRelease } from './buildAppRelease';
 import { buildAppUpdate } from './buildAppUpdate';
 import { MainContainer } from './MainContainer';
@@ -69,54 +70,72 @@ function createMainWindow(container: MainContainer): BrowserWindow {
 
 // O mesmo do instalador do Windows: é por ele que a barra de tarefas junta a janela ao atalho.
 app.setAppUserModelId('dev.bento.ide');
-const container = new MainContainer();
-const appRelease = buildAppRelease(container.logger);
 
-process.on('uncaughtException', (error) => {
-  container.logger.error({
-    scope: 'main-process',
-    event: 'process.uncaught_exception',
-    message: error.message,
-    error
+// Duas cópias gravariam os mesmos arquivos, e abrir a segunda encerra o navegador das abas da primeira.
+// shortcut: só trava o app instalado; `yarn dev` e os e2e abrem ao lado dele, travar quando tiverem dados próprios.
+if (!isPackagedApp() || app.requestSingleInstanceLock()) {
+  startBento();
+} else {
+  app.exit(0);
+}
+
+function startBento(): void {
+  const container = new MainContainer();
+  const appRelease = buildAppRelease(container.logger);
+
+  process.on('uncaughtException', (error) => {
+    container.logger.error({
+      scope: 'main-process',
+      event: 'process.uncaught_exception',
+      message: error.message,
+      error
+    });
   });
-});
 
-process.on('unhandledRejection', (reason) => {
-  const message = reason instanceof Error ? reason.message : String(reason);
-  container.logger.error({
-    scope: 'main-process',
-    event: 'process.unhandled_rejection',
-    message,
-    error: reason
+  process.on('unhandledRejection', (reason) => {
+    const message = reason instanceof Error ? reason.message : String(reason);
+    container.logger.error({
+      scope: 'main-process',
+      event: 'process.unhandled_rejection',
+      message,
+      error: reason
+    });
   });
-});
 
-void app.whenReady().then(() => {
-  container.logger.timing('app.ready', process.uptime() * 1000);
-  nativeTheme.themeSource = 'dark';
-  container.registerIpcHandlers();
-  buildAppUpdate({ release: appRelease, shutdown: () => container.shutdown(), tabs: container.tabs }).register();
-  registerWindowControlsIpc();
-  createMainWindow(container);
-  appRelease.start();
+  void app.whenReady().then(() => {
+    container.logger.timing('app.ready', process.uptime() * 1000);
+    nativeTheme.themeSource = 'dark';
+    container.registerIpcHandlers();
+    buildAppUpdate({ release: appRelease, shutdown: () => container.shutdown(), tabs: container.tabs }).register();
+    registerWindowControlsIpc();
+    createMainWindow(container);
+    appRelease.start();
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createMainWindow(container);
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createMainWindow(container);
+      }
+    });
+  });
+
+  app.on('before-quit', () => {
+    container.shutdown();
+    appRelease.installPending();
+    app.exit(0);
+  });
+
+  app.on('window-all-closed', () => {
+    container.shutdown();
+    appRelease.installPending();
+    if (process.platform !== 'darwin') {
+      app.exit(0);
     }
   });
-});
 
-app.on('before-quit', () => {
-  container.shutdown();
-  appRelease.installPending();
-  app.exit(0);
-});
-
-app.on('window-all-closed', () => {
-  container.shutdown();
-  appRelease.installPending();
-  if (process.platform !== 'darwin') {
-    app.exit(0);
-  }
-});
+  app.on('second-instance', () => {
+    if (activeMainWindow?.isMinimized()) {
+      activeMainWindow.restore();
+    }
+    activeMainWindow?.focus();
+  });
+}
