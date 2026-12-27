@@ -103,6 +103,10 @@ jobs:
       # O navegador é o Chrome que já vem na máquina, como na de quem usa o Bento.
       - name: ffmpeg dos testes reais
         run: yarn playwright install ffmpeg
+      # Máquina nova: a primeira abertura leva uns 15 s a mais e, com os testes disputando a CPU, passava do prazo.
+      - name: Primeira abertura do Chrome
+        timeout-minutes: 3
+        run: '& "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" --headless --no-first-run "--user-data-dir=$env:RUNNER_TEMP\chrome" --dump-dom about:blank | Out-Host'
       - name: Testes
         env:
           BENTO_MCP_FLOW: '1'
