@@ -22,7 +22,7 @@ import {
 } from '../features/claude-accounts';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import { systemProcessTrees } from './systemBrowser';
-import { systemArgumentLimit, systemLoginTerminal } from './systemPrograms';
+import { systemArgumentLimit, systemLoginTerminal, systemPrograms } from './systemPrograms';
 
 export interface ClaudeAccountsWiringDeps {
   readonly claudeRepo: JsonFileClaudeAccountRepository;
@@ -47,7 +47,7 @@ export function buildClaudeAccounts(deps: ClaudeAccountsWiringDeps): ClaudeAccou
     terminal: systemLoginTerminal,
     env: process.env
   });
-  const execClaude = createClaudeExec({ processes: systemProcessTrees, maxPromptBytes: systemArgumentLimit });
+  const execClaude = createClaudeExec({ programs: systemPrograms, processes: systemProcessTrees, maxPromptBytes: systemArgumentLimit });
   const runtime = new ClaudeAccountRuntimeService({
     resolveCredentials: new ResolveExecutionCredentialsUseCase(
       claudeRepo,

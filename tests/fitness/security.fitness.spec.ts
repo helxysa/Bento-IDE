@@ -205,11 +205,14 @@ describe('FF-32: tela Recursos age só pela lista fechada; MCP só lê', () => {
   const resourceFiles = RESOURCES_DIRS.flatMap((dir) => collectFiles(dir, ['.ts'])).filter((file) => !file.endsWith('.spec.ts'));
   const argsOf = (raw: string) => [...raw.matchAll(/'([^']+)'/g)].map((part) => part[1]).join(' ');
 
-  it('só o adaptador do Docker (e o do compose, R69) chama o binário docker', () => {
-    const callers = PRODUCTION_DIRS.flatMap((dir) => collectFiles(dir, ['.ts', '.tsx']))
-      .filter((file) => !/\.spec\.tsx?$/.test(file) && file !== ADAPTER && file !== COMPOSE && /['"`]docker['"`]/.test(read(file)))
-      .map(toRelativeRepoPath);
-    expect(callers).toEqual([]);
+  it('só o adaptador do Docker (e o do compose, R69) recebe o binário docker, que só o `locateDocker` conhece', () => {
+    const using = (pattern: RegExp) =>
+      PRODUCTION_DIRS.flatMap((dir) => collectFiles(dir, ['.ts', '.tsx']))
+        .filter((file) => !/\.spec\.tsx?$/.test(file) && pattern.test(read(file)))
+        .map(toRelativeRepoPath);
+    const [wiring, locator] = ['bootstrap/buildResources.ts', 'platform/dockerBinary.ts'].map((file) => toRelativeRepoPath(path.join(MAIN_DIR, file)));
+    expect([using(/['"`]docker['"`]/), using(/\blocateDocker\(/)]).toEqual([[locator], [wiring, locator]]);
+    expect(using(/this\.dockerBinary\b/).sort()).toEqual([ADAPTER, COMPOSE].map(toRelativeRepoPath));
   });
 
   it('a lista de subcomandos é fechada, toda chamada começa por um deles e nada usa shell', () => {

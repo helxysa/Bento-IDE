@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { fakeProgram } from '@bento/test-support';
+import { DOCKER_BINARY, fakeProgram, windowsOnly, withoutExePathGuard } from '@bento/test-support';
 import { DockerComposeCliAdapter, parseComposeConfig, supportsMergeTags } from './DockerComposeCliAdapter';
 import { WorktreeComposeEnvAdapter } from './WorktreeComposeEnvAdapter';
 
@@ -110,5 +110,16 @@ describe('WorktreeComposeEnvAdapter (casos que ficam isolados)', () => {
     expect(shared).toEqual({ environment: { COMPOSE_PROJECT_NAME: 'orig' }, notice: 'Containers: infra compartilhada com o projeto "orig".' });
     const broken = await adapter(fakeDocker('docker-quebrado', FAILS('no such file'))).envFor({ tabId: 't', directory: worktree, tabIndex: 2, portOffset: 20 });
     expect(broken).toEqual({ environment: {}, notice: 'Containers isolados nesta aba: docker compose: no such file.' });
+  });
+
+  windowsOnly('no Linux o nome de um programa só é procurado no PATH').it('docker.exe que veio no repositório nunca abre', async () => {
+    const { original, worktree } = layout('plantado');
+    const opened = path.join(dir, 'plantado.log');
+    for (const folder of [original, worktree]) {
+      fakeProgram(path.join(folder, 'docker'), `fs.appendFileSync(${JSON.stringify(opened)}, args.join(' ')); print('{"services":{}}');`);
+    }
+    const real = new WorktreeComposeEnvAdapter(new DockerComposeCliAdapter(DOCKER_BINARY), path.join(dir, 'overrides'));
+    await withoutExePathGuard(() => real.envFor({ tabId: 't', directory: worktree, tabIndex: 2, portOffset: 20 }));
+    expect(fs.existsSync(opened)).toBe(false);
   });
 });

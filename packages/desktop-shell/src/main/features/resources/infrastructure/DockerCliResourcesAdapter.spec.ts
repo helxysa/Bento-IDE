@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { fakeProgram } from '@bento/test-support';
+import { DOCKER_BINARY, fakeProgram } from '@bento/test-support';
 import { DockerCliResourcesAdapter, dockerErrorMessage, isAllowedDockerCommand } from './DockerCliResourcesAdapter';
 import { parseSystemDf } from './dockerDiskUsage';
 import { normalizeImageReference, parseDockerSize, parseImages, parseInspect, parseStats } from './dockerParsers';
@@ -233,7 +233,7 @@ describe('DockerCliResourcesAdapter', () => {
   })();
 
   it.skipIf(!hasDocker)('Docker de verdade: lê sem erro', async () => {
-    const snapshot = await new DockerCliResourcesAdapter().snapshot();
+    const snapshot = await new DockerCliResourcesAdapter(DOCKER_BINARY).snapshot();
     expect(snapshot.available).toBe(true);
   }, 30_000);
 });

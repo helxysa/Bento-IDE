@@ -4,7 +4,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { GIT_BINARY } from '@bento/test-support';
+import { DOCKER_BINARY, GIT_BINARY } from '@bento/test-support';
 import { DockerComposeCliAdapter } from './DockerComposeCliAdapter';
 import { WorktreeComposeEnvAdapter } from './WorktreeComposeEnvAdapter';
 
@@ -80,7 +80,7 @@ function compose(port: number): string {
 /** Compose de verdade numa pasta temporária: duas pastas, um banco só, nenhuma recriação, app de cada uma na sua porta. */
 describe.skipIf(!hasCompose)('compose compartilhado entre worktrees (integração real)', () => {
   let port = 0;
-  const adapter = new WorktreeComposeEnvAdapter(new DockerComposeCliAdapter(), path.join(base, 'overrides'));
+  const adapter = new WorktreeComposeEnvAdapter(new DockerComposeCliAdapter(DOCKER_BINARY), path.join(base, 'overrides'));
 
   beforeAll(async () => {
     port = await freePort();

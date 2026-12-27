@@ -85,7 +85,7 @@ export class DockerCliResourcesAdapter implements DockerGateway, DockerControlGa
   private usage: { readonly at: number; readonly value: DockerDiskUsage } | null = null;
 
   public constructor(
-    private readonly dockerBinary: string = 'docker',
+    private readonly dockerBinary: string,
     private readonly now: () => number = Date.now
   ) {}
 

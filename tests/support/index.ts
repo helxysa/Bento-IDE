@@ -12,6 +12,7 @@ import { SessionServiceClient } from '../../packages/desktop-shell/src/main/feat
 import { findChromiumBinary } from '../../packages/desktop-shell/src/main/features/browser-preview/infrastructure/ChromiumLocator';
 import { findPlaywrightFfmpeg } from '../../packages/desktop-shell/src/main/features/recordings/infrastructure/FfmpegGifAdapter';
 import { browserPlacesFor } from '../../packages/desktop-shell/src/main/platform/browserPlaces';
+import { locateDocker } from '../../packages/desktop-shell/src/main/platform/dockerBinary';
 import { locateGit } from '../../packages/desktop-shell/src/main/platform/gitBinary';
 import { posixScript } from '../../packages/desktop-shell/src/main/features/task-tabs/infrastructure/posixSessionScript';
 import { createClaudeHooks } from '../../packages/desktop-shell/src/main/platform/claudeHooks';
@@ -58,6 +59,7 @@ export function windowsPending(_milestone: 'M2' | 'M3' | 'M4' | 'M5', _what: str
 export const findTestBash = async (): Promise<string | null> => (onWindows ? (await findWindowsShells(process.env, testProgramLookup({ PATH: process.env['PATH'] ?? '' }, os.homedir()))).bash : '/bin/bash');
 
 export const GIT_BINARY = locateGit(process.platform, process.env);
+export const DOCKER_BINARY = locateDocker(process.platform, process.env);
 export const testGit = createGitRunner(GIT_BINARY);
 export const testSharedFiles = createSharedFiles(process.platform);
 export const testWorktreeRemover = createWorktreeRemover(process.platform, testGit);
@@ -66,6 +68,8 @@ const browserPlaces = browserPlacesFor(process.platform, process.env, os.homedir
 export const testProcessTrees = createProcessTrees(process.platform, process.env);
 export const testArgumentLimit = argumentLimit(process.platform);
 export const testProgramLookup = (env: Record<string, string>, home: string): ProgramLookup => createProgramLookup(process.platform, env, home);
+/** Programas desta máquina, como o app os acha. */
+export const testPrograms = createProgramLookup(process.platform, process.env, os.homedir());
 export const testClaudeHooks = createClaudeHooks(process.platform, process.env);
 export const testFileWriters = createFileWriters(process.platform, process.env);
 export const testFolderMeasure = createFolderMeasure(process.platform, process.env);
@@ -81,6 +85,19 @@ async function requiredInCi(name: string, search: Promise<string | null>): Promi
 }
 export const findTestChromium = (): Promise<string | null> => requiredInCi('navegador', findChromiumBinary(browserPlaces));
 export const findTestFfmpeg = (): Promise<string | null> => requiredInCi('ffmpeg', findPlaywrightFfmpeg(browserPlaces));
+
+/**
+ * Como no Bento aberto pela pessoa: o Claude Code liga esta proteção do Windows nos terminais dele, e com
+ * ela um teste de programa plantado na pasta de trabalho passaria à toa.
+ */
+export async function withoutExePathGuard<T>(work: () => Promise<T>): Promise<T> {
+  vi.stubEnv('NoDefaultCurrentDirectoryInExePath', undefined);
+  try {
+    return await work();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+}
 
 /** O processo ainda roda? Zumbi do Linux (já saiu, falta alguém recolher) não conta. */
 export function isRunning(pid: number): boolean {

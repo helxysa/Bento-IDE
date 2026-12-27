@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promises as fs } from 'node:fs';
-import { programCall } from '../../../shared/programCall';
+import { locatedCall } from '../../../shared/programCall';
+import { type ProgramLookup } from '../../../shared/programLookup';
 
 /**
  * Versão mínima do Claude Code que o Bento usa por completo: regras de bloqueio por parâmetro
@@ -29,17 +30,21 @@ export function isOlderVersion(a: string, b: string): boolean {
 
 const cache = new Map<string, Promise<string | null>>();
 
+async function askVersion(programs: ProgramLookup, claudeBin: string): Promise<string | null> {
+  const { program, args } = await locatedCall(programs, claudeBin, ['--version']);
+  return new Promise((resolve) => {
+    execFile(program, [...args], { timeout: 10_000, windowsHide: true }, (error, stdout) => resolve(error ? null : parseClaudeVersion(stdout)));
+  });
+}
+
 /** `claude --version`, lembrada por binário e data do arquivo (atualizou, lê de novo). Falha → null. */
-export async function readClaudeVersion(claudeBin: string): Promise<string | null> {
+export async function readClaudeVersion(programs: ProgramLookup, claudeBin: string): Promise<string | null> {
   const stamp = await fs.stat(claudeBin).then((stat) => stat.mtimeMs, () => 0);
   const key = `${claudeBin}:${stamp}`;
   if (!cache.has(key)) {
     cache.set(
       key,
-      new Promise((resolve) => {
-        const { program, args } = programCall(claudeBin, ['--version']);
-        execFile(program, [...args], { timeout: 10_000, windowsHide: true }, (error, stdout) => resolve(error ? null : parseClaudeVersion(stdout)));
-      })
+      askVersion(programs, claudeBin).catch(() => null)
     );
   }
   return cache.get(key) ?? null;

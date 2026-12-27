@@ -33,7 +33,7 @@ import { buildResources } from './buildResources';
 import { linkWorktreeCompose } from './linkWorktreeCompose';
 import { systemRunningProcesses } from './systemBrowser';
 import { systemGit } from './systemGit';
-import { systemClaudeHooks } from './systemPrograms';
+import { systemClaudeHooks, systemPrograms } from './systemPrograms';
 import { systemOutlivingLaunch, systemSessions } from './systemSessions';
 
 export interface ClaudeTerminalWiringDeps {
@@ -118,7 +118,7 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): ClaudeTermi
     sessionExists: (name) => deps.terminalGateway.hasSession(name),
     socketPath: deps.tmuxSocketPath,
     findClaudeBinary: () => deps.binaryResolver.findBinary('claude'),
-    readClaudeVersion,
+    readClaudeVersion: (claudeBin) => readClaudeVersion(systemPrograms, claudeBin),
     getActiveAccount: () => deps.claudeRepo.getActiveAccountSummary(),
     isClaudeRunning: async (name) => (await probe.probeAll([name])).get(name)?.claudeRunning === true,
     getToolsSettings: () => toolsSettings.readOrDefault(),

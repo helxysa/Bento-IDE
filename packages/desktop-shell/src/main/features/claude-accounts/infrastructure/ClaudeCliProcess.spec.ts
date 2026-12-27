@@ -2,10 +2,10 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { isRunning, testArgumentLimit, testProcessTrees, windowsOnly } from '@bento/test-support';
+import { fakeProgram, isRunning, testArgumentLimit, testProcessTrees, testPrograms, windowsOnly, withoutExePathGuard } from '@bento/test-support';
 import { createClaudeExec, fitPrompt } from './ClaudeCliProcess';
 
-const execClaude = createClaudeExec({ processes: testProcessTrees, maxPromptBytes: 1000 });
+const execClaude = createClaudeExec({ programs: testPrograms, processes: testProcessTrees, maxPromptBytes: 1000 });
 
 /** Claude de mentira: devolve o que recebeu; com `mudo`, abre um filho e nunca mais fala. */
 const FAKE_CLAUDE = `
@@ -52,6 +52,13 @@ describe('processo do Claude no chat', () => {
     expect(await run(['-p', prompt, '--model', 'sonnet'])).toEqual({ args: ['-p', prompt, '--model', 'sonnet'], stdin: '' });
   });
 
+  windowsOnly('no Linux o nome de um programa só é procurado no PATH').it('node.exe que veio no repositório nunca abre', async () => {
+    const project = path.join(dir, 'projeto');
+    await fs.mkdir(project);
+    fakeProgram(path.join(project, 'node'), "print('\"plantado\"');");
+    expect(await withoutExePathGuard(() => run(['-p', 'oi'], { cwd: project }))).toEqual({ args: ['-p', 'oi'], stdin: '' });
+  });
+
   it('pedido maior que a linha de comando vai pela entrada padrão, inteiro', async () => {
     const prompt = `histórico "longo"\n${'ação '.repeat(20_000)}`;
     const { args, stdin } = await run(['-p', prompt, '--model', 'sonnet']);
@@ -61,7 +68,7 @@ describe('processo do Claude no chat', () => {
   });
 
   it('o maior pedido que este sistema aceita como argumento chega mesmo, até só com aspas', async () => {
-    const exec = createClaudeExec({ processes: testProcessTrees, maxPromptBytes: testArgumentLimit });
+    const exec = createClaudeExec({ programs: testPrograms, processes: testProcessTrees, maxPromptBytes: testArgumentLimit });
     const prompt = '"'.repeat(testArgumentLimit);
     const { stdout } = await exec({ binaryPath: claude, args: ['-p', prompt, '--model', 'sonnet'], cwd: dir, env: process.env as Record<string, string> });
     expect(JSON.parse(stdout)).toEqual({ args: ['-p', prompt, '--model', 'sonnet'], stdin: '' });
@@ -74,7 +81,7 @@ describe('processo do Claude no chat', () => {
   });
 
   it('sem atividade, encerra o Claude e diz o motivo', async () => {
-    const impatient = createClaudeExec({ processes: testProcessTrees, maxPromptBytes: 1000, idleMs: 1500 });
+    const impatient = createClaudeExec({ programs: testPrograms, processes: testProcessTrees, maxPromptBytes: 1000, idleMs: 1500 });
     const pids: number[] = [];
     const running = impatient({ binaryPath: claude, args: ['mudo'], cwd: dir, env: process.env as Record<string, string>, onStdoutLine: (line) => pids.push(...(JSON.parse(line) as number[])) });
     await expect(running).rejects.toThrow(/Tempo limite/);
@@ -85,7 +92,7 @@ describe('processo do Claude no chat', () => {
   });
 
   windowsOnly('no Linux o Claude recebe SIGTERM e encerra os dele').it('sem atividade, os programas que o Claude abriu também saem', async () => {
-    const impatient = createClaudeExec({ processes: testProcessTrees, maxPromptBytes: 1000, idleMs: 1500 });
+    const impatient = createClaudeExec({ programs: testPrograms, processes: testProcessTrees, maxPromptBytes: 1000, idleMs: 1500 });
     const pids: number[] = [];
     await impatient({ binaryPath: claude, args: ['mudo'], cwd: dir, env: process.env as Record<string, string>, onStdoutLine: (line) => pids.push(...(JSON.parse(line) as number[])) }).catch(() => undefined);
     expect(pids).toHaveLength(2);

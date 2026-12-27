@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DOCKER_BINARY } from '@bento/test-support';
 import { DockerCliResourcesAdapter } from './DockerCliResourcesAdapter';
 
 const docker = (...args: string[]) => execFileSync('docker', args, { encoding: 'utf8', timeout: 120_000 }).trim();
@@ -25,7 +26,7 @@ async function stateOf(adapter: DockerCliResourcesAdapter): Promise<string | und
 
 /** Docker de verdade, sem janela: desligar e religar o mesmo container mantém o dado do volume. */
 describe.skipIf(!hasDocker)('ações do Docker (integração real)', () => {
-  const adapter = new DockerCliResourcesAdapter();
+  const adapter = new DockerCliResourcesAdapter(DOCKER_BINARY);
 
   beforeAll(() => {
     docker('volume', 'create', volume);

@@ -18,6 +18,7 @@ import {
   TabMemoryAdapter
 } from '../features/resources';
 import { DockerComposeCliAdapter, WorktreeComposeEnvAdapter } from '../features/worktree-compose';
+import { locateDocker } from '../platform/dockerBinary';
 import { resolveEnvOrConfigFile } from './bentoPaths';
 import { systemGit, systemSharedFiles, systemWorktreeRemover } from './systemGit';
 import { systemFolderMeasure, systemProcessMemory, systemSessions } from './systemSessions';
@@ -33,7 +34,8 @@ export function buildResources(deps: ResourcesWiringDeps): {
   readonly ipc: ResourcesIpcController;
   readonly worktreeCompose: WorktreeComposeEnvAdapter;
 } {
-  const docker = new DockerCliResourcesAdapter();
+  const dockerBinary = locateDocker(process.platform, process.env);
+  const docker = new DockerCliResourcesAdapter(dockerBinary);
   const useCase = new GetProjectResourcesUseCase({
     tabs: deps.taskTabRepo,
     inventory: new GitWorktreeInventoryAdapter(systemGit),
@@ -52,6 +54,6 @@ export function buildResources(deps: ResourcesWiringDeps): {
     reclaim: new ReclaimSpaceUseCase(useCase, docker, removal),
     watchChanges: new WatchDockerChangesUseCase(docker)
   });
-  const worktreeCompose = new WorktreeComposeEnvAdapter(new DockerComposeCliAdapter(), resolveEnvOrConfigFile('BENTO_COMPOSE_OVERRIDES_DIR', 'compose-overrides'));
+  const worktreeCompose = new WorktreeComposeEnvAdapter(new DockerComposeCliAdapter(dockerBinary), resolveEnvOrConfigFile('BENTO_COMPOSE_OVERRIDES_DIR', 'compose-overrides'));
   return { useCase, ipc, worktreeCompose };
 }

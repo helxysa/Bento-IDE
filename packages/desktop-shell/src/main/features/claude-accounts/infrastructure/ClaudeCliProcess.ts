@@ -1,7 +1,8 @@
 import { type ChildProcessByStdio, spawn } from 'node:child_process';
 import { type Readable, type Writable } from 'node:stream';
 import { type ProcessTrees } from '../../../shared/processTrees';
-import { programCall } from '../../../shared/programCall';
+import { locatedCall } from '../../../shared/programCall';
+import { type ProgramLookup } from '../../../shared/programLookup';
 
 export interface ExecClaudeRequest {
   readonly binaryPath: string;
@@ -16,6 +17,7 @@ export type ExecClaudeCliFn = (
 ) => Promise<{ readonly stdout: string; readonly stderr: string }>;
 
 export interface ClaudeExecOptions {
+  readonly programs: ProgramLookup;
   readonly processes: Pick<ProcessTrees, 'endChild'>;
   /** Maior pedido que ainda vai como argumento (`argumentLimit` do sistema). */
   readonly maxPromptBytes: number;
@@ -34,10 +36,10 @@ export function createClaudeExec(options: ClaudeExecOptions): ExecClaudeCliFn {
   return (request) => execClaude(request, options);
 }
 
-function execClaude(request: ExecClaudeRequest, options: ClaudeExecOptions): Promise<{ readonly stdout: string; readonly stderr: string }> {
+async function execClaude(request: ExecClaudeRequest, options: ClaudeExecOptions): Promise<{ readonly stdout: string; readonly stderr: string }> {
   const { binaryPath, cwd, env, onStdoutLine } = request;
   const { args, stdin } = fitPrompt(request.args, options.maxPromptBytes);
-  const call = programCall(binaryPath, args);
+  const call = await locatedCall(options.programs, binaryPath, args);
   return new Promise((resolve, reject) => {
     const child = spawn(call.program, [...call.args], {
       cwd,

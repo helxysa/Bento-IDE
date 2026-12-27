@@ -60,6 +60,22 @@ describe('FF-86: programa de fundo abre direto, sem shell e sem janela piscando'
   });
 });
 
+describe('FF-94: programa abre pelo caminho completo, nunca por um nome que o repositório possa ocupar', () => {
+  const MAIN = 'packages/desktop-shell/src/main';
+  const sources = productionSources().filter((file) => file.rel.startsWith('packages/'));
+  const matching = (...patterns: RegExp[]): string[] => sources.filter((file) => patterns.every((pattern) => pattern.test(file.content))).map((file) => file.rel);
+
+  it('nome fixo só no que roda no Linux: no Windows, ele abre primeiro o `.exe` da pasta de trabalho', () => {
+    const fixedName = /\b(?:spawn|spawnSync|execFile|execFileSync|execFileAsync)\(\s*['"`][\w.-]+['"`]/;
+    expect(matching(fixedName).sort()).toEqual([`${MAIN}/features/task-tabs/infrastructure/orphanTheiaBackends.ts`, `${MAIN}/platform/programLookup.ts`]);
+  });
+
+  it('script do npm abre pelo `locatedCall`; só o login usa o nome do Node, e o PowerShell não procura na pasta atual', () => {
+    const opensProgram = /\b(?:spawn|spawnSync|execFile|execFileSync|execFileAsync)\(/;
+    expect(matching(opensProgram, /\bprogramCall\(/)).toEqual([`${MAIN}/platform/loginTerminal.ts`]);
+  });
+});
+
 describe('FF-90: roteiro de PowerShell do Bento só enxerga os módulos do Windows', () => {
   it('quem abre o PowerShell em segundo plano começa por WINDOWS_MODULES_ONLY: módulos da máquina já o fizeram passar de 20 s', () => {
     const scripts = productionSources().filter((file) => /'-NonInteractive'/.test(file.content));

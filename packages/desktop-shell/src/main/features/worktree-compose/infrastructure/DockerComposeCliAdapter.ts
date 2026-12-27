@@ -57,7 +57,7 @@ export function supportsMergeTags(version: string | null): boolean {
 
 /** O compose de verdade, só para ler a configuração da pasta; o ambiente do Bento não vaza (sem `COMPOSE_*` herdado). */
 export class DockerComposeCliAdapter {
-  public constructor(private readonly dockerBinary: string = 'docker') {}
+  public constructor(private readonly dockerBinary: string) {}
 
   public async version(): Promise<string | null> {
     return (await this.compose(['compose', 'version', '--short'], { cwd: process.cwd(), env: {} }).catch(() => null))?.trim() ?? null;
