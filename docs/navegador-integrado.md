@@ -38,15 +38,15 @@ O Claude CLI de cada aba testa páginas num Chromium do próprio Bento, **sem ja
 - Claude rodando fora do Bento continua com o `playwright` do `~/.claude.json` (com janela).
 - Sessões do Claude abertas antes desta versão não têm o `bento-browser`: use o botão ↺ (reiniciar Claude CLI) ao lado do CLI, ou dê `/exit` e abra o CLI de novo (o Bento reabre o Claude quando a sessão ficou só no shell). A conversa antiga continua acessível com `/resume`.
 - Com o bloqueio desligado, o Claude pode ainda escolher o `playwright` ou o Claude in Chrome; a orientação do `--append-system-prompt` pede para usar o `bento-browser`.
-- Se o Bento for morto à força, o Chromium fica vivo até a próxima abertura do Bento, que o encerra. Se a porta da aba estiver ocupada por outro programa, o Claude abre sem o `bento-browser` e a aba mostra "A porta N já está em uso".
+- Se o Bento for morto à força, o Chromium fica vivo até a próxima abertura do Bento, que o encerra. Se a porta da aba estiver ocupada por outro programa, a aba usa a próxima livre e o Claude já abre com ela. Só não troca a porta que o Claude ainda aberto naquela aba chama: a aba mostra "A porta N já está em uso" até ela liberar, ou até reabrir o Claude (↺).
 - Sem Chromium no cache: o Claude abre normalmente, sem o `bento-browser`; a aba mostra como instalar (`npx playwright install chromium`).
 
 ## Testes (sem janela)
-- `BrowserPreview.integration.spec.ts`: Chromium real, transmissão de página aberta por outro cliente, porta ocupada, fechamento do app, viewport acompanhando o tamanho da aba. Todo navegador criado no arquivo é morto no `afterAll`, mesmo se um `expect` falhar.
-- `LazyCdpProxy.integration.spec.ts` (offset 1920): reservar não sobe o Chromium, a 1ª conexão sobe, o CDP passa pelo proxy, ocioso ele para e volta na próxima conexão.
-- `OrphanBrowserReaper.spec.ts` (offset 1930): Chromium que sobrou é encerrado e o perfil apagado.
-- `BrowserPreviewRegistry.spec.ts` (offset 2010-2012, sem Chromium): porta gravada reaberta no `restore`, reserva simultânea sem 2º proxy, aviso de conexão da IA. `BrowserTabEntries.spec.ts`: escolha da porta.
-- `ScreencastRecovery.integration.spec.ts` (offset 2020): uma falha ao começar a transmissão não deixa o painel sem imagem; cada comando do Claude avisa a aba, no máximo 1 vez a cada 3 s.
+- `BrowserPreview.integration.spec.ts`: Chromium real, transmissão de página aberta por outro cliente, porta ocupada (abre na seguinte), fechamento do app, viewport acompanhando o tamanho da aba. Todo navegador criado no arquivo é morto no `afterAll`, mesmo se um `expect` falhar.
+- `LazyCdpProxy.integration.spec.ts`: reservar não sobe o Chromium, a 1ª conexão sobe, o CDP passa pelo proxy, ocioso ele para e volta na próxima conexão.
+- `OrphanBrowserReaper.spec.ts`: Chromium que sobrou é encerrado e o perfil apagado.
+- `BrowserPreviewRegistry.spec.ts` (sem Chromium): porta gravada reaberta no `restore`, porta ocupada, reserva simultânea sem 2º proxy, aviso de conexão da IA. `BrowserTabEntries.spec.ts`: escolha da porta.
+- `ScreencastRecovery.integration.spec.ts`: uma falha ao começar a transmissão não deixa o painel sem imagem; cada comando do Claude avisa a aba, no máximo 1 vez a cada 3 s.
 - `BrowserMcpFlow.integration.spec.ts`: caminho completo (config da aba → proxy da aba → MCP do Playwright → clique → quadros na aba Navegador). Fica fora do `check:all`; rode com `BENTO_MCP_FLOW=1 npx vitest run packages/desktop-shell/src/main/features/browser-preview`.
 
 ## Gravar fluxos (v0.1.10)

@@ -47,8 +47,12 @@ export class BrowserPreviewRegistry {
   }
 
   private async openPort(tabId: string, entry: Entry): Promise<void> {
-    const others = async () => [...this.entries.takenPorts(), ...((await this.deps.livePortsOfOtherTabs?.(tabId).catch(() => [])) ?? [])];
-    await listenOnAllowedPort(entry, (port) => this.proxyFor(tabId, port), others).catch((error: unknown) => {
+    const callers = {
+      ofOtherTabs: async () => [...this.entries.takenPorts(), ...((await this.deps.livePortsOfOtherTabs?.(tabId).catch(() => [])) ?? [])],
+      // Sem conseguir ler quem a chama, a porta não muda.
+      ofLiveClaude: async () => (await this.deps.livePorts?.(tabId).catch(() => [entry.port])) ?? []
+    };
+    await listenOnAllowedPort(entry, (port) => this.proxyFor(tabId, port), callers).catch((error: unknown) => {
       this.update(tabId, { status: 'error', error: error instanceof Error ? error.message : 'Porta indisponível.' });
       throw error;
     });

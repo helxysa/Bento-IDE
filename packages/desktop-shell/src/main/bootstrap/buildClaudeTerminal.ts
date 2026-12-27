@@ -220,7 +220,7 @@ function mcpConfigPreparer(browser: BrowserPreviewWiring['registry'], ideMcp: Id
       await browser.stop(tabId).catch(() => undefined);
       return ideMcp.writeConfigForTab(tabId, null);
     }
-    // Porta ocupada: o Claude abre do mesmo jeito, só sem o navegador.
+    // Sem porta ou sem Chromium: o Claude abre do mesmo jeito, só sem o navegador.
     const endpoint = await browser.reserve(tabId).catch(() => null);
     return ideMcp.writeConfigForTab(tabId, endpoint, { lean: options.browserLean === true });
   };

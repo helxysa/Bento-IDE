@@ -44,7 +44,7 @@ export class LazyCdpProxy {
   public async listen(): Promise<void> {
     await new Promise<void>((resolve, reject) => {
       const onError = (error: NodeJS.ErrnoException) =>
-        reject(error.code === 'EADDRINUSE' ? new Error(`A porta ${this.options.port} já está em uso por outro processo.`) : error);
+        reject(error.code === 'EADDRINUSE' ? Object.assign(new Error(`A porta ${this.options.port} já está em uso por outro processo.`), { code: error.code }) : error);
       this.server.once('error', onError);
       this.server.listen(this.options.port, '127.0.0.1', () => {
         this.server.off('error', onError);

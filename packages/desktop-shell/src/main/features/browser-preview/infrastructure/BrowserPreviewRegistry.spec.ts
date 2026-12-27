@@ -6,12 +6,19 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { tabPort, testProcessTrees } from '@bento/test-support';
 import { BrowserPreviewRegistry } from './BrowserPreviewRegistry';
 
-// Portas fixas só em 127.0.0.1, exclusivas deste arquivo (R12): 29310..29316. Sem Chromium.
+// Portas fixas só em 127.0.0.1, exclusivas deste arquivo (R12): 29310..29319. Sem Chromium.
 // Abaixo de 32768: dali para cima o Linux dá a porta a qualquer programa, e o teste a achava ocupada.
 const OTHER = 29_310;
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-registry-'));
 const STORED = 29_312;
 const OLD = 29_314;
+
+/** Outro programa escutando na porta. */
+async function occupy(port: number): Promise<net.Server> {
+  const server = net.createServer();
+  await new Promise<void>((resolve, reject) => server.once('error', reject).listen(port, '127.0.0.1', resolve));
+  return server;
+}
 
 function connect(port: number): Promise<net.Socket> {
   return new Promise((resolve, reject) => {
@@ -61,6 +68,33 @@ describe('BrowserPreviewRegistry: porta da aba e aviso de uso pela IA', () => {
     await registry.remove('viva');
     await expect(connect(OLD)).rejects.toThrow(/ECONNREFUSED/);
     await expect(connect(STORED)).rejects.toThrow(/ECONNREFUSED/);
+  });
+
+  it('porta ocupada: a aba abre na próxima; a que um Claude vivo chama espera liberar e volta a mesma', async () => {
+    const [busy, live] = [29_317, 29_319];
+    const programs = await Promise.all([occupy(busy), occupy(live)]);
+    const moved = new BrowserPreviewRegistry({
+      processes: testProcessTrees,
+      findBinary: async () => '/bin/false',
+      profileRoot: root,
+      resolvePortOffset: async () => 0,
+      storedPort: async (tabId) => (tabId === 'viva' ? live : busy),
+      livePorts: async (tabId) => (tabId === 'viva' ? [live] : []),
+      emitState: () => undefined,
+      emitFrame: () => undefined
+    });
+    try {
+      expect(await moved.reserve('nova')).toBe(`http://127.0.0.1:${busy + 1}`);
+      (await connect(busy + 1)).destroy();
+      expect(moved.state('nova').error).toBeNull();
+      await expect(moved.reserve('viva')).rejects.toThrow(`A porta ${live} já está em uso`);
+      expect(moved.state('viva').status).toBe('error');
+      await new Promise((resolve) => programs[1].close(resolve));
+      expect(await moved.reserve('viva')).toBe(`http://127.0.0.1:${live}`);
+    } finally {
+      moved.killAllNow();
+      programs.forEach((program) => program.close());
+    }
   });
 
   it('pedido no meio da parada espera ela acabar: o perfil é um só, e quem para ainda o está apagando', async () => {

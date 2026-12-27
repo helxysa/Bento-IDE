@@ -56,9 +56,9 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
     expect(fs.existsSync(path.join(root, 'tab1'))).toBe(false);
   }, 30_000);
 
-  it('porta ocupada: erro claro, sem matar o outro processo', async () => {
+  it('porta ocupada: a aba abre na seguinte, sem matar o outro processo', async () => {
     const squatter = track(new HeadlessBrowserProcess({ processes: testProcessTrees, binary: binary ?? '', port: 29_390, profileDir: path.join(root, 'sq') }));
-    await squatter.start(() => undefined);
+    const { httpUrl } = await squatter.start(() => undefined);
     const clash = track(new BrowserPreviewRegistry({
       processes: testProcessTrees,
       findBinary: async () => binary,
@@ -67,8 +67,11 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
       emitState: () => undefined,
       emitFrame: () => undefined
     }));
-    await expect(clash.reserve('tab2')).rejects.toThrow('já está em uso');
-    expect(clash.state('tab2').status).toBe('error');
+    const endpoint = await clash.reserve('tab2');
+    expect(endpoint).toBe('http://127.0.0.1:29391');
+    expect((await fetch(`${endpoint}/json/version`)).ok).toBe(true);
+    expect((await fetch(`${httpUrl}/json/version`)).ok).toBe(true);
+    await clash.stopAll();
     await squatter.stop();
   }, 30_000);
 

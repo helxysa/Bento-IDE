@@ -10,7 +10,7 @@ import { SharedStep } from './SharedStep';
 
 export interface BrowserTabEntry {
   readonly process: HeadlessBrowserProcess;
-  /** Porta fixa da aba (só muda ao abrir, se o sistema a negar); o Chromium escuta numa interna e o proxy liga as duas. */
+  /** Porta fixa da aba (só muda ao abrir, se negada ou ocupada); o Chromium escuta numa interna e o proxy liga as duas. */
   port: number;
   proxy: LazyCdpProxy | null;
   readonly opening: SharedStep<void>;
