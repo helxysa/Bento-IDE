@@ -39,8 +39,12 @@ function repoOf(tabs: ReadonlyArray<TaskTab>): TaskTabRepository {
     findAll: async () => [...items.values()],
     findByProject: async () => [...items.values()],
     findById: async (id) => items.get(id) ?? null,
-    save: async (item) => void items.set(item.id, item),
-    saveMany: async (list) => list.forEach((item) => items.set(item.id, item)),
+    update: async (change) => {
+      const all = [...items.values()];
+      const result = change(all);
+      all.forEach((tab) => items.set(tab.id, tab));
+      return result;
+    },
     delete: async (id) => void items.delete(id)
   };
 }

@@ -20,18 +20,16 @@ export class RenameTaskTabUseCase {
   public async execute(
     input: RenameTaskTabInput
   ): Promise<Result<TaskTabDto, RenameTaskTabError>> {
-    const tab = await this.repository.findById(input.tabId);
-    if (!tab) {
-      return err(new TaskTabNotFoundError(input.tabId));
-    }
-
     const titleResult = TaskTabTitle.create(input.title);
     if (!titleResult.ok) {
       return err(titleResult.error);
     }
 
-    tab.rename(titleResult.value);
-    await this.repository.save(tab);
-    return ok(toTaskTabDto(tab));
+    const renamed = await this.repository.update((tabs) => {
+      const tab = tabs.find((item) => item.id === input.tabId);
+      tab?.rename(titleResult.value);
+      return tab;
+    });
+    return renamed ? ok(toTaskTabDto(renamed)) : err(new TaskTabNotFoundError(input.tabId));
   }
 }

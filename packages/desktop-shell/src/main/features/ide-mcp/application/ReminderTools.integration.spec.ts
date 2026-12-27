@@ -30,7 +30,7 @@ async function harness() {
   const legacy = [{ id: 'w1', name: 'W1', projects: [], createdAt: 'c', reminders: ['tag antiga'] }, { id: 'w2', name: 'W2', projects: [], createdAt: 'c' }];
   await fs.writeFile(registry, JSON.stringify({ version: 1, workspaces: legacy }));
   const tabs = [tab('t1', 'w1'), tab('t2', 'w2')];
-  const tabRepo: TaskTabRepository = { findAll: async () => tabs, findByProject: async () => tabs, findById: async (id) => tabs.find((item) => item.id === id) ?? null, save: async () => undefined, saveMany: async () => undefined, delete: async () => undefined };
+  const tabRepo: TaskTabRepository = { findAll: async () => tabs, findByProject: async () => tabs, findById: async (id) => tabs.find((item) => item.id === id) ?? null, update: async (change) => change([]), delete: async () => undefined };
   const sent: string[] = [];
   const boardsDir = path.join(dir, 'agent-boards');
   const useCase = new ManageWorkspaceRemindersUseCase({

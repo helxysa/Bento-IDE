@@ -13,6 +13,8 @@ import { MtimeCachedJsonFile } from '../../../shared/cachedJsonFile';
 /** `tabs.json` em memória, relido só quando muda no disco (troca de aba e Central sem reler a cada chamada). */
 export class JsonFileTaskTabRepository implements TaskTabRepository {
   private readonly file: MtimeCachedJsonFile<ReadonlyArray<TaskTabSnapshot>>;
+  /** Uma gravação por vez: ler, mudar e gravar nunca se cruzam com outra. */
+  private writes: Promise<unknown> = Promise.resolve();
 
   public constructor(private readonly filePath: string) {
     this.file = new MtimeCachedJsonFile(filePath, (raw) => taskTabRegistryFileSchema.parse(raw).tabs);
@@ -35,27 +37,26 @@ export class JsonFileTaskTabRepository implements TaskTabRepository {
     return found ? this.rehydrateOrThrow(found) : null;
   }
 
-  public async save(tab: TaskTab): Promise<void> {
-    await this.saveMany([tab]);
+  public update<T>(change: (tabs: TaskTab[]) => T): Promise<T> {
+    return this.queued(async () => {
+      const tabs = [...(await this.findAll())];
+      const result = change(tabs);
+      await this.writeAtomically({ version: 1, tabs: tabs.map((tab) => tab.toSnapshot()) });
+      return result;
+    });
   }
 
-  public async saveMany(tabs: ReadonlyArray<TaskTab>): Promise<void> {
-    const existing = await this.readSnapshots();
-    const byId = new Map<string, TaskTabSnapshot>(
-      existing.map((item) => [item.id, item])
-    );
-
-    for (const tab of tabs) {
-      byId.set(tab.id, tab.toSnapshot());
-    }
-
-    await this.writeAtomically({ version: 1, tabs: Array.from(byId.values()) });
+  public delete(tabId: string): Promise<void> {
+    return this.queued(async () => {
+      const existing = await this.readSnapshots();
+      await this.writeAtomically({ version: 1, tabs: existing.filter((item) => item.id !== tabId) });
+    });
   }
 
-  public async delete(tabId: string): Promise<void> {
-    const existing = await this.readSnapshots();
-    const nextTabs = existing.filter((item) => item.id !== tabId);
-    await this.writeAtomically({ version: 1, tabs: nextTabs });
+  private queued<T>(write: () => Promise<T>): Promise<T> {
+    const run = this.writes.then(write);
+    this.writes = run.catch(() => undefined);
+    return run;
   }
 
   private async readSnapshots(): Promise<ReadonlyArray<TaskTabSnapshot>> {

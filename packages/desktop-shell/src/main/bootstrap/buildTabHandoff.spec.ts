@@ -16,8 +16,12 @@ function memoryRepo(): TaskTabRepository {
     findAll: async () => [...items.values()],
     findByProject: async (projectId) => [...items.values()].filter((tab) => tab.projectId === projectId),
     findById: async (tabId) => items.get(tabId) ?? null,
-    save: async (tab) => void items.set(tab.id, tab),
-    saveMany: async (tabs) => tabs.forEach((tab) => items.set(tab.id, tab)),
+    update: async (change) => {
+      const all = [...items.values()];
+      const result = change(all);
+      all.forEach((tab) => items.set(tab.id, tab));
+      return result;
+    },
     delete: async (tabId) => void items.delete(tabId)
   };
 }

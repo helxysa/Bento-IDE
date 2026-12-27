@@ -26,8 +26,7 @@ const tabs = {
   findAll: async () => [tab()],
   findByProject: async () => [tab()],
   findById: async (id: string) => (id === 't1' ? tab() : null),
-  save: async () => undefined,
-  saveMany: async () => undefined,
+  update: async <T>(change: (items: TaskTab[]) => T) => change([]),
   delete: async () => undefined
 };
 

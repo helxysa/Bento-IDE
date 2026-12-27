@@ -29,8 +29,7 @@ const repo = {
   findAll: async () => tabs,
   findByProject: async () => tabs,
   findById: async (id: string) => tabs.find((item) => item.id === id) ?? null,
-  save: async () => undefined,
-  saveMany: async () => undefined,
+  update: async <T>(change: (items: TaskTab[]) => T) => change([]),
   delete: async () => undefined
 };
 

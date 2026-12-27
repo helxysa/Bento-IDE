@@ -54,8 +54,10 @@ function harness(tabs: ReadonlyArray<TaskTab>, panes: ReadonlyArray<SessionPaneS
     findAll: async () => tabs,
     findByProject: async () => tabs,
     findById: async (id) => tabs.find((item) => item.id === id) ?? null,
-    save: async () => void writes.push('save'),
-    saveMany: async () => void writes.push('saveMany'),
+    update: async (change) => {
+      writes.push('update');
+      return change([]);
+    },
     delete: async () => void writes.push('delete')
   };
   const workspaces: WorkspaceRepository = {

@@ -65,8 +65,7 @@ describe('GitCliBranchRenameAdapter (git real)', () => {
       findAll: async () => [tab],
       findByProject: async () => [tab],
       findById: async () => tab,
-      save: async () => undefined,
-      saveMany: async () => undefined,
+      update: async (change) => change([tab]),
       delete: async () => undefined
     };
 

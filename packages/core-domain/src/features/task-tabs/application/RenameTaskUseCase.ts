@@ -46,14 +46,12 @@ export class RenameTaskUseCase {
       throw new Error(`"${title.value.value}" não vira um nome de branch válido.`);
     }
     const renamed = await this.renameAll(own.filter((branch) => branch.branchName !== to), to);
-    tab.rename(title.value);
     try {
-      await this.saveWithSiblings(tab, renamed);
+      return ok(toTaskTabDto(await this.saveWithSiblings(tab, title.value, renamed)));
     } catch (error) {
       await this.undo(renamed);
       throw error;
     }
-    return ok(toTaskTabDto(tab));
   }
 
   /** Em sequência: o primeiro erro desfaz os anteriores e diz qual repositório falhou. */
@@ -79,11 +77,18 @@ export class RenameTaskUseCase {
   }
 
   /** A aba e as outras do projeto que estão na mesma worktree (aberta pelo `open_tab`). */
-  private async saveWithSiblings(tab: TaskTab, renamed: ReadonlyArray<Renamed>): Promise<void> {
-    const tabs = [tab, ...(await this.repository.findByProject(tab.projectId)).filter((other) => other.id !== tab.id)];
-    for (const item of renamed) {
-      tabs.forEach((each) => each.retargetBranch(item.branch.directory, item.branch.branchName, item.to));
+  private async saveWithSiblings(target: TaskTab, title: TaskTabTitle, renamed: ReadonlyArray<Renamed>): Promise<TaskTab> {
+    const saved = await this.repository.update((tabs) => {
+      for (const item of renamed) {
+        tabs.filter((tab) => tab.projectId === target.projectId).forEach((tab) => tab.retargetBranch(item.branch.directory, item.branch.branchName, item.to));
+      }
+      const tab = tabs.find((item) => item.id === target.id);
+      tab?.rename(title);
+      return tab;
+    });
+    if (!saved) {
+      throw new Error('A aba foi fechada enquanto a branch era renomeada.');
     }
-    await this.repository.saveMany(tabs);
+    return saved;
   }
 }

@@ -29,8 +29,7 @@ function repo(tabs: ReadonlyArray<TaskTab>): TaskTabRepository {
     findAll: async () => tabs,
     findByProject: async () => tabs,
     findById: async () => null,
-    save: async () => undefined,
-    saveMany: async () => undefined,
+    update: async (change) => change([]),
     delete: async () => undefined
   };
 }

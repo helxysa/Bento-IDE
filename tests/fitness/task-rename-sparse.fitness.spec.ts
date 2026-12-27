@@ -34,8 +34,7 @@ describe('FF-72: renomear tarefa e pastas fora da worktree (R72)', () => {
       findAll: async () => [tab],
       findByProject: async () => [tab],
       findById: async () => tab,
-      save: async () => undefined,
-      saveMany: async () => undefined,
+      update: async (change) => change([tab]),
       delete: async () => undefined
     };
     const renamed: string[] = [];

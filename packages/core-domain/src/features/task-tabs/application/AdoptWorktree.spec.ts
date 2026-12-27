@@ -16,8 +16,12 @@ function harness() {
     findAll: async () => [...tabs.values()],
     findById: async (id) => tabs.get(id) ?? null,
     findByProject: async (projectId) => [...tabs.values()].filter((tab) => tab.projectId === projectId),
-    save: async (tab) => void tabs.set(tab.id, tab),
-    saveMany: async (list) => list.forEach((tab) => tabs.set(tab.id, tab)),
+    update: async (change) => {
+      const all = [...tabs.values()];
+      const result = change(all);
+      all.forEach((tab) => tabs.set(tab.id, tab));
+      return result;
+    },
     delete: async (id) => void tabs.delete(id)
   } as TaskTabRepository;
   const removed: string[] = [];

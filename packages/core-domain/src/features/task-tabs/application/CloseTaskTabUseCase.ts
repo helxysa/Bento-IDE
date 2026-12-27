@@ -11,7 +11,7 @@ import {
 import { type TaskTabRepository } from '../domain/TaskTabRepository';
 import { type TerminalSessionGateway } from '../domain/TerminalSessionGateway';
 import { type WorktreeGateway } from '../domain/WorktreeGateway';
-import { applyLruStatuses, type TaskTabDto, toTaskTabDto } from './TaskTabDto';
+import { bringToFront, type TaskTabDto, toTaskTabDto } from './TaskTabDto';
 
 export interface CloseTaskTabInput {
   readonly tabId: string;
@@ -131,14 +131,12 @@ export class CloseTaskTabUseCase {
     if (!nextTab) {
       return { closedTabId: targetTab.id, nextActiveTabId: null, remainingTabs: [], mountedTabIds: mountedAfterRemove };
     }
-    const decision = this.lruPolicy.touch(nextTab.id, nextTab.workspaceId);
-    applyLruStatuses(remainingTabs, decision);
-    await this.repository.saveMany(remainingTabs);
+    const { tabs, lru } = await bringToFront(this.repository, this.lruPolicy, nextTab);
     return {
       closedTabId: targetTab.id,
       nextActiveTabId: nextTab.id,
-      remainingTabs: remainingTabs.map(toTaskTabDto),
-      mountedTabIds: decision.mountedTabIds
+      remainingTabs: tabs.map(toTaskTabDto),
+      mountedTabIds: lru.mountedTabIds
     };
   }
 }
