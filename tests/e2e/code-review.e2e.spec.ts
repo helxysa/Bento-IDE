@@ -77,7 +77,7 @@ test.describe('E4 E2E — Card Review (N files changed +X -Y) & Diff Accept/Reje
 
       await expect(page.getByTestId('files-changed-review-card')).toBeVisible({ timeout: 10_000 });
       await expect(page.getByTestId('review-total-additions')).toHaveText('+4');
-      await expect(page.getByTestId('review-total-deletions')).toHaveText('-1');
+      await expect(page.getByTestId('review-total-deletions')).toHaveText('−1');
 
       await page.getByTestId('review-card-expand-button').click();
       await expect(page.getByTestId('review-file-item-a.ts')).toBeVisible();

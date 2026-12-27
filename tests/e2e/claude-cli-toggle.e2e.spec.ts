@@ -183,7 +183,7 @@ async function clickDialogButton(app: ElectronApplication, label: string): Promi
 
 test.describe('MCP do IDE com o Theia real'
 , () => {
-  test('open_file_at_line abre no editor, get_active_editor lê de volta e caminhos de fora são recusados', async () => {
+  test('open_file_at_line abre no editor, get_active_editor lê de volta e segredo de fora é recusado', async () => {
     const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-mcp-e2e-'));
     const repoDir = await initTempGitProject(tempRoot);
     await fs.writeFile(path.join(repoDir, 'README.md'), '# Original\nlinha 2\nlinha 3\n', 'utf-8');
@@ -216,7 +216,9 @@ test.describe('MCP do IDE com o Theia real'
         .poll(async () => JSON.parse((await callMcpTool(config, 'get_active_editor', {})).text), { timeout: 15_000 })
         .toMatchObject({ active: true, path: 'README.md', line: 3 });
 
-      for (const bad of ['../etc/passwd', '/etc/passwd']) {
+      const secret = path.join(tempRoot, 'chave.pem');
+      await fs.writeFile(secret, 'segredo');
+      for (const bad of ['../nao-existe', secret]) {
         expect((await callMcpTool(config, 'open_file', { path: bad })).isError).toBe(true);
       }
 
