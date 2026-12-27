@@ -32,11 +32,11 @@ describe('usesProfileIn', () => {
   });
 });
 
-// Chromium headless de verdade (sem janela), porta 39300+1930.
+// Chromium headless de verdade (sem janela).
 describe.skipIf(!binary)('reapOrphanBrowsers (Chromium headless real)', () => {
   it('mata o Chromium que sobrou e apaga o perfil', async () => {
     const profileDir = path.join(root, 'tab-orfa');
-    const orphan = new HeadlessBrowserProcess({ processes: testProcessTrees, binary: binary ?? '', port: 39300 + 1930, profileDir });
+    const orphan = new HeadlessBrowserProcess({ processes: testProcessTrees, binary: binary ?? '', port: 0, profileDir });
     leaked.push(orphan);
     const endpoint = await orphan.start(() => undefined);
 

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { findTestChromium, testProcessTrees } from '@bento/test-support';
+import { findTestChromium, tabPort, testProcessTrees } from '@bento/test-support';
 import { BrowserPreviewRegistry } from './BrowserPreviewRegistry';
 import { CdpConnection } from './CdpConnection';
 import { HeadlessBrowserProcess } from './HeadlessBrowserProcess';
@@ -25,7 +25,7 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
     processes: testProcessTrees,
     findBinary: async () => binary,
     profileRoot: root,
-    resolvePortOffset: async () => 1980,
+    ...tabPort(29_380),
     emitState: () => undefined,
     emitFrame: (_tabId, frame) => frames.push(frame.url ?? '')
   });
@@ -57,14 +57,13 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
   }, 30_000);
 
   it('porta ocupada: erro claro, sem matar o outro processo', async () => {
-    const port = 39300 + 1990;
-    const squatter = track(new HeadlessBrowserProcess({ processes: testProcessTrees, binary: binary ?? '', port, profileDir: path.join(root, 'sq') }));
+    const squatter = track(new HeadlessBrowserProcess({ processes: testProcessTrees, binary: binary ?? '', port: 29_390, profileDir: path.join(root, 'sq') }));
     await squatter.start(() => undefined);
     const clash = track(new BrowserPreviewRegistry({
       processes: testProcessTrees,
       findBinary: async () => binary,
       profileRoot: root,
-      resolvePortOffset: async () => 1990,
+      ...tabPort(29_390),
       emitState: () => undefined,
       emitFrame: () => undefined
     }));
@@ -73,29 +72,13 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
     await squatter.stop();
   }, 30_000);
 
-  it('Aba 2 de dois projetos (mesmo portOffset) recebe portas diferentes: um MCP não vê o navegador do outro', async () => {
-    const shared = track(new BrowserPreviewRegistry({
-      processes: testProcessTrees,
-      findBinary: async () => binary ?? '/bin/false',
-      profileRoot: root,
-      resolvePortOffset: async () => 1950,
-      emitState: () => undefined,
-      emitFrame: () => undefined
-    }));
-    const boss = await shared.reserve('boss-aba-2');
-    const flake = await shared.reserve('flake-aba-2');
-    expect(boss).toBe(`http://127.0.0.1:${39300 + 1950}`);
-    expect(flake).toBe(`http://127.0.0.1:${39300 + 1951}`);
-    expect(await shared.reserve('flake-aba-2')).toBe(flake);
-  });
-
   it('killAllNow (fechar o app) mata o navegador na hora; o perfil sai junto ou, se ainda preso, na abertura seguinte', async () => {
     const profiles = path.join(root, 'fechamento');
     const quick = track(new BrowserPreviewRegistry({
       processes: testProcessTrees,
       findBinary: async () => binary,
       profileRoot: profiles,
-      resolvePortOffset: async () => 1970,
+      ...tabPort(29_370),
       emitState: () => undefined,
       emitFrame: () => undefined
     }));
@@ -114,7 +97,7 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
       processes: testProcessTrees,
       findBinary: async () => binary,
       profileRoot: root,
-      resolvePortOffset: async () => 1950,
+      ...tabPort(29_350),
       emitState: () => undefined,
       emitFrame: (_tabId, frame) => seen.push(frame.url)
     }));
@@ -134,7 +117,7 @@ describe.skipIf(!binary)('navegador da aba (Chromium headless real)', () => {
       processes: testProcessTrees,
       findBinary: async () => binary,
       profileRoot: root,
-      resolvePortOffset: async () => 1940,
+      ...tabPort(29_340),
       emitState: () => undefined,
       emitFrame: () => undefined
     }));

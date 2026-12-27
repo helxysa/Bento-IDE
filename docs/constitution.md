@@ -22,7 +22,7 @@ Rodar tudo: `yarn check:all` (typecheck + lint + unitários + fitness).
 - R9 sem `any`; `exactOptionalPropertyTypes` ligado. → ESLint + FF-03 + tsconfig
 - R10 sem `console.log/debug/info`, `debugger`, `@ts-ignore`, `@ts-nocheck`; `eslint-disable` só `-next-line react-hooks/exhaustive-deps`. → FF-11
 - R11 feature nova vem com teste: unitário para regra e adaptador; integração real sem janela (Chromium `--headless=new`, tmux em socket temporário) para processo externo. → revisão
-- R12 testes de integração com porta fixa usam um `portOffset` exclusivo e param o que subiram. → revisão
+- R12 testes de integração com porta fixa usam uma exclusiva e abaixo de 32768 (dali para cima o Linux a dá a qualquer conexão, e o Chromium sobe sem controle), pelo `tabPort`; o Chromium aberto direto usa `port: 0`. Param o que subiram. → FF-95 + revisão
 - R27 função com até 60 linhas (componente `.tsx` até 120), até 4 parâmetros e até 3 níveis de `if`/`for`; arquivo acima de 220 linhas não pode crescer. → FF-16
 - R28 sem bloco de 8 linhas copiado entre arquivos. → FF-17
 - R29 cores só da paleta do `docs/system-design.md`. → FF-18

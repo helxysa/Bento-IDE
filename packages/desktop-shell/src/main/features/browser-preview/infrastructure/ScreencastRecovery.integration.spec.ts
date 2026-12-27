@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
-import { findTestChromium, testProcessTrees } from '@bento/test-support';
+import { findTestChromium, tabPort, testProcessTrees } from '@bento/test-support';
 import { BrowserPreviewRegistry } from './BrowserPreviewRegistry';
 import { CdpConnection } from './CdpConnection';
 import { ACTIVITY_NOTICE_MS } from './LazyCdpProxy';
@@ -24,7 +24,7 @@ async function agentWithSinglePage(endpoint: string, html: string): Promise<{ cd
   return { cdp, targetId };
 }
 
-// Chromium headless de verdade (sem janela), porta fixa 39300+2020.
+// Chromium headless de verdade (sem janela).
 describe.skipIf(!binary)('navegador da aba: o painel volta a mostrar a página', () => {
   const frames: string[] = [];
   const agentCalls: string[] = [];
@@ -32,7 +32,7 @@ describe.skipIf(!binary)('navegador da aba: o painel volta a mostrar a página',
     processes: testProcessTrees,
     findBinary: async () => binary,
     profileRoot: root,
-    resolvePortOffset: async () => 2020,
+    ...tabPort(29_400),
     emitState: () => undefined,
     emitFrame: (_tabId, frame) => frames.push(frame.url ?? ''),
     onAgentConnect: (tabId) => agentCalls.push(tabId)

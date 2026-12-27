@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { findTestChromium, testProcessTrees } from '@bento/test-support';
+import { findTestChromium, tabPort, testProcessTrees } from '@bento/test-support';
 import { BrowserPreviewRegistry } from './BrowserPreviewRegistry';
 import { CdpConnection } from './CdpConnection';
 
@@ -23,7 +23,7 @@ describe.skipIf(!binary)('atividade do navegador da aba (bolinha do globo)', () 
     processes: testProcessTrees,
     findBinary: async () => binary,
     profileRoot: root,
-    resolvePortOffset: async () => 1945,
+    ...tabPort(29_345),
     emitState: () => undefined,
     emitFrame: () => undefined,
     emitActivity: (tabId, unseen) => events.push({ tabId, unseen })
@@ -68,7 +68,7 @@ describe('navegador desligado na tela Ferramentas', () => {
         return binary;
       },
       profileRoot: root,
-      resolvePortOffset: async () => 1945,
+      ...tabPort(29_345),
       emitState: () => undefined,
       emitFrame: () => undefined,
       isEnabled: async () => false

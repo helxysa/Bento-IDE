@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { testProcessTrees } from '@bento/test-support';
+import { tabPort, testProcessTrees } from '@bento/test-support';
 import { BrowserPreviewRegistry } from './BrowserPreviewRegistry';
 
-// Portas fixas só em 127.0.0.1, exclusivas deste arquivo (R12): 29310..29314. Sem Chromium.
+// Portas fixas só em 127.0.0.1, exclusivas deste arquivo (R12): 29310..29316. Sem Chromium.
 // Abaixo de 32768: dali para cima o Linux dá a porta a qualquer programa, e o teste a achava ocupada.
 const OTHER = 29_310;
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-registry-'));
@@ -26,7 +26,7 @@ describe('BrowserPreviewRegistry: porta da aba e aviso de uso pela IA', () => {
     processes: testProcessTrees,
     findBinary: async () => '/bin/false',
     profileRoot: root,
-    resolvePortOffset: async () => 2010,
+    resolvePortOffset: async () => 0,
     storedPort: async (tabId) => (tabId === 'viva' ? STORED : OTHER),
     livePorts: async (tabId) => (tabId === 'viva' ? [OLD, STORED] : []),
     emitState: () => undefined,
@@ -69,7 +69,7 @@ describe('BrowserPreviewRegistry: porta da aba e aviso de uso pela IA', () => {
       processes: testProcessTrees,
       findBinary: async () => path.join(root, 'sem-navegador'),
       profileRoot: root,
-      resolvePortOffset: async () => 2020,
+      ...tabPort(29_316),
       emitState: (state) => states.push(state.status),
       emitFrame: () => undefined
     });

@@ -2,14 +2,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { findTestChromium, testProcessTrees } from '@bento/test-support';
+import { findTestChromium, tabPort, testProcessTrees } from '@bento/test-support';
 import { BrowserPreviewRegistry } from './BrowserPreviewRegistry';
 import { CdpConnection } from './CdpConnection';
 import { usesProfileIn } from './OrphanBrowserReaper';
 
 const binary = await findTestChromium();
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-lazy-'));
-const PORT = 39300 + 1920;
+const PORT = 29_320;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Quantos Chromium (processo principal, sem `--type=` dos filhos) têm perfil nesta pasta de teste. */
@@ -18,7 +18,7 @@ async function chromiumCount(): Promise<number> {
   return (await testProcessTrees.find((command) => ours(command) && !command.includes('--type='))).length;
 }
 
-// Chromium headless de verdade (sem janela), porta fixa 39300+1920.
+// Chromium headless de verdade (sem janela).
 describe.skipIf(!binary)('navegador sob demanda (proxy CDP)', () => {
   const states: string[] = [];
   const createRegistry = (idle?: { idleMs: number; checkEveryMs: number }) =>
@@ -26,7 +26,7 @@ describe.skipIf(!binary)('navegador sob demanda (proxy CDP)', () => {
       processes: testProcessTrees,
       findBinary: async () => binary,
       profileRoot: root,
-      resolvePortOffset: async () => 1920,
+      ...tabPort(PORT),
       emitState: (state) => states.push(state.status),
       emitFrame: () => undefined,
       ...(idle ? { idle } : {})

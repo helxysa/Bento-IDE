@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { findTestChromium, testProcessTrees } from '@bento/test-support';
+import { findTestChromium, tabPort, testProcessTrees } from '@bento/test-support';
 import { IdeMcpRuntime } from '../../ide-mcp';
 import { BrowserPreviewRegistry } from './BrowserPreviewRegistry';
 
@@ -58,7 +58,7 @@ describe.skipIf(!enabled)('fluxo Claude → bento-browser → painel', () => {
     processes: testProcessTrees,
     findBinary: async () => binary,
     profileRoot: path.join(root, 'profiles'),
-    resolvePortOffset: async () => 1960,
+    ...tabPort(29_360),
     emitState: () => undefined,
     emitFrame: (_tabId, frame) => frames.push(frame.url)
   });

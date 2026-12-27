@@ -86,6 +86,9 @@ async function requiredInCi(name: string, search: Promise<string | null>): Promi
 export const findTestChromium = (): Promise<string | null> => requiredInCi('navegador', findChromiumBinary(browserPlaces));
 export const findTestFfmpeg = (): Promise<string | null> => requiredInCi('ffmpeg', findPlaywrightFfmpeg(browserPlaces));
 
+/** Porta fixa da aba, exclusiva de cada teste (R12) e abaixo de 32768: dali para cima o Linux a dá a qualquer conexão. */
+export const tabPort = (port: number) => ({ resolvePortOffset: async () => 0, storedPort: async () => port });
+
 /**
  * Como no Bento aberto pela pessoa: o Claude Code liga esta proteção do Windows nos terminais dele, e com
  * ela um teste de programa plantado na pasta de trabalho passaria à toa.
