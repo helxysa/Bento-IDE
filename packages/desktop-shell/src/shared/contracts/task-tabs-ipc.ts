@@ -64,6 +64,8 @@ export interface SetClaudeTerminalRequest {
   readonly restart?: boolean;
   /** Com `restart`: o Claude novo volta à mesma conversa (`--continue`). */
   readonly resume?: boolean;
+  /** Comentário da Revisão: o Claude fechado abre com ele; no aberto entra como colagem, e a pessoa envia. */
+  readonly prompt?: string;
 }
 
 export interface SetClaudeTerminalResult {

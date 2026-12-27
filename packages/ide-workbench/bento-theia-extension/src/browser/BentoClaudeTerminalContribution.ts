@@ -2,6 +2,7 @@ import { ApplicationShell, type FrontendApplicationContribution } from '@theia/c
 import { inject, injectable } from '@theia/core/shared/inversify';
 import { TerminalService } from '@theia/terminal/lib/browser/base/terminal-service';
 import { type TerminalWidget } from '@theia/terminal/lib/browser/base/terminal-widget';
+import { type TerminalWidgetImpl } from '@theia/terminal/lib/browser/terminal-widget-impl';
 import { BentoClaudeTerminalState, CLAUDE_TERMINAL_ID } from './BentoClaudeTerminalState.js';
 import { CLAUDE_IMAGE_PASTE_KEY, shouldForwardImagePaste } from './claudeImagePaste.js';
 import { resolveClaudePanelWidth, widthWorthReporting } from './claudePanelWidth.js';
@@ -14,6 +15,8 @@ interface ClaudeTerminalLaunch {
   readonly socketPath: string;
   readonly sessionName: string;
   readonly workingDirectory: string;
+  /** Texto para o Claude já aberto (comentário da Revisão), pronto para o terminal. */
+  readonly paste?: string;
 }
 
 interface ClaudeTerminalDetail {
@@ -57,6 +60,9 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
   private readonly state: BentoClaudeTerminalState;
 
   private busy: Promise<void> = Promise.resolve();
+
+  /** O terminal já mostra a sessão: antes disso, o `tmux attach` ainda não lê o que chega. */
+  private attached: Promise<void> = Promise.resolve();
 
   /** Última largura avisada ao Bento (a fonte única da largura fica no Bento, por projeto). */
   private lastReportedWidth: number | null = null;
@@ -102,6 +108,11 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
     const terminal = await this.ensureTerminal(detail.launch);
     await this.show(terminal, resolveClaudePanelWidth({ currentWidth, requested: detail.widthPx }));
     this.watchWidth();
+    const { paste } = detail.launch;
+    if (paste !== undefined) {
+      // Fora da fila: sessão que não abre não pode segurar o painel.
+      void this.attached.then(() => terminal.sendText(paste));
+    }
   }
 
   private async ensureTerminal(launch: ClaudeTerminalLaunch): Promise<TerminalWidget> {
@@ -119,6 +130,13 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
       destroyTermOnClose: true,
       useServerTitle: false,
       isTransient: true
+    });
+    this.attached = new Promise((resolve) => {
+      // O `onOutput` do Theia não avisa da primeira tela.
+      const first = (terminal as TerminalWidgetImpl).getTerminal().onWriteParsed(() => {
+        first.dispose();
+        resolve();
+      });
     });
     await terminal.start();
     forwardImagePaste(terminal);

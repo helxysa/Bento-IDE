@@ -16,8 +16,8 @@ export interface ClaudeCommandOptions extends Partial<ConversationFlags> {
   readonly resume?: boolean;
   readonly paramRules?: boolean;
   /**
-   * Pedido da aba aberta pelo `open_tab` (argumento posicional: `claude "<pedido>"` abre a sessão
-   * interativa já com a mensagem, conferido no `claude --help`). Só na conversa nova, nunca na retomada.
+   * Pedido com que o Claude abre: aba do `open_tab` ou comentário da Revisão (argumento posicional:
+   * `claude "<pedido>"` abre a sessão interativa já com a mensagem, conferido no `claude --help`).
    */
   readonly initialPrompt?: string;
 }
@@ -40,15 +40,16 @@ export function buildClaudeCommand(
   const flags = claudeFlags(mcpConfig, settings, options);
   // Pedido inicial (`open_tab`) logo depois do binário: as listas (`--disallowedTools`) comeriam o que viesse depois.
   const prompt = options.initialPrompt ? [options.initialPrompt] : [];
-  const fresh = programCall(claudeBin, [...prompt, ...(sessionId ? ['--session-id', sessionId] : []), ...flags]);
+  const fresh = [...(sessionId ? ['--session-id', sessionId] : []), ...flags];
   if (!resume) {
-    return { kind: 'program', run: fresh };
+    return { kind: 'program', run: programCall(claudeBin, [...prompt, ...fresh]) };
   }
-  // Sem conversa para continuar (pasta ou conta trocada), o CLI sai com erro: abre uma nova.
+  // Sem conversa para continuar (pasta ou conta trocada), o CLI sai com erro: abre uma nova. Sem o pedido:
+  // o Claude que cai no meio do trabalho também passa por aqui, e ele rodaria de novo sozinho.
   return {
     kind: 'program',
-    run: programCall(claudeBin, [...(resumeId ? ['--resume', resumeId] : ['--continue']), ...flags]),
-    fallback: { run: fresh, notice: resumeId ? RESUME_FAILED_NOTICE : null }
+    run: programCall(claudeBin, [...prompt, ...(resumeId ? ['--resume', resumeId] : ['--continue']), ...flags]),
+    fallback: { run: programCall(claudeBin, fresh), notice: resumeId ? RESUME_FAILED_NOTICE : null }
   };
 }
 

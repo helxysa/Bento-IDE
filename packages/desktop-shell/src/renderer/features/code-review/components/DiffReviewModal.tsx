@@ -7,12 +7,12 @@ import { ReviewStatusLine } from './ReviewStatusLine';
 
 export interface DiffReviewModalProps {
   readonly controller: CodeReviewControllerState;
-  readonly onDispatchPromptToChat?: (prompt: string) => void;
+  readonly onSendToClaude: (prompt: string) => void;
 }
 
 export function DiffReviewModal({
   controller,
-  onDispatchPromptToChat
+  onSendToClaude
 }: DiffReviewModalProps) {
   const discussions = useInlineDiscussions();
 
@@ -22,13 +22,9 @@ export function DiffReviewModal({
 
   const activeFile = controller.selectedFilePath;
 
-  const handleBatchReview = () => {
-    const prompt = discussions.buildBatchPrompt();
-    if (!prompt || !onDispatchPromptToChat) {
-      return;
-    }
+  const send = (prompt: string) => {
     controller.closeReview();
-    onDispatchPromptToChat(prompt);
+    onSendToClaude(prompt);
   };
 
   return (
@@ -59,8 +55,8 @@ export function DiffReviewModal({
           <ReviewActions
             controller={controller}
             activeFile={activeFile}
-            batchCount={onDispatchPromptToChat ? discussions.openCount : 0}
-            onBatch={handleBatchReview}
+            batchCount={discussions.openCount}
+            onBatch={() => send(discussions.buildBatchPrompt())}
           />
         </div>
 
@@ -80,12 +76,7 @@ export function DiffReviewModal({
                   fileDiff={controller.fileDiff}
                   activeFile={activeFile}
                   discussions={discussions}
-                  onSendThread={(prompt) => {
-                    if (onDispatchPromptToChat) {
-                      controller.closeReview();
-                      onDispatchPromptToChat(prompt);
-                    }
-                  }}
+                  onSendThread={send}
                 />
               )}
             </div>

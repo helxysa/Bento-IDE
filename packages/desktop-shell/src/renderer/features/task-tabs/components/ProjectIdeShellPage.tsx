@@ -218,6 +218,7 @@ export function ProjectIdeShellPage({
         codeReview={codeReview}
         bentoChat={bentoChat}
         onSelectAgent={selectAgent}
+        onSendToClaude={claudeCli.sendPrompt}
       />
     </div>
   );

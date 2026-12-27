@@ -57,6 +57,7 @@ export const claudeTerminalSchema = z.object({
   visible: z.boolean(),
   restart: z.boolean().optional(),
   resume: z.boolean().optional(),
+  prompt: z.string().trim().min(1).max(200_000).optional(),
   widthPx: z.number().min(280).max(2400),
   tab: z.object({
     tabId: z.string().min(1),

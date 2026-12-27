@@ -73,7 +73,6 @@ export interface BentoChatControllerState {
   readonly openFileReference: (reference: string) => void;
   readonly runCommand: (command: string, execute?: boolean) => void;
   readonly sendCurrentDraft: () => void;
-  readonly dispatchPrompt: (prompt: string) => void;
   readonly requestUsage: () => void;
   readonly compactContext: () => void;
 }

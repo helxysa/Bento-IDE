@@ -9,6 +9,7 @@ import {
 } from '@bento/core-domain';
 import { buildClaudeCommand, type ConversationFlags } from './claudeCommand';
 import { type ClaudeLaunchStamps, trackClaudeLaunch } from './claudeLaunchStamp';
+import { claudePrompt } from './claudePrompt';
 
 const SESSION_NAME_PATTERN = /^bento_[A-Za-z0-9_.-]{1,120}$/;
 
@@ -38,6 +39,8 @@ export interface ClaudeTerminalLaunch {
   readonly claudeOutdated: string | null;
   /** O Claude que já estava aberto nasceu com outro catálogo do bento-ide: a versão do Bento de então (R75). */
   readonly toolsOutdated: string | null;
+  /** Pedido para o Claude que já estava aberto, pronto para o terminal; o que nasce agora já abre com ele. */
+  readonly paste?: string;
 }
 
 export interface ClaudeTerminalLauncherDeps {
@@ -95,7 +98,7 @@ export class ClaudeTerminalLauncher {
 
   /**
    * `resume` (só com `restart`): o Claude novo volta à mesma conversa (`--continue`). `initialPrompt`
-   * (aba do `open_tab`, sem view): só se a sessão nascer agora numa conversa nova; ↺ e retomada nunca o repetem.
+   * (aba do `open_tab`, comentário da Revisão): vale só nesta chamada; ↺ e retomada nunca o repetem.
    */
   public async prepare(tab: ClaudeTerminalTab, restart = false, resume?: boolean, initialPrompt?: string): Promise<ClaudeTerminalLaunch> {
     const claudeBin = await this.validate(tab);
@@ -103,6 +106,8 @@ export class ClaudeTerminalLauncher {
     const sessionName = claudeSessionName(tab.tmuxSessionName);
     // Se o Claude já saiu (sobrou só o shell), reabre com a config atual em vez de reanexar no shell.
     const relaunch = restart || (await this.claudeExited(tab.tmuxSessionName, sessionName));
+    const born = await this.sessionBornNow(sessionName, relaunch);
+    const prompt = claudePrompt(initialPrompt, born);
     const existed = await this.sessionPreexisted(sessionName, relaunch);
     const settings = (await this.deps.getToolsSettings?.()) ?? DEFAULT_TOOLS_SETTINGS;
     const mcpConfig = (await this.deps.prepareMcpConfig?.(tab.tabId, { browser: settings.browserEnabled, browserLean: settings.browserLean })) ?? null;
@@ -112,11 +117,10 @@ export class ClaudeTerminalLauncher {
       paramRules: cli.paramRules,
       cliSettings: await this.cliSettings(tab),
       resume: resumeNow,
-      ...freshPrompt(initialPrompt, resumeNow, existed),
+      ...prompt.launch,
       ...(await this.conversationFlags(tab.tabId, sessionName, resumeNow))
     });
 
-    const born = await this.sessionBornNow(sessionName);
     await this.deps.terminalGateway.ensureSession({
       sessionName,
       workingDirectory: tab.workspaceDirectory,
@@ -134,13 +138,14 @@ export class ClaudeTerminalLauncher {
       accountLabel: this.rememberAccount(sessionName, existed ? null : (account?.label ?? null)),
       browserOutdated: await this.browserOutdated(tab.tabId, relaunch),
       claudeOutdated: cli.outdated,
-      toolsOutdated: await trackClaudeLaunch(this.deps.launches, tab.tabId, born)
+      toolsOutdated: await trackClaudeLaunch(this.deps.launches, tab.tabId, born),
+      ...prompt.view
     };
   }
 
-  /** A sessão ainda não existe: o Claude nasce neste `ensureSession`. */
-  private async sessionBornNow(sessionName: string): Promise<boolean> {
-    return (await this.deps.sessionExists?.(sessionName)) !== true;
+  /** A sessão ainda não existe, ou vai ser trocada: o Claude nasce neste `ensureSession`. */
+  private async sessionBornNow(sessionName: string, relaunch: boolean): Promise<boolean> {
+    return relaunch || (await this.deps.sessionExists?.(sessionName)) !== true;
   }
 
   private async cliOf(claudeBin: string): Promise<ReturnType<typeof cliCapabilities>> {
@@ -248,11 +253,6 @@ export class ClaudeTerminalLauncher {
     }
     return claudeBin;
   }
-}
-
-/** Pedido inicial só na conversa que nasce agora; retomada e sessão que já existia nunca o recebem. */
-function freshPrompt(initialPrompt: string | undefined, resume: boolean, existed: boolean): { readonly initialPrompt?: string } {
-  return initialPrompt && !resume && !existed ? { initialPrompt } : {};
 }
 
 /**

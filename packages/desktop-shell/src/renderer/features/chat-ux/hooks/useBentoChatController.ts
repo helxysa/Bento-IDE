@@ -35,13 +35,13 @@ export function useBentoChatController(options: BentoChatControllerOptions): Ben
   const { turns, isSending, draftText, attachments, mentions } = session;
   useChatActivityStream();
   const context = useWorkspaceChatContext(workspaceDirectory);
-  const { open, openChat, closeChat, forceOpen } = useChatOpen(options.onOpenChange);
+  const { open, openChat, closeChat } = useChatOpen(options.onOpenChange);
   const editors = useSessionEditors(sessionKey);
   const usage = useUsageModal(activeAccountId, workspaceDirectory);
   const appendTurn = useChatSender(sessionKey, workspaceDirectory, options);
   const actions = useChatDraftActions({
     sessionKey, isSending, draftText, attachments, mentions, appendTurn,
-    requestUsage: usage.requestUsage, setDraftText: editors.setDraftText, openChatForPrompt: forceOpen
+    requestUsage: usage.requestUsage, setDraftText: editors.setDraftText
   });
   const contextUsagePercent = useMemo(() => contextUsagePercentOf(turns), [turns]);
 

@@ -18,11 +18,5 @@ export function useChatOpen(onOpenChange: ((open: boolean) => void) | undefined)
     onOpenChange?.(false);
   }, [onOpenChange]);
 
-  /** Abre mesmo com o chat desligado por bandeira: usado por quem já tem um prompt para enviar. */
-  const forceOpen = useCallback(() => {
-    setOpen(true);
-    onOpenChange?.(true);
-  }, [onOpenChange]);
-
-  return { open, openChat, closeChat, forceOpen };
+  return { open, openChat, closeChat };
 }

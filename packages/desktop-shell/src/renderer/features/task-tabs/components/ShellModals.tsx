@@ -20,6 +20,7 @@ export interface ShellModalsProps {
   readonly codeReview: ReturnType<typeof useCodeReviewController>;
   readonly bentoChat: ReturnType<typeof useBentoChatController>;
   readonly onSelectAgent: (target: AgentTarget) => void;
+  readonly onSendToClaude: (prompt: string) => void;
 }
 
 /** Aba que já está na pasta ganha o foco; sem aba, abre uma nova na worktree que já existe. */
@@ -46,10 +47,7 @@ export function ShellModals(props: ShellModalsProps) {
         onClose={overlays.closeAccounts}
       />
       <SearchEverywhereModal palette={palette} />
-      <DiffReviewModal
-        controller={codeReview}
-        onDispatchPromptToChat={(prompt) => bentoChat.dispatchPrompt(prompt)}
-      />
+      <DiffReviewModal controller={codeReview} onSendToClaude={props.onSendToClaude} />
       <AgentsCenterModal open={overlays.agentsOpen} onClose={overlays.closeAgents} onSelect={props.onSelectAgent} />
       <ResourcesModal
         open={overlays.resourcesOpen}

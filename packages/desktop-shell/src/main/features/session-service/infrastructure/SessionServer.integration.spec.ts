@@ -84,6 +84,19 @@ describe('serviço de sessões do Windows', { timeout: 60_000 }, () => {
     await vi.waitFor(() => expect(viewer.shown()).toContain('RECEBI[ação ✓] 77x21'), WAIT);
   });
 
+  it('colagem de várias linhas chega inteira ao programa, sem Enter no meio (comentário da Revisão no Claude)', async () => {
+    const { address, client, launch, sessions } = await setup();
+    const received = path.join(sessions.dir, 'colado.txt');
+    const script = `let all='';process.stdin.setRawMode(true).setEncoding('utf8');process.stdin.on('data',(d)=>{all+=d;require('fs').writeFileSync(${JSON.stringify(received)},all)});console.log('\\x1b[?2004hpronto');`;
+    await client.create(launch('bento_a', script));
+    const viewer = await connect(address);
+    viewer.send({ op: 'attach', name: 'bento_a', ...SIZE });
+    await vi.waitFor(() => expect(viewer.shown()).toContain('pronto'), WAIT);
+    const pasted = `\u001b[200~${Array.from({ length: 300 }, (_, line) => `${line}: \tação ✓`).join('\n')}\u001b[201~`;
+    viewer.send({ op: 'write', data: pasted });
+    await vi.waitFor(() => expect(fs.readFileSync(received, 'utf8')).toBe(pasted), WAIT);
+  });
+
   it('sessão encerrada: quem olhava é avisado; ligar numa que não existe é erro claro', async () => {
     const { address, client, launch } = await setup();
     await client.create(launch('bento_a', FOREVER));

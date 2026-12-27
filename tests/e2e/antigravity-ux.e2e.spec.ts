@@ -35,8 +35,8 @@ async function launchApp(envOverrides: Record<string, string>): Promise<Electron
   });
 }
 
-test.describe('E5 E2E — Antigravity UX (Turn Dots, @Contexto, /compact & Start Discussion)', () => {
-  test('abre Start Discussion no gutter +, resolve 1, envia Batch Review ao chat, usa @menção, Turn Dots e /compact', async () => {
+test.describe('E5 E2E — Antigravity UX (Start Discussion & Batch Review)', () => {
+  test('abre Start Discussion no gutter +, resolve 1 e envia o Batch Review ao Claude da aba', async () => {
     const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-e5-e2e-'));
     const repoDir = await initTempGitProject(tempRoot);
     const registryPath = path.join(tempRoot, 'registry.json');
@@ -89,30 +89,12 @@ test.describe('E5 E2E — Antigravity UX (Turn Dots, @Contexto, /compact & Start
       await page.getByTestId('discussion-resolve-3').click();
 
       await page.getByTestId('diff-batch-review-button').click();
-      await expect(page.getByTestId('bento-chat-drawer')).toBeVisible();
-      await expect(page.getByTestId('chat-turn-1')).toContainText('Extrair constante b');
-
-      // AC-E5.2: Mencionar @arquivo e enviar 2o turno
-      await page.getByTestId('chat-mention-button').click();
-      await page.getByTestId('mention-option-a.ts').click();
-      await expect(page.getByTestId('composer-mention-a.ts')).toBeVisible();
-      await page.getByTestId('chat-composer-input').fill('Aplicar ajuste em a.ts');
-      await page.getByTestId('chat-send-button').click();
-      await expect(page.getByTestId('chat-turn-2')).toContainText('@a.ts');
-
-      // AC-E5.1: Turn Dots exibe 2 pontos, navega para o turno 1 e /compact resume contexto
-      await expect(page.getByTestId('turn-dot-1')).toBeVisible();
-      await expect(page.getByTestId('turn-dot-2')).toBeVisible();
-      await page.getByTestId('turn-dot-1').click();
-      await expect(page.getByTestId('turn-dot-1')).toHaveAttribute('aria-current', 'step');
-      // Só uma dica por vez: clicar num ponto e passar o mouse em outro não empilha duas
-      await page.getByTestId('turn-dot-2').hover();
-      await expect(page.getByTestId('turn-dot-tip-2')).toBeVisible();
-      await expect(page.getByRole('tooltip')).toHaveCount(1);
-
-      await page.getByTestId('chat-compact-button').click();
-      await expect(page.getByTestId('chat-turn-1')).toContainText('Contexto compactado');
-      await expect(page.getByTestId('turn-dot-2')).toHaveCount(0);
+      await expect(page.getByTestId('diff-review-modal')).toHaveCount(0);
+      // O Claude da aba nasce já com os comentários abertos; o resolvido não vai.
+      const claudeCommands = async () =>
+        (await execFileAsync('/usr/bin/tmux', ['-S', tmuxSocketPath, 'list-panes', '-a', '-F', '#{session_name} #{pane_start_command}']).catch(() => ({ stdout: '' }))).stdout;
+      await expect.poll(claudeCommands, { timeout: 15_000 }).toMatch(/_claude [\s\S]*Extrair constante b/);
+      expect(await claudeCommands()).not.toContain('Checar tipo de c');
     } finally {
       if (app) {
         await app
