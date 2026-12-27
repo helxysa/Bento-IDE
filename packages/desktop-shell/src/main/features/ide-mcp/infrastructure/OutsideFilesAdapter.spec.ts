@@ -3,16 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { testGit } from '@bento/test-support';
-import { isSensitivePath, OutsideFilesAdapter, parseWorktreeList } from './OutsideFilesAdapter';
+import { isSensitivePath, OutsideFilesAdapter } from './OutsideFilesAdapter';
 
 const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-outside-')));
 afterAll(() => fs.promises.rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 describe('arquivos fora da aba', () => {
-  it('lê as pastas do git worktree list --porcelain', () => {
-    expect(parseWorktreeList('worktree /a\nHEAD 1\nbranch refs/heads/x\n\nworktree /b c\nHEAD 2\n')).toEqual(['/a', '/b c']);
-  });
-
   it('segredo provável e pastas do sistema nunca viram cópia', () => {
     for (const file of ['/p/.env', '/p/.env.local', '/p/id_ed25519', '/p/chave.pem', '/h/.ssh/config', '/h/.config/bento/x.json', '/proc/1/environ']) {
       expect(isSensitivePath(file, '/h')).toBe(true);

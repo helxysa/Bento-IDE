@@ -4,21 +4,10 @@ import { type EnvironmentInfo, type EnvironmentInventoryGateway, pathKey, type P
 import { ENVIRONMENT_MARKER, listEnvironmentCheckouts } from '../../../shared/environmentDirectory';
 import { type GitRunner } from '../../../shared/gitRunner';
 import { realDirectory } from '../../../shared/realDirectory';
+import { type ListedWorktree, listWorktrees } from '../../../shared/worktreeList';
 import { projectRootOf } from '../../task-tabs';
 
-export interface PorcelainWorktree {
-  readonly directory: string;
-  readonly branchName: string | null;
-}
-
-/** Saída de `git worktree list --porcelain`: pasta e branch (null se destacada). */
-export function parseWorktreePorcelain(output: string): PorcelainWorktree[] {
-  return output.split(/\n\s*\n/).flatMap((block) => {
-    const directory = /^worktree (.+)$/m.exec(block)?.[1];
-    const branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? null;
-    return directory ? [{ directory, branchName: branch }] : [];
-  });
-}
+const GIT_LIMITS = { timeout: 10_000, maxBuffer: 8 * 1024 * 1024 } as const;
 
 async function isDirectory(target: string): Promise<boolean> {
   return (await fs.stat(target).catch(() => null))?.isDirectory() ?? false;
@@ -69,14 +58,14 @@ export class GitWorktreeInventoryAdapter implements EnvironmentInventoryGateway 
 
   private async git(cwd: string, args: ReadonlyArray<string>): Promise<string | null> {
     try {
-      return await this.runGit(cwd, args, { timeout: 10_000, maxBuffer: 8 * 1024 * 1024 });
+      return await this.runGit(cwd, args, GIT_LIMITS);
     } catch {
       return null;
     }
   }
 
-  private async listGitWorktrees(projectRoot: string): Promise<PorcelainWorktree[]> {
-    const listed = parseWorktreePorcelain((await this.git(projectRoot, ['worktree', 'list', '--porcelain'])) ?? '');
+  private async listGitWorktrees(projectRoot: string): Promise<ListedWorktree[]> {
+    const listed = await listWorktrees(this.runGit, projectRoot, GIT_LIMITS).catch(() => []);
     return listed.map((item) => ({ ...item, directory: path.resolve(item.directory) }));
   }
 

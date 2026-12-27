@@ -31,6 +31,7 @@ Rodar tudo: `yarn check:all` (typecheck + lint + unitários + fitness).
 - R32 camadas na direção certa e nenhum import circular. → FF-21
 - R33 nomes de use case, repositório e adaptador seguem o padrão. → FF-22
 - R34 todo use case, repositório e adaptador tem teste. → FF-23
+- R86 a resposta de `git worktree list` tem um leitor só, `shared/worktreeList`. → FF-96
 - R81 repositório abre e roda nos dois sistemas: texto em LF, sem nomes que só diferem na caixa, scripts sem sintaxe de `sh`. Teste que não roda no Windows usa `linuxOnly` ou `windowsPending` (`tests/support`) com o motivo, e a lista do que falta só diminui. → FF-82, FF-83
 - R35 biblioteca pesada do renderer (Excalidraw) só entra por `import()` dinâmico, para não pesar a abertura do app; estático só `import type` e CSS. → FF-24
 - R36 janela e view do Electron: `contextIsolation`, `sandbox` e sem `nodeIntegration`; `plugins` só na view do Theia (visualizador de PDF do Chromium); `webviewTag` nunca. → FF-25

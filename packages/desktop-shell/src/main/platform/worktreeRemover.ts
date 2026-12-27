@@ -4,6 +4,7 @@ import { sameDirectory } from '@bento/core-domain';
 import { type GitRunner } from '../shared/gitRunner';
 import { removeTree } from '../shared/heldFiles';
 import { realDirectory } from '../shared/realDirectory';
+import { type ListedWorktree, listWorktrees } from '../shared/worktreeList';
 import { type RemoveWorktreeOptions, type WorktreeRemover } from '../shared/worktreeRemover';
 
 const MAX_LINK_SWEEPS = 3;
@@ -51,11 +52,9 @@ async function detachLinks(directory: string): Promise<void> {
 }
 
 /** O que o git sabe da worktree; undefined = não é uma dele. */
-async function registeredWorktree(git: GitRunner, mainRepository: string, directory: string): Promise<{ readonly block: string } | undefined> {
-  const [, ...linked] = (await git(mainRepository, ['worktree', 'list', '--porcelain'])).split(/\r?\n\r?\n/);
-  const entries = await Promise.all(
-    linked.map(async (block) => ({ block, directory: await realDirectory(/^worktree (.+)$/m.exec(block)?.[1] ?? mainRepository) }))
-  );
+async function registeredWorktree(git: GitRunner, mainRepository: string, directory: string): Promise<ListedWorktree | undefined> {
+  const [, ...linked] = await listWorktrees(git, mainRepository);
+  const entries = await Promise.all(linked.map(async (item) => ({ ...item, directory: await realDirectory(item.directory) })));
   return entries.find((item) => sameDirectory(item.directory, directory));
 }
 
@@ -65,7 +64,7 @@ async function assertRemovable(git: GitRunner, mainRepository: string, directory
   if (!entry || sameDirectory(directory, await realDirectory(mainRepository))) {
     throw new RemovalRefusedError(`${directory} não é uma worktree deste repositório`);
   }
-  if (/^locked/m.test(entry.block)) {
+  if (entry.locked) {
     throw new RemovalRefusedError('a worktree está travada (git worktree lock)');
   }
   if (!force && (await git(directory, ['status', '--porcelain', '--ignore-submodules=none'])).trim() !== '') {

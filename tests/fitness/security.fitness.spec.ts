@@ -165,7 +165,7 @@ describe('FF-31: lista "Modificados" de uma aba nunca mostra o que outra aba mex
 
   it('fora da pasta da aba, só o registro da aba decide (sem varrer worktrees do repositório nem usar a data)', () => {
     const files = ['SessionChangedFiles.ts', 'OutsideTabChanges.ts'].map((name) => path.join(REVIEW_DIR, name));
-    const violations = files.filter((file) => /'worktree',\s*'list'|sessionStartedAtMs/.test(read(file))).map(toRelativeRepoPath);
+    const violations = files.filter((file) => /'worktree',\s*'list'|listWorktrees|sessionStartedAtMs/.test(read(file))).map(toRelativeRepoPath);
     expect(violations).toEqual([]);
   });
 

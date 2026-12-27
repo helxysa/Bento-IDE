@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GIT_BINARY, testGit } from '@bento/test-support';
-import { GitExistingWorktreeFinder, parseWorktreeList } from './GitExistingWorktreeFinder';
+import { GitExistingWorktreeFinder } from './GitExistingWorktreeFinder';
 
 describe('GitExistingWorktreeFinder', () => {
   let root: string;
@@ -29,12 +29,5 @@ describe('GitExistingWorktreeFinder', () => {
     expect(await finder.find(repo, repo)).toBeNull();
     expect(await finder.find(repo, path.join(root, 'solta'))).toBeNull();
     expect(await finder.find(repo, path.join(root, 'nao-existe'))).toBeNull();
-  });
-
-  it('HEAD destacado vira branch null', () => {
-    expect(parseWorktreeList('worktree /r\nHEAD a\nbranch refs/heads/main\n\nworktree /w\nHEAD b\ndetached\n')).toEqual([
-      { directory: '/r', branchName: 'main' },
-      { directory: '/w', branchName: null }
-    ]);
   });
 });

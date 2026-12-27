@@ -5,21 +5,11 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { GIT_BINARY, testGit } from '@bento/test-support';
 import { ENVIRONMENT_MARKER } from '../../../shared/environmentDirectory';
-import { GitWorktreeInventoryAdapter, parseWorktreePorcelain } from './GitWorktreeInventoryAdapter';
+import { GitWorktreeInventoryAdapter } from './GitWorktreeInventoryAdapter';
 
 function git(cwd: string, ...args: string[]): void {
   execFileSync(GIT_BINARY, args, { cwd, stdio: 'ignore', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
 }
-
-describe('parseWorktreePorcelain', () => {
-  it('lê pasta e branch; destacada fica sem branch', () => {
-    const out = 'worktree /p\nHEAD abc\nbranch refs/heads/main\n\nworktree /w/x\nHEAD def\ndetached\n\n';
-    expect(parseWorktreePorcelain(out)).toEqual([
-      { directory: '/p', branchName: 'main' },
-      { directory: '/w/x', branchName: null }
-    ]);
-  });
-});
 
 describe('GitWorktreeInventoryAdapter com git real', () => {
   const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-inv-')));

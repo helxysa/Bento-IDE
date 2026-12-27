@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { type GitRunner } from '../../../shared/gitRunner';
+import { listWorktrees } from '../../../shared/worktreeList';
 
 /** Consultas ao Git usadas pelos adaptadores de worktree (sem efeito no repositório). */
 export async function refExists(git: GitRunner, repoDir: string, ref: string): Promise<boolean> {
@@ -31,20 +32,9 @@ export async function resolveDependencySource(
   if (!baseBranch) {
     return repoDir;
   }
-  try {
-    const listing = await git(repoDir, ['worktree', 'list', '--porcelain']);
-    for (const block of listing.split('\n\n')) {
-      const lines = block.split('\n');
-      const worktreeLine = lines.find((line) => line.startsWith('worktree '));
-      const onBase = lines.some((line) => line === `branch refs/heads/${baseBranch}`);
-      if (worktreeLine && onBase) {
-        return path.resolve(worktreeLine.slice('worktree '.length));
-      }
-    }
-  } catch {
-    return repoDir;
-  }
-  return repoDir;
+  const worktrees = await listWorktrees(git, repoDir).catch(() => []);
+  const onBase = worktrees.find((item) => item.branchName === baseBranch);
+  return onBase ? path.resolve(onBase.directory) : repoDir;
 }
 
 export async function hasValidGitHead(git: GitRunner, directory: string): Promise<boolean> {

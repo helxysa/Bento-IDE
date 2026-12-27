@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { baseName, isInsideDirectory, joinPath } from '@bento/core-domain';
 import { type GitRunner } from '../../../shared/gitRunner';
+import { listWorktrees } from '../../../shared/worktreeList';
 import { type OutsideFilesGateway } from '../application/ToolTypes';
 
 const MAX_COPY_BYTES = 1_000_000;
@@ -29,11 +30,6 @@ export function isSensitivePath(absolutePath: string, home: string): boolean {
   return [...SENSITIVE_HOME_DIRS.map((dir) => joinPath(home, dir)), ...SYSTEM_DIRS].some((dir) => isInsideDirectory(absolutePath, dir));
 }
 
-/** Saída de `git worktree list --porcelain`: as pastas de cada worktree. */
-export function parseWorktreeList(output: string): string[] {
-  return output.split('\n').flatMap((line) => (line.startsWith('worktree ') ? [line.slice('worktree '.length).trim()] : []));
-}
-
 export interface OutsideFilesDeps {
   /** `<config do Bento>/copias-fora-da-aba` (0700); uma pasta por aba, apagada ao fechar a aba. */
   readonly copiesRoot: string;
@@ -55,8 +51,8 @@ export class OutsideFilesAdapter implements OutsideFilesGateway {
     if (hit && Date.now() - hit.at < WORKTREES_TTL_MS) {
       return hit.dirs;
     }
-    const listed = await this.deps.git(projectDirectory, ['worktree', 'list', '--porcelain'], { timeout: 3000 }).catch(() => '');
-    const dirs = parseWorktreeList(listed).map((dir) => path.resolve(dir));
+    const listed = await listWorktrees(this.deps.git, projectDirectory, { timeout: 3000 }).catch(() => []);
+    const dirs = listed.map((item) => path.resolve(item.directory));
     this.worktreeCache.set(projectDirectory, { at: Date.now(), dirs });
     return dirs;
   }
