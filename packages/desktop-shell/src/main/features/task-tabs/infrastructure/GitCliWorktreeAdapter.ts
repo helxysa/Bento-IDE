@@ -115,18 +115,12 @@ export class GitCliWorktreeAdapter implements WorktreeGateway {
     return { ...result, ...(skipped.length > 0 ? { skipped } : {}), ...(notices.length > 0 ? { notices } : {}) };
   }
 
-
+  /** Git que falha (índice estragado, saída grande demais) conta como sujo: sem resposta, nada é apagado sem perguntar. */
   public async hasUncommittedChanges(workspaceDirectory: string): Promise<boolean> {
     if (!(await pathExists(workspaceDirectory))) {
       return false;
     }
-
-    try {
-      const stdout = await this.git(workspaceDirectory, ['status', '--porcelain']);
-      return stdout.trim().length > 0;
-    } catch {
-      return false;
-    }
+    return this.git(workspaceDirectory, ['status', '--porcelain']).then((stdout) => stdout.trim().length > 0, () => true);
   }
 
   /**

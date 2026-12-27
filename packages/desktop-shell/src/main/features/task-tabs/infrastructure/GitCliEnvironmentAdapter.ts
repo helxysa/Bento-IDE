@@ -61,14 +61,13 @@ export class GitCliEnvironmentAdapter implements EnvironmentGateway {
     return { environmentDirectory, checkouts, ...(skipped.length > 0 ? { skipped } : {}), ...(notices.length > 0 ? { notices } : {}) };
   }
 
+  /** Git que falha conta como "tem commits": na dúvida, pergunta. Worktree que já saiu do disco não apaga a branch. */
   public async unsharedCommits(checkouts: ReadonlyArray<TaskTabCheckout>): Promise<ReadonlyArray<string>> {
     const flagged: string[] = [];
     for (const checkout of checkouts) {
       const args = ['rev-list', '--count', checkout.branchName, '--not', `--exclude=${checkout.branchName}`, '--branches', '--remotes'];
-      const count = await this.git(checkout.directory, args)
-        .then((stdout) => Number(stdout.trim()))
-        .catch(() => 0);
-      if (count > 0) {
+      const shared = await this.git(checkout.directory, args).then((stdout) => stdout.trim() === '0', () => false);
+      if (!shared && (await fs.lstat(checkout.directory).catch(() => null))) {
         flagged.push(checkout.repositoryPath);
       }
     }

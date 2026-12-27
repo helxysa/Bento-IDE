@@ -89,6 +89,18 @@ describe('GitCliEnvironmentAdapter', () => {
     expect(await environment.unsharedCommits(checkouts)).toEqual(['backend']);
   });
 
+  it('git que não consegue contar os commits avisa; worktree que já não existe não tem o que perder', async () => {
+    const { parent, environment } = await buildParent();
+    const { checkouts } = await environment.provision({
+      projectRootPath: parent,
+      environmentSlug: 'ant-4-abc',
+      repositories: [{ repositoryPath: 'backend' }, { repositoryPath: 'projetos/frontend' }]
+    });
+    await fs.writeFile(path.join(parent, 'backend', '.git', 'refs', 'heads', 'bento', 'ant-4-abc'), 'estragado');
+    await fs.rm(checkouts[1]?.directory ?? '', { recursive: true, maxRetries: 10, retryDelay: 100 });
+    expect(await environment.unsharedCommits(checkouts)).toEqual(['backend']);
+  });
+
   it('repositório inválido desfaz o que já tinha criado (tudo ou nada)', async () => {
     const { parent, environment } = await buildParent();
     const attempt = environment.provision({

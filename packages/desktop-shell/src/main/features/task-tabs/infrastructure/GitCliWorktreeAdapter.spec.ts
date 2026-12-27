@@ -235,6 +235,17 @@ describe('GitCliWorktreeAdapter (arquivos compartilhados da raiz)', () => {
   });
 });
 
+describe('GitCliWorktreeAdapter (mudanças não commitadas)', () => {
+  it('git que não consegue responder conta como sujo; pasta que já não existe, não', async () => {
+    const { repo, adapter } = await buildFixture(false);
+    const { workspaceDirectory } = await adapter.provision(request(repo));
+    expect(await adapter.hasUncommittedChanges(workspaceDirectory)).toBe(false);
+    await fs.writeFile(path.join(repo, '.git', 'worktrees', path.basename(workspaceDirectory), 'index'), 'estragado');
+    expect(await adapter.hasUncommittedChanges(workspaceDirectory)).toBe(true);
+    expect(await adapter.hasUncommittedChanges(path.join(repo, 'nunca-existiu'))).toBe(false);
+  });
+});
+
 describe('GitCliWorktreeAdapter (falha depois de criar a worktree)', () => {
   it('desfaz worktree e branch e repassa o erro', async () => {
     const { repo, adapter, root } = await buildFixture(false);
