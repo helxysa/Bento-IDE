@@ -18,9 +18,6 @@ const hasCompose = (() => {
   }
 })();
 
-/** Fixa: com a máquina cheia o compose cai numa API antiga, dá outro número à mesma imagem e recria o container. */
-const API = hasCompose ? execFileSync('docker', ['version', '--format', '{{.Client.APIVersion}}'], { encoding: 'utf8', timeout: 10_000 }).trim() : '';
-
 const OFFSET = 20;
 const id = `${process.pid}`;
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-compose-'));
@@ -44,7 +41,7 @@ async function freePort(): Promise<number> {
 }
 
 const run = (cwd: string, args: string[], env: Record<string, string> = {}) =>
-  execFileSync('docker', args, { cwd, env: { ...process.env, DOCKER_API_VERSION: API, ...env }, encoding: 'utf8', timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
+  execFileSync('docker', args, { cwd, env: { ...process.env, ...env }, encoding: 'utf8', timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
 
 async function fetchText(port: number): Promise<string> {
   for (let attempt = 0; attempt < 20; attempt += 1) {
@@ -93,6 +90,9 @@ describe.skipIf(!hasCompose)('compose compartilhado entre worktrees (integraçã
     git(original, 'commit', '-qm', 'init');
     git(original, 'worktree', 'add', '-q', worktree);
     fs.writeFileSync(path.join(worktree, 'backend/index.html'), 'WORKTREE');
+    run(original, ['compose', 'up', '-d']);
+    // O Docker Desktop dormindo responde sobre a imagem de um cache incompleto: o compose grava outro número no
+    // container e o recria no `up` seguinte. O segundo, já com ele acordado, acerta isso antes da medida.
     run(original, ['compose', 'up', '-d']);
   }, 180_000);
 
