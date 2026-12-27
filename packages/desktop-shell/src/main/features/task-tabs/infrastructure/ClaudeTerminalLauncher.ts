@@ -48,7 +48,8 @@ export interface ClaudeTerminalLauncherDeps {
   readonly findClaudeBinary: () => Promise<string | null>;
   /** `claude --version` do binário (null = não deu para ler: sem regras por parâmetro, sem aviso). */
   readonly readClaudeVersion?: (claudeBin: string) => Promise<string | null>;
-  readonly getActiveAccount: () => Promise<ActiveClaudeAccount | null>;
+  /** Conta do workspace da aba (que pode não ser o da tela: aba aberta em segundo plano). */
+  readonly getActiveAccount: (tabId: string) => Promise<ActiveClaudeAccount | null>;
   /** Escreve o arquivo de config MCP da aba e devolve o caminho; null = sem MCP. */
   readonly prepareMcpConfig?: (tabId: string, options: { readonly browser: boolean; readonly browserLean?: boolean }) => Promise<string | null>;
   /** Escolhas da tela "Ferramentas", lidas a cada abertura do Claude. */
@@ -98,7 +99,7 @@ export class ClaudeTerminalLauncher {
    */
   public async prepare(tab: ClaudeTerminalTab, restart = false, resume?: boolean, initialPrompt?: string): Promise<ClaudeTerminalLaunch> {
     const claudeBin = await this.validate(tab);
-    const account = await this.deps.getActiveAccount();
+    const account = await this.deps.getActiveAccount(tab.tabId);
     const sessionName = claudeSessionName(tab.tmuxSessionName);
     // Se o Claude já saiu (sobrou só o shell), reabre com a config atual em vez de reanexar no shell.
     const relaunch = restart || (await this.claudeExited(tab.tmuxSessionName, sessionName));

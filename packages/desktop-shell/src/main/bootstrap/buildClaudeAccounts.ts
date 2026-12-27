@@ -7,7 +7,8 @@ import {
   RegisterTokenClaudeAccountUseCase,
   RemoveClaudeAccountUseCase,
   ResolveExecutionCredentialsUseCase,
-  SetWorkspaceDefaultAccountUseCase
+  SetWorkspaceDefaultAccountUseCase,
+  type TaskTabRepository
 } from '@bento/core-domain';
 import {
   AnthropicApiStrategy,
@@ -36,6 +37,15 @@ export interface ClaudeAccountsWiringDeps {
 export interface ClaudeAccountsWiring {
   readonly ipc: ClaudeAccountIpcController;
   readonly runtime: ClaudeAccountRuntimeService;
+}
+
+/** Conta com que o Claude da aba abre: a do workspace dela. */
+export async function accountOfTab(deps: { readonly taskTabRepo: TaskTabRepository; readonly claudeRepo: JsonFileClaudeAccountRepository }, tabId: string) {
+  const tab = await deps.taskTabRepo.findById(tabId);
+  if (!tab) {
+    throw new Error('Aba não encontrada.');
+  }
+  return deps.claudeRepo.getActiveAccountSummary(tab.workspaceId);
 }
 
 /** Contas do Claude: cofre, login OAuth e execução (CLI ou API) ligados ao repositório. */

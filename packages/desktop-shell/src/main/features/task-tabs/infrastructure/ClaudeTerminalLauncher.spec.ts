@@ -19,7 +19,7 @@ function makeLauncher(overrides: {
 }) {
   const calls: PosixSession[] = [];
   const killed: string[] = [];
-  const state = { account: overrides.account ?? null };
+  const state = { account: overrides.account ?? null, askedFor: '' };
   const launcher = new ClaudeTerminalLauncher({
     terminalGateway: {
       ensureSession: async (request) => void calls.push(posixSession(request)),
@@ -28,7 +28,10 @@ function makeLauncher(overrides: {
     sessionExists: async (name) => overrides.existing === true && !killed.includes(name),
     socketPath: '/run/bento.sock',
     findClaudeBinary: async () => (overrides.bin === undefined ? '/usr/bin/claude' : overrides.bin),
-    getActiveAccount: async () => state.account,
+    getActiveAccount: async (tabId) => {
+      state.askedFor = tabId;
+      return state.account;
+    },
     ...(overrides.running !== undefined ? { isClaudeRunning: async () => overrides.running === true } : {}),
     ...(overrides.memory ? { prepareMemoryDirectory: overrides.memory } : {}),
     ...(overrides.hooks ? { prepareHooks: overrides.hooks } : {}),
@@ -39,10 +42,11 @@ function makeLauncher(overrides: {
 
 describe('ClaudeTerminalLauncher', () => {
   it('cria sessão própria do Claude com a pasta de config da conta OAuth ativa', async () => {
-    const { launcher, calls } = makeLauncher({
+    const { launcher, calls, state } = makeLauncher({
       account: { label: 'pessoal', authKind: 'oauth_cli', configDir: '/cfg/conta-1' }
     });
     const launch = await launcher.prepare(TAB);
+    expect(state.askedFor).toBe('tab-1');
     expect(launch).toMatchObject({ sessionName: 'bento_proj_1_ab12_claude', accountLabel: 'pessoal' });
     expect(calls[0]?.environment).toEqual({ CLAUDE_CODE_DISABLE_AGENT_VIEW: '1', CLAUDE_CONFIG_DIR: '/cfg/conta-1' });
     expect(calls[0]?.unsetEnvironment).toEqual(['ANTHROPIC_API_KEY']);

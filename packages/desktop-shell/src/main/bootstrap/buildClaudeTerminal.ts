@@ -5,6 +5,7 @@ import { findTabsWithStaleBrowserMcp } from '../features/browser-preview';
 import { FileTouchLogAdapter, TabClaimsLogAdapter } from '../features/code-review';
 import { GitFileOriginAdapter, IdeMcpRuntime, OutsideFilesAdapter, type TabsGateway } from '../features/ide-mcp';
 import { buildBrowserFlows } from './buildBrowserFlows';
+import { accountOfTab } from './buildClaudeAccounts';
 import { buildClaudeLaunches, type ClaudeLaunchesWiring } from './buildClaudeLaunches';
 import { claudeSessionName, type GetProjectResourcesUseCase, GetToolsSettingsUseCase, UpdateToolsSettingsUseCase, type WorkspaceRepository } from '@bento/core-domain';
 import { type ResourcesIpcController } from '../features/resources';
@@ -119,7 +120,7 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): ClaudeTermi
     socketPath: deps.tmuxSocketPath,
     findClaudeBinary: () => deps.binaryResolver.findBinary('claude'),
     readClaudeVersion: (claudeBin) => readClaudeVersion(systemPrograms, claudeBin),
-    getActiveAccount: () => deps.claudeRepo.getActiveAccountSummary(),
+    getActiveAccount: (tabId) => accountOfTab(deps, tabId),
     isClaudeRunning: async (name) => (await probe.probeAll([name])).get(name)?.claudeRunning === true,
     getToolsSettings: () => toolsSettings.readOrDefault(),
     prepareMcpConfig: mcpConfigPreparer(browser, ideMcp),
