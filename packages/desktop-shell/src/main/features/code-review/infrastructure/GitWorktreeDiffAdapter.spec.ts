@@ -167,4 +167,62 @@ describe('GitWorktreeDiffAdapter + JsDiffLineCalculatorAdapter (Integração Rea
     expect(await fs.readFile(file, 'utf-8')).toBe('um\r\ndois\r\ntrês\r\n');
     expect(await adapter.listChangedFiles(repoDir)).toEqual([]);
   });
+
+  it('muitos arquivos mudados custam sempre as mesmas chamadas ao git, com o conteúdo certo de cada um', async () => {
+    const repoDir = await initTempGitRepo();
+    const names = Array.from({ length: 25 }, (_, index) => `ação ${index}.txt`);
+    await Promise.all(names.map((name, index) => fs.writeFile(path.join(repoDir, name), index === 0 ? '' : `é ${index}\nfica\n`)));
+    await execFileAsync(GIT_BINARY, ['-C', repoDir, 'add', '.']);
+    await execFileAsync(GIT_BINARY, ['-C', repoDir, 'commit', '-m', 'muitos']);
+    await Promise.all(names.map((name) => fs.writeFile(path.join(repoDir, name), 'novo\n')));
+    await fs.rm(path.join(repoDir, 'b.ts'));
+    await fs.writeFile(path.join(repoDir, 'solto.txt'), 'x\n');
+
+    const calls: string[] = [];
+    const adapter = new GitWorktreeDiffAdapter((cwd, args, options) => {
+      calls.push(args.join(' '));
+      return testGit(cwd, args, options);
+    });
+    const changes = new Map((await adapter.listChangedFiles(repoDir)).map((file) => [file.relativePath, file]));
+    expect(changes.size).toBe(27);
+    names.forEach((name, index) => expect(changes.get(name)).toMatchObject({ beforeContent: index === 0 ? '' : `é ${index}\nfica\n`, afterContent: 'novo\n' }));
+    expect(changes.get('b.ts')).toMatchObject({ changeType: 'deleted', beforeContent: 'export const oldVal = true;\n' });
+    expect(changes.get('solto.txt')).toMatchObject({ changeType: 'created', beforeContent: '' });
+    expect(calls).toHaveLength(2);
+  });
+
+  it('arquivo em conflito, que não tem versão única no índice, compara com o último commit', async () => {
+    const repoDir = await initTempGitRepo();
+    const run = (...args: string[]) => execFileAsync(GIT_BINARY, ['-C', repoDir, ...args]);
+    await run('checkout', '-b', 'outra');
+    await fs.writeFile(path.join(repoDir, 'b.ts'), 'da outra\n');
+    await run('commit', '-am', 'outra');
+    await run('checkout', 'main');
+    await fs.writeFile(path.join(repoDir, 'b.ts'), 'da main\n');
+    await run('commit', '-am', 'main');
+    await run('merge', 'outra').catch(() => undefined);
+    await fs.writeFile(path.join(repoDir, 'a.ts'), 'mudou\n');
+
+    const changes = await new GitWorktreeDiffAdapter(testGit).listChangedFiles(repoDir);
+    expect(changes.map((file) => [file.relativePath, file.beforeContent])).toEqual([
+      ['a.ts', 'const a = 1;\nconst b = 2;\n'],
+      ['b.ts', 'da main\n']
+    ]);
+  });
+
+  it('submódulo apagado entre os mudados não embaralha o conteúdo dos outros', async () => {
+    const repoDir = await initTempGitRepo();
+    const run = (...args: string[]) => execFileAsync(GIT_BINARY, ['-C', repoDir, ...args]);
+    const head = (await run('rev-parse', 'HEAD')).stdout.trim();
+    const names = Array.from({ length: 12 }, (_, index) => `c${index}.txt`);
+    await Promise.all(names.map((name) => fs.writeFile(path.join(repoDir, name), `era ${name}\n`)));
+    await run('add', '.');
+    await run('update-index', '--add', '--cacheinfo', `160000,${head},aa`);
+    await run('commit', '-m', 'submodulo');
+    await Promise.all(names.map((name) => fs.writeFile(path.join(repoDir, name), 'mudou\n')));
+
+    const changes = await new GitWorktreeDiffAdapter(testGit).listChangedFiles(repoDir);
+    const before = new Map(changes.map((file) => [file.relativePath, file.beforeContent]));
+    expect(names.map((name) => before.get(name))).toEqual(names.map((name) => `era ${name}\n`));
+  });
 });
