@@ -105,13 +105,12 @@ export function ProjectIdeShellPage({
         projectName: project.name,
         onOpenAccounts: () => void openAccounts(),
         onOpenNewTab: () => void controller.openNewTab(),
-        onOpenChat: () => bentoChat.openChat(),
         onOpenReview: () => void codeReview.openReview(),
         onOpenDiagnostics: () => void openDiagnostics(),
         onBackToOverview: () => void handleBack(),
         onSelectProject
       }),
-    [workspace, project.name, controller, codeReview, bentoChat, handleBack, openAccounts, openDiagnostics, onSelectProject]
+    [workspace, project.name, controller, codeReview, handleBack, openAccounts, openDiagnostics, onSelectProject]
   );
 
   const palette = useCommandPalette(paletteActions, handleOverlayToggle);
@@ -130,7 +129,6 @@ export function ProjectIdeShellPage({
             onToggleTerminal: () => void controller.toggleTerminal(),
             onBackToOverview: () => void handleBack(),
             onOpenSearch: palette.openPalette,
-            onToggleChat: () => (bentoChat.open ? bentoChat.closeChat() : bentoChat.openChat()),
             onOpenReview: () => void codeReview.openReview(),
             onOpenAccounts: () => void openAccounts(),
             onOpenDiagnostics: () => void openDiagnostics(),

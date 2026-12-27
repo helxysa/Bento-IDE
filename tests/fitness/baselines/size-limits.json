@@ -7,7 +7,6 @@
   "packages/desktop-shell/src/renderer/features/code-review/hooks/useInlineDiscussions.ts max-lines-per-function useInlineDiscussions",
   "packages/desktop-shell/src/renderer/features/command-palette/hooks/useCommandPalette.ts max-lines-per-function useCommandPalette",
   "packages/desktop-shell/src/renderer/features/task-tabs/components/ProjectIdeShellPage.tsx max-lines-per-function ProjectIdeShellPage",
-  "packages/desktop-shell/src/renderer/features/task-tabs/hooks/buildIdePaletteActions.ts max-lines-per-function buildIdePaletteActions",
   "packages/desktop-shell/src/renderer/features/task-tabs/hooks/useShellOverlays.ts max-lines-per-function useShellOverlays",
   "packages/desktop-shell/src/renderer/features/task-tabs/hooks/useTaskTabsController.ts max-lines-per-function useTaskTabsController",
   "packages/desktop-shell/src/renderer/features/workspaces/components/WorkspacesOverviewPage.tsx max-lines-per-function WorkspacesOverviewPage",

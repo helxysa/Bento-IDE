@@ -5,7 +5,6 @@ export interface IdeMenuActions {
   readonly onToggleTerminal: () => void;
   readonly onBackToOverview: () => void;
   readonly onOpenSearch: () => void;
-  readonly onToggleChat: () => void;
   readonly onOpenReview: () => void;
   readonly onOpenAccounts: () => void;
   readonly onOpenDiagnostics: () => void;
@@ -53,7 +52,6 @@ function buildMenuGroups(actions: IdeMenuActions): ReadonlyArray<MenuGroup> {
       id: 'view',
       label: 'View',
       items: [
-        { label: 'Alternar Bento Chat', onClick: actions.onToggleChat },
         { label: 'Revisar Alterações (Diff)', onClick: actions.onOpenReview, opensOverlay: true },
         { label: 'Contas Claude', shortcut: 'Ctrl+,', onClick: actions.onOpenAccounts, opensOverlay: true },
         { label: 'Logs e Diagnóstico', onClick: actions.onOpenDiagnostics, opensOverlay: true }
