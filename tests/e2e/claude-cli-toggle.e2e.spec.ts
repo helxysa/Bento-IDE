@@ -224,9 +224,11 @@ test.describe('MCP do IDE com o Theia real'
       const readme = path.join(repoDir, 'README.md');
       expect((await callMcpTool(config, 'execute_ide_command', { command: 'core.save' })).isError).toBe(false);
       // O Theia grava esvaziando o arquivo: "salvo" antes da hora faria a próxima leitura achá-lo vazio
-      for (const until = Date.now() + 80; Date.now() < until; ) {
-        expect(readFileSync(readme, 'utf-8')).toBe('# Original\nlinha 2\nlinha 3\n');
+      const seen = new Set<string>();
+      for (const until = Date.now() + 500; Date.now() < until; ) {
+        seen.add(readFileSync(readme, 'utf-8'));
       }
+      expect([...seen]).toEqual(['# Original\nlinha 2\nlinha 3\n']);
       expect((await callMcpTool(config, 'execute_ide_command', { command: 'terminal:new' })).isError).toBe(true);
       expect((await callMcpTool(config, 'show_diff', { path: 'README.md', new_content: '# Novo\n' })).isError).toBe(false);
 
