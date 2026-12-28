@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -120,6 +120,23 @@ linuxOnly('tmux').describe('TmuxCliSessionAdapter (Integração Real tmux)', () 
     await new Promise((resolve) => setTimeout(resolve, 400));
 
     expect(await Promise.all(tabs.map(({ seen }) => fs.readFile(seen, 'utf-8')))).toEqual(['1 20\n', '2 40\n']);
+  });
+
+  it('o terminal do Theia, que se liga pelo nome com `=`, acha o da aba e nunca o Claude dela', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-tmux-test-'));
+    const socket = path.join(dir, 'bento.sock');
+    const adapter = new TmuxCliSessionAdapter(socket);
+    const sessionName = `bento_test_${crypto.randomUUID().slice(0, 8)}`;
+    const claude = `${sessionName}_claude`;
+    cleanupItems.push({ adapter, sessionName: claude, dir: path.join(dir, 'nada') }, { adapter, sessionName, dir });
+    // `-C` (modo de controle) dispensa um terminal de verdade; a entrada vazia desliga logo em seguida.
+    const attach = (): number | null =>
+      spawnSync('/usr/bin/tmux', ['-S', socket, '-C', 'attach-session', '-t', `=${sessionName}`], { input: '', timeout: 10_000 }).status;
+
+    await adapter.ensureSession({ sessionName: claude, workingDirectory: dir, tabIndex: 1, portOffset: 0 });
+    expect(attach()).toBe(1);
+    await adapter.ensureSession({ sessionName, workingDirectory: dir, tabIndex: 1, portOffset: 0 });
+    expect(attach()).toBe(0);
   });
 
   it('comando que termina deixa a saída na tela, sem processo vivo, até a sessão fechar', async () => {
