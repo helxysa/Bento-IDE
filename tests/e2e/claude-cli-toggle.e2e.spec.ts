@@ -237,6 +237,14 @@ test.describe('MCP do IDE com o Theia real'
       expect(JSON.parse((await approved).text)).toMatchObject({ applied: true });
       expect(await fs.readFile(readme, 'utf-8')).toBe('# Original\nlinha dois\nlinha 3\n');
 
+      // As extensões embutidas ativam: TypeScript e Vue acusam o erro de tipo
+      const typeError = "const n: number = 'x';\nconsole.log(n);\n";
+      for (const [file, content] of [['a.ts', typeError], ['B.vue', `<script setup lang="ts">\n${typeError}</script>\n`]] as const) {
+        await fs.writeFile(path.join(repoDir, file), content);
+        await callMcpTool(config, 'open_file', { path: file });
+        await expect.poll(async () => JSON.stringify(await json('get_diagnostics', { path: file })), { timeout: 20_000 }).toContain('not assignable');
+      }
+
       const denied = await fetch(config.url, { method: 'POST', body: '{}' });
       expect(denied.status).toBe(401);
     } finally {

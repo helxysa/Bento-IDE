@@ -23,18 +23,13 @@ afterEach(async () => {
 });
 
 describe('findBackendEntry', () => {
-  it('em dev prefere src-gen (usa o node_modules do repositório)', () => {
+  it('usa o lib/ empacotado também em dev, com o src-gen ao lado (nele as extensões do editor não ativam)', () => {
     const dir = theiaDir(['src-gen/backend/main.js', 'lib/backend/main.js']);
-    expect(findBackendEntry(dir)).toBe(path.join(dir, 'src-gen', 'backend', 'main.js'));
-  });
-
-  it('no executável usa o lib/ empacotado', () => {
-    const dir = theiaDir(['lib/backend/main.js']);
     expect(findBackendEntry(dir)).toBe(path.join(dir, 'lib', 'backend', 'main.js'));
   });
 
   it('sem build do Theia explica o que rodar', () => {
-    expect(() => findBackendEntry(theiaDir([]))).toThrow(/yarn build:ide/);
+    expect(() => findBackendEntry(theiaDir(['src-gen/backend/main.js']))).toThrow(/yarn build:ide/);
   });
 });
 

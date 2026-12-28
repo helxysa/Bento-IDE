@@ -37,16 +37,12 @@ async function waitForServer(url: string, timeoutMs: number, exited: () => boole
 }
 
 /**
- * Em dev o Theia roda de `src-gen` (usa o node_modules do repositório); no executável só existe o
- * `lib/` empacotado pelo `theia build`, que roda sozinho.
+ * O Theia roda sempre do `lib/` empacotado pelo `theia build`, em dev e no executável. Do `src-gen`
+ * nenhuma extensão com código ativa: o Theia tropeça nos próprios JSON do cache do Node (`removeFromCache`).
  */
 export function findBackendEntry(theiaAppDir: string): string {
-  const candidates = [
-    path.join(theiaAppDir, 'src-gen', 'backend', 'main.js'),
-    path.join(theiaAppDir, 'lib', 'backend', 'main.js')
-  ];
-  const entry = candidates.find((candidate) => fs.existsSync(candidate));
-  if (!entry) {
+  const entry = path.join(theiaAppDir, 'lib', 'backend', 'main.js');
+  if (!fs.existsSync(entry)) {
     throw new Error(`Backend do Eclipse Theia não encontrado em "${theiaAppDir}". Execute yarn build:ide.`);
   }
   return entry;
