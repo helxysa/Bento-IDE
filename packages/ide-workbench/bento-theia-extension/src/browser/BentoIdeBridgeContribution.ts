@@ -1,4 +1,4 @@
-import { type FrontendApplicationContribution, LabelProvider } from '@theia/core/lib/browser';
+import { ApplicationShell, type FrontendApplicationContribution, LabelProvider, SaveableService } from '@theia/core/lib/browser';
 import { CommandRegistry } from '@theia/core/lib/common/command';
 import { inject, injectable } from '@theia/core/shared/inversify';
 import { EditorManager } from '@theia/editor/lib/browser/editor-manager';
@@ -45,6 +45,12 @@ export class BentoIdeBridgeContribution implements FrontendApplicationContributi
 
   @inject(CommandRegistry)
   private readonly commands: CommandRegistry;
+
+  @inject(ApplicationShell)
+  private readonly shell: ApplicationShell;
+
+  @inject(SaveableService)
+  private readonly saveables: SaveableService;
 
   @inject(FileNavigatorContribution)
   private readonly navigator: FileNavigatorContribution;
@@ -175,6 +181,12 @@ export class BentoIdeBridgeContribution implements FrontendApplicationContributi
   private async executeCommand(id: string): Promise<null> {
     if (!ALLOWED_COMMANDS.has(id) || !this.commands.getCommand(id)) {
       throw new Error('Comando não permitido.');
+    }
+    const { currentWidget } = this.shell;
+    if (id === 'core.save' && this.saveables.canSaveNotSaveAs(currentWidget)) {
+      // O comando do Theia responde antes de gravar, e quem lê o arquivo em seguida o acharia vazio.
+      await this.saveables.save(currentWidget);
+      return null;
     }
     await this.commands.executeCommand(id);
     return null;

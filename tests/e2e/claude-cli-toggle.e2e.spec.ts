@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -220,12 +221,16 @@ test.describe('MCP do IDE com o Theia real'
       expect(await json('get_workspace_context')).toMatchObject({ activeFile: 'README.md', openFiles: [{ path: 'README.md' }] });
       expect(Array.isArray(await json('get_diagnostics'))).toBe(true);
       expect((await callMcpTool(config, 'reveal_file', { path: 'README.md' })).isError).toBe(false);
+      const readme = path.join(repoDir, 'README.md');
       expect((await callMcpTool(config, 'execute_ide_command', { command: 'core.save' })).isError).toBe(false);
+      // O Theia grava esvaziando o arquivo: "salvo" antes da hora faria a próxima leitura achá-lo vazio
+      for (const until = Date.now() + 80; Date.now() < until; ) {
+        expect(readFileSync(readme, 'utf-8')).toBe('# Original\nlinha 2\nlinha 3\n');
+      }
       expect((await callMcpTool(config, 'execute_ide_command', { command: 'terminal:new' })).isError).toBe(true);
       expect((await callMcpTool(config, 'show_diff', { path: 'README.md', new_content: '# Novo\n' })).isError).toBe(false);
 
       // apply_edit: recusar não grava; aprovar grava. A aba precisa estar ativa e o diálogo aparece no Theia.
-      const readme = path.join(repoDir, 'README.md');
       const edit = { path: 'README.md', edits: [{ old_text: 'linha 2', new_text: 'linha dois' }] };
       const rejected = callMcpTool(config, 'apply_edit', edit);
       await expect.poll(() => clickDialogButton(app!, 'Rejeitar'), { timeout: 20_000 }).toBe(true);
