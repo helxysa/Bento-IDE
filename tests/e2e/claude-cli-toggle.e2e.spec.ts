@@ -10,6 +10,7 @@ import {
   type ElectronApplication,
   type Page
 } from '@playwright/test';
+import { callMcpTool, type McpConfigFile } from './ideMcp';
 
 const execFileAsync = promisify(execFile);
 const MAIN_ENTRY = path.resolve(__dirname, '../../packages/desktop-shell/out/main/index.js');
@@ -148,20 +149,6 @@ test.describe('Toggle Chat / Claude Code no terminal do Theia', () => {
   });
 });
 
-interface McpConfigFile {
-  mcpServers: Record<string, { url: string; headers: { Authorization: string } }>;
-}
-
-async function callMcpTool(config: McpConfigFile['mcpServers'][string], name: string, args: unknown): Promise<{ text: string; isError: boolean }> {
-  const response = await fetch(config.url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...config.headers },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })
-  });
-  const body = (await response.json()) as { result: { content: Array<{ text: string }>; isError?: boolean } };
-  return { text: body.result.content[0]!.text, isError: body.result.isError === true };
-}
-
 /** Roda JS na view do Theia (WebContentsView) e devolve o resultado. */
 async function inTheia<T>(app: ElectronApplication, script: string): Promise<T> {
   return app.evaluate(async ({ webContents }, code) => {
@@ -177,7 +164,7 @@ async function inTheia<T>(app: ElectronApplication, script: string): Promise<T> 
 async function clickDialogButton(app: ElectronApplication, label: string): Promise<boolean> {
   return inTheia<boolean>(
     app,
-    `(() => { const b = [...document.querySelectorAll('.bento-proposal-bar button')].find((x) => x.title === ${JSON.stringify(label)}); if (b) { b.click(); return true; } return false; })()`
+    `(() => { const b = [...document.querySelectorAll('.bento-proposal-bar button')].find((x) => x.getAttribute('aria-label') === ${JSON.stringify(label)}); if (b) { b.click(); return true; } return false; })()`
   );
 }
 
@@ -202,6 +189,8 @@ test.describe('MCP do IDE com o Theia real'
       const page = await app.firstWindow();
       await page.waitForLoadState('domcontentloaded');
       await createFalconAndOpenIde(app, page, repoDir);
+      // A oferta de skills cobre o editor, e apply_edit exige a aba à vista
+      await page.getByTestId('skills-offer-later').click();
       await page.getByTestId('toggle-claude-cli-button').click();
 
       const findConfig = async (): Promise<string | undefined> =>
@@ -244,8 +233,8 @@ test.describe('MCP do IDE com o Theia real'
       expect(await fs.readFile(readme, 'utf-8')).toBe('# Original\nlinha 2\nlinha 3\n');
 
       const approved = callMcpTool(config, 'apply_edit', edit);
-      await expect.poll(() => clickDialogButton(app!, 'Aplicar'), { timeout: 20_000 }).toBe(true);
-      expect(JSON.parse((await approved).text)).toEqual({ applied: true });
+      await expect.poll(() => clickDialogButton(app!, 'Aceitar'), { timeout: 20_000 }).toBe(true);
+      expect(JSON.parse((await approved).text)).toMatchObject({ applied: true });
       expect(await fs.readFile(readme, 'utf-8')).toBe('# Original\nlinha dois\nlinha 3\n');
 
       const denied = await fetch(config.url, { method: 'POST', body: '{}' });

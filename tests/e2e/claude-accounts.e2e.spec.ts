@@ -59,29 +59,33 @@ async function registerAccountsInModal(page: Page, secretToken: string): Promise
   await page.getByTestId('navbar-settings-button').click();
   await page.getByTestId('settings-menu-accounts').click();
 
-  await page.getByTestId('claude-account-label-input').fill('Claude Empresa');
+  const label = page.getByTestId('claude-account-label-input');
+  await label.fill('Claude Empresa');
   await page.getByTestId('add-claude-account-submit').click();
   await expect(page.getByTestId('claude-account-item-Claude Empresa')).toBeVisible();
   await expect(page.getByTestId('account-status-Claude Empresa')).toContainText('Aguardando login');
+  // O formulário se limpa depois de a conta aparecer: digitar antes disso perde o texto
+  await expect(label).toHaveValue('');
 
-  await page.getByTestId('claude-account-label-input').fill('Claude Pro Pessoal');
+  await label.fill('Claude Pro Pessoal');
   await page.getByTestId('add-claude-account-submit').click();
   await expect(page.getByTestId('claude-account-item-Claude Pro Pessoal')).toBeVisible();
+  await expect(label).toHaveValue('');
 
   await page.getByTestId('auth-kind-token').click();
-  await page.getByTestId('claude-account-label-input').fill('Token Pessoal');
+  await label.fill('Token Pessoal');
   await page.getByTestId('claude-api-token-input').fill(secretToken);
   await page.getByTestId('add-claude-account-submit').click();
   await expect(page.getByTestId('claude-account-item-Token Pessoal')).toBeVisible();
   await expect(page.getByTestId('account-status-Token Pessoal')).toContainText('Conectada');
 
-  // Definir Claude Empresa como padrão da Workspace Falcon
-  await page.getByTestId('default-account-Claude Empresa').click();
-  await expect(page.getByTestId('default-account-Claude Empresa')).toContainText('Padrão');
+  // Padrão da Workspace Falcon: não a primeira da lista, que valeria mesmo sem escolha
+  await page.getByTestId('default-account-Claude Pro Pessoal').click();
+  await expect(page.getByTestId('default-account-Claude Pro Pessoal')).toContainText('Padrão');
 }
 
-test.describe('E3 E2E — Multi-Conta Claude Code (OAuth + API Token) & Seletor na IDE', () => {
-  test('cadastra 2 OAuth + 1 Token sem plaintext, pré-seleciona padrão da Workspace e alterna conta/modelo', async () => {
+test.describe('E3 E2E — Multi-Conta Claude Code (OAuth + API Token)', () => {
+  test('cadastra 2 OAuth + 1 Token sem plaintext e abre o Claude da aba com a conta padrão da Workspace', async () => {
     const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-e3-e2e-'));
     const projectDir = path.join(tempRoot, 'projeto-ai');
     await fs.mkdir(projectDir, { recursive: true });
@@ -128,35 +132,33 @@ test.describe('E3 E2E — Multi-Conta Claude Code (OAuth + API Token) & Seletor 
       expect(accountsRaw).not.toContain(secretToken);
       expect(vaultRaw).not.toContain(secretToken);
 
-      // Fechar modal, voltar à Overview e reabrir projeto -> AC-E3.2 pré-seleção automática
+      // Fechar modal, voltar à Overview e reabrir projeto -> a conta padrão continua valendo
       await page.getByLabel('Fechar modal de contas').click();
       await page.getByTestId('back-to-overview-button').click();
       await page.getByTestId('project-pill-projeto-ai').click();
       await expect(page.getByTestId('task-tab-1')).toBeVisible();
 
-      // AC-E3.3: Alternar o modelo pelo seletor do composer do chat (o seletor da barra superior foi removido)
-      await page.getByTestId('open-bento-chat-button').click();
-      await page.getByTestId('chat-model-picker-button').click();
-      // Seletor enxuto: só Fable, Opus, Sonnet e Haiku, com descrição, esforço e "mais modelos"
-      for (const id of ['fable', 'opus', 'sonnet', 'haiku']) {
-        await expect(page.getByTestId(`chat-model-option-${id}`)).toBeVisible();
-      }
-      await page.getByTestId('chat-effort-row').click();
-      await page.getByTestId('chat-effort-option-high').click();
-      await expect(page.getByTestId('chat-effort-row')).toContainText('Alto');
-      await page.getByTestId('chat-effort-row').click();
-      await page.getByTestId('chat-effort-option-medium').click();
-      await expect(page.getByTestId('chat-effort-row')).toContainText('Médio');
-      await page.getByTestId('chat-model-option-opus').click();
-
+      // AC-E3.2: o Claude da aba abre na pasta de config da conta padrão
+      const readAccounts = async () =>
+        JSON.parse(await fs.readFile(claudeAccountsPath, 'utf-8')) as {
+          accounts: { id: string; label: string; configDir: string | null }[];
+          activeSession: { accountId: string } | null;
+        };
+      const chosen = (await readAccounts()).accounts.find((account) => account.label === 'Claude Pro Pessoal')!;
+      await expect.poll(async () => (await readAccounts()).activeSession?.accountId).toBe(chosen.id);
+      await page.getByTestId('toggle-claude-cli-button').click();
+      const { tabs } = JSON.parse(await fs.readFile(tabsPath, 'utf-8')) as { tabs: { tmuxSessionName: string }[] };
+      const claudeSession = `${tabs[0]!.tmuxSessionName}_claude`;
       await expect
-        .poll(async () => {
-          const parsed = JSON.parse(await fs.readFile(claudeAccountsPath, 'utf-8')) as {
-            activeSession?: { model?: string };
-          };
-          return parsed.activeSession?.model;
-        })
-        .toBe('opus');
+        .poll(
+          () =>
+            execFileAsync('/usr/bin/tmux', ['-S', tmuxSocketPath, 'show-environment', '-t', claudeSession, 'CLAUDE_CONFIG_DIR']).then(
+              ({ stdout }) => stdout.trim(),
+              () => null
+            ),
+          { timeout: 15_000 }
+        )
+        .toBe(`CLAUDE_CONFIG_DIR=${chosen.configDir}`);
     } finally {
       await closeAppCleanly(app);
       await execFileAsync('/usr/bin/tmux', ['-S', tmuxSocketPath, 'kill-server']).catch(

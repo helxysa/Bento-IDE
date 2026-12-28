@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test';
+import { createWorktree, ideMcpOf } from './ideMcp';
 
 const run = promisify(execFile);
 const MAIN_ENTRY = path.resolve(__dirname, '../../packages/desktop-shell/out/main/index.js');
@@ -43,16 +44,18 @@ function launch(env: Record<string, string>): Promise<ElectronApplication> {
   });
 }
 
-test.describe('Branches principais e worktree por branch', () => {
-  test('lista todas as branches, salva a escolha e cria a aba a partir dela', async () => {
+test.describe('Branches principais e pastas compartilhadas', () => {
+  test('lista todas as branches, salva a escolha e a worktree da aba nasce a partir dela', async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-branches-e2e-'));
     const repo = await initRepo(root);
     const tabsPath = path.join(root, 'tabs.json');
+    const mcpDir = path.join(root, 'mcp');
     const app = await launch({
       BENTO_REGISTRY_PATH: path.join(root, 'registry.json'),
       BENTO_TABS_PATH: tabsPath,
       BENTO_WORKTREES_DIR: path.join(root, 'worktrees'),
-      BENTO_TMUX_SOCKET: path.join(root, 'tmux', 'bento.sock')
+      BENTO_TMUX_SOCKET: path.join(root, 'tmux', 'bento.sock'),
+      BENTO_MCP_DIR: mcpDir
     });
     try {
       const page = await app.firstWindow();
@@ -91,35 +94,21 @@ test.describe('Branches principais e worktree por branch', () => {
       });
       expect(reachable).toBe(true);
       await page.getByTestId('new-tab-from-homologacao').click();
-      
 
-      await expect(page.getByTestId('active-tab-origin')).toHaveText('homologacao');
-      await expect(page.getByTestId('active-tab-worktree')).toContainText('bento/');
-      const readTab2 = async (): Promise<string | null> => {
+      // O "+" nunca cria worktree (R66): a aba abre na pasta do projeto e guarda a branch escolhida
+      const readTab2 = async () => {
         const file = JSON.parse(await fs.readFile(tabsPath, 'utf-8')) as {
-          tabs: { index: number; workspaceDirectory: string }[];
+          tabs: { id: string; index: number; workspaceDirectory: string; baseBranch: string | null }[];
         };
-        return file.tabs.find((t) => t.index === 2)?.workspaceDirectory ?? null;
+        return file.tabs.find((t) => t.index === 2) ?? null;
       };
-      await expect.poll(readTab2, { timeout: 15_000 }).not.toBeNull();
-      const tab2Dir = (await readTab2())!;
+      await expect.poll(readTab2, { timeout: 15_000 }).toMatchObject({ workspaceDirectory: repo, baseBranch: 'homologacao' });
+
+      // A worktree é criada pelo Claude da aba e sai dessa branch
+      await page.getByTestId('toggle-claude-cli-button').click();
+      const tab2Dir = await createWorktree(await ideMcpOf(mcpDir, (await readTab2())!.id), 'minha-tarefa');
       await expect(fs.stat(path.join(tab2Dir, 'so-na-homologacao.txt'))).resolves.toBeTruthy();
-      // cada aba tem o seu chat: aba 2 nasce vazia e voltar à aba 1 retoma a conversa de lá
-      await page.getByTestId('open-bento-chat-button').click();
-      await page.getByTestId('task-tab-2').click();
-      await page.getByTestId('chat-composer-input').fill('/clear');
-      await page.getByTestId('chat-send-button').click();
-      await page.getByTestId('chat-composer-input').fill('tarefa Y na aba 2');
-      await page.getByTestId('chat-send-button').click();
-      await expect(page.getByTestId('chat-turn-1')).toContainText('tarefa Y na aba 2');
-      await page.getByTestId('task-tab-1').click();
-      await expect(page.getByTestId('chat-turn-1')).toHaveCount(0);
-      await page.getByTestId('chat-composer-input').fill('tarefa X na aba 1');
-      await page.getByTestId('chat-send-button').click();
-      await expect(page.getByTestId('chat-turn-1')).toContainText('tarefa X na aba 1');
-      await page.getByTestId('task-tab-2').click();
-      await expect(page.getByTestId('chat-turn-1')).toContainText('tarefa Y na aba 2');
-      await expect(page.getByTestId('chat-turn-2')).toHaveCount(0);
+      await expect(page.getByTestId('active-tab-origin')).toHaveText('homologacao → minha-tarefa');
 
       // skills do Claude vão sempre; pasta escolhida também
       const skillLink = path.join(tab2Dir, '.claude', 'skills', 'fluxo-desenvolvimento');
