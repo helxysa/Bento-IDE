@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { DOCKER_BINARY, fakeProgram, windowsOnly, withoutExePathGuard } from '@bento/test-support';
+import { fakeProgram, windowsOnly, withoutExePathGuard } from '@bento/test-support';
+import { locateDocker } from '../../../platform/dockerBinary';
 import { DockerComposeCliAdapter, parseComposeConfig, supportsMergeTags } from './DockerComposeCliAdapter';
 import { WorktreeComposeEnvAdapter } from './WorktreeComposeEnvAdapter';
 
@@ -23,6 +24,8 @@ function fakeDocker(name: string, script: string, log?: string): string {
 const FAILS = (...lines: string[]) => `fs.writeSync(2, ${JSON.stringify(lines.join('\n'))}); process.exit(1);`;
 /** Compose que responde a versão e o nome do projeto (`name` é uma expressão). */
 const ANSWERS = (name: string) => `print(args[1] === 'version' ? '5.8.1' : JSON.stringify({ name: ${name}, services: {} }));`;
+/** Como o compose sem `name:`: o projeto tem o nome da pasta. */
+const ANSWERS_FOLDER = ANSWERS("process.cwd().endsWith('orig') ? 'orig' : 'wt'");
 
 /** Original com `.git` e uma worktree de verdade só no formato (`.git` arquivo apontando para a original). */
 function layout(name: string, files: Record<string, string> = {}): { original: string; worktree: string } {
@@ -101,7 +104,7 @@ describe('WorktreeComposeEnvAdapter (casos que ficam isolados)', () => {
 
   it('só infra: o nome da original; compose que falha: isolado com o erro (R55)', async () => {
     const { worktree } = layout('infra');
-    const shared = await adapter(fakeDocker('docker-infra', ANSWERS("process.cwd().endsWith('orig') ? 'orig' : 'wt'"))).envFor({
+    const shared = await adapter(fakeDocker('docker-infra', ANSWERS_FOLDER)).envFor({
       tabId: 't',
       directory: worktree,
       tabIndex: 2,
@@ -118,8 +121,12 @@ describe('WorktreeComposeEnvAdapter (casos que ficam isolados)', () => {
     for (const folder of [original, worktree]) {
       fakeProgram(path.join(folder, 'docker'), `fs.appendFileSync(${JSON.stringify(opened)}, args.join(' ')); print('{"services":{}}');`);
     }
-    const real = new WorktreeComposeEnvAdapter(new DockerComposeCliAdapter(DOCKER_BINARY), path.join(dir, 'overrides'));
-    await withoutExePathGuard(() => real.envFor({ tabId: 't', directory: worktree, tabIndex: 2, portOffset: 20 }));
-    expect(fs.existsSync(opened)).toBe(false);
+    // O instalado também é falso: o de verdade às vezes leva mais que o prazo do teste para acordar.
+    const installed = path.join(dir, 'instalado');
+    fs.mkdirSync(installed);
+    fakeDocker('instalado/docker', ANSWERS_FOLDER);
+    const located = adapter(locateDocker('win32', { PATH: installed }));
+    const { environment } = await withoutExePathGuard(() => located.envFor({ tabId: 't', directory: worktree, tabIndex: 2, portOffset: 20 }));
+    expect([environment, fs.existsSync(opened)]).toEqual([{ COMPOSE_PROJECT_NAME: 'orig' }, false]);
   });
 });
