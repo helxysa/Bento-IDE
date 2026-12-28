@@ -62,12 +62,12 @@ interface Helper {
   ask(question: string): Promise<string | null>;
 }
 
-function openHelper(env: Env, gone: (answered: boolean) => void): Helper {
+function openHelper(env: Env, gone: (barred: boolean) => void): Helper {
   const child = spawn(windowsPowerShell(env), ['-NoProfile', '-NonInteractive', '-Command', HELPER], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
   const waiting: Array<(answer: string | null) => void> = [];
-  let answered = false;
+  let barred = true;
   readline.createInterface({ input: child.stdout }).on('line', (line) => {
-    answered = true;
+    barred = false;
     waiting.shift()?.(line);
   });
   child.stdin.on('error', () => undefined);
@@ -75,7 +75,7 @@ function openHelper(env: Env, gone: (answered: boolean) => void): Helper {
   const close = (): void => {
     if (open) {
       open = false;
-      gone(answered);
+      gone(barred);
       waiting.splice(0).forEach((answer) => answer(null));
     }
   };
@@ -93,7 +93,12 @@ function openHelper(env: Env, gone: (answered: boolean) => void): Helper {
     ask: (question) =>
       new Promise((resolve) => {
         idle.refresh();
-        const limit = setTimeout(() => child.kill(), ANSWER_LIMIT_MS);
+        const limit = setTimeout(() => {
+          // Só demorou (máquina cheia, antivírus): a próxima pergunta abre outro.
+          // shortcut: se ele nunca responder, abre um a cada 15 s enquanto houver comando rodando; limitar as tentativas se pesar.
+          barred = false;
+          child.kill();
+        }, ANSWER_LIMIT_MS);
         waiting.push((answer) => {
           clearTimeout(limit);
           resolve(answer);
@@ -112,9 +117,9 @@ export function createWindowsFileWriters(env: Env): FileWriters {
       if (files.length === 0 || barred) {
         return new Map();
       }
-      helper ??= openHelper(env, (answered) => {
+      helper ??= openHelper(env, (byMachine) => {
         helper = null;
-        barred = !answered;
+        barred = byMachine;
       });
       const answer = await helper.ask(JSON.stringify(files));
       return new Map(Object.entries(JSON.parse(answer ?? '{}') as Record<string, string>));
