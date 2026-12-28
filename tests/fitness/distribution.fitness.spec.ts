@@ -168,11 +168,11 @@ describe('FF-40: CI e Release rodam o mesmo pipeline; só a Release publica, dep
     expect(pipeline).toContain('--target "$GITHUB_SHA"');
   });
 
-  it('CI já verde pula só as etapas 1 a 3b; publica apenas com o pacote verde e nada falho ou cancelado', () => {
+  it('CI já verde pula só as etapas 1 a 3c; publica apenas com o pacote verde e nada falho ou cancelado', () => {
     expect(release).toContain('actions: read');
     expect(release).toContain('scripts/release/ci-approved.mjs');
     expect(release).toContain("tested: ${{ needs.tag.outputs.tested == 'true' }}");
-    expect(pipeline.match(/if: \$\{\{ !inputs\.tested \}\}/g)).toHaveLength(4);
+    expect(pipeline.match(/if: \$\{\{ !inputs\.tested \}\}/g)).toHaveLength(5);
     const packageJobs = pipeline.slice(pipeline.indexOf('\n  package:'), pipeline.indexOf('\n  publish:'));
     expect(packageJobs).toContain('\n  package_windows:');
     expect(packageJobs).not.toMatch(/^ {4}(if|needs):/m);
@@ -192,6 +192,9 @@ describe('FF-40: CI e Release rodam o mesmo pipeline; só a Release publica, dep
     for (const stage of ['ci:workflows', 'check:all', 'build:ide', 'build', 'ci:package', 'ci:verify-package']) {
       expect(scripts['ci:local']).toContain(`yarn ${stage}`);
     }
+    // Os testes de tela abrem janela (R23): só no CI, numa tela virtual.
+    expect(pipeline).toMatch(/run: xvfb-run .* yarn test:e2e/);
+    expect(scripts['ci:local']).not.toContain('test:e2e');
   });
 
   it('revalidar a versão é um script só (release:status) que confere máquina, main, tag, CI e Release', () => {
@@ -205,7 +208,7 @@ describe('FF-40: CI e Release rodam o mesmo pipeline; só a Release publica, dep
 
   it('publicar depende de todas as etapas e sobe só o pacote conferido', () => {
     expect(pipeline).toContain('!cancelled() && inputs.publish');
-    expect(pipeline).toContain('needs: [workflows, quality, tests, windows, package, package_windows]');
+    expect(pipeline).toContain('needs: [workflows, quality, tests, windows, screens, package, package_windows]');
     expect(pipeline).toContain('actions/download-artifact');
     expect(pipeline.indexOf('yarn ci:verify-package')).toBeLessThan(pipeline.indexOf('actions/upload-artifact'));
     expect(pipeline).not.toContain('--publish always');

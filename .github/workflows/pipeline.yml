@@ -1,11 +1,12 @@
 # Pipeline único do CI (cada push e PR) e da Release (tag vX.Y.Z). Cada etapa é um script do
 # package.json que roda igual na máquina (`yarn ci:local` roda todas, na mesma ordem). Só a Release
-# publica, sem nenhuma etapa vermelha; 1 a 3 e a do Windows só são puladas com o CI do mesmo commit já verde. Ver docs/distribuicao.md.
+# publica, sem nenhuma etapa vermelha; 1 a 3c só são puladas com o CI do mesmo commit já verde. Ver docs/distribuicao.md.
 #
 #   workflows ─┐
 #   qualidade ─┼─────────────► publicar (só Release)
 #   testes ────┤
 #   windows ───┤
+#   telas ─────┤
 #   pacotes ───┘  (um por sistema: build, executáveis e conferência)
 name: Pipeline
 
@@ -114,6 +115,31 @@ jobs:
       - name: Build do app
         run: yarn build
 
+  # Etapa 3c: o app de verdade, clicado do começo ao fim, numa tela virtual (só Linux: os testes usam o tmux).
+  screens:
+    name: 3c. Testes de tela
+    if: ${{ !inputs.tested }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      # Os testes só olham a sessão em que o Claude abre: um programa parado evita baixar e abrir o de verdade.
+      - name: Programa parado no lugar do Claude Code
+        run: |
+          mkdir -p ~/.local/bin
+          cat > ~/.local/bin/claude <<'EOF'
+          #!/bin/sh
+          if [ "$1" = --version ]; then echo 99.0.0; else exec sleep infinity; fi
+          EOF
+          chmod +x ~/.local/bin/claude
+      - name: Build do Theia
+        run: yarn build:ide
+      - name: Build do app
+        run: yarn build
+      - name: Testes de tela
+        run: xvfb-run -a -s '-screen 0 1600x1000x24' yarn test:e2e --reporter=list,github
+
   # Etapa 4: gera o executável igual ao da Release e confere se ele está completo e abre.
   package:
     name: 4. Pacote do Linux (build, AppImage, conferência)
@@ -182,13 +208,13 @@ jobs:
           if-no-files-found: error
 
   # Etapa 5: só na Release, com as etapas 4 e 4b verdes e nenhuma etapa com falha ou cancelada. O !cancelled()
-  # é o que deixa publicar com as etapas 1 a 3b puladas.
+  # é o que deixa publicar com as etapas 1 a 3c puladas.
   publish:
     name: 5. Publicar a Release
     if: >-
       ${{ !cancelled() && inputs.publish && needs.package.result == 'success' && needs.package_windows.result == 'success'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
-    needs: [workflows, quality, tests, windows, package, package_windows]
+    needs: [workflows, quality, tests, windows, screens, package, package_windows]
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
