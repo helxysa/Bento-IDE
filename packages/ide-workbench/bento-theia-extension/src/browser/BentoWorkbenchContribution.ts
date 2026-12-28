@@ -4,6 +4,8 @@ import {
   open,
   OpenerService
 } from '@theia/core/lib/browser';
+import { FileNavigatorFilter } from '@theia/navigator/lib/browser/navigator-filter';
+import { revealFolderInExplorer } from './files/showInExplorer.js';
 import { IconThemeService } from '@theia/core/lib/browser/icon-theme-service';
 import { ThemeService } from '@theia/core/lib/browser/theming';
 import { CommandRegistry } from '@theia/core/lib/common/command';
@@ -23,16 +25,11 @@ interface OpenFileDetail {
   readonly isDirectory?: boolean;
 }
 
-interface ExplorerWidget {
-  readonly model?: {
-    revealFile(uri: URI): Promise<object | undefined>;
-    selectNode(node: object): void;
-    expandNode(node: object): Promise<unknown>;
-  };
-}
-
 @injectable()
 export class BentoWorkbenchContribution implements FrontendApplicationContribution {
+  @inject(FileNavigatorFilter)
+  private readonly explorerFilter: FileNavigatorFilter;
+
   @inject(ThemeService)
   private readonly themeService: ThemeService;
 
@@ -195,25 +192,10 @@ export class BentoWorkbenchContribution implements FrontendApplicationContributi
       return;
     }
     if (detail.isDirectory) {
-      await this.revealFolderInExplorer(detail.absolutePath);
+      await revealFolderInExplorer(this.shell, this.explorerFilter, detail.absolutePath);
       return;
     }
     await this.openFileInEditor(detail.absolutePath, detail.line);
-  }
-
-  private async revealFolderInExplorer(absolutePath: string): Promise<void> {
-    const uri = new URI().withPath(absolutePath).withScheme('file');
-    const widget = (await this.shell.revealWidget('files')) as unknown as ExplorerWidget | undefined;
-    this.shell.expandPanel('left');
-    const model = widget?.model;
-    if (!model) {
-      return;
-    }
-    const node = await model.revealFile(uri);
-    if (node) {
-      model.selectNode(node);
-      await model.expandNode(node);
-    }
   }
 
   private async openFileInEditor(absolutePath: string, line?: number): Promise<void> {

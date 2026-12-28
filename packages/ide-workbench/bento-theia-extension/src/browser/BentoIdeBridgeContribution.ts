@@ -1,4 +1,6 @@
 import { type FrontendApplicationContribution, LabelProvider } from '@theia/core/lib/browser';
+import { FileNavigatorFilter } from '@theia/navigator/lib/browser/navigator-filter';
+import { showInExplorer } from './files/showInExplorer.js';
 import { CommandRegistry } from '@theia/core/lib/common/command';
 import URI from '@theia/core/lib/common/uri';
 import { inject, injectable } from '@theia/core/shared/inversify';
@@ -50,6 +52,9 @@ export class BentoIdeBridgeContribution implements FrontendApplicationContributi
 
   @inject(FileNavigatorContribution)
   private readonly navigator: FileNavigatorContribution;
+
+  @inject(FileNavigatorFilter)
+  private readonly explorerFilter: FileNavigatorFilter;
 
   @inject(BentoIdeEditProposal)
   private readonly proposals: BentoIdeEditProposal;
@@ -170,7 +175,9 @@ export class BentoIdeBridgeContribution implements FrontendApplicationContributi
   }
 
   private async revealFile(absolutePath: string): Promise<null> {
-    await this.navigator.selectFileNode(fileUri(absolutePath));
+    const uri = fileUri(absolutePath);
+    await showInExplorer(this.explorerFilter, uri, (await this.navigator.widget).model);
+    await this.navigator.selectFileNode(uri);
     return null;
   }
 

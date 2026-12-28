@@ -1,3 +1,4 @@
+import { realpath } from 'node:fs/promises';
 import { ipcMain } from 'electron';
 import { explorerScope, type TabProjectLocator, type TaskTabRepository } from '@bento/core-domain';
 import { EXPLORER_SCOPE_IPC_CHANNELS } from '../../../../shared/contracts/explorer-scope-ipc';
@@ -23,6 +24,9 @@ export class ExplorerScopeIpcController {
       return null;
     }
     const project = await this.deps.projects.locate(tab.workspaceId, tab.projectId);
-    return explorerScope(tab, project?.sharedPaths ?? []);
+    // As worktrees são gravadas pelo caminho real; a pasta do projeto pode ser um symlink.
+    const real = await realpath(tab.workspaceDirectory).catch(() => tab.workspaceDirectory);
+    const { isRootTab, repositories, checkouts } = tab;
+    return explorerScope({ isRootTab, repositories, checkouts, workspaceDirectory: real }, project?.sharedPaths ?? []);
   }
 }

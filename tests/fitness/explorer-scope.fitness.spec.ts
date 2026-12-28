@@ -13,9 +13,16 @@ describe('FF-81: explorador da pasta mãe só com as pastas da aba (R80)', () =>
     expect(read(`${EXTENSION}/bento-frontend-module.ts`)).toContain('rebind(FileNavigatorFilter).to(BentoNavigatorFilter)');
   });
 
+  it('todo "mostrar no explorador" libera antes a pasta escondida', () => {
+    for (const file of ['BentoIdeBridgeContribution.ts', 'BentoTerminalLinkProvider.ts', 'BentoWorkbenchContribution.ts']) {
+      expect(read(`${EXTENSION}/${file}`)).toMatch(/(?:showInExplorer\(|revealFolderInExplorer\(this\.shell, )this\.explorerFilter/);
+    }
+    expect(read(`${EXTENSION}/files/showInExplorer.ts`)).toContain('await showInExplorer(filter, uri, model)');
+  });
+
   it('é só a tela: a aba vem do remetente e nada é escrito no projeto', () => {
     const controller = read(CONTROLLER);
     expect(controller).toContain('this.scopeOf(event.sender.id)');
-    expect(controller).not.toMatch(/node:fs|writeFile|files\.exclude/);
+    expect(controller).not.toMatch(/writeFile|mkdir|\brm\(|rename\(|files\.exclude/);
   });
 });
