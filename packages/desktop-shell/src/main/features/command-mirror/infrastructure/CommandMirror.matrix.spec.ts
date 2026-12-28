@@ -64,11 +64,6 @@ function harness(settings: Partial<ToolsSettingsDto> = { mirrorReadOnlyCommands:
   return { mirror, sessions, killed, closed };
 }
 
-interface Ran {
-  readonly toolUseId: string;
-  readonly code: number;
-}
-
 /** Como o Claude: bash com stdout e stderr no arquivo de saída; apaga o arquivo no fim. */
 function runLikeClaude(command: string, cwd: string, holdMs = 400): Promise<{ readonly code: number; readonly output: string }> {
   counter += 1;
@@ -113,7 +108,7 @@ async function until(check: () => boolean, timeoutMs = 8000): Promise<void> {
 }
 
 /** Roda o comando com os hooks em volta, como o Claude Code faria. */
-async function simulate(mirror: CommandMirror, command: string, cwd: string, holdMs = 400): Promise<Ran & { readonly output: string }> {
+async function simulate(mirror: CommandMirror, command: string, cwd: string, holdMs = 400): Promise<{ readonly code: number; readonly output: string }> {
   counter += 1;
   const toolUseId = `toolu_${counter}`;
   mirror.handle('tab-1', hookBody('PreToolUse', toolUseId, command, cwd));
@@ -124,7 +119,7 @@ async function simulate(mirror: CommandMirror, command: string, cwd: string, hol
       ? hookBody('PostToolUse', toolUseId, command, cwd, { tool_response: { stdout: result.output, stderr: '', interrupted: false } })
       : hookBody('PostToolUseFailure', toolUseId, command, cwd, { error: `Exit code ${result.code}\n${result.output}`, is_interrupt: false });
   mirror.handle('tab-1', end);
-  return { toolUseId, code: result.code, output: result.output };
+  return result;
 }
 
 function mirrored(sessions: ReadonlyArray<EnsureTerminalSessionRequest>, index: number): { readonly text: string; readonly done: string } {
@@ -170,6 +165,8 @@ describe('espelho de comandos: matriz pasta × forma × saída, tudo em paralelo
       expect(text.endsWith(results[i]?.output ?? '<sem saída>')).toBe(true);
       expect(done).toContain(results[i]?.code === 0 ? '✓ terminou' : '✗ terminou com erro');
     }
+    // No Windows as perguntas de quem escreve vão em fila: a dos 100 arquivos ainda pode segurar a do próximo teste.
+    await testFileWriters.shellsOf([root]);
   }, 60_000);
 });
 
