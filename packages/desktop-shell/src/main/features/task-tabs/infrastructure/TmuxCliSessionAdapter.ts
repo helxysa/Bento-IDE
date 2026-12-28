@@ -138,6 +138,13 @@ export class TmuxCliSessionAdapter implements TerminalSessionGateway {
     await terminateProcesses(tree);
   }
 
+  /** Troca o processo do painel pelo roteiro novo, sem fechar a sessão; o que sobrou do antigo sai. */
+  public async respawn(sessionName: string, workingDirectory: string, script: string): Promise<void> {
+    const tree = await this.processTreeOf(sessionName);
+    await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'respawn-pane', '-k', '-t', sessionName, '-c', workingDirectory, 'sh', '-c', script]);
+    await terminateProcesses(tree);
+  }
+
   /** Encerra várias: 1 list-panes e 1 ps para todas, kill-session em blocos (o tmux recusa comando longo). */
   public async killSessions(sessionNames: ReadonlyArray<string>): Promise<void> {
     const wanted = new Set(sessionNames);

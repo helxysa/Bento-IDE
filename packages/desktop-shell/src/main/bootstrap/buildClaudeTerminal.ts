@@ -26,6 +26,7 @@ import {
 } from '../features/task-tabs';
 import { resolveEnvOrConfigFile } from './bentoPaths';
 import { type BrowserPreviewWiring, buildBrowserPreview } from './buildBrowserPreview';
+import { buildClaudeTools, type ClaudeToolsLifecycle } from './buildClaudeTools';
 import { buildCommandMirror } from './buildCommandMirror';
 import { browserToolHookEntries, type CommandHistory, commandMirrorHookEntries, conversationHookEntries, type CommandMirrorIpcController, type HookEntries, mergeHookEntries } from '../features/command-mirror';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
@@ -56,6 +57,8 @@ export interface ClaudeTerminalWiringDeps {
 /** O que o `buildClaudeTerminal` entrega ao container. */
 interface ClaudeTerminalWiring {
   readonly claudeTerminal: ClaudeTerminalLauncher;
+  /** Painel "Extensões" e a passada que reabre o Claude parado com extensões antigas. */
+  readonly claudeTools: ClaudeToolsLifecycle;
   readonly ideMcp: IdeMcpRuntime;
   readonly browserPreview: BrowserPreviewWiring;
   readonly toolsSettingsIpc: ToolsSettingsIpcController;
@@ -105,7 +108,9 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): ClaudeTermi
     baseDir: deps.claudeMemoryDir,
     sources: () => claudeMemorySources(deps.claudeRepo)
   });
+  const claudeTools = buildClaudeTools(deps);
   const claudeTerminal = new ClaudeTerminalLauncher({
+    ...claudeTools.launcherDeps,
     prepareMemoryDirectory: (workspaceDirectory) => sharedMemory.prepare(workspaceDirectory),
     prepareHooks: tabHooks(touchLog, tabClaims, ideMcp),
     takeResume: (tabSessionName) => claudeHibernation.takeResume(tabSessionName),
@@ -124,7 +129,7 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): ClaudeTermi
     launches: launches.stamps
   });
   const resourcesIpc = resources.ipc;
-  return { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc: commandMirror.ipc, tabLeftovers: leftoversOf(commandMirror.history, commandMirror.snapshots, outsideFiles, resources.worktreeCompose), sessionSnapshots: commandMirror.snapshots, worktreeCompose: resources.worktreeCompose };
+  return { claudeTools: claudeTools.lifecycle(claudeTerminal), claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc: commandMirror.ipc, tabLeftovers: leftoversOf(commandMirror.history, commandMirror.snapshots, outsideFiles, resources.worktreeCompose), sessionSnapshots: commandMirror.snapshots, worktreeCompose: resources.worktreeCompose };
 }
 
 /** Conversa do Claude de cada aba (`--session-id`/`--resume`); na abertura, sai a de abas fechadas. */

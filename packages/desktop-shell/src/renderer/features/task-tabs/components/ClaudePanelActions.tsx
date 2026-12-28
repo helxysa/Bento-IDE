@@ -1,5 +1,6 @@
 import { AgentBoardButton, type AgentBoardButtonProps } from '../../agents';
 import { useAppUpdate } from '../../app-release';
+import { ClaudeToolsButton } from '../../claude-tools';
 import { BrowserButton } from '../../browser-preview';
 import { ProjectSkillsButton } from '../../project-skills';
 import { useToolsSettings } from '../../tools-settings';
@@ -59,6 +60,12 @@ export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAg
       <AgentsButton onOpen={onOpenAgents} />
       <ResourcesButton onOpen={onOpenResources} />
       <ProjectSkillsButton
+        tabId={activeTabId}
+        claudeOpen={claudeCli.terminalMode}
+        onReopenClaude={claudeCli.reopenTerminalKeepingConversation}
+        onOverlayToggle={onOverlayToggle}
+      />
+      <ClaudeToolsButton
         tabId={activeTabId}
         claudeOpen={claudeCli.terminalMode}
         onReopenClaude={claudeCli.reopenTerminalKeepingConversation}

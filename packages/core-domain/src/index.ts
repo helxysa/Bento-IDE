@@ -11,3 +11,4 @@ export * from './features/resources';
 export * from './features/command-mirror';
 export * from './features/project-skills';
 export * from './features/app-release';
+export * from './features/claude-tools';

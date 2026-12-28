@@ -23,3 +23,4 @@ export { TaskTabIpcController } from './ipc/TaskTabIpcController';
 export { ClaudePanelWidthIpcController } from './ipc/ClaudePanelWidthIpcController';
 export { ExplorerScopeIpcController } from './ipc/ExplorerScopeIpcController';
 export { TabViewPreloadIpcController } from './ipc/TabViewPreloadIpcController';
+export type { ClaudeTerminalLauncherDeps } from './infrastructure/claudeLauncherTypes';
