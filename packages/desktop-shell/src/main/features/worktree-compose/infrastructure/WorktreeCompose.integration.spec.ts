@@ -4,19 +4,11 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DOCKER_BINARY, GIT_BINARY } from '@bento/test-support';
+import { askDocker, DOCKER_BINARY, GIT_BINARY } from '@bento/test-support';
 import { DockerComposeCliAdapter } from './DockerComposeCliAdapter';
 import { WorktreeComposeEnvAdapter } from './WorktreeComposeEnvAdapter';
 
-const hasCompose = (() => {
-  try {
-    execFileSync('docker', ['compose', 'version', '--short'], { stdio: 'ignore', timeout: 10_000 });
-    execFileSync('docker', ['image', 'inspect', 'alpine:3'], { stdio: 'ignore', timeout: 10_000 });
-    return true;
-  } catch {
-    return false;
-  }
-})();
+const hasCompose = (await askDocker('compose', 'version', '--short')) && (await askDocker('image', 'inspect', 'alpine:3'));
 
 const OFFSET = 20;
 const id = `${process.pid}`;
@@ -41,7 +33,7 @@ async function freePort(): Promise<number> {
 }
 
 const run = (cwd: string, args: string[], env: Record<string, string> = {}) =>
-  execFileSync('docker', args, { cwd, env: { ...process.env, ...env }, encoding: 'utf8', timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
+  execFileSync(DOCKER_BINARY, args, { cwd, env: { ...process.env, ...env }, encoding: 'utf8', timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
 
 async function fetchText(port: number): Promise<string> {
   for (let attempt = 0; attempt < 20; attempt += 1) {

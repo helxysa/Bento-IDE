@@ -1,9 +1,8 @@
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { DOCKER_BINARY, fakeProgram } from '@bento/test-support';
+import { askDocker, DOCKER_BINARY, fakeProgram } from '@bento/test-support';
 import { DockerCliResourcesAdapter, dockerErrorMessage, isAllowedDockerCommand } from './DockerCliResourcesAdapter';
 import { parseSystemDf } from './dockerDiskUsage';
 import { normalizeImageReference, parseDockerSize, parseImages, parseInspect, parseStats } from './dockerParsers';
@@ -115,6 +114,8 @@ describe('parsers do Docker', () => {
   });
 });
 
+const dockerVersion = await askDocker('version', '--format', '{{.Server.Version}}');
+
 describe('DockerCliResourcesAdapter', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-docker-'));
   afterAll(() => fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
@@ -223,16 +224,7 @@ describe('DockerCliResourcesAdapter', () => {
     expect(fs.readFileSync(log, 'utf8')).toContain('stats --no-stream');
   });
 
-  const hasDocker = (() => {
-    try {
-      execFileSync('docker', ['version', '--format', '{{.Server.Version}}'], { stdio: 'ignore', timeout: 5000 });
-      return true;
-    } catch {
-      return false;
-    }
-  })();
-
-  it.skipIf(!hasDocker)('Docker de verdade: lê sem erro', async () => {
+  it.skipIf(!dockerVersion)('Docker de verdade: lê sem erro', async () => {
     const snapshot = await new DockerCliResourcesAdapter(DOCKER_BINARY).snapshot();
     expect(snapshot.available).toBe(true);
   }, 30_000);

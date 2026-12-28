@@ -85,6 +85,9 @@ async function requiredInCi(name: string, search: Promise<string | null>): Promi
 }
 export const findTestChromium = (): Promise<string | null> => requiredInCi('navegador', findChromiumBinary(browserPlaces));
 export const findTestFfmpeg = (): Promise<string | null> => requiredInCi('ffmpeg', findPlaywrightFfmpeg(browserPlaces));
+/** Resposta do Docker desta máquina; null = o teste é pulado. Prazo folgado: com 5 s, numa máquina lenta o teste sumia do CI. */
+export const askDocker = (...args: string[]): Promise<string | null> =>
+  promisify(execFile)(DOCKER_BINARY, args, { timeout: 120_000, windowsHide: true }).then(({ stdout }) => stdout.trim(), () => null);
 /** Só no Linux: no Windows os comandos do terminal vêm do PowerShell. */
 export const findTestFish = async (): Promise<string | null> => (onWindows ? null : requiredInCi('fish', testPrograms.find('fish')));
 

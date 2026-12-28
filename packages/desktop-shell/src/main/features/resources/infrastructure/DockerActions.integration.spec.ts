@@ -1,17 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DOCKER_BINARY } from '@bento/test-support';
+import { askDocker, DOCKER_BINARY } from '@bento/test-support';
 import { DockerCliResourcesAdapter } from './DockerCliResourcesAdapter';
 
-const docker = (...args: string[]) => execFileSync('docker', args, { encoding: 'utf8', timeout: 120_000 }).trim();
+const docker = (...args: string[]) => execFileSync(DOCKER_BINARY, args, { encoding: 'utf8', timeout: 120_000 }).trim();
 /** O Docker do Windows também roda no modo de containers Windows, que não tem a imagem do teste. */
-const hasDocker = (() => {
-  try {
-    return docker('version', '--format', '{{.Server.Os}}') === 'linux';
-  } catch {
-    return false;
-  }
-})();
+const hasDocker = (await askDocker('version', '--format', '{{.Server.Os}}')) === 'linux';
 
 const suffix = `${process.pid}-${Date.now()}`;
 const container = `bento-test-db-${suffix}`;
@@ -36,7 +30,7 @@ describe.skipIf(!hasDocker)('ações do Docker (integração real)', () => {
   afterAll(() => {
     for (const args of [['rm', '-f', container], ['rm', '-f', stopped], ['volume', 'rm', '-f', volume], ['image', 'rm', ownTag]]) {
       try {
-        execFileSync('docker', args, { stdio: 'ignore' });
+        execFileSync(DOCKER_BINARY, args, { stdio: 'ignore' });
       } catch {
         // Já saiu no próprio teste.
       }
