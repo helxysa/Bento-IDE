@@ -16,6 +16,8 @@ export function useShellOverlays(controller: ShellOverlaysController) {
   const [resourcesOpen, setResourcesOpen] = useState(false);
   const [viewSnapshot, setViewSnapshot] = useState<string | null>(null);
   const cancelRestoreRef = useRef<(() => void) | null>(null);
+  /** Muda a cada aviso aberto ou fechado: a foto que chega depois disso não esconde mais nada. */
+  const hideTurnRef = useRef(0);
   const latestRef = useRef({ activeTabId: controller.activeTabId, modalOpen: false });
   latestRef.current = {
     activeTabId: controller.activeTabId,
@@ -24,7 +26,11 @@ export function useShellOverlays(controller: ShellOverlaysController) {
 
   /** Tira foto da view do Theia antes de escondê-la, para o fundo não ficar vazio atrás dos menus. */
   const hideWithSnapshot = useCallback(async () => {
+    const turn = ++hideTurnRef.current;
     const response = await window.bentoApi.taskTabs.captureView();
+    if (turn !== hideTurnRef.current) {
+      return;
+    }
     if (response.ok && response.data) {
       setViewSnapshot(response.data);
     }
@@ -34,6 +40,7 @@ export function useShellOverlays(controller: ShellOverlaysController) {
   const { switchTab } = controller;
   const restoreView = useCallback(
     (tabId: string | null) => {
+      hideTurnRef.current += 1;
       if (tabId) {
         void switchTab(tabId).finally(() => setViewSnapshot(null));
       } else {
@@ -95,7 +102,10 @@ export function useShellOverlays(controller: ShellOverlaysController) {
   }, [restoreActiveView]);
 
   /** Fecha sem restaurar a aba antiga: quem navega já ativa a aba de destino. */
-  const dismissAgents = useCallback(() => setAgentsOpen(false), []);
+  const dismissAgents = useCallback(() => {
+    hideTurnRef.current += 1;
+    setAgentsOpen(false);
+  }, []);
 
   // Overlays que abrem em sequência (ex.: dropdown do review -> modal do review) não podem
   // disparar "restaurar" e "esconder" em corrida: a view do Theia reapareceria sobre o modal.
