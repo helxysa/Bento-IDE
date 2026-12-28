@@ -30,6 +30,8 @@ export interface TabHandoffDeps {
   /** `list_tabs`: estado das sessões do tmux numa leitura só e a aba na tela (a view ativa do pool). */
   readonly tabSessions: TabSessionStateGateway;
   readonly visibleTabId: () => string | null;
+  /** As pastas da aba mudaram (worktree nova): o explorador dela pergunta de novo. */
+  readonly explorerChanged: (tabId: string) => void;
 }
 
 /** Projeto da aba pelo registro de workspaces (pasta vinculada, pastas compartilhadas, branches principais). */
@@ -69,6 +71,7 @@ export function buildTabHandoff(deps: TabHandoffDeps): TabsGateway {
     createWorktree: async (tabId, wish) => {
       const output = await createWorktree.execute(tabId, wish);
       notify(output.tab.projectId);
+      deps.explorerChanged(tabId);
       return output.created;
     },
     openTab: async (tabId, request) => {

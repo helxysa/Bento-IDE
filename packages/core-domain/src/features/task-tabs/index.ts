@@ -14,6 +14,7 @@ export {
   type TabWorktreeGateway,
   worktreeFolderName
 } from './domain/TabWorktreeGateway';
+export { explorerScope } from './domain/ExplorerScope';
 export { type PreparedTabFolder, type WorktreeWish } from './domain/TabHandoff';
 export { MAX_SKIP_FOLDERS, type SkippedFolder } from './domain/SkipFolders';
 export type {

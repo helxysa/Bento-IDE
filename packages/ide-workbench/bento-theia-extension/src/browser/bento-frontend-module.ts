@@ -14,6 +14,8 @@ import { BENTO_CHANGED_FILES_WIDGET_ID } from './BentoChangedFilesWidget.js';
 import { BENTO_BROWSER_WIDGET_ID, BentoBrowserWidget } from './BentoBrowserWidget.js';
 import { BentoExternalFileLabels } from './BentoExternalFileLabels.js';
 import { BentoIdeBridgeContribution } from './BentoIdeBridgeContribution.js';
+import { FileNavigatorFilter } from '@theia/navigator/lib/browser/navigator-filter';
+import { BentoNavigatorFilter } from './files/BentoNavigatorFilter.js';
 import { BentoIdeDiagnostics } from './BentoIdeDiagnostics.js';
 import { BentoIdeEditProposal } from './BentoIdeEditProposal.js';
 import { BentoClaudeTerminalContribution } from './BentoClaudeTerminalContribution.js';
@@ -45,6 +47,8 @@ import '../../src/browser/style/bento-command-history.css';
 import '../../src/browser/style/bento-changed-lines.css';
 
 export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
+  // Explorador da pasta mãe: só as pastas da aba.
+  rebind(FileNavigatorFilter).to(BentoNavigatorFilter).inSingletonScope();
   // Ctrl+click: abre arquivo (com :linha) ou revela pasta no explorador.
   rebind(ShellLayoutRestorer).to(BentoShellLayoutRestorer).inSingletonScope();
   rebind(LocalFileLinkProvider).to(BentoTerminalLinkProvider).inSingletonScope();

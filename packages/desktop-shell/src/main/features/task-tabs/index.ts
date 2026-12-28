@@ -21,4 +21,5 @@ export { reapOrphanTheiaBackends } from './infrastructure/orphanTheiaBackends';
 export { LruWebContentsViewPool } from './infrastructure/LruWebContentsViewPool';
 export { TaskTabIpcController } from './ipc/TaskTabIpcController';
 export { ClaudePanelWidthIpcController } from './ipc/ClaudePanelWidthIpcController';
+export { ExplorerScopeIpcController } from './ipc/ExplorerScopeIpcController';
 export { TabViewPreloadIpcController } from './ipc/TabViewPreloadIpcController';
