@@ -122,17 +122,13 @@ export class TmuxCliSessionAdapter implements SessionTerminals {
   }
 
   public async killSession(sessionName: string): Promise<void> {
-    if (!(await this.hasSession(sessionName))) {
-      return;
-    }
-
-    // kill-session só manda SIGHUP: MCPs e filhos que o ignoram ficariam vivos sem a aba.
-    const tree = await this.processTreeOf(sessionName);
-    await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'kill-session', '-t', sessionName]);
-    await terminateProcesses(tree);
+    await this.killSessions([sessionName]);
   }
 
-  /** Encerra várias: 1 list-panes e 1 ps para todas, kill-session em blocos (o tmux recusa comando longo). */
+  /**
+   * Encerra várias: 1 list-panes e 1 ps para todas, kill-session em blocos (o tmux recusa comando longo).
+   * kill-session só manda SIGHUP: MCPs e filhos que o ignoram ficariam vivos sem a aba.
+   */
   public async killSessions(sessionNames: ReadonlyArray<string>): Promise<void> {
     const wanted = new Set(sessionNames);
     const tree = await this.processTreeOfAll(wanted);
@@ -166,25 +162,9 @@ export class TmuxCliSessionAdapter implements SessionTerminals {
       const roots = panes.stdout
         .split('\n')
         .map((line) => line.split(' '))
+        // Pane morto (saída guardada na tela): o pid dele já pode ser de outro processo.
         .filter(([dead, , name]) => dead === '0' && name !== undefined && sessionNames.has(name))
         .map(([, pid]) => Number(pid))
-        .filter((pid) => pid > 0);
-      const ps = await execFileAsync('/bin/ps', ['-eo', 'pid=,ppid=']);
-      return descendantsOf(ps.stdout, roots);
-    } catch {
-      return [];
-    }
-  }
-
-  /** Pids dos panes da sessão e de todos os descendentes deles. */
-  private async processTreeOf(sessionName: string): Promise<number[]> {
-    try {
-      const panes = await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'list-panes', '-s', '-t', sessionName, '-F', '#{pane_dead} #{pane_pid}']);
-      // Pane morto (saída guardada na tela): o pid dele já pode ser de outro processo.
-      const roots = panes.stdout
-        .split('\n')
-        .filter((line) => line.startsWith('0 '))
-        .map((line) => Number(line.slice(2)))
         .filter((pid) => pid > 0);
       const ps = await execFileAsync('/bin/ps', ['-eo', 'pid=,ppid=']);
       return descendantsOf(ps.stdout, roots);

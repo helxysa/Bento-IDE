@@ -86,6 +86,13 @@ describe('sessões de terminal: o contrato do Bento', { timeout: 60_000 }, () =>
     expect(await sessions.terminals.listSessions()).toEqual(['bento_b']);
   });
 
+  it('encerrar a mesma sessão de dois lados ao mesmo tempo (aba fechando, Claude reabrindo) não é erro para nenhum', async () => {
+    const { sessions, request } = await setup();
+    await sessions.terminals.ensureSession(request('bento_a', { command: { kind: 'program', run: node(FOREVER) } }));
+    await Promise.all([1, 2, 3].map(() => sessions.terminals.killSession('bento_a')));
+    expect(await sessions.terminals.listSessions()).toEqual([]);
+  });
+
   it('programa que sai com erro: avisa, tenta a alternativa e a sessão continua num shell', async () => {
     const { sessions, request } = await setup();
     const command = { kind: 'program', run: node('process.exit(3)'), fallback: { run: node("console.log('ALTERNATIVA')"), notice: 'não achei a conversa' } } as const;

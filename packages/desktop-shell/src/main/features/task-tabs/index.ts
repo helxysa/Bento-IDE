@@ -13,6 +13,7 @@ export { ClaudeHibernation } from './infrastructure/ClaudeHibernation';
 export { ClaudeConversations } from './infrastructure/ClaudeConversations';
 export { JsonFileClaudeLaunchRepository } from './infrastructure/JsonFileClaudeLaunchRepository';
 export { type ClaudeLaunchStamps, launchVersionIfStale, UNKNOWN_LAUNCH_VERSION } from './infrastructure/claudeLaunchStamp';
+export { openTabSessions } from './infrastructure/openTabSessions';
 export { SessionSnapshots } from './infrastructure/SessionSnapshots';
 export { type SessionScreens, type SessionTerminals } from './infrastructure/SessionTerminals';
 export { TmuxSessionScreens } from './infrastructure/TmuxSessionScreens';
