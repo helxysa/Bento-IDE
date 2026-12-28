@@ -7,7 +7,7 @@ import { resolveEnvOrConfigFile } from './bentoPaths';
 import { buildSessionRestore } from './buildSessionRestore';
 import { systemFileWriters, systemSessions } from './systemSessions';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
-import { type JsonFileTaskTabRepository, type LruWebContentsViewPool, type SessionSnapshots, type SessionTerminals } from '../features/task-tabs';
+import { type JsonFileTaskTabRepository, type LruWebContentsViewPool, openTabSessions, type SessionSnapshots, type SessionTerminals } from '../features/task-tabs';
 
 export interface CommandMirrorWiringDeps {
   readonly terminalGateway: SessionTerminals;
@@ -36,7 +36,7 @@ export function buildCommandMirror(deps: CommandMirrorWiringDeps): {
     settings: deps.settings,
     tabOf: (tabId) => deps.taskTabRepo.findById(tabId),
     outputs: new ClaudeTaskOutputs(systemFileWriters),
-    terminals: deps.terminalGateway,
+    terminals: { ...openTabSessions(deps.terminalGateway, deps.taskTabRepo), listSessions: () => deps.terminalGateway.listSessions() },
     directory,
     opened: (tabId, session) => deps.viewPool.sendToTab(tabId, COMMAND_MIRROR_IPC_CHANNELS.OPENED_EVENT, session),
     closed: (tabId, sessionName) => deps.viewPool.sendToTab(tabId, COMMAND_MIRROR_IPC_CHANNELS.CLOSED_EVENT, sessionName),

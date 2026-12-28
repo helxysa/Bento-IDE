@@ -45,6 +45,15 @@ describe('sessões de terminal: o contrato do Bento', { timeout: 60_000 }, () =>
     expect(await sessions.terminals.listSessions()).toEqual([]);
   });
 
+  it('só com o Claude da aba aberto, o terminal comum dela não existe e nasce ao ser pedido', async () => {
+    const { sessions, request } = await setup();
+    const command = { kind: 'program', run: node(FOREVER) } as const;
+    await sessions.terminals.ensureSession(request('bento_a_claude', { command }));
+    expect(await sessions.terminals.hasSession('bento_a')).toBe(false);
+    await sessions.terminals.ensureSession(request('bento_a', { command }));
+    expect([...(await sessions.terminals.listSessions())].sort()).toEqual(['bento_a', 'bento_a_claude']);
+  });
+
   it('cada sessão nasce na pasta dela, com o ambiente dela: o da chamada vence e o removido não aparece', async () => {
     const { sessions, request } = await setup();
     const report = (file: string): ProgramCall =>

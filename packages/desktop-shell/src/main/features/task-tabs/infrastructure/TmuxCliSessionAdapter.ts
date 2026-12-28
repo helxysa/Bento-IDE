@@ -89,7 +89,7 @@ export class TmuxCliSessionAdapter implements SessionTerminals {
 
   public async hasSession(sessionName: string): Promise<boolean> {
     try {
-      await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'has-session', '-t', sessionName]);
+      await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'has-session', '-t', `=${sessionName}`]);
       return true;
     } catch {
       return false;

@@ -23,10 +23,11 @@ describe('openTabSessions', () => {
     expect([...alive]).toEqual([]);
   });
 
-  it('com a aba aberta, a sessão fica', async () => {
+  it('com a aba aberta, o Claude e o terminal de comando dela ficam', async () => {
     const { sessions, alive } = sessionsWith(async () => ['bento_proj_1_ab12']);
     await sessions.ensureSession(CLAUDE);
-    expect([...alive]).toEqual([CLAUDE.sessionName]);
+    await sessions.ensureSession({ ...CLAUDE, sessionName: 'bento_proj_1_ab12_cmd3' });
+    expect([...alive]).toEqual([CLAUDE.sessionName, 'bento_proj_1_ab12_cmd3']);
   });
 
   it('sem conseguir ler as abas, não encerra nada', async () => {

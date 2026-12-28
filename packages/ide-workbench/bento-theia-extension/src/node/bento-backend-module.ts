@@ -49,7 +49,7 @@ function serviceTerminal(container: interfaces.Container, options: ShellProcessO
 /** O terminal do tmux do Bento, ou o shell comum com o virtualenv do projeto. */
 function shellOptions(options: ShellProcessOptions, socketPath: string, sessionName: string | null, env: { [key: string]: string | null }): ShellProcessOptions {
   return sessionName
-    ? { ...options, env, shell: '/usr/bin/tmux', args: ['-S', socketPath, 'attach-session', '-t', sessionName] }
+    ? { ...options, env, shell: '/usr/bin/tmux', args: ['-S', socketPath, 'attach-session', '-t', `=${sessionName}`] }
     : { ...options, env: withPythonEnv(typeof options.rootURI === 'string' ? options.rootURI : undefined, env) };
 }
 
