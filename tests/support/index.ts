@@ -85,6 +85,8 @@ async function requiredInCi(name: string, search: Promise<string | null>): Promi
 }
 export const findTestChromium = (): Promise<string | null> => requiredInCi('navegador', findChromiumBinary(browserPlaces));
 export const findTestFfmpeg = (): Promise<string | null> => requiredInCi('ffmpeg', findPlaywrightFfmpeg(browserPlaces));
+/** Só no Linux: no Windows os comandos do terminal vêm do PowerShell. */
+export const findTestFish = async (): Promise<string | null> => (onWindows ? null : requiredInCi('fish', testPrograms.find('fish')));
 
 /** Porta fixa da aba, exclusiva de cada teste (R12) e abaixo de 32768: dali para cima o Linux a dá a qualquer conexão. */
 export const tabPort = (port: number) => ({ resolvePortOffset: async () => 0, storedPort: async () => port });

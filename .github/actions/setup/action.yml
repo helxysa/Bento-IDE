@@ -1,5 +1,5 @@
 # Preparação comum a todas as etapas do pipeline: Node, dependências nativas do Theia, tmux do
-# Ubuntu 22.04 (3.2, pega opção de tmux nova) e identidade git para os repositórios de teste.
+# Ubuntu 22.04 (3.2, pega opção de tmux nova), fish e identidade git para os repositórios de teste.
 name: Preparar o Bento
 description: Node 22, dependências do sistema e yarn install
 
@@ -16,7 +16,7 @@ runs:
       shell: bash
       # O `apt-get update` é a parte lenta: só roda se a instalação direta falhar (lista velha).
       run: |
-        pacotes='libx11-dev libxkbfile-dev libsecret-1-dev tmux'
+        pacotes='libx11-dev libxkbfile-dev libsecret-1-dev tmux fish'
         sudo apt-get install -y $pacotes || { sudo apt-get update && sudo apt-get install -y $pacotes; }
 
     - name: Dependências do projeto

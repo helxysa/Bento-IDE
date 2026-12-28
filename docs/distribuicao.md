@@ -15,13 +15,13 @@ A tag precisa ser maior que a anterior (semver). O updater ignora versão igual 
 
 ## CI a cada push: o mesmo pipeline da Release
 
-`ci.yml` (cada push de branch, menos a `main`, e cada PR) e `release.yml` (push na `main` ou tag) chamam o mesmo `pipeline.yml`, no Ubuntu 22.04 (as etapas 3b e 4b usam Windows). Só a Release publica, então o que quebraria a Release quebra antes, no push. A preparação comum (Node 22, dependências do sistema com o tmux 3.2, `yarn install`, identidade git dos testes) fica em `.github/actions/setup`.
+`ci.yml` (cada push de branch, menos a `main`, e cada PR) e `release.yml` (push na `main` ou tag) chamam o mesmo `pipeline.yml`, no Ubuntu 22.04 (as etapas 3b e 4b usam Windows). Só a Release publica, então o que quebraria a Release quebra antes, no push. A preparação comum (Node 22, dependências do sistema com o tmux 3.2 e o fish, `yarn install`, identidade git dos testes) fica em `.github/actions/setup`.
 
 Cada etapa é um job com nome e chama um script do `package.json`. Na máquina, `yarn ci:local` roda as mesmas etapas na mesma ordem (menos a 3b e a 3c), e cada uma também roda sozinha. As etapas 1 a 4 correm em paralelo:
 
 1. Workflows: `yarn ci:workflows` (actionlint em Docker, versão fixa). Erro de workflow apareceria só quando a tag subisse.
 2. Qualidade: `yarn typecheck`, `yarn lint` e `yarn test:fitness`, cada um num passo.
-3. Testes: `yarn test:unit`, com o tmux, git e node da máquina impressos antes. O Chromium e o ffmpeg do Playwright e a imagem `alpine:3` são baixados antes, para o navegador embutido, as gravações e o compose rodarem de verdade (no Windows, o Chrome da máquina e o ffmpeg). Sem navegador ou ffmpeg no CI, os testes falham em vez de serem pulados. Cada teste que falha vira anotação no commit, com arquivo e linha (reporter `github-actions`).
+3. Testes: `yarn test:unit`, com o tmux, git e node da máquina impressos antes. O Chromium e o ffmpeg do Playwright e a imagem `alpine:3` são baixados antes, para o navegador embutido, as gravações e o compose rodarem de verdade (no Windows, o Chrome da máquina e o ffmpeg). Sem navegador, ffmpeg ou fish (este só no Linux) no CI, os testes falham em vez de serem pulados. Cada teste que falha vira anotação no commit, com arquivo e linha (reporter `github-actions`).
 3b. Windows: as mesmas checagens e `yarn build` num `windows-latest`, sem WSL. O que ainda não roda lá está em `tests/fitness/baselines/windows-pending.json`.
 3c. Testes de tela: `yarn build:ide`, `yarn build` e `yarn test:e2e` (os `tests/e2e`, com o app aberto numa tela virtual, `xvfb-run`), só no Linux. No lugar do Claude Code vai um programa parado: os testes conferem a sessão em que ele abre, não o que ele responde. Fica fora do `yarn ci:local` porque abre janela (R23).
 4. Pacote: `yarn build:ide`, `yarn build`, `yarn ci:package` (AppImage com `--publish never`) e `yarn ci:verify-package`. O pacote conferido fica guardado como artefato por 7 dias. A versão vem de `BENTO_VERSION` (padrão `0.0.0-local`).

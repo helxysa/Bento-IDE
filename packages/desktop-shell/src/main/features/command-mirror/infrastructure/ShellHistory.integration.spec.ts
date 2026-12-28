@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { findTestFish } from '@bento/test-support';
 import { TmuxCliSessionAdapter } from '../../task-tabs';
 import { CommandHistory } from './CommandHistory';
 import { ShellCommandSpool } from './ShellCommandSpool';
@@ -10,7 +11,7 @@ import { installShellHistoryHooks, shellHistoryPaths } from './ShellHistoryHooks
 
 const TMUX = '/usr/bin/tmux';
 const SESSION = 'bento_proj_1_ab12';
-const FISH = ['/usr/bin/fish', '/bin/fish'].find((candidate) => fs.existsSync(candidate));
+const FISH = await findTestFish();
 const BASH = '/bin/bash';
 
 let dir = '';
