@@ -8,6 +8,8 @@ import { type Env, windowsPowerShell } from './windowsFolders';
 /** Sem pergunta por esse tempo, o ajudante sai; a próxima abre outro. */
 const IDLE_MS = 60_000;
 const ANSWER_LIMIT_MS = 15_000;
+/** Ajudantes seguidos sem resposta: o segundo abre na hora, e cada um depois dele espera um minuto a mais. */
+const RETRY_STEP_MS = 60_000;
 
 /**
  * Ajudante que responde, uma linha por pergunta, quem segura cada arquivo. O Windows só conta isso
@@ -62,12 +64,15 @@ interface Helper {
   ask(question: string): Promise<string | null>;
 }
 
-function openHelper(env: Env, gone: (barred: boolean) => void): Helper {
+/** Como o ajudante acabou: respondeu alguma vez, só demorou, ou saiu sem responder (a máquina o barra). */
+type Ending = 'answered' | 'late' | 'barred';
+
+function openHelper(env: Env, gone: (ending: Ending) => void): Helper {
   const child = spawn(windowsPowerShell(env), ['-NoProfile', '-NonInteractive', '-Command', HELPER], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
   const waiting: Array<(answer: string | null) => void> = [];
-  let barred = true;
+  let ending: Ending = 'barred';
   readline.createInterface({ input: child.stdout }).on('line', (line) => {
-    barred = false;
+    ending = 'answered';
     waiting.shift()?.(line);
   });
   child.stdin.on('error', () => undefined);
@@ -75,7 +80,7 @@ function openHelper(env: Env, gone: (barred: boolean) => void): Helper {
   const close = (): void => {
     if (open) {
       open = false;
-      gone(barred);
+      gone(ending);
       waiting.splice(0).forEach((answer) => answer(null));
     }
   };
@@ -94,9 +99,8 @@ function openHelper(env: Env, gone: (barred: boolean) => void): Helper {
       new Promise((resolve) => {
         idle.refresh();
         const limit = setTimeout(() => {
-          // Só demorou (máquina cheia, antivírus): a próxima pergunta abre outro.
-          // shortcut: se ele nunca responder, abre um a cada 15 s enquanto houver comando rodando; limitar as tentativas se pesar.
-          barred = false;
+          // Máquina cheia, antivírus: não é motivo para desistir dele.
+          ending = ending === 'answered' ? ending : 'late';
           child.kill();
         }, ANSWER_LIMIT_MS);
         waiting.push((answer) => {
@@ -110,16 +114,18 @@ function openHelper(env: Env, gone: (barred: boolean) => void): Helper {
 
 export function createWindowsFileWriters(env: Env): FileWriters {
   let helper: Helper | null = null;
-  // Máquina que barra o ajudante (política da empresa): não insiste a cada comando.
-  let barred = false;
+  let late = 0;
+  let nextTry = 0;
   return {
     shellsOf: async (files) => {
-      if (files.length === 0 || barred) {
+      if (files.length === 0 || performance.now() < nextTry) {
         return new Map();
       }
-      helper ??= openHelper(env, (byMachine) => {
+      helper ??= openHelper(env, (ending) => {
         helper = null;
-        barred = byMachine;
+        late = ending === 'late' ? late + 1 : 0;
+        // Máquina que barra o ajudante (política da empresa): não insiste a cada comando.
+        nextTry = ending === 'barred' ? Infinity : performance.now() + Math.max(0, late - 1) * RETRY_STEP_MS;
       });
       const answer = await helper.ask(JSON.stringify(files));
       return new Map(Object.entries(JSON.parse(answer ?? '{}') as Record<string, string>));
