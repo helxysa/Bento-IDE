@@ -1,12 +1,11 @@
+import { useCoverView } from '../../../shared/ui';
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { dismissOfferForSession, shouldOfferInstall } from '../model/skillsView';
-import { useOverlayWhile } from './useOverlayWhile';
 import { type ProjectSkillsState } from './useProjectSkills';
 
 export interface SkillsPopupsOptions {
   readonly claudeOpen: boolean;
   readonly onReopenClaude: () => void;
-  readonly onOverlayToggle: (isOpen: boolean) => void;
 }
 
 /**
@@ -14,13 +13,13 @@ export interface SkillsPopupsOptions {
  * dispensada nesta sessão) e o "Reabrir o Claude" depois de instalar com o Claude aberto.
  */
 export function useSkillsPopups(state: ProjectSkillsState, options: SkillsPopupsOptions) {
-  const { claudeOpen, onReopenClaude, onOverlayToggle } = options;
+  const { claudeOpen, onReopenClaude } = options;
   const [panelOpen, setPanelOpen] = useState(false);
   const [, rerender] = useReducer((count: number) => count + 1, 0);
   const closePanel = useCallback(() => setPanelOpen(false), []);
   const offer = !panelOpen && shouldOfferInstall(state.skills);
   const reopen = state.changed && claudeOpen;
-  useOverlayWhile(panelOpen || offer || reopen, onOverlayToggle);
+  useCoverView(panelOpen || offer || reopen);
 
   // Mudou sem Claude aberto: o próximo Claude já nasce com as skills, nada a reabrir.
   const { changed, clearChanged, skills } = state;

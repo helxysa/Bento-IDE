@@ -1,10 +1,13 @@
+import { useViewSnapshot } from '../hooks/useIdeViewCover';
+
 export interface ViewBackdropProps {
-  /** Foto da view do Theia enquanto ela está escondida por um menu ou modal. */
-  readonly src: string | null;
+  /** O Quadro ocupa o lugar da view: sem foto atrás dele. */
+  readonly hidden: boolean;
 }
 
-export function ViewBackdrop({ src }: ViewBackdropProps) {
-  if (!src) {
+export function ViewBackdrop({ hidden }: ViewBackdropProps) {
+  const src = useViewSnapshot();
+  if (!src || hidden) {
     return null;
   }
   return (

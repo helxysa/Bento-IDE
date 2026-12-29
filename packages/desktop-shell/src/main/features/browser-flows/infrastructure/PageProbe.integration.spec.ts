@@ -20,7 +20,7 @@ const PAGE = `<!doctype html><title>t</title>
 <style>
 @keyframes slide { from { transform: translateX(0) } to { transform: translateX(200px) } }
 @keyframes wobble { from { transform: translateX(0) } to { transform: translateX(6px) } }
-#anim { animation: slide 3s linear forwards }
+#anim { animation: slide 4.8s linear forwards }
 #spin { animation: wobble .3s linear infinite alternate }
 #wrap { position: relative; width: 220px; height: 40px }
 #overlay { position: absolute; inset: 0 }

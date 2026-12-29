@@ -1,3 +1,4 @@
+import { useCoverView } from '../../../shared/ui';
 import { type WorkspaceDto } from '@bento/core-domain';
 import { UsageModal, type useBentoChatController } from '../../chat-ux';
 import { ClaudeAccountsSettingsModal, type useClaudeAccountsController } from '../../claude-accounts';
@@ -31,6 +32,7 @@ function enterWorktree(controller: ReturnType<typeof useTaskTabsController>, dir
 /** Todos os modais que ficam por cima da IDE. */
 export function ShellModals(props: ShellModalsProps) {
   const { workspace, controller, overlays, claudeAccounts, palette, codeReview, bentoChat } = props;
+  useCoverView(controller.dirtyTabPendingClose !== null);
   return (
     <>
       <DirtyWorktreeConfirmModal

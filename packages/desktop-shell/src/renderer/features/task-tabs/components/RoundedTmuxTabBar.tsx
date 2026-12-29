@@ -18,7 +18,6 @@ export interface RoundedTmuxTabBarProps {
   readonly onRenameTask: (tabId: string, title: string) => Promise<string | null>;
   readonly onOpenNewTab: (choice?: NewTabChoice) => void;
   readonly newTabSource: NewTabSource;
-  readonly onMenuOpenChange: (isOpen: boolean) => void;
   readonly reviewSlot?: ReactNode;
   /** Abas sendo criadas no main: um segmento "Criando…" por aba, até ela chegar. */
   readonly creatingTabs?: number;
@@ -34,7 +33,6 @@ export function RoundedTmuxTabBar({
   onRenameTask,
   onOpenNewTab,
   newTabSource,
-  onMenuOpenChange,
   reviewSlot,
   creatingTabs = 0
 }: RoundedTmuxTabBarProps) {
@@ -62,14 +60,13 @@ export function RoundedTmuxTabBar({
         <NewTabBranchMenu
           source={newTabSource}
           onOpenNewTab={onOpenNewTab}
-          onMenuOpenChange={onMenuOpenChange}
         />
       </div>
 
       <div className="flex shrink-0 items-stretch">
         {reviewSlot}
         {activeTab ? <BranchMetaSegment tab={activeTab} /> : null}
-        {activeTab ? <RenameTaskMenu tab={activeTab} onRenameTask={onRenameTask} onMenuOpenChange={onMenuOpenChange} /> : null}
+        {activeTab ? <RenameTaskMenu tab={activeTab} onRenameTask={onRenameTask} /> : null}
       </div>
     </div>
   );

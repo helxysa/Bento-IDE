@@ -17,3 +17,12 @@ export function claudeTerminalScript(request: unknown): string {
       window.dispatchEvent(new CustomEvent('bento:claude-terminal', { detail }));
     })()`;
 }
+
+export function openBrowserScript(auto: boolean): string {
+  const pending = auto ? "window.__bentoPendingBrowser ||= 'auto'" : "window.__bentoPendingBrowser = 'manual'";
+  return `${pending}; window.dispatchEvent(new CustomEvent('bento:open-browser', { detail: { auto: ${auto} } }))`;
+}
+
+export function runCommandScript(command: string, execute: boolean): string {
+  return `window.dispatchEvent(new CustomEvent('bento:run-command', { detail: ${JSON.stringify({ command, execute })} }))`;
+}

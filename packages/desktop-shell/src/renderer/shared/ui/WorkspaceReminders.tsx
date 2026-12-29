@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCoverView } from './viewCover';
+import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Tag } from 'lucide-react';
 import { type WorkspaceReminder } from '@bento/core-domain';
@@ -15,8 +16,6 @@ export interface WorkspaceRemindersProps {
   readonly reminders: ReadonlyArray<WorkspaceReminder> | undefined;
   /** Abre o Quadro do workspace no cartão do lembrete; ausente = sem "Ver no Quadro". */
   readonly onShowOnBoard?: ((reminderId: string) => void) | undefined;
-  /** Na IDE, o menu aberto esconde a view do Theia, que fica por cima de tudo. */
-  readonly onOpenChange?: ((open: boolean) => void) | undefined;
 }
 
 /** Largo para ler título e texto; `popoverBox` encolhe se a janela for menor. */
@@ -30,20 +29,14 @@ const ICON = `${HIT_AREA_ICON} inline-flex h-6 w-6 cursor-pointer items-center j
  * Lembretes do workspace (R79): ícone com bolinha quando há algum aberto; no menu, os abertos, os
  * concluídos recolhidos e um campo para criar. Clicar num lembrete abre o texto inteiro para editar.
  */
-export function WorkspaceReminders({ workspaceId, workspaceName, reminders: initial, onShowOnBoard, onOpenChange }: WorkspaceRemindersProps) {
+export function WorkspaceReminders({ workspaceId, workspaceName, reminders: initial, onShowOnBoard }: WorkspaceRemindersProps) {
   const state = useReminders(workspaceId, initial ?? []);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const ref = useCloseOnOutside(open, () => setOpen(false), menuRef);
   const style = useAnchoredPopover(ref.current, open, MENU_WIDTH);
-  const wasOpen = useRef(false);
-  useEffect(() => {
-    if (wasOpen.current !== open) {
-      wasOpen.current = open;
-      onOpenChange?.(open);
-    }
-  }, [open, onOpenChange]);
+  useCoverView(open);
   const pending = state.reminders.filter((reminder) => !reminder.done);
   const current = state.reminders.find((reminder) => reminder.id === selected) ?? null;
   return (

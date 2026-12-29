@@ -1,3 +1,4 @@
+import { useCoverView } from '../../../shared/ui';
 import { useEffect, useRef, useState } from 'react';
 
 export interface IdeMenuActions {
@@ -9,13 +10,11 @@ export interface IdeMenuActions {
   readonly onOpenReview: () => void;
   readonly onOpenAccounts: () => void;
   readonly onOpenDiagnostics: () => void;
-  readonly onMenuOpenChange?: (open: boolean) => void;
 }
 
 interface MenuEntry {
   readonly label: string;
   readonly shortcut?: string;
-  readonly opensOverlay?: boolean;
   readonly onClick: () => void;
 }
 
@@ -32,21 +31,21 @@ function buildMenuGroups(actions: IdeMenuActions): ReadonlyArray<MenuGroup> {
       label: 'File',
       items: [
         { label: 'Nova Aba (Worktree)', shortcut: 'Alt+T', onClick: actions.onNewTab },
-        { label: 'Workspaces Overview', onClick: actions.onBackToOverview, opensOverlay: true }
+        { label: 'Workspaces Overview', onClick: actions.onBackToOverview }
       ]
     },
     {
       id: 'edit',
       label: 'Edit',
       items: [
-        { label: 'Buscar no Projeto', shortcut: 'Ctrl+K', onClick: actions.onOpenSearch, opensOverlay: true }
+        { label: 'Buscar no Projeto', shortcut: 'Ctrl+K', onClick: actions.onOpenSearch }
       ]
     },
     {
       id: 'selection',
       label: 'Selection',
       items: [
-        { label: 'Busca Rápida', shortcut: 'Shift+Shift', onClick: actions.onOpenSearch, opensOverlay: true }
+        { label: 'Busca Rápida', shortcut: 'Shift+Shift', onClick: actions.onOpenSearch }
       ]
     },
     {
@@ -54,16 +53,16 @@ function buildMenuGroups(actions: IdeMenuActions): ReadonlyArray<MenuGroup> {
       label: 'View',
       items: [
         { label: 'Alternar Bento Chat', onClick: actions.onToggleChat },
-        { label: 'Revisar Alterações (Diff)', onClick: actions.onOpenReview, opensOverlay: true },
-        { label: 'Contas Claude', shortcut: 'Ctrl+,', onClick: actions.onOpenAccounts, opensOverlay: true },
-        { label: 'Logs e Diagnóstico', onClick: actions.onOpenDiagnostics, opensOverlay: true }
+        { label: 'Revisar Alterações (Diff)', onClick: actions.onOpenReview },
+        { label: 'Contas Claude', shortcut: 'Ctrl+,', onClick: actions.onOpenAccounts },
+        { label: 'Logs e Diagnóstico', onClick: actions.onOpenDiagnostics }
       ]
     },
     {
       id: 'go',
       label: 'Go',
       items: [
-        { label: 'Ir para Arquivo / Ação', shortcut: 'Ctrl+K', onClick: actions.onOpenSearch, opensOverlay: true }
+        { label: 'Ir para Arquivo / Ação', shortcut: 'Ctrl+K', onClick: actions.onOpenSearch }
       ]
     },
     {
@@ -85,8 +84,8 @@ function buildMenuGroups(actions: IdeMenuActions): ReadonlyArray<MenuGroup> {
       id: 'help',
       label: 'Help',
       items: [
-        { label: 'Logs e Diagnóstico', onClick: actions.onOpenDiagnostics, opensOverlay: true },
-        { label: 'Contas Claude', onClick: actions.onOpenAccounts, opensOverlay: true }
+        { label: 'Logs e Diagnóstico', onClick: actions.onOpenDiagnostics },
+        { label: 'Contas Claude', onClick: actions.onOpenAccounts }
       ]
     }
   ];
@@ -95,7 +94,7 @@ function buildMenuGroups(actions: IdeMenuActions): ReadonlyArray<MenuGroup> {
 export function IdeMenuBar(actions: IdeMenuActions) {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
-  const { onMenuOpenChange } = actions;
+  useCoverView(openMenuId !== null);
 
   useEffect(() => {
     if (!openMenuId) {
@@ -104,13 +103,11 @@ export function IdeMenuBar(actions: IdeMenuActions) {
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setOpenMenuId(null);
-        onMenuOpenChange?.(false);
       }
     };
     const handleOutside = (event: MouseEvent) => {
       if (barRef.current && !barRef.current.contains(event.target as Node)) {
         setOpenMenuId(null);
-        onMenuOpenChange?.(false);
       }
     };
     window.addEventListener('keydown', handleKey);
@@ -119,14 +116,13 @@ export function IdeMenuBar(actions: IdeMenuActions) {
       window.removeEventListener('keydown', handleKey);
       window.removeEventListener('mousedown', handleOutside);
     };
-  }, [openMenuId, onMenuOpenChange]);
+  }, [openMenuId]);
 
   const groups = buildMenuGroups(actions);
 
   const toggleMenu = (menuId: string) => {
     const next = openMenuId === menuId ? null : menuId;
     setOpenMenuId(next);
-    onMenuOpenChange?.(next !== null);
   };
 
   return (
@@ -165,9 +161,6 @@ export function IdeMenuBar(actions: IdeMenuActions) {
                     role="menuitem"
                     onClick={() => {
                       setOpenMenuId(null);
-                      if (!item.opensOverlay) {
-                        onMenuOpenChange?.(false);
-                      }
                       item.onClick();
                     }}
                     className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-zinc-200 hover:bg-white/[0.08]"

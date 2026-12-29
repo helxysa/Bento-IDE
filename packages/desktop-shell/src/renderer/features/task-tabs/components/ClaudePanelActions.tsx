@@ -23,12 +23,10 @@ export interface ClaudePanelActionsProps {
   /** Aba ativa (bolinha do globo). */
   readonly activeTabId: string | null;
   readonly board: AgentBoardButtonProps;
-  /** Popover e painel do chip "Skills" escondem a view do Theia enquanto abertos. */
-  readonly onOverlayToggle: (isOpen: boolean) => void;
 }
 
 /** Botões Terminal (ícone), CLI e, se o chat estiver ligado, Chat da barra de abas. O chat só é aberto/fechado, nunca alterado. */
-export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAgents, onOpenResources, onOpenBrowser, activeTabId, board, onOverlayToggle }: ClaudePanelActionsProps) {
+export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAgents, onOpenResources, onOpenBrowser, activeTabId, board }: ClaudePanelActionsProps) {
   // Tela "Ferramentas": navegador desligado esconde o globo.
   const browserEnabled = useToolsSettings().settings?.browserEnabled !== false;
   // Versão nova do Bento: só o ↺ do Claude avisa (R75); reabre na aba ativa.
@@ -63,13 +61,11 @@ export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAg
         tabId={activeTabId}
         claudeOpen={claudeCli.terminalMode}
         onReopenClaude={claudeCli.reopenTerminalKeepingConversation}
-        onOverlayToggle={onOverlayToggle}
       />
       <ClaudeToolsButton
         tabId={activeTabId}
         claudeOpen={claudeCli.terminalMode}
         onReopenClaude={claudeCli.reopenTerminalKeepingConversation}
-        onOverlayToggle={onOverlayToggle}
       />
       <AgentBoardButton open={board.open} onToggle={board.onToggle} />
       <ClaudeCliToggleButton

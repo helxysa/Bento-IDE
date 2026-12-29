@@ -4,7 +4,6 @@ import { forgetProjectTabs } from '../model/projectTabsMemory';
 import { CONFIRM_CLOSE_CODES } from '../model/tabShortcuts';
 
 export interface TabClosingDeps {
-  readonly activeTabId: string | null;
   readonly setTabs: (tabs: ReadonlyArray<TaskTabDto>) => void;
   readonly setActiveTabId: (tabId: string | null) => void;
   readonly setError: (message: string | null) => void;
@@ -19,7 +18,7 @@ export interface TabClosingState {
   readonly cancelForceClose: () => void;
 }
 
-export function useTabClosing({ activeTabId, setTabs, setActiveTabId, setError }: TabClosingDeps): TabClosingState {
+export function useTabClosing({ setTabs, setActiveTabId, setError }: TabClosingDeps): TabClosingState {
   const [closingTabIds, setClosingTabIds] = useState<ReadonlySet<string>>(() => new Set());
   const [dirtyTabPendingClose, setDirtyTabPendingClose] = useState<TaskTabDto | null>(null);
 
@@ -42,7 +41,6 @@ export function useTabClosing({ activeTabId, setTabs, setActiveTabId, setError }
     markClosing(tab.id, false);
     if (!response.ok) {
       if (CONFIRM_CLOSE_CODES.has(response.error.code)) {
-        await window.bentoApi.taskTabs.hideViews();
         setDirtyTabPendingClose(tab);
         return;
       }
@@ -67,12 +65,7 @@ export function useTabClosing({ activeTabId, setTabs, setActiveTabId, setError }
     await executeClose(target, true);
   }, [dirtyTabPendingClose, executeClose]);
 
-  const cancelForceClose = useCallback(() => {
-    setDirtyTabPendingClose(null);
-    if (activeTabId) {
-      void window.bentoApi.taskTabs.switch(activeTabId);
-    }
-  }, [activeTabId]);
+  const cancelForceClose = useCallback(() => setDirtyTabPendingClose(null), []);
 
   return { closingTabIds, dirtyTabPendingClose, requestCloseTab, confirmForceClose, cancelForceClose };
 }

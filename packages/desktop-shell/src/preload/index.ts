@@ -104,6 +104,7 @@ const bentoApi: BentoApi = {
       ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.RENAME, { tabId, title, branches }),
     hideViews: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.HIDE_VIEWS),
     captureView: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.CAPTURE_VIEW),
+    setViewCovered: (covered: boolean) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SET_VIEW_COVERED, { covered }),
     setRightInset: (widthPx: number) =>
       ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SET_RIGHT_INSET, { widthPx }),
     toggleTerminal: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.TOGGLE_TERMINAL),

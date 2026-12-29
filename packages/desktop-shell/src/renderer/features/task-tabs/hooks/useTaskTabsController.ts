@@ -95,7 +95,7 @@ export function useTaskTabsController(
     await window.bentoApi.taskTabs.openBrowser();
   }, []);
 
-  const closing = useTabClosing({ activeTabId, setTabs, setActiveTabId, setError });
+  const closing = useTabClosing({ setTabs, setActiveTabId, setError });
   const { closingTabIds } = closing;
   const tabs = useMemo(() => allTabs.filter((tab) => !closingTabIds.has(tab.id)), [allTabs, closingTabIds]);
   useTabShortcuts(tabs, switchTab, openNewTab, toggleTerminal);

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Blocks } from 'lucide-react';
-import { ToolbarButton } from '../../../shared/ui';
-import { useOverlayWhile } from '../../project-skills';
+import { ToolbarButton, useCoverView } from '../../../shared/ui';
 import { useClaudeTools } from '../hooks/useClaudeTools';
 import { ClaudeToolsPanel } from './ClaudeToolsPanel';
 
@@ -9,15 +8,13 @@ export interface ClaudeToolsButtonProps {
   readonly tabId: string | null;
   readonly claudeOpen: boolean;
   readonly onReopenClaude: () => void;
-  /** Esconde a view do Theia enquanto o painel está na frente. */
-  readonly onOverlayToggle: (isOpen: boolean) => void;
 }
 
 /** Chip "Extensões" da barra: bolinha quando algo não aplicou ou o Claude da aba está atrasado. */
-export function ClaudeToolsButton({ tabId, claudeOpen, onReopenClaude, onOverlayToggle }: ClaudeToolsButtonProps) {
+export function ClaudeToolsButton({ tabId, claudeOpen, onReopenClaude }: ClaudeToolsButtonProps) {
   const [open, setOpen] = useState(false);
   const { tools, error, toggle } = useClaudeTools(tabId, open);
-  useOverlayWhile(open, onOverlayToggle);
+  useCoverView(open);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
     window.addEventListener('keydown', onKey);

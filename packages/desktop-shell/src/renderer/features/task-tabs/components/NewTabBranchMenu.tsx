@@ -1,3 +1,4 @@
+import { useCoverView } from '../../../shared/ui';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GitBranch, Plus } from 'lucide-react';
@@ -13,7 +14,6 @@ export interface NewTabBranchMenuProps {
   /** Pasta vinculada: branches principais (repositório único) ou filhos (pasta mãe). */
   readonly source: NewTabSource;
   readonly onOpenNewTab: (choice?: NewTabChoice) => void;
-  readonly onMenuOpenChange?: (isOpen: boolean) => void;
 }
 
 /**
@@ -21,7 +21,7 @@ export interface NewTabBranchMenuProps {
  * `create_worktree`). Sem branches principais nem filhos, abre direto; com branches, a base das worktrees
  * da aba; na pasta mãe, os repositórios da aba. Abas na mesma pasta mexem nos mesmos arquivos e branch.
  */
-export function NewTabBranchMenu({ source, onOpenNewTab, onMenuOpenChange }: NewTabBranchMenuProps) {
+export function NewTabBranchMenu({ source, onOpenNewTab }: NewTabBranchMenuProps) {
   const mainBranches = source.project.mainBranches;
   const repositories = useEnvironmentRepositories(source);
   const [open, setOpen] = useState(false);
@@ -29,10 +29,7 @@ export function NewTabBranchMenu({ source, onOpenNewTab, onMenuOpenChange }: New
   const menuRef = useRef<HTMLUListElement>(null);
   const [position, setPosition] = useState({ left: 0, top: 0 });
 
-  const changeOpen = (next: boolean) => {
-    setOpen(next);
-    onMenuOpenChange?.(next);
-  };
+  useCoverView(open);
 
   useEffect(() => {
     if (!open) {
@@ -45,7 +42,6 @@ export function NewTabBranchMenu({ source, onOpenNewTab, onMenuOpenChange }: New
         (rootRef.current?.contains(target) || menuRef.current?.contains(target));
       if (!isInside || (event instanceof KeyboardEvent && event.key === 'Escape')) {
         setOpen(false);
-        onMenuOpenChange?.(false);
       }
     };
     document.addEventListener('mousedown', close);
@@ -54,7 +50,7 @@ export function NewTabBranchMenu({ source, onOpenNewTab, onMenuOpenChange }: New
       document.removeEventListener('mousedown', close);
       document.removeEventListener('keydown', close);
     };
-  }, [open, onMenuOpenChange]);
+  }, [open]);
 
   const handleClick = () => {
     if (mainBranches.length === 0 && repositories.length === 0) {
@@ -65,7 +61,7 @@ export function NewTabBranchMenu({ source, onOpenNewTab, onMenuOpenChange }: New
     if (rect) {
       setPosition({ left: rect.left, top: rect.bottom + 4 });
     }
-    changeOpen(!open);
+    setOpen(!open);
   };
 
   return (
@@ -95,7 +91,7 @@ export function NewTabBranchMenu({ source, onOpenNewTab, onMenuOpenChange }: New
               <NewEnvironmentPanel
                 repositories={repositories}
                 onCreate={(choices) => {
-                  changeOpen(false);
+                  setOpen(false);
                   onOpenNewTab({ repositories: choices });
                 }}
               />
@@ -110,7 +106,7 @@ export function NewTabBranchMenu({ source, onOpenNewTab, onMenuOpenChange }: New
                 role="menuitem"
                 data-testid={`new-tab-from-${branch}`}
                 onClick={() => {
-                  changeOpen(false);
+                  setOpen(false);
                   onOpenNewTab({ baseBranch: branch });
                 }}
                 className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-zinc-200 hover:bg-white/[0.07]"

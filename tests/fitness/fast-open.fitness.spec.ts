@@ -42,7 +42,7 @@ describe('FF-45: abrir o app e trocar de workspace rápido (R67)', () => {
   it('o painel do CLI vai para a aba que pediu, nunca para a que estiver à vista', () => {
     const ipc = read('packages/desktop-shell/src/main/features/task-tabs/ipc/TaskTabIpcController.ts');
     expect(ipc.match(/setClaudeTerminal\(\{ tabId: parsed\.tab\.tabId,/g)).toHaveLength(2);
-    expect(read(`${TASK_TABS_INFRA}/LruWebContentsViewPool.ts`)).toContain('request.tabId ? this.views.get(request.tabId) : this.activeView()');
+    expect(read(`${TASK_TABS_INFRA}/IdeViewActions.ts`)).toContain('request.tabId ? this.views.get(request.tabId) : this.activeView()');
   });
 
   it('tabs.json e registry.json ficam em memória e são relidos só quando mudam no disco', () => {

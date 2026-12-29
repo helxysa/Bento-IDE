@@ -9,7 +9,7 @@ import {
 } from './features/agents';
 import { useRestartPlace } from './features/app-release';
 import { DiagnosticsLogsModal } from './features/diagnostics';
-import { ProjectIdeShellPage } from './features/task-tabs';
+import { IdeViewCover, ProjectIdeShellPage } from './features/task-tabs';
 import { WorkspacesOverviewPage } from './features/workspaces';
 
 interface ActiveIdeSession {
@@ -60,17 +60,19 @@ export function App() {
     );
   } else if (activeSession) {
     page = (
-      <ProjectIdeShellPage
-        workspace={activeSession.workspace}
-        project={activeSession.project}
-        onSelectProject={(project) =>
-          setActiveSession((current) => (current ? { ...current, project } : null))
-        }
-        onBackToOverview={() => setActiveSession(null)}
-        focusRequest={focusRequest}
-        onFocusHandled={clearFocus}
-        onOpenAgent={(target) => void openAgent(target)}
-      />
+      <IdeViewCover>
+        <ProjectIdeShellPage
+          workspace={activeSession.workspace}
+          project={activeSession.project}
+          onSelectProject={(project) =>
+            setActiveSession((current) => (current ? { ...current, project } : null))
+          }
+          onBackToOverview={() => setActiveSession(null)}
+          focusRequest={focusRequest}
+          onFocusHandled={clearFocus}
+          onOpenAgent={(target) => void openAgent(target)}
+        />
+      </IdeViewCover>
     );
   } else {
     page = (

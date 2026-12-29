@@ -85,3 +85,31 @@ describe('LruWebContentsViewPool.preload', () => {
     expect(created).toHaveLength(1);
   });
 });
+
+/** Cenário O3 da matriz: trocar de aba (Alt+número) com um modal aberto. */
+describe('LruWebContentsViewPool: view coberta', () => {
+  it('ativar outra aba não mostra a view por cima do modal; liberar mostra a ativa', async () => {
+    created.length = 0;
+    const pool = poolWithWindow();
+    pool.activate('a', 'http://a', lru('a'));
+    pool.setCovered(true);
+    pool.activate('b', 'http://b', lru('b'));
+    expect(created.map((view) => view.visible)).toEqual([false, false]);
+    await expect(pool.callIde('b', 'startEdit', {})).rejects.toThrow('por cima do IDE');
+    pool.setCovered(false);
+    expect(created.map((view) => view.visible)).toEqual([false, true]);
+  });
+});
+
+/** Cenário O8: voltar para Workspaces com um overlay aberto. */
+describe('LruWebContentsViewPool: sair da IDE coberta', () => {
+  it('não sobra view na tela, nem quando a cobertura é liberada depois', () => {
+    created.length = 0;
+    const pool = poolWithWindow();
+    pool.activate('a', 'http://a', lru('a'));
+    pool.setCovered(true);
+    pool.hideAll();
+    pool.setCovered(false);
+    expect(created.map((view) => view.visible)).toEqual([false]);
+  });
+});

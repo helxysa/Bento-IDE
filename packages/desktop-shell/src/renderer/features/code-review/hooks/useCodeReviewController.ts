@@ -1,3 +1,4 @@
+import { useCoverView } from '../../../shared/ui';
 import { useCallback, useEffect, useState } from 'react';
 import {
   type FileDiffDetail,
@@ -52,11 +53,11 @@ function useReloadStaleDiff(options: {
 }
 
 export function useCodeReviewController(
-  workspaceDirectory: string | null,
-  onModalToggle?: (open: boolean) => void
+  workspaceDirectory: string | null
 ): CodeReviewControllerState {
   const [summary, setSummary] = useState<TurnDiffSummarySnapshot | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
+  useCoverView(reviewOpen);
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
   const [fileDiff, setFileDiff] = useState<FileDiffDetail | null>(null);
   const [loadingDiff, setLoadingDiff] = useState(false);
@@ -126,19 +127,17 @@ export function useCodeReviewController(
     async (relativePath?: string) => {
       const targetPath = relativePath ?? summary?.files[0]?.relativePath ?? null;
       setReviewOpen(true);
-      onModalToggle?.(true);
       if (targetPath) {
         await loadFileDiff(targetPath);
       }
     },
-    [summary, loadFileDiff, onModalToggle]
+    [summary, loadFileDiff]
   );
 
   const closeReview = useCallback(() => {
     setReviewOpen(false);
     setFileDiff(null);
-    onModalToggle?.(false);
-  }, [onModalToggle]);
+  }, []);
 
   const syncAfterDecision = useCallback(
     async (nextSummary: TurnDiffSummarySnapshot) => {

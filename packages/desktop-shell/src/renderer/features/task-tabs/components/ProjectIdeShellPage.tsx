@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { WindowNavbarControls } from '../../../shared/ui';
+import { WindowNavbarControls, useCoverView } from '../../../shared/ui';
 import {
   BentoChatDrawer,
   useBentoChatController,
@@ -10,7 +10,7 @@ import { FilesChangedReviewCard, useCodeReviewController } from '../../code-revi
 import { useCommandPalette } from '../../command-palette';
 import { buildIdePaletteActions } from '../hooks/buildIdePaletteActions';
 import { useAgentsCenter } from '../hooks/useAgentFocus';
-import { useShellOverlays, useUsageOverlay } from '../hooks/useShellOverlays';
+import { useShellOverlays } from '../hooks/useShellOverlays';
 import { useClaudePanelLayout } from '../hooks/useClaudePanelLayout';
 import { useIdeBoard } from '../hooks/useIdeBoard';
 import { useTaskTabsController } from '../hooks/useTaskTabsController';
@@ -38,32 +38,17 @@ export function ProjectIdeShellPage({
   const controller = useMemo(() => ({ ...tabsController, switchTab: board.switchTab }), [tabsController, board.switchTab]);
   const claudeAccounts = useClaudeAccountsController(workspace.id);
   const [chatWidthPx, setChatWidthPx] = useState(420);
-  const overlays = useShellOverlays({ ...controller, activeTabId: board.open ? null : controller.activeTabId });
+  const overlays = useShellOverlays();
   const { openAccounts, openDiagnostics } = overlays;
   const handleBack = useCallback(async () => {
     await controller.setRightInset(0);
     await controller.hideViews();
     onBackToOverview();
   }, [controller, onBackToOverview]);
-  const { handleOverlayToggle } = overlays;
 
-  const codeReview = useCodeReviewController(
-    controller.activeTab?.workspaceDirectory ?? null,
-    handleOverlayToggle
-  );
+  const codeReview = useCodeReviewController(controller.activeTab?.workspaceDirectory ?? null);
 
-  const { activeTabId, switchTab } = controller;
   const { openInEditor } = codeReview;
-  // A lista do chip esconde a view do Theia; ela precisa estar de volta para receber o arquivo.
-  const openFileInCode = useCallback(
-    async (path: string) => {
-      if (activeTabId) {
-        await switchTab(activeTabId);
-      }
-      openInEditor(path);
-    },
-    [activeTabId, switchTab, openInEditor]
-  );
 
   const bentoChat = useBentoChatController({
     activeAccountId: claudeAccounts.activeAccountId,
@@ -94,7 +79,7 @@ export function ProjectIdeShellPage({
     onFocusHandled,
     onOpenAgent
   });
-  useUsageOverlay(bentoChat.usageModal.open, handleOverlayToggle);
+  useCoverView(bentoChat.usageModal.open);
 
   useEffect(() => () => void setRightInset(0), [setRightInset]);
 
@@ -114,7 +99,7 @@ export function ProjectIdeShellPage({
     [workspace, project.name, controller, codeReview, bentoChat, handleBack, openAccounts, openDiagnostics, onSelectProject]
   );
 
-  const palette = useCommandPalette(paletteActions, handleOverlayToggle);
+  const palette = useCommandPalette(paletteActions);
 
   return (
     <div className="flex h-screen flex-col bg-[#181a1f] text-zinc-200">
@@ -122,7 +107,7 @@ export function ProjectIdeShellPage({
         <WorkspaceTopChrome
           activeProject={project}
           workspaceColor={workspace.color}
-          reminders={{ workspaceId: workspace.id, workspaceName: workspace.name, list: workspace.reminders, openBoard: () => void (board.open || board.toggle()), onOpenChange: handleOverlayToggle }}
+          reminders={{ workspaceId: workspace.id, workspaceName: workspace.name, list: workspace.reminders, openBoard: () => void (board.open || board.toggle()) }}
           activeFileName={controller.activeFileName}
           onBackToOverview={() => void handleBack()}
           menuActions={{
@@ -134,7 +119,6 @@ export function ProjectIdeShellPage({
             onOpenReview: () => void codeReview.openReview(),
             onOpenAccounts: () => void openAccounts(),
             onOpenDiagnostics: () => void openDiagnostics(),
-            onMenuOpenChange: handleOverlayToggle
           }}
           rightSlot={
             <div className="flex shrink-0 items-center gap-1.5">
@@ -144,7 +128,6 @@ export function ProjectIdeShellPage({
                 onOpenDiagnostics={() => void openDiagnostics()}
                 onOpenAgents={() => void overlays.openAgents()}
                 onOpenTools={() => void overlays.openTools()}
-                onMenuOpenChange={handleOverlayToggle}
                 showBackToOverview
                 onBackToOverview={() => void handleBack()}
               />
@@ -160,15 +143,16 @@ export function ProjectIdeShellPage({
           onRenameTask={controller.renameTask}
           onOpenNewTab={(choice) => void controller.openNewTab(choice)}
           newTabSource={{ workspaceId: workspace.id, project }}
-          onMenuOpenChange={handleOverlayToggle}
           creatingTabs={controller.creatingTabs}
           reviewSlot={
             <div className="flex h-full shrink-0 items-stretch">
               <FilesChangedReviewCard
                 summary={codeReview.summary}
                 onOpenReview={() => void codeReview.openReview()}
-                onOpenFile={(path) => void openFileInCode(path)}
-                onDropdownToggle={handleOverlayToggle}
+                onOpenFile={(path) => {
+                  board.close();
+                  openInEditor(path);
+                }}
               />
               <ClaudePanelActions
                 chat={bentoChat}
@@ -177,9 +161,8 @@ export function ProjectIdeShellPage({
                 onOpenAgents={() => void overlays.openAgents()}
                 onOpenResources={() => void overlays.openResources()}
                 onOpenBrowser={() => void controller.openBrowser()}
-                board={{ open: board.open, onToggle: () => void board.toggle() }}
+                board={{ open: board.open, onToggle: board.toggle }}
                 activeTabId={controller.activeTabId}
-                onOverlayToggle={handleOverlayToggle}
               />
             </div>
           }
@@ -187,7 +170,7 @@ export function ProjectIdeShellPage({
       </div>
 
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        <ViewBackdrop src={board.open ? null : overlays.viewSnapshot} />
+        <ViewBackdrop hidden={board.open} />
         <IdeMainArea
           workspace={workspace}
           boardOpen={board.open}

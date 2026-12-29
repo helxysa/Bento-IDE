@@ -16,3 +16,4 @@ export { FOCUS_RING, HIT_AREA_GUTTER, HIT_AREA_ICON, HIT_AREA_SMALL } from './hi
 export { WORKSPACE_COLOR_CHOICES, WORKSPACE_COLOR_TONES, WorkspaceColorEdge } from './WorkspaceColorEdge';
 export { useCloseOnOutside } from './useCloseOnOutside';
 export { WorkspaceReminders, type WorkspaceRemindersProps } from './WorkspaceReminders';
+export { createViewCover, type ViewCover, ViewCoverContext, useCoverView } from './viewCover';

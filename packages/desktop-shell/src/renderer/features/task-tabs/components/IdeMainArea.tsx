@@ -1,5 +1,5 @@
+import { useCoverView, IconCloseButton } from '../../../shared/ui';
 import { type WorkspaceDto } from '@bento/core-domain';
-import { IconCloseButton } from '../../../shared/ui';
 import { AgentBoardPanel, type AgentTarget } from '../../agents';
 
 export interface IdeMainAreaProps {
@@ -15,6 +15,8 @@ export interface IdeMainAreaProps {
 
 /** Área abaixo das abas: o Theia fica por cima dela; aqui só aparecem o quadro e os avisos. */
 export function IdeMainArea({ workspace, boardOpen, onSelectAgent, error, onClearError, loading, hasTabs }: IdeMainAreaProps) {
+  // O aviso fica embaixo da view: sem cobrir, ninguém o vê.
+  useCoverView(!boardOpen && error !== null);
   if (boardOpen) {
     return (
       <main className="relative min-w-0 flex-1 bg-[#181a1f]">

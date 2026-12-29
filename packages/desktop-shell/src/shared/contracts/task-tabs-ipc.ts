@@ -18,6 +18,7 @@ export const TASK_TAB_IPC_CHANNELS = {
   HIDE_VIEWS: 'bento:task-tabs:hide-views',
   CAPTURE_VIEW: 'bento:task-tabs:capture-view',
   SET_RIGHT_INSET: 'bento:task-tabs:set-right-inset',
+  SET_VIEW_COVERED: 'bento:task-tabs:set-view-covered',
   ACTIVE_FILE_CHANGED: 'bento:task-tabs:active-file-changed',
   TAB_SHORTCUT: 'bento:task-tabs:tab-shortcut',
   TOGGLE_TERMINAL: 'bento:task-tabs:toggle-terminal',
@@ -99,6 +100,8 @@ export interface TaskTabsBridgeApi {
   /** Foto (data URL PNG) da view ativa do Theia, para servir de fundo enquanto ela está escondida. */
   captureView(): Promise<IpcResponse<string | null>>;
   setRightInset(widthPx: number): Promise<IpcResponse<void>>;
+  /** Menu, modal ou Quadro por cima: a view da aba ativa fica escondida até liberar. */
+  setViewCovered(covered: boolean): Promise<IpcResponse<void>>;
   toggleTerminal(): Promise<IpcResponse<void>>;
   /** Abre (ou traz para frente) a aba "Navegador" no editor do Theia da aba ativa. */
   openBrowser(): Promise<IpcResponse<void>>;

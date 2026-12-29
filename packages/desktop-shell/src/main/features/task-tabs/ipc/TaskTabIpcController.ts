@@ -27,6 +27,7 @@ import {
   toOpenTaskTabInput,
   renameSchema,
   rightInsetSchema,
+  viewCoveredSchema,
   runCommandSchema,
   switchSchema,
   unlinkSchema
@@ -119,6 +120,11 @@ export class TaskTabIpcController {
   private registerViewHandlers(): void {
     this.registerHandler(TASK_TAB_IPC_CHANNELS.HIDE_VIEWS, async () => {
       this.deps.viewPool.hideAll();
+      return { ok: true, data: undefined };
+    });
+
+    this.registerHandler(TASK_TAB_IPC_CHANNELS.SET_VIEW_COVERED, async (payload) => {
+      this.deps.viewPool.setCovered(viewCoveredSchema.parse(payload).covered);
       return { ok: true, data: undefined };
     });
 

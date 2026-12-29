@@ -51,6 +51,7 @@ export const renameSchema = z.object({
 export const rightInsetSchema = z.object({
   widthPx: z.number().min(0).max(2400)
 });
+export const viewCoveredSchema = z.object({ covered: z.boolean() });
 export const runCommandSchema = z.object({ command: z.string().min(1).max(4000), execute: z.boolean().optional() });
 
 export const claudeTerminalSchema = z.object({
