@@ -11,13 +11,16 @@ import {
   terminalModeScope
 } from '../model/claudePanelMemory';
 
+/** `targetTabId`: a aba que recebe o pedido, quando não é a que está à vista (Central de Agentes). */
+type SetTerminalMode = (value: boolean, targetTabId?: string) => void;
+
 export interface ClaudeTerminalModeState {
   /** true = o painel lateral mostra o Claude Code no terminal do Theia, em vez do chat. */
   readonly terminalMode: boolean;
   /** Conta com que a sessão do terminal do Claude foi iniciada (null = desconhecida). */
   readonly accountLabel: string | null;
   readonly error: string | null;
-  readonly setTerminalMode: (value: boolean, targetTabId?: string) => void;
+  readonly setTerminalMode: SetTerminalMode;
   /** Recria a sessão do terminal com a conta ativa agora. Só roda por ação explícita. */
   readonly restartTerminal: () => void;
   /** O Claude aberto usa um navegador de uma versão do Bento que saiu do disco. */
@@ -107,7 +110,7 @@ function usePanelStateReports(onChange: () => void): void {
  * Pedidos explícitos de reiniciar o Claude (↺ abre conversa nova; reabrir mantém a conversa).
  * Cada pedido vale uma única vez, mesmo se o efeito que o consome rodar de novo.
  */
-function useRestartRequests(setTerminalMode: (value: boolean, targetTabId?: string) => void) {
+function useRestartRequests(setTerminalMode: SetTerminalMode) {
   const [restartCount, setRestartCount] = useState(0);
   const handledRef = useRef(0);
   const keepConversationRef = useRef(false);

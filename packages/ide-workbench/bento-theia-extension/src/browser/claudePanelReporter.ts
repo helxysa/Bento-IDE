@@ -37,6 +37,7 @@ export class ClaudePanelReporter {
   private observer: ResizeObserver | null = null;
   private timer: number | undefined;
   private dragTimer: number | undefined;
+  private resizeTimer: number | undefined;
   /** Até quando a largura ainda está sendo aplicada (abrir, trocar de aba): medida do meio não vale. */
   private applyingUntil = 0;
   /** Recarregar o Theia descarta o terminal, mas não é a pessoa fechando o CLI. */
@@ -78,7 +79,10 @@ export class ClaudePanelReporter {
     window.addEventListener('pointerdown', (event) => this.dragStarted(event), true);
     window.addEventListener('pointerup', () => this.dragEnded(), true);
     window.addEventListener('pointercancel', () => this.dragEnded(), true);
-    window.addEventListener('resize', () => window.setTimeout(() => this.restore(), REPORT_DEBOUNCE_MS));
+    window.addEventListener('resize', () => {
+      window.clearTimeout(this.resizeTimer);
+      this.resizeTimer = window.setTimeout(() => this.restore(), REPORT_DEBOUNCE_MS);
+    });
   }
 
   private target(): number {
@@ -112,7 +116,8 @@ export class ClaudePanelReporter {
       return;
     }
     this.saved = width;
-    this.saved = this.settled = this.target();
+    this.settled = this.target();
+    this.saved = this.settled;
     if (Math.abs(width - this.settled) > PANEL_WIDTH_TOLERANCE_PX) {
       this.view.resize(this.settled);
     }
