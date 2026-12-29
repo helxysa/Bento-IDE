@@ -6,7 +6,12 @@ import {
   TakeRestartPlaceUseCase,
   type TaskTabRepository
 } from '@bento/core-domain';
-import { AppUpdateIpcController, ElectronAppRestartAdapter, JsonFileRestartPlaceRepository } from '../features/app-release';
+import {
+  AppUpdateIpcController,
+  ElectronAppRestartAdapter,
+  JsonFileRestartPlaceRepository,
+  reopenAfterExit
+} from '../features/app-release';
 import { resolveEnvOrConfigFile } from './bentoPaths';
 import { type AppRelease } from './buildAppRelease';
 
@@ -25,7 +30,8 @@ export function buildAppUpdate(deps: AppUpdateWiringDeps): AppUpdateIpcControlle
       pendingVersion: deps.release.pendingVersion,
       installPending: deps.release.installPending,
       shutdown: deps.shutdown,
-      relaunch: (options) => app.relaunch({ ...options }),
+      relaunch: () => app.relaunch(),
+      reopen: (execPath, args) => reopenAfterExit(execPath, args, process.pid),
       exit: (code) => app.exit(code),
       env: process.env,
       argv: process.argv,
