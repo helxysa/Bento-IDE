@@ -6,10 +6,11 @@ describe('useShellOverlays (foto da view do Theia antes de esconder)', () => {
   const calls: string[] = [];
   let finishPhoto: () => Promise<void>;
 
-  function mount(): ReturnType<typeof useShellOverlays> {
+  function mount(creatingTabs = 0): ReturnType<typeof useShellOverlays> {
     let overlays: ReturnType<typeof useShellOverlays> | undefined;
     const controller = {
       activeTabId: 'aba-1',
+      creatingTabs,
       hideViews: async () => void calls.push('escondeu'),
       switchTab: async (tabId: string) => void calls.push(`mostrou ${tabId}`)
     };
@@ -51,6 +52,13 @@ describe('useShellOverlays (foto da view do Theia antes de esconder)', () => {
     await vi.advanceTimersByTimeAsync(500);
     await finishPhoto();
     expect(calls).toEqual(['mostrou aba-1']);
+  });
+
+  it('menu do "+" fechado com a aba nova ainda abrindo: a antiga não volta para a frente', async () => {
+    const overlays = mount(1);
+    overlays.handleOverlayToggle(false);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(calls).toEqual([]);
   });
 
   it('Central de Agentes fechada por quem navega antes da foto: não esconde a aba de destino', async () => {

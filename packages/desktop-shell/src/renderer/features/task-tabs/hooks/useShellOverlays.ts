@@ -5,6 +5,7 @@ export interface ShellOverlaysController {
   readonly hideViews: () => Promise<void>;
   readonly switchTab: (tabId: string) => Promise<unknown>;
   readonly activeTabId: string | null;
+  readonly creatingTabs: number;
 }
 
 /** Modais por cima do Theia: escondem a view enquanto abertos e a restauram ao fechar. */
@@ -18,11 +19,13 @@ export function useShellOverlays(controller: ShellOverlaysController) {
   const cancelRestoreRef = useRef<(() => void) | null>(null);
   /** Muda a cada aviso aberto ou fechado: a foto que chega depois disso não esconde mais nada. */
   const hideTurnRef = useRef(0);
-  const latestRef = useRef({ activeTabId: controller.activeTabId, modalOpen: false });
+  const latestRef = useRef({ activeTabId: controller.activeTabId, modalOpen: false, opening: false });
   latestRef.current = {
     activeTabId: controller.activeTabId,
-    modalOpen: accountsModalOpen || diagnosticsOpen || agentsOpen || toolsOpen || resourcesOpen
+    modalOpen: accountsModalOpen || diagnosticsOpen || agentsOpen || toolsOpen || resourcesOpen,
+    opening: controller.creatingTabs > 0
   };
+  useEffect(() => () => cancelRestoreRef.current?.(), []);
 
   /** Tira foto da view do Theia antes de escondê-la, para o fundo não ficar vazio atrás dos menus. */
   const hideWithSnapshot = useCallback(async () => {
