@@ -7,6 +7,8 @@ export interface TabClosingDeps {
   readonly setTabs: (tabs: ReadonlyArray<TaskTabDto>) => void;
   readonly setActiveTabId: (tabId: string | null) => void;
   readonly setError: (message: string | null) => void;
+  /** Projeto na tela agora: a tela não remonta ao trocar de projeto. */
+  readonly shownProject: { readonly current: string };
 }
 
 export interface TabClosingState {
@@ -18,7 +20,7 @@ export interface TabClosingState {
   readonly cancelForceClose: () => void;
 }
 
-export function useTabClosing({ setTabs, setActiveTabId, setError }: TabClosingDeps): TabClosingState {
+export function useTabClosing({ setTabs, setActiveTabId, setError, shownProject }: TabClosingDeps): TabClosingState {
   const [closingTabIds, setClosingTabIds] = useState<ReadonlySet<string>>(() => new Set());
   const [dirtyTabPendingClose, setDirtyTabPendingClose] = useState<TaskTabDto | null>(null);
 
@@ -47,12 +49,17 @@ export function useTabClosing({ setTabs, setActiveTabId, setError }: TabClosingD
       setError(response.error.message);
       return;
     }
-    if (response.data.remainingTabs.length === 0) {
+    // Outro projeto na tela: as abas que sobraram não são dele; o guardado do antigo está velho.
+    const elsewhere = tab.projectId !== shownProject.current;
+    if (elsewhere || response.data.remainingTabs.length === 0) {
       forgetProjectTabs(tab.projectId);
+    }
+    if (elsewhere) {
+      return;
     }
     setTabs(response.data.remainingTabs);
     setActiveTabId(response.data.nextActiveTabId);
-  }, [markClosing, setTabs, setActiveTabId, setError]);
+  }, [markClosing, setTabs, setActiveTabId, setError, shownProject]);
 
   const requestCloseTab = useCallback((tab: TaskTabDto) => executeClose(tab, false), [executeClose]);
 

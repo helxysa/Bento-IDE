@@ -50,6 +50,14 @@ export function preferTab(projectId: string, tabId: string): void {
   requested.set(projectId, tabId);
 }
 
+/** A lista chegou sem a aba pedida (fechada no meio do caminho): o pedido não fica para sempre. */
+export function dropMissingRequest(projectId: string, tabs: ReadonlyArray<TaskTabDto>): void {
+  const tabId = requested.get(projectId);
+  if (tabId && !tabs.some((tab) => tab.id === tabId)) {
+    requested.delete(projectId);
+  }
+}
+
 export function preferredTabOf(projectId: string): string | null {
   return requested.get(projectId) ?? null;
 }

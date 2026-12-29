@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { type TaskTabDto } from '@bento/core-domain';
 import { type NewTabChoice } from '../../../../shared/contracts/task-tabs-ipc';
 import { bootstrapProjectTabs } from '../model/bootstrapProjectTabs';
-import { preferredTabOf, recallProjectTabs } from '../model/projectTabsMemory';
+import { dropMissingRequest, preferredTabOf, recallProjectTabs } from '../model/projectTabsMemory';
 
 export interface ProjectTabsBootstrapDeps {
   readonly projectId: string;
@@ -28,6 +28,10 @@ export function useProjectTabsBootstrap(deps: ProjectTabsBootstrapDeps): boolean
     if (remembered) {
       setTabs(remembered.tabs);
       setActiveTabId(wanted);
+    } else {
+      // Sem lembrança, a barra não pode ficar com as abas do projeto anterior.
+      setTabs([]);
+      setActiveTabId(null);
     }
     setLoading(remembered === null);
     setError(null);
@@ -37,7 +41,15 @@ export function useProjectTabsBootstrap(deps: ProjectTabsBootstrapDeps): boolean
       }
     };
     void bootstrapProjectTabs(
-      { list: () => window.bentoApi.taskTabs.list(projectId), setTabs, setError, openNewTab, switchTab, isCancelled: () => cancelled, finish },
+      {
+        list: async () => {
+          const response = await window.bentoApi.taskTabs.list(projectId);
+          if (response.ok) {
+            dropMissingRequest(projectId, response.data);
+          }
+          return response;
+        },
+        setTabs, setError, openNewTab, switchTab, isCancelled: () => cancelled, finish },
       wanted
     );
     return () => {
