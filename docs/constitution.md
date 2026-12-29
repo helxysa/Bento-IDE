@@ -92,7 +92,7 @@ Rodar tudo: `yarn check:all` (typecheck + lint + unitários + fitness).
 - R20 worktree sujo nunca é destruído sem `force` (fechar aba e tela Recursos). A checagem roda antes de a aba sair; tmux e `git worktree remove` rodam depois, em segundo plano, e falha só vai para o log (a worktree sem aba sai pela tela Recursos). Aba aberta numa worktree que já existia (botão "Entrar" de Recursos, conferida no `git worktree list` do projeto) nunca apaga a worktree nem a branch ao fechar. → FF-06; pool de views quentes limitado, em degraus pela memória disponível (6, 4 abaixo de 3 GB, 2 abaixo de 1,5 GB), com LRU por workspace: ao passar do teto sai a view do workspace usado há mais tempo (a aba menos usada dele), e o workspace em uso fica inteiro quente. → FF-05 e `LruViewSlotPolicy.spec`
 
 ## Interface
-- R21 visual segue `docs/system-design.md`: estilo tmux, fonte do app em cabeçalhos e títulos, mono só para código. → FF-15 (cabeçalhos e modais) + revisão
+- R21 visual segue `docs/system-design.md`: estilo tmux, fonte do app em cabeçalhos e títulos, mono só para código. A barra de abas nunca mostra barra de rolagem. → FF-15 (cabeçalhos, modais, barra de abas), `RoundedTmuxTabBar.spec` + revisão
 - R44 código em JetBrains Mono embutida no app (OFL), no editor e nos terminais; ligaduras desligadas; só o padrão muda, a fonte salva nas configurações vence. → FF-34 + teste de `preferences/preferenceDefaults`
 - R22 textos em português, primeira letra maiúscula nos rótulos. → revisão
 - R38 hover instantâneo no renderer: sem `transition-colors`/`-opacity`/`-all`. → FF-27

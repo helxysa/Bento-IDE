@@ -27,14 +27,14 @@ export function BranchMetaSegment({ tab }: { readonly tab: TaskTabDto }) {
       <GitBranch size={12} strokeWidth={1.6} className="text-zinc-500" />
       {expanded ? (
         <>
-          <span data-testid="active-tab-origin" className="max-w-[260px] truncate">
+          <span data-testid="active-tab-origin" className="max-w-[260px] truncate max-xl:max-w-[12vw]">
             {origin}
           </span>
           {tab.branchName ? (
             <>
               <ArrowRight size={11} strokeWidth={1.6} className="text-zinc-600" />
               <FolderGit2 size={12} strokeWidth={1.6} className="text-zinc-500" />
-              <span data-testid="active-tab-worktree" className="max-w-[180px] truncate">
+              <span data-testid="active-tab-worktree" className="max-w-[180px] truncate max-xl:max-w-[9vw]">
                 {tab.branchName}
               </span>
             </>

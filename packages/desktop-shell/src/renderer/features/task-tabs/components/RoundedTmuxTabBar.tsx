@@ -7,6 +7,7 @@ import { CreatingTabSegment } from './CreatingTabSegment';
 import { NewTabBranchMenu } from './NewTabBranchMenu';
 import { PillTabItem } from './PillTabItem';
 import { RenameTaskMenu } from './RenameTaskMenu';
+import { TabStrip } from './TabStrip';
 
 export interface RoundedTmuxTabBarProps {
   readonly tabs: ReadonlyArray<TaskTabDto>;
@@ -42,20 +43,23 @@ export function RoundedTmuxTabBar({
       aria-label="Abas da sessão"
       className="flex h-9 items-stretch justify-between border-b border-white/[0.07] bg-[#16181d]"
     >
-      <div className="flex min-w-0 items-stretch overflow-x-auto">
-        {tabs.map((tab) => (
-          <PillTabItem
-            key={tab.id}
-            tab={tab}
-            isActive={tab.id === activeTab?.id}
-            onSelect={() => onSelectTab(tab.id)}
-            onClose={() => onCloseTab(tab)}
-            onRename={(title) => onRenameTab(tab.id, title)}
-          />
-        ))}
-        {Array.from({ length: creatingTabs }, (_, index) => (
-          <CreatingTabSegment key={`creating-${index}`} />
-        ))}
+      {/* Mínimo de uma aba e o "+", para as branches à direita não sumirem com as abas. */}
+      <div className="flex min-w-[14rem] items-stretch">
+        <TabStrip creating={creatingTabs} revealKey={[activeTab?.id, ...tabs.map((tab) => `${tab.id}:${tab.title}`)].join('|')}>
+          {tabs.map((tab) => (
+            <PillTabItem
+              key={tab.id}
+              tab={tab}
+              isActive={tab.id === activeTab?.id}
+              onSelect={() => onSelectTab(tab.id)}
+              onClose={() => onCloseTab(tab)}
+              onRename={(title) => onRenameTab(tab.id, title)}
+            />
+          ))}
+          {Array.from({ length: creatingTabs }, (_, index) => (
+            <CreatingTabSegment key={`creating-${index}`} />
+          ))}
+        </TabStrip>
 
         <NewTabBranchMenu
           source={newTabSource}

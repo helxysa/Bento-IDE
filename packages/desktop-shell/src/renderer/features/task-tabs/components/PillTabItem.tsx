@@ -94,7 +94,7 @@ export function PillTabItem({ tab, isActive, onSelect, onClose, onRename }: Pill
       {editing ? (
         <TabTitleInput tab={tab} onDone={finishEditing} />
       ) : (
-        <span className="max-w-[160px] truncate">{tab.title}</span>
+        <span className="max-w-[160px] truncate max-xl:max-w-[11vw]">{tab.title}</span>
       )}
       <IconCloseButton
         size="sm"
