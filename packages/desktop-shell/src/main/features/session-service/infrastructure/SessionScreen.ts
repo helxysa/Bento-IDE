@@ -19,6 +19,8 @@ export class SessionScreen {
       ...size,
       scrollback: SCROLLBACK_LINES,
       allowProposedApi: true,
+      // Sem isto o xterm não entrega o aviso de tamanho do console a quem o escuta (abaixo).
+      windowOptions: { setWinSizeChars: true },
       windowsPty: { backend: 'conpty', buildNumber: windowsBuild }
     });
     this.terminal.onTitleChange((title) => {

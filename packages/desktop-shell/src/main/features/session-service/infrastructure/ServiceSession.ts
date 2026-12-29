@@ -43,7 +43,7 @@ export class ServiceSession {
   private console: OpenConsole | null = null;
   private stopFollowing: (() => void) | null = null;
   private folder: string;
-  private size = FIRST_SIZE;
+  private size: TerminalSize;
   private resized: Promise<void> = Promise.resolve();
   private step = -1;
   private alive = true;
@@ -56,7 +56,8 @@ export class ServiceSession {
     private readonly launch: SessionLaunch,
     private readonly deps: ServiceSessionDeps
   ) {
-    this.screen = new SessionScreen(FIRST_SIZE, deps.windowsBuild);
+    this.size = { ...FIRST_SIZE, cols: launch.firstCols ?? FIRST_SIZE.cols };
+    this.screen = new SessionScreen(this.size, deps.windowsBuild);
     this.folder = launch.cwd;
   }
 

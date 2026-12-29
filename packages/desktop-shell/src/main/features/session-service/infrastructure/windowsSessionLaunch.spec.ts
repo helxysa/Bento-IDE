@@ -26,6 +26,14 @@ describe('sessão do Bento como programas do Windows', () => {
     expect({ env, cwd, keepOutputOnExit }).toEqual({ env: { Path: 'C:\\x', BENTO_SHELL_HISTORY: 'C:\\fila\\bento_a' }, cwd: 'C:\\proj', keepOutputOnExit: false });
   });
 
+  it('só o terminal comum nasce largo, e só o quanto o caminho pede: programa que desenha a tela se perde quando ela estreita', async () => {
+    const workingDirectory = `C:\\${'p'.repeat(97)}`;
+    const program = { kind: 'program', run: { program: 'node', args: [] } } as const;
+    const rerun = { kind: 'rerun', cwd: 'C:\\proj', command: 'npm test', typedIn: 'terminal' } as const;
+    const launches = await Promise.all([launchOf({}), launchOf({ workingDirectory }), launchOf({ workingDirectory, command: program }), launchOf({ workingDirectory, command: rerun })]);
+    expect(launches.map((launch) => launch.firstCols)).toEqual([80, 140, undefined, undefined]);
+  });
+
   it('Claude: programa achado pelo nome, alternativa só se falhar, e no fim um shell sem o hook', async () => {
     const command = { kind: 'program', run: { program: 'node', args: ['cli.js', 'a "b"'] }, fallback: { run: { program: 'C:\\c.exe', args: [] }, notice: 'sumiu' } } as const;
     const { steps } = await launchOf({ sessionName: 'bento_a_claude', command });

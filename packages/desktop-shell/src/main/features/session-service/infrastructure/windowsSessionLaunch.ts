@@ -38,7 +38,14 @@ function textCommand({ command, typedIn }: Extract<SessionCommand, { kind: 'reru
   return { program: interactive, args: ['-NoLogo', '-Command', `${UTF8}\n${command}\n${code}`] };
 }
 
-type Steps = Pick<SessionLaunch, 'steps' | 'follow' | 'intro' | 'outro'>;
+type Steps = Pick<SessionLaunch, 'steps' | 'firstCols' | 'follow' | 'intro' | 'outro'>;
+
+/**
+ * O PowerShell erra onde a pessoa digita quando o terminal alarga com o caminho quebrado em duas linhas (acerta quando
+ * estreita): o terminal nasce com ele inteiro numa linha.
+ * shortcut: começo de linha com mais de 40 letras além do caminho ainda quebra, trocar pela largura do painel se o app passar a saber antes.
+ */
+const colsFor = (folder: string): number => Math.max(80, folder.length + 40);
 
 /** Traduz o pedido do Bento para programas do Windows, sem shell no meio. */
 export function createWindowsSessionLaunch(deps: WindowsSessionLaunchDeps) {
@@ -47,7 +54,7 @@ export function createWindowsSessionLaunch(deps: WindowsSessionLaunchDeps) {
     args
   });
 
-  const stepsOf = async ({ command, keepOutputOnExit, sessionName }: EnsureTerminalSessionRequest, shells: SessionShells): Promise<Steps> => {
+  const stepsOf = async ({ command, keepOutputOnExit, sessionName, workingDirectory }: EnsureTerminalSessionRequest, shells: SessionShells): Promise<Steps> => {
     if (command?.kind === 'follow') {
       return { steps: [], follow: command.file };
     }
@@ -60,7 +67,7 @@ export function createWindowsSessionLaunch(deps: WindowsSessionLaunchDeps) {
     }
     const shell = interactiveShell(shells.interactive, NOT_REGULAR.test(sessionName) ? null : deps.history.launcher);
     if (!command) {
-      return { steps: keepOutputOnExit ? [] : [shell] };
+      return keepOutputOnExit ? { steps: [] } : { steps: [shell], firstCols: colsFor(workingDirectory) };
     }
     const steps: SessionStep[] = [await located(command.run)];
     if (command.fallback) {

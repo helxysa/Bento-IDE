@@ -24,6 +24,8 @@ export interface SessionLaunch {
   readonly env: Readonly<Record<string, string>>;
   /** Em ordem; o último é o shell que fica. Vazio: só a tela. */
   readonly steps: ReadonlyArray<SessionStep>;
+  /** Largura até alguém se ligar; sem ela, a do tmux. */
+  readonly firstCols?: number;
   /** Em vez dos programas: mostra o arquivo enquanto cresce, até existir `<arquivo>.done`. */
   readonly follow?: string;
   /** Tela guardada, mostrada antes de tudo. */

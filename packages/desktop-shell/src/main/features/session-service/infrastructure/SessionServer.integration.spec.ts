@@ -2,6 +2,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import { Terminal } from '@xterm/headless';
 import { afterEach, expect, it, vi } from 'vitest';
 import { bundleForTest, connectToService, isRunning, openTestSessions, sessionServiceEntry, type SessionViewer, testRunningProcesses, type TestSessions, windowsOnly } from '@bento/test-support';
@@ -82,6 +83,20 @@ describe('serviço de sessões do Windows', { timeout: 60_000 }, () => {
     viewer.send({ op: 'resize', cols: 77, rows: 21 });
     viewer.send({ op: 'write', data: 'ação ✓\r' });
     await vi.waitFor(() => expect(viewer.shown()).toContain('RECEBI[ação ✓] 77x21'), WAIT);
+  });
+
+  it('em pasta de caminho longo, o que se digita entra depois do caminho, e não por cima dele', async () => {
+    const { address, sessions } = await setup();
+    const workingDirectory = path.join(sessions.dir, 'p'.repeat(100));
+    fs.mkdirSync(workingDirectory);
+    await sessions.terminals.ensureSession({ sessionName: 'bento_a', workingDirectory, tabIndex: 1, portOffset: 0 });
+    const shown = async (): Promise<string> => stripVTControlCharacters(await sessions.screen('bento_a'));
+    await vi.waitFor(async () => expect(await shown()).toContain(`${workingDirectory}>`), WAIT);
+    const viewer = await connect(address);
+    viewer.send({ op: 'attach', name: 'bento_a', cols: 250, rows: 30 });
+    viewer.send({ op: 'write', data: 'echo oi' });
+    await vi.waitFor(async () => expect(await shown()).toContain('echo oi'), WAIT);
+    expect(await shown()).toContain(`${workingDirectory}> echo oi`);
   });
 
   it('colagem de várias linhas chega inteira ao programa, sem Enter no meio (comentário da Revisão no Claude)', async () => {

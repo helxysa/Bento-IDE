@@ -58,6 +58,14 @@ describe('tela guardada de uma sessão', () => {
     expect(screen.title).toBe('meu título');
   });
 
+  it('cresce no ponto da saída em que o console cresceu: depois dele, a tela redesenhada já teria rolado', async () => {
+    const screen = await screenWith('PS C:\\> ');
+    const resized = screen.resizeWithConsole({ cols: 40, rows: 12 });
+    await new Promise<void>((done) => screen.write(`\x1b[8;12;40t\x1b[HPS C:\\> ${'\r\n'.repeat(11)}\x1b[1;9H`, done));
+    await resized;
+    expect(screen.text()).toBe(`PS C:\\> ${'\n'.repeat(12)}`);
+  });
+
   it('a posição do cursor só existe quando já há texto', async () => {
     expect((await screenWith('')).cursor()).toBeNull();
     expect((await screenWith('ab\r\nc')).cursor()).toEqual({ row: 1, column: 1 });
