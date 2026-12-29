@@ -1,14 +1,13 @@
 import { cliCapabilities } from './claudeCliVersion';
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import { claudeSessionName, DEFAULT_TOOLS_SETTINGS } from '@bento/core-domain';
 import { buildClaudeCommand, type ClaudeCommandOptions, type ConversationFlags } from './claudeCommand';
 import { trackClaudeLaunch } from './claudeLaunchStamp';
+import { claudeBinFor } from './claudeTabCheck';
 import { type ClaudeTerminalLaunch, type ClaudeTerminalLauncherDeps, type ClaudeTerminalTab } from './claudeLauncherTypes';
 import { configDirOf, freshPrompt, keepShellAfter, sessionEnvironment } from './claudeSessionEnv';
 import { type PreparedTabTools } from './claudeTabTools';
-
-const SESSION_NAME_PATTERN = /^bento_[A-Za-z0-9_.-]{1,120}$/;
+import { SerialByKey } from '../SerialByKey';
 
 export type { ActiveClaudeAccount, ClaudeTerminalLaunch, ClaudeTerminalLauncherDeps, ClaudeTerminalTab } from './claudeLauncherTypes';
 
@@ -23,6 +22,9 @@ export { buildClaudeCommand } from './claudeCommand';
 export class ClaudeTerminalLauncher {
   private readonly sessionAccounts = new Map<string, string | null>();
 
+  /** Dois preparos juntos da mesma aba encerrariam a mesma sessão ("can't find session"). */
+  private readonly preparing = new SerialByKey();
+
   private beforeReplace: (tabId: string) => Promise<unknown> = async () => undefined;
 
   public constructor(private readonly deps: ClaudeTerminalLauncherDeps) {}
@@ -36,8 +38,12 @@ export class ClaudeTerminalLauncher {
    * `resume` (só com `restart`): o Claude novo volta à mesma conversa (`--continue`). `initialPrompt`
    * (aba do `open_tab`, sem view): só se a sessão nascer agora numa conversa nova; ↺ e retomada nunca o repetem.
    */
-  public async prepare(tab: ClaudeTerminalTab, restart = false, resume?: boolean, initialPrompt?: string): Promise<ClaudeTerminalLaunch> {
-    const claudeBin = await this.validate(tab);
+  public prepare(tab: ClaudeTerminalTab, restart = false, resume?: boolean, initialPrompt?: string): Promise<ClaudeTerminalLaunch> {
+    return this.preparing.run(tab.tmuxSessionName, () => this.prepareSession(tab, restart, resume, initialPrompt));
+  }
+
+  private async prepareSession(tab: ClaudeTerminalTab, restart: boolean, resume?: boolean, initialPrompt?: string): Promise<ClaudeTerminalLaunch> {
+    const claudeBin = await claudeBinFor(tab, this.deps.findClaudeBinary);
     const account = await this.deps.getActiveAccount();
     const sessionName = claudeSessionName(tab.tmuxSessionName);
     // Se o Claude já saiu (sobrou só o shell), reabre com a config atual em vez de reanexar no shell.
@@ -81,7 +87,7 @@ export class ClaudeTerminalLauncher {
    * anexado), mantendo a conta com que a sessão nasceu.
    */
   public async reopenInPlace(tab: ClaudeTerminalTab, configDir: string | null): Promise<void> {
-    const claudeBin = await this.validate(tab);
+    const claudeBin = await claudeBinFor(tab, this.deps.findClaudeBinary);
     const sessionName = claudeSessionName(tab.tmuxSessionName);
     const resumeId = (await this.deps.conversations?.get(tab.tabId).catch(() => null)) ?? null;
     const { command, tools } = await this.commandFor(tab, claudeBin, configDir, { resume: true, resumeId, sessionId: null });
@@ -216,19 +222,5 @@ export class ClaudeTerminalLauncher {
       this.sessionAccounts.set(sessionName, label);
     }
     return this.sessionAccounts.get(sessionName) ?? null;
-  }
-
-  private async validate(tab: ClaudeTerminalTab): Promise<string> {
-    if (!SESSION_NAME_PATTERN.test(tab.tmuxSessionName)) {
-      throw new Error('Nome de sessão da aba inválido para o terminal do Claude.');
-    }
-    if (!fs.existsSync(tab.workspaceDirectory)) {
-      throw new Error(`Pasta da aba não encontrada: "${tab.workspaceDirectory}".`);
-    }
-    const claudeBin = await this.deps.findClaudeBinary();
-    if (!claudeBin) {
-      throw new Error('Claude Code CLI ("claude") não encontrado. Instale @anthropic-ai/claude-code.');
-    }
-    return claudeBin;
   }
 }
