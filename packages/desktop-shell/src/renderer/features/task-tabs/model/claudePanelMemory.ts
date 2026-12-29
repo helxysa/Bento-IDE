@@ -1,11 +1,13 @@
 /**
- * Estado do painel do Claude por workspace + projeto, fora do React: a página da IDE desmonta ao
- * voltar para a primeira página, mas a view do Theia e o tmux continuam vivos.
- * - modo (CLI ou chat): sem isto a página voltava no chat e mandava esconder o CLI aberto;
+ * Estado do painel do Claude, fora do React: a página da IDE desmonta ao voltar para a primeira
+ * página, mas a view do Theia e o tmux continuam vivos.
+ * - CLI ligado: um só, para toda aba de todo workspace, e guardado ao fechar o app (R86);
  * - largura do painel do CLI arrastada pela pessoa: cada aba tem o próprio Theia, então a largura que a pessoa
  *   deixou numa aba precisa valer para as outras abas do mesmo projeto (e guardada no localStorage).
  */
-const terminalModes = new Map<string, boolean>();
+const CLI_OPEN_KEY = 'bento.claudeCliOpen';
+/** null = ainda não lido do localStorage. */
+let cliOpen: boolean | null = null;
 /** Abas em que o CLI fechou ou falhou (valor = motivo da falha): o botão apaga só nelas. */
 const closedTabs = new Map<string, string | null>();
 const PANEL_WIDTHS_KEY = 'bento.claudePanelWidths.v2';
@@ -41,13 +43,23 @@ export function terminalModeScope(
   return tab ? `${tab.workspaceId}:${tab.projectId}` : null;
 }
 
-export function rememberedTerminalMode(scope: string | null): boolean {
-  return scope ? terminalModes.get(scope) === true : false;
+export function rememberedTerminalMode(): boolean {
+  if (cliOpen === null) {
+    try {
+      cliOpen = globalThis.localStorage?.getItem(CLI_OPEN_KEY) === 'true';
+    } catch {
+      cliOpen = false;
+    }
+  }
+  return cliOpen;
 }
 
-export function rememberTerminalMode(scope: string | null, value: boolean): void {
-  if (scope) {
-    terminalModes.set(scope, value);
+export function rememberTerminalMode(value: boolean): void {
+  cliOpen = value;
+  try {
+    globalThis.localStorage?.setItem(CLI_OPEN_KEY, String(value));
+  } catch {
+    // Sem localStorage: fica só na memória.
   }
 }
 

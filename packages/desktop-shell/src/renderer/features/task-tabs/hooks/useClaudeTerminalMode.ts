@@ -46,35 +46,27 @@ function toTabRef(tab: TaskTabDto): TabRef {
 }
 
 /**
- * Modo guardado por workspace + projeto (sobrevive à página desmontar). Pedido feito antes de as
- * abas carregarem fica pendente e vale assim que houver escopo, como fazia o estado local.
+ * CLI ligado vale para toda aba de todo workspace (R86). Entrar numa aba (troca, ou a página
+ * montando de novo) esquece que o CLI dela fechou ou falhou: só o botão desliga de vez.
  */
-function useRememberedTerminalMode(scope: string | null, tabId: string | null) {
+function useRememberedTerminalMode(tabId: string | null) {
   const [, rerender] = useReducer((count: number) => count + 1, 0);
-  const scopeRef = useRef(scope);
-  const pendingRef = useRef<boolean | null>(null);
-  scopeRef.current = scope;
-  const tabRef = useRef(tabId);
-  tabRef.current = tabId;
-  if (scope && pendingRef.current !== null) {
-    rememberTerminalMode(scope, pendingRef.current);
-    pendingRef.current = null;
+  const tabRef = useRef<string | null>(null);
+  // Antes de calcular o modo: num efeito, a aba receberia "esconder" e logo depois "mostrar".
+  if (tabId && tabRef.current !== tabId) {
+    reopenPanelOfTab(tabId);
   }
+  tabRef.current = tabId;
   const setTerminalMode = useCallback((value: boolean, targetTabId?: string) => {
     // Pedido explícito: esquece que o CLI fechou (ou falhou) nesta aba.
     const tabToReopen = targetTabId ?? tabRef.current;
     if (tabToReopen) {
       reopenPanelOfTab(tabToReopen);
     }
-    if (scopeRef.current) {
-      rememberTerminalMode(scopeRef.current, value);
-    } else {
-      pendingRef.current = value;
-    }
+    rememberTerminalMode(value);
     rerender();
   }, []);
-  const wanted = scope ? rememberedTerminalMode(scope) : pendingRef.current === true;
-  const terminalMode = wanted && closedPanelOfTab(tabId) === undefined;
+  const terminalMode = rememberedTerminalMode() && closedPanelOfTab(tabId) === undefined;
   return { terminalMode, setTerminalMode, rerender };
 }
 
@@ -140,7 +132,7 @@ function useRestartRequests(setTerminalMode: SetTerminalMode) {
  */
 export function useClaudeTerminalMode(activeTab: TaskTabDto | null | undefined): ClaudeTerminalModeState {
   const scope = terminalModeScope(activeTab);
-  const { terminalMode, setTerminalMode, rerender } = useRememberedTerminalMode(scope, activeTab?.id ?? null);
+  const { terminalMode, setTerminalMode, rerender } = useRememberedTerminalMode(activeTab?.id ?? null);
   usePanelStateReports(rerender);
   usePanelWidthReports(activeTab?.id ?? null, scope, rerender);
   const savedWidthPx = savedPanelWidth(scope);

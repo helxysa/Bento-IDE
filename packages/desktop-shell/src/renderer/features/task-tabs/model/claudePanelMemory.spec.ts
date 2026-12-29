@@ -2,38 +2,30 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   savedPanelWidth,
   rememberPanelWidth,
-  rememberTerminalMode,
-  rememberedTerminalMode,
   terminalModeScope
 } from './claudePanelMemory';
 
-describe('memória do modo terminal do Claude (sobrevive à volta para a primeira página)', () => {
-  it('o escopo é workspace + projeto da aba', () => {
+/** O CLI ligado é um só (R86). */
+describe('CLI sempre aberto', () => {
+  it('o escopo da largura é workspace + projeto da aba', () => {
     expect(terminalModeScope({ workspaceId: 'w1', projectId: 'p1' })).toBe('w1:p1');
     expect(terminalModeScope(null)).toBeNull();
   });
 
-  it('sem nada guardado, começa no chat', () => {
-    expect(rememberedTerminalMode('w1:p1')).toBe(false);
-    expect(rememberedTerminalMode(null)).toBe(false);
-  });
-
-  it('guarda o CLI aberto e devolve ao voltar para o mesmo projeto', () => {
-    rememberTerminalMode('w1:p1', true);
-    expect(rememberedTerminalMode('w1:p1')).toBe(true);
-    rememberTerminalMode('w1:p1', false);
-    expect(rememberedTerminalMode('w1:p1')).toBe(false);
-  });
-
-  it('não vaza entre workspaces nem entre projetos', () => {
-    rememberTerminalMode('w3:p3', true);
-    expect(rememberedTerminalMode('w4:p3')).toBe(false);
-    expect(rememberedTerminalMode('w3:p4')).toBe(false);
-  });
-
-  it('sem escopo (abas ainda carregando) não grava nada', () => {
-    rememberTerminalMode(null, true);
-    expect(rememberedTerminalMode(null)).toBe(false);
+  it('começa fechado; ligado ou desligado, vale depois de fechar o app', async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) });
+    for (const value of [true, false]) {
+      vi.resetModules();
+      const first = await import('./claudePanelMemory');
+      first.rememberTerminalMode(value);
+      vi.resetModules();
+      expect((await import('./claudePanelMemory')).rememberedTerminalMode()).toBe(value);
+    }
+    store.clear();
+    vi.resetModules();
+    expect((await import('./claudePanelMemory')).rememberedTerminalMode()).toBe(false);
+    vi.unstubAllGlobals();
   });
 });
 

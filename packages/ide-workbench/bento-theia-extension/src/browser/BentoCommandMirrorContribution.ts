@@ -1,4 +1,4 @@
-import { ApplicationShell, type FrontendApplicationContribution } from '@theia/core/lib/browser';
+import { ApplicationShell, type FrontendApplicationContribution, MessageLoop, Widget } from '@theia/core/lib/browser';
 import { type TabBarToolbarContribution, type TabBarToolbarRegistry } from '@theia/core/lib/browser/shell/tab-bar-toolbar';
 import { type CommandContribution, type CommandRegistry } from '@theia/core/lib/common/command';
 import { inject, injectable } from '@theia/core/shared/inversify';
@@ -6,6 +6,7 @@ import { TerminalService } from '@theia/terminal/lib/browser/base/terminal-servi
 import { type TerminalWidget } from '@theia/terminal/lib/browser/base/terminal-widget';
 import { commandTerminalId, isCommandTerminalId } from './commandMirror.js';
 import { isBottomTerminalId } from './terminalToggle.js';
+import { keepTerminalFitting, type FittableTerminal } from './terminalFit.js';
 import { guardTerminalRendering, type TerminalInternals } from './terminalWebgl.js';
 
 const TMUX_BINARY = '/usr/bin/tmux';
@@ -55,7 +56,11 @@ export class BentoCommandMirrorContribution implements FrontendApplicationContri
     // Fechado no main (limite de terminais da aba): a aba do terminal sai junto.
     this.api?.onClosed?.((sessionName) => this.terminals.getById(commandTerminalId(sessionName))?.dispose());
     // Terminais de comando sem WebGL; os outros (Claude incluído) sobrevivem à perda do contexto.
-    const guard = (widget: TerminalWidget) => guardTerminalRendering(widget as unknown as TerminalInternals, isCommandTerminalId(widget.id));
+    const guard = (widget: TerminalWidget) => {
+      guardTerminalRendering(widget as unknown as TerminalInternals, isCommandTerminalId(widget.id));
+      // E todo terminal refaz o ajuste quando a célula muda de tamanho (R85).
+      keepTerminalFitting(widget as unknown as FittableTerminal, () => MessageLoop.sendMessage(widget as unknown as Widget, Widget.ResizeMessage.UnknownSize));
+    };
     this.terminals.all.forEach(guard);
     this.terminals.onDidCreateTerminal(guard);
   }
