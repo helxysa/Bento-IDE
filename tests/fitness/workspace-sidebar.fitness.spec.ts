@@ -16,4 +16,15 @@ describe('FF-85: lateral de Workspaces no lugar do modal (R89)', () => {
     expect(read('renderer/features/agents/hooks/useSidebar.ts')).toMatch(/setLeftInset\(shown \?/);
     expect(read('main/features/task-tabs/infrastructure/LruWebContentsViewPool.ts')).toMatch(/this\.covered = false;[\s\S]{0,80}this\.leftInsetPx = 0;/);
   });
+
+  it('cada botão de linha tem 32px de altura, e a seta 32px de largura', () => {
+    const files = ['SidebarWorkspace.tsx', 'SidebarTabRow.tsx', 'WorkspaceSidebar.tsx'];
+    const source = files.map((file) => read(`renderer/features/agents/components/${file}`)).join('\n');
+    for (const testId of ['sidebar-expand-', 'sidebar-workspace-', 'sidebar-project-', 'sidebar-tab-', 'sidebar-show-all']) {
+      // O `className` do mesmo <button> que leva o test id.
+      const button = source.split('<button').find((part) => part.includes(testId)) ?? '';
+      expect(button.match(/className=\{?[`"]([^`"]*)/)?.[1] ?? '', testId).toMatch(/(^| )h-8( |$)/);
+    }
+    expect(source.split('<button').find((part) => part.includes('sidebar-expand-'))).toMatch(/ w-8 /);
+  });
 });

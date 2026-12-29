@@ -55,7 +55,7 @@ export function WorkspaceSidebar({ current, tabsKey, onSelect, onNewWorkspace, o
           <SidebarWorkspace key={workspace.workspaceId} workspace={workspace} expanded={isExpanded(workspace.workspaceId)} current={current} memory={memory} onToggle={() => setWorkspaceExpanded(workspace.workspaceId, !isExpanded(workspace.workspaceId))} onSelect={select} />
         ))}
       </ul>
-      <button type="button" onClick={onShowAll} data-testid="sidebar-show-all" className={`h-7 shrink-0 cursor-pointer border-t border-white/[0.08] pl-3 text-left text-zinc-500 hover:bg-white/[0.05] hover:text-zinc-100 ${FOCUS_RING}`}>Ver todos</button>
+      <button type="button" onClick={onShowAll} data-testid="sidebar-show-all" className={`h-8 shrink-0 cursor-pointer border-t border-white/[0.08] pl-3 text-left text-zinc-500 hover:bg-white/[0.05] hover:text-zinc-100 ${FOCUS_RING}`}>Ver todos</button>
     </nav>
   );
 }

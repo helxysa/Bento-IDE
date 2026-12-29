@@ -40,4 +40,5 @@ Regras visuais que a Heloysa aprovou. Vale para telas, modais e botões novos.
 ## Lateral de Workspaces
 - À esquerda, abaixo da barra da janela: aberta `w-56`, encolhida `w-7`, fundo `#1b1d23`, linha `white/[0.08]`. → `WorkspaceSidebar.tsx`
 - Disclosure, não árvore: seta e nome numa peça só: o nome entra no workspace (no que já está aberto, abre e fecha a lista); a seta só abre e fecha. Aba atual com fundo `white/[0.07]`; bolinha verde = Claude rodando.
+- Linhas e botões de linha com 32px (`h-8`): empilhados, não cabe área transparente sem uma invadir a outra. A seta é `w-8` com o ícone junto do nome.
 - Detalhes (conversa, branch, memória) na dica da linha, não na linha.

@@ -18,7 +18,7 @@ export function SidebarTabRow({ agent, current, memory, onSelect }: SidebarTabRo
       data-testid={`sidebar-tab-${agent.tabId}`}
       title={tabRowHint(agent, memory)}
       {...(current ? { 'aria-current': 'page' as const } : {})}
-      className={`flex h-6 w-full cursor-pointer items-center gap-1.5 rounded-md pl-8 pr-2 text-left hover:bg-white/[0.05] ${current ? 'bg-white/[0.07] text-zinc-100' : 'text-zinc-400'} ${FOCUS_RING}`}
+      className={`flex h-8 w-full cursor-pointer items-center gap-1.5 rounded-md pl-10 pr-2 text-left hover:bg-white/[0.05] ${current ? 'bg-white/[0.07] text-zinc-100' : 'text-zinc-400'} ${FOCUS_RING}`}
     >
       <span aria-hidden="true" className={`text-[8px] ${agent.status === 'active' ? 'text-emerald-400' : 'text-zinc-600'}`}>●</span>
       <span className="truncate">{agent.title}</span>

@@ -27,12 +27,12 @@ export function SidebarWorkspace({ workspace, expanded, current, memory, onToggl
   return (
     <li className="relative">
       <WorkspaceColorEdge color={workspace.color} side="left" />
-      <div className="flex h-7 items-center gap-1 pl-1 pr-1">
+      <div className="flex h-8 items-center gap-1 pr-1">
         <div className="flex min-w-0 flex-1 items-center rounded-md hover:bg-white/[0.05]">
-          <button type="button" onClick={onToggle} aria-expanded={expanded} aria-label={`${expanded ? 'Recolher' : 'Expandir'} ${workspaceName}`} data-testid={`sidebar-expand-${workspaceId}`} className={`flex h-6 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-zinc-500 hover:text-zinc-100 ${FOCUS_RING}`}>
+          <button type="button" onClick={onToggle} aria-expanded={expanded} aria-label={`${expanded ? 'Recolher' : 'Expandir'} ${workspaceName}`} data-testid={`sidebar-expand-${workspaceId}`} className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-end rounded-md text-zinc-500 hover:text-zinc-100 ${FOCUS_RING}`}>
             {expanded ? <ChevronDown size={12} strokeWidth={1.6} /> : <ChevronRight size={12} strokeWidth={1.6} />}
           </button>
-          <button type="button" disabled={workspace.projects.length === 0} onClick={here ? onToggle : enter} aria-expanded={here ? expanded : undefined} data-testid={`sidebar-workspace-${workspaceId}`} className={`min-w-0 flex-1 cursor-pointer truncate rounded-md py-1 pl-0.5 text-left font-medium text-zinc-100 disabled:cursor-default disabled:text-zinc-500 ${FOCUS_RING}`}>
+          <button type="button" disabled={workspace.projects.length === 0} onClick={here ? onToggle : enter} aria-expanded={here ? expanded : undefined} data-testid={`sidebar-workspace-${workspaceId}`} className={`h-8 min-w-0 flex-1 cursor-pointer truncate rounded-md pl-0.5 text-left font-medium text-zinc-100 disabled:cursor-default disabled:text-zinc-500 ${FOCUS_RING}`}>
             {workspaceName}
           </button>
         </div>
@@ -42,7 +42,7 @@ export function SidebarWorkspace({ workspace, expanded, current, memory, onToggl
         <ul>
           {workspace.projects.map((project) => (
             <li key={project.projectId}>
-              <button type="button" onClick={() => onSelect({ workspaceId, projectId: project.projectId, tabId: null })} data-testid={`sidebar-project-${project.projectId}`} className={`flex h-6 w-full cursor-pointer items-center rounded-md pl-6 pr-2 text-left hover:bg-white/[0.05] ${project.projectId === current.projectId ? 'text-violet-300' : 'text-zinc-500'} ${FOCUS_RING}`}>
+              <button type="button" onClick={() => onSelect({ workspaceId, projectId: project.projectId, tabId: null })} data-testid={`sidebar-project-${project.projectId}`} className={`flex h-8 w-full cursor-pointer items-center rounded-md pl-8 pr-2 text-left hover:bg-white/[0.05] ${project.projectId === current.projectId ? 'text-violet-300' : 'text-zinc-500'} ${FOCUS_RING}`}>
                 <span className="truncate">{project.projectName}</span>
               </button>
               {project.agents.map((agent) => (
