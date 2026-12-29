@@ -17,7 +17,7 @@ export interface WorkspacesControllerState {
   readonly applyWorkspace: (workspace: WorkspaceDto) => void;
   readonly removeProject: (workspaceId: string, projectId: string) => Promise<void>;
   readonly deleteWorkspace: (workspaceId: string) => Promise<void>;
-  /** Nova ordem (todos os ids); aparece na hora e é gravada (Central de Agentes e busca seguem). */
+  /** Nova ordem (todos os ids); aparece na hora e é gravada (lateral e busca seguem). */
   readonly reorderWorkspaces: (orderedIds: ReadonlyArray<string>) => Promise<void>;
   readonly setWorkspaceColor: (workspaceId: string, color: WorkspaceColor | null) => Promise<void>;
 }

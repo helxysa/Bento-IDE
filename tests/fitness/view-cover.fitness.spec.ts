@@ -15,7 +15,6 @@ describe('FF-83: a view do IDE é coberta num lugar só (R82)', () => {
   it('todo modal de tela cheia da IDE é coberto por quem o abre', () => {
     // Modais novos entram aqui com o arquivo que chama useCoverView por eles (ou null fora da IDE).
     const coveredBy: Record<string, string | null> = {
-      'features/agents/components/AgentsCenterModal.tsx': 'features/task-tabs/hooks/useShellOverlays.ts',
       'features/chat-ux/components/UsageModal.tsx': 'features/task-tabs/components/ProjectIdeShellPage.tsx',
       'features/claude-accounts/components/ClaudeAccountsSettingsModal.tsx': 'features/task-tabs/hooks/useShellOverlays.ts',
       'features/claude-tools/components/ClaudeToolsPanel.tsx': 'features/claude-tools/components/ClaudeToolsButton.tsx',

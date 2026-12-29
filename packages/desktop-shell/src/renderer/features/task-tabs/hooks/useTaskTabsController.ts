@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type ProjectDto, type TaskTabDto, type WorkspaceDto } from '@bento/core-domain';
 import { type NewTabChoice } from '../../../../shared/contracts/task-tabs-ipc';
 import { rememberProjectTabs } from '../model/projectTabsMemory';
@@ -11,6 +11,8 @@ import { useTabShortcuts } from './useTabShortcuts';
 export interface TaskTabsControllerState {
   readonly tabs: ReadonlyArray<TaskTabDto>;
   readonly activeTabId: string | null;
+  /** Muda quando uma aba nasce, é renomeada ou termina de fechar. */
+  readonly tabsKey: string;
   readonly activeTab: TaskTabDto | null;
   readonly activeFileName: string | null;
   readonly dirtyTabPendingClose: TaskTabDto | null;
@@ -45,6 +47,10 @@ export function useTaskTabsController(
   const [error, setError] = useState<string | null>(null);
   const [creatingTabs, setCreatingTabs] = useState(0);
 
+  // A tela não remonta ao trocar de projeto: resposta do projeto que já saiu é descartada.
+  const shownProject = useRef(project.id);
+  shownProject.current = project.id;
+
   const openNewTab = useCallback(async (choice?: NewTabChoice) => {
     setError(null);
     setCreatingTabs((count) => count + 1);
@@ -62,6 +68,9 @@ export function useTaskTabsController(
       setError(response.error.message);
       return;
     }
+    if (response.data.activeTab.projectId !== shownProject.current) {
+      return;
+    }
     setTabs(response.data.tabs);
     setActiveTabId(response.data.activeTab.id);
   }, [workspace.id, project.id, project.name, project.path, project.sharedPaths]);
@@ -71,6 +80,9 @@ export function useTaskTabsController(
     const response = await window.bentoApi.taskTabs.switch(tabId);
     if (!response.ok) {
       setError(response.error.message);
+      return;
+    }
+    if (response.data.activeTab.projectId !== shownProject.current) {
       return;
     }
     setTabs(response.data.tabs);
@@ -120,6 +132,7 @@ export function useTaskTabsController(
   return {
     tabs,
     activeTabId,
+    tabsKey: allTabs.map((tab) => `${tab.id}:${tab.title}`).join('|'),
     activeTab: tabs.find((tab) => tab.id === activeTabId) ?? null,
     activeFileName,
     dirtyTabPendingClose: closing.dirtyTabPendingClose,

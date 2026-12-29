@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useState } from 'react';
+import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { type ProjectDto, type WorkspaceDto } from '@bento/core-domain';
 import {
   AgentBoardPage,
@@ -9,7 +9,7 @@ import {
 } from './features/agents';
 import { useRestartPlace } from './features/app-release';
 import { DiagnosticsLogsModal } from './features/diagnostics';
-import { IdeViewCover, ProjectIdeShellPage } from './features/task-tabs';
+import { IdeViewCover, preferTab, ProjectIdeShellPage } from './features/task-tabs';
 import { WorkspacesOverviewPage } from './features/workspaces';
 
 interface ActiveIdeSession {
@@ -20,6 +20,7 @@ interface ActiveIdeSession {
 interface FocusRequest {
   readonly tabId: string;
   readonly nonce: number;
+  readonly showCli?: boolean;
 }
 
 export function App() {
@@ -30,21 +31,33 @@ export function App() {
   // Quadro aberto pelo cartão do workspace: página inteira. Na IDE ele abre abaixo das abas.
   const boardRoute = useAgentBoardRoute();
 
-  // Central de Agentes: abre o workspace/projeto do agente e pede a aba exata com o Claude CLI.
+  const [createRequested, setCreateRequested] = useState(false);
+  const clicks = useRef(0);
+
+  // Lateral e Quadro: abre o workspace/projeto e pede a aba exata (o Quadro também liga o CLI).
   const openAgent = useCallback(
     async (target: AgentTarget) => {
+      const click = ++clicks.current;
       const resolved = await agentNavigation.resolve(target);
-      if (!resolved) {
+      // Outro clique veio depois: este não vale mais.
+      if (!resolved || click !== clicks.current) {
         return;
       }
+      if (resolved.tabId) {
+        preferTab(resolved.project.id, resolved.tabId);
+      }
       setActiveSession({ workspace: resolved.workspace, project: resolved.project });
-      setFocusRequest(resolved.tabId ? { tabId: resolved.tabId, nonce: Date.now() } : null);
+      setFocusRequest(
+        resolved.tabId
+          ? { tabId: resolved.tabId, nonce: Date.now(), ...(resolved.showCli === undefined ? {} : { showCli: resolved.showCli }) }
+          : null
+      );
     },
     [agentNavigation]
   );
   const clearFocus = useCallback(() => setFocusRequest(null), []);
   // Depois do "Reiniciar agora" da versão nova, volta ao mesmo workspace, projeto e aba.
-  useRestartPlace(useCallback((place) => void openAgent(place), [openAgent]));
+  useRestartPlace(useCallback((place) => void openAgent({ ...place, showCli: false }), [openAgent]));
 
   let page: ReactNode;
   if (boardRoute.board) {
@@ -67,7 +80,10 @@ export function App() {
           onSelectProject={(project) =>
             setActiveSession((current) => (current ? { ...current, project } : null))
           }
-          onBackToOverview={() => setActiveSession(null)}
+          onBackToOverview={(options) => {
+            setCreateRequested(options?.create === true);
+            setActiveSession(null);
+          }}
           focusRequest={focusRequest}
           onFocusHandled={clearFocus}
           onOpenAgent={(target) => void openAgent(target)}
@@ -80,7 +96,8 @@ export function App() {
         <WorkspacesOverviewPage
           onOpenProject={(workspace, project) => setActiveSession({ workspace, project })}
           onOpenDiagnostics={() => setOverviewDiagnosticsOpen(true)}
-          onOpenAgent={(target) => void openAgent(target)}
+          initialCreateOpen={createRequested}
+          onCreateShown={() => setCreateRequested(false)}
         />
         <DiagnosticsLogsModal
           open={overviewDiagnosticsOpen}

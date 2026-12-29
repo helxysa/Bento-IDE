@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { type AgentsOverviewDto } from '@bento/core-domain';
+import { latestOnly, shouldPoll } from '../model/sidebarState';
 
 const POLL_INTERVAL_MS = 2000;
 
@@ -9,14 +10,24 @@ export interface AgentsOverviewState {
   readonly loading: boolean;
 }
 
-/** Consulta o estado real das sessões a cada 2 s, só enquanto a Central estiver aberta. */
-export function useAgentsOverview(open: boolean): AgentsOverviewState {
+/**
+ * Consulta o estado real das sessões enquanto `open` e a janela estiver visível. `refreshKey` mudando
+ * (abas criadas, renomeadas, fechadas) refaz a consulta na hora.
+ */
+export function useAgentsOverview(open: boolean, intervalMs = POLL_INTERVAL_MS, refreshKey = ''): AgentsOverviewState {
   const [overview, setOverview] = useState<AgentsOverviewDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const asked = useRef(latestOnly());
+
   const refresh = useCallback(async () => {
+    const isLatest = asked.current();
     const response = await window.bentoApi.agents.list();
+    // Resposta de um pedido antigo não passa por cima da mais nova.
+    if (!isLatest()) {
+      return;
+    }
     if (!response.ok) {
       setError(response.error.message);
       return;
@@ -41,12 +52,12 @@ export function useAgentsOverview(open: boolean): AgentsOverviewState {
         setLoading(false);
       }
     });
-    const timer = window.setInterval(() => void refresh(), POLL_INTERVAL_MS);
+    const timer = window.setInterval(() => shouldPoll(true, document.hidden) && void refresh(), intervalMs);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [open, refresh]);
+  }, [open, refresh, intervalMs, refreshKey]);
 
   return { overview, error, loading };
 }

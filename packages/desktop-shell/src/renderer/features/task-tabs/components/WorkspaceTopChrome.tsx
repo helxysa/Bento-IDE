@@ -29,7 +29,7 @@ function RemindersIcon({ slot }: { readonly slot: RemindersSlot }) {
     requestBoardFocus(slot.workspaceId, reminderElementId(reminderId, 'card'));
     slot.openBoard();
   };
-  return <WorkspaceReminders workspaceId={slot.workspaceId} workspaceName={slot.workspaceName} reminders={slot.list} onShowOnBoard={show} />;
+  return <WorkspaceReminders key={slot.workspaceId} workspaceId={slot.workspaceId} workspaceName={slot.workspaceName} reminders={slot.list} onShowOnBoard={show} />;
 }
 
 export function WorkspaceTopChrome({

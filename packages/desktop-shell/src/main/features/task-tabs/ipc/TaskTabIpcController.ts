@@ -28,6 +28,7 @@ import {
   toOpenTaskTabInput,
   renameSchema,
   rightInsetSchema,
+  leftInsetSchema,
   viewCoveredSchema,
   runCommandSchema,
   switchSchema,
@@ -138,6 +139,11 @@ export class TaskTabIpcController {
     this.registerHandler(TASK_TAB_IPC_CHANNELS.SET_RIGHT_INSET, async (payload) => {
       const parsed = rightInsetSchema.parse(payload);
       this.deps.viewPool.setRightInset(parsed.widthPx);
+      return { ok: true, data: undefined };
+    });
+
+    this.registerHandler(TASK_TAB_IPC_CHANNELS.SET_LEFT_INSET, async (payload) => {
+      this.deps.viewPool.setLeftInset(leftInsetSchema.parse(payload).widthPx);
       return { ok: true, data: undefined };
     });
 

@@ -106,8 +106,8 @@ const bentoApi: BentoApi = {
     hideViews: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.HIDE_VIEWS),
     captureView: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.CAPTURE_VIEW),
     setViewCovered: (covered: boolean) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SET_VIEW_COVERED, { covered }),
-    setRightInset: (widthPx: number) =>
-      ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SET_RIGHT_INSET, { widthPx }),
+    setLeftInset: (widthPx: number) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SET_LEFT_INSET, { widthPx }),
+    setRightInset: (widthPx: number) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SET_RIGHT_INSET, { widthPx }),
     toggleTerminal: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.TOGGLE_TERMINAL),
     openBrowser: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.OPEN_BROWSER),
     openFileInEditor: (workspaceDirectory: string, reference: string) =>

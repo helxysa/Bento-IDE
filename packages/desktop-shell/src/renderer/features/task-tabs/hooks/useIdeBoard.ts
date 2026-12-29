@@ -11,7 +11,7 @@ export function useIdeBoard({ activeTabId, switchTab }: IdeBoardController) {
   const [open, setOpen] = useState(false);
   useCoverView(open);
 
-  // Outra aba ficou ativa (nova aba, Central de Agentes): o quadro dá lugar a ela.
+  // Outra aba ficou ativa (nova aba, lateral): o quadro dá lugar a ela.
   useEffect(() => setOpen(false), [activeTabId]);
 
   const switchTabClosingBoard = useCallback(

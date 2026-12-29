@@ -1,4 +1,4 @@
-export { AgentsCenterModal } from './components/AgentsCenterModal';
+export { WorkspaceSidebar } from './components/WorkspaceSidebar';
 export { AgentBoardButton, type AgentBoardButtonProps } from './components/AgentBoardButton';
 export { AgentBoardPage } from './components/AgentBoardPage';
 export { AgentBoardPanel } from './components/AgentBoardPanel';

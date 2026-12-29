@@ -8,9 +8,10 @@ interface FakeView {
 }
 
 const created: FakeView[] = [];
+const insets: Array<[number, number]> = [];
 
 vi.mock('./ideWebContentsView', () => ({
-  ideViewBounds: () => ({ x: 0, y: 72, width: 800, height: 600 }),
+  ideViewBounds: (_content: unknown, right: number, left: number) => (insets.push([right, left]), { x: 0, y: 72, width: 800, height: 600 }),
   createIdeWebContentsView: () => {
     const state: FakeView = { url: '', visible: true, loading: true, closed: false };
     created.push(state);
@@ -111,5 +112,25 @@ describe('LruWebContentsViewPool: sair da IDE coberta', () => {
     pool.hideAll();
     pool.setCovered(false);
     expect(created.map((view) => view.visible)).toEqual([false]);
+  });
+});
+
+describe('LruWebContentsViewPool: recuos', () => {
+  it('recarregar a UI do Bento zera o recuo do chat e o da lateral', () => {
+    insets.length = 0;
+    let reload: () => void = () => undefined;
+    const pool = new LruWebContentsViewPool();
+    pool.attachToWindow({
+      on: () => undefined,
+      isDestroyed: () => false,
+      getContentBounds: () => ({ width: 800, height: 672 }),
+      contentView: { addChildView: () => undefined, removeChildView: () => undefined },
+      webContents: { on: (_event: string, listener: () => void) => (reload = listener), send: () => undefined }
+    } as never);
+    pool.setRightInset(300);
+    pool.setLeftInset(224);
+    reload();
+    pool.preload('z', 'http://127.0.0.1:1/#/z');
+    expect(insets.at(-1)).toEqual([0, 0]);
   });
 });

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useCoverView } from '../../../shared/ui';
 
-type ModalName = 'accounts' | 'diagnostics' | 'agents' | 'tools' | 'resources';
+type ModalName = 'accounts' | 'diagnostics' | 'tools' | 'resources';
 
 /** Modais da IDE; enquanto há um aberto, a view do Theia fica coberta. */
 export function useShellOverlays() {
@@ -17,11 +17,6 @@ export function useShellOverlays() {
     diagnosticsOpen: open.includes('diagnostics'),
     openDiagnostics: show('diagnostics'),
     closeDiagnostics: hide('diagnostics'),
-    agentsOpen: open.includes('agents'),
-    openAgents: show('agents'),
-    closeAgents: hide('agents'),
-    /** Quem navega já ativa a aba de destino. */
-    dismissAgents: hide('agents'),
     toolsOpen: open.includes('tools'),
     openTools: show('tools'),
     closeTools: hide('tools'),

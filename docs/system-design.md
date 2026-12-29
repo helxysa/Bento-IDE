@@ -19,7 +19,7 @@ Regras visuais que a Heloysa aprovou. Vale para telas, modais e botões novos.
 - Destaque: violeta (`violet-300` no bloco do cabeçalho, `violet-400/70` em chave ligada, bolinha `violet-300`). Erro: `rose-300`.
 
 ## Modais (padrão "status line")
-- Referências: Central de Agentes (`AgentsCenterModal.tsx`), Ferramentas (`ToolsSettingsModal.tsx`) e Code Review (`DiffReviewModal.tsx`).
+- Referências: Ferramentas (`ToolsSettingsModal.tsx`) e Code Review (`DiffReviewModal.tsx`).
 - Fiscalizado em parte pelo FF-15 (`tests/fitness/design-system.fitness.spec.ts`).
 - Cabeçalho de `h-7`, como uma barra do tmux: bloco violeta à esquerda com o nome da tela, texto curto de contexto ao lado e `✕` à direita. Mesma fonte do app (ver Tipografia).
 - Caixa externa `rounded-md` com borda fina; dentro, blocos arredondados (`rounded-md`, borda `white/[0.08]`, fundo `#1b1d23`).
@@ -27,7 +27,7 @@ Regras visuais que a Heloysa aprovou. Vale para telas, modais e botões novos.
 
 ## Controles
 - Botões de ícone `h-6 w-6`, `rounded-md`, borda `white/[0.08]`, fundo `white/[0.04]`, hover `white/[0.09]`; ícones lucide em `size 12`, `strokeWidth 1.6`.
-- Barra de abas: abas, "+" e botões (Terminal, Navegador, Agentes, Recursos, Skills, Quadro, CLI, Modificados, branches) são segmentos retos da altura toda da barra (`h-9`), separados por linha fina `white/[0.08]` (`BAR_SEGMENT` e `BAR_SEGMENT_TONES` em `shared/ui/barSegment.ts`, `ToolbarButton` para ícone + nome). A altura inteira é a área de clique. Aba ativa: fundo `#181a1f` com linha violeta de 2px no topo; tela aberta pelo botão: violeta com a mesma linha (o botão alterna, ex.: Quadro). → FF-15
+- Barra de abas: abas, "+" e botões (Terminal, Navegador, Recursos, Skills, Quadro, CLI, Modificados, branches) são segmentos retos da altura toda da barra (`h-9`), separados por linha fina `white/[0.08]` (`BAR_SEGMENT` e `BAR_SEGMENT_TONES` em `shared/ui/barSegment.ts`, `ToolbarButton` para ícone + nome). A altura inteira é a área de clique. Aba ativa: fundo `#181a1f` com linha violeta de 2px no topo; tela aberta pelo botão: violeta com a mesma linha (o botão alterna, ex.: Quadro). → FF-15
 - Bloco das branches da aba: com várias worktrees ou texto comprido começa recolhido (só o ícone); clicar abre e fecha.
 - Alvo de clique de ~32 px sem aumentar o visual: área transparente em volta (`HIT_AREA_ICON`/`HIT_AREA_SMALL`/`HIT_AREA_GUTTER` em `shared/ui/hitArea.ts`) e `gap-2` entre botões vizinhos para não clicar no errado; foco por teclado com `FOCUS_RING` (violeta). Linha de lista clicável inteira; botões dentro dela não propagam o clique.
 - Hover instantâneo: realce de fundo/cor/opacidade sem `transition-*` (a animação de 150 ms parece atraso). Só movimento de estado (chave, seta que gira) pode animar. → FF-27
@@ -36,3 +36,8 @@ Regras visuais que a Heloysa aprovou. Vale para telas, modais e botões novos.
 - Chip "Skills": verde (`tone: success`) com as skills do Bento em dia no projeto; bolinha violeta quando falta alguma ou há atualização. A pergunta de instalar é um popover sob o chip, que esconde a view do Theia (com foto) enquanto aberto.
 - Aviso de versão nova: só o ↺ do Claude fica laranja (`tone: warning`), com a dica "Bento vX pronto. Clique para reiniciar…"; nada de chip na barra da janela. A versão que roda vai no cabeçalho de Ferramentas.
 - Lembretes: ícone de etiqueta (bolinha violeta com algum aberto); menu com os abertos, "Concluídos (n)" recolhido e o campo "Novo lembrete"; clicar abre o lembrete inteiro (título, texto, Salvar, Concluir/Reabrir, Ver no Quadro, Remover). No Quadro, cada lembrete é um post-it amarelo na moldura "Lembretes"; concluído fica riscado e apagado.
+
+## Lateral de Workspaces
+- À esquerda, abaixo da barra da janela: aberta `w-56`, encolhida `w-7`, fundo `#1b1d23`, linha `white/[0.08]`. → `WorkspaceSidebar.tsx`
+- Disclosure, não árvore: a seta abre, o nome entra. Aba atual com fundo `white/[0.07]`; bolinha verde = Claude rodando.
+- Detalhes (conversa, branch, memória) na dica da linha, não na linha.

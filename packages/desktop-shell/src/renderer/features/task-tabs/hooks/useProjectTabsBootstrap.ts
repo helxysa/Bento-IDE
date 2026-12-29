@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { type TaskTabDto } from '@bento/core-domain';
 import { type NewTabChoice } from '../../../../shared/contracts/task-tabs-ipc';
 import { bootstrapProjectTabs } from '../model/bootstrapProjectTabs';
-import { recallProjectTabs } from '../model/projectTabsMemory';
+import { preferredTabOf, recallProjectTabs } from '../model/projectTabsMemory';
 
 export interface ProjectTabsBootstrapDeps {
   readonly projectId: string;
@@ -24,9 +24,10 @@ export function useProjectTabsBootstrap(deps: ProjectTabsBootstrapDeps): boolean
   useEffect(() => {
     let cancelled = false;
     const remembered = recallProjectTabs(projectId);
+    const wanted = preferredTabOf(projectId) ?? remembered?.activeTabId ?? null;
     if (remembered) {
       setTabs(remembered.tabs);
-      setActiveTabId(remembered.activeTabId);
+      setActiveTabId(wanted);
     }
     setLoading(remembered === null);
     setError(null);
@@ -37,7 +38,7 @@ export function useProjectTabsBootstrap(deps: ProjectTabsBootstrapDeps): boolean
     };
     void bootstrapProjectTabs(
       { list: () => window.bentoApi.taskTabs.list(projectId), setTabs, setError, openNewTab, switchTab, isCancelled: () => cancelled, finish },
-      remembered?.activeTabId ?? null
+      wanted
     );
     return () => {
       cancelled = true;

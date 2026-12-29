@@ -11,7 +11,7 @@ import {
   terminalModeScope
 } from '../model/claudePanelMemory';
 
-/** `targetTabId`: a aba que recebe o pedido, quando não é a que está à vista (Central de Agentes). */
+/** `targetTabId`: a aba que recebe o pedido, quando não é a que está à vista (lateral, Quadro). */
 type SetTerminalMode = (value: boolean, targetTabId?: string) => void;
 
 export interface ClaudeTerminalModeState {

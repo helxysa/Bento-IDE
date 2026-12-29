@@ -8,6 +8,7 @@ import {
 import { useClaudeAccountsController } from '../../claude-accounts';
 import { FilesChangedReviewCard, useCodeReviewController } from '../../code-review';
 import { useCommandPalette } from '../../command-palette';
+import { WorkspaceSidebar } from '../../agents';
 import { buildIdePaletteActions } from '../hooks/buildIdePaletteActions';
 import { useAgentsCenter } from '../hooks/useAgentFocus';
 import { useShellOverlays } from '../hooks/useShellOverlays';
@@ -40,10 +41,10 @@ export function ProjectIdeShellPage({
   const [chatWidthPx, setChatWidthPx] = useState(420);
   const overlays = useShellOverlays();
   const { openAccounts, openDiagnostics } = overlays;
-  const handleBack = useCallback(async () => {
+  const handleBack = useCallback(async (options?: { readonly create: boolean }) => {
     await controller.setRightInset(0);
     await controller.hideViews();
-    onBackToOverview();
+    onBackToOverview(options);
   }, [controller, onBackToOverview]);
 
   const codeReview = useCodeReviewController(controller.activeTab?.workspaceDirectory ?? null);
@@ -74,7 +75,6 @@ export function ProjectIdeShellPage({
     projectId: project.id,
     controller,
     setTerminalMode: claudeCli.setTerminalMode,
-    dismiss: overlays.dismissAgents,
     focusRequest,
     onFocusHandled,
     onOpenAgent
@@ -126,7 +126,6 @@ export function ProjectIdeShellPage({
                 onOpenSearch={palette.openPalette}
                 onOpenAccounts={() => void openAccounts()}
                 onOpenDiagnostics={() => void openDiagnostics()}
-                onOpenAgents={() => void overlays.openAgents()}
                 onOpenTools={() => void overlays.openTools()}
                 showBackToOverview
                 onBackToOverview={() => void handleBack()}
@@ -134,64 +133,75 @@ export function ProjectIdeShellPage({
             </div>
           }
         />
-        <RoundedTmuxTabBar
-          tabs={controller.tabs}
-          activeTab={controller.activeTab}
-          onSelectTab={(tabId) => void controller.switchTab(tabId)}
-          onCloseTab={(tab) => void controller.requestCloseTab(tab)}
-          onRenameTab={(tabId, title) => void controller.renameTab(tabId, title)}
-          onRenameTask={controller.renameTask}
-          onOpenNewTab={(choice) => void controller.openNewTab(choice)}
-          newTabSource={{ workspaceId: workspace.id, project }}
-          creatingTabs={controller.creatingTabs}
-          reviewSlot={
-            <div className="flex h-full shrink-0 items-stretch">
-              <FilesChangedReviewCard
-                summary={codeReview.summary}
-                onOpenReview={() => void codeReview.openReview()}
-                onOpenFile={(path) => {
-                  board.close();
-                  openInEditor(path);
-                }}
-              />
-              <ClaudePanelActions
-                chat={bentoChat}
-                claudeCli={claudeCli}
-                onToggleTerminal={() => void controller.toggleTerminal()}
-                onOpenAgents={() => void overlays.openAgents()}
-                onOpenResources={() => void overlays.openResources()}
-                onOpenBrowser={() => void controller.openBrowser()}
-                board={{ open: board.open, onToggle: board.toggle }}
-                activeTabId={controller.activeTabId}
-              />
-            </div>
-          }
-        />
       </div>
 
-      <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        <ViewBackdrop hidden={board.open} tabId={controller.activeTabId} />
-        <IdeMainArea
-          workspace={workspace}
-          boardOpen={board.open}
-          onSelectAgent={onOpenAgent}
-          error={controller.error}
-          onClearError={controller.clearError}
-          loading={controller.loading}
-          hasTabs={controller.tabs.length > 0}
+      <div className="flex min-h-0 flex-1">
+        <WorkspaceSidebar
+          current={{ workspaceId: workspace.id, projectId: project.id, tabId: controller.activeTabId }}
+          tabsKey={controller.tabsKey}
+          onSelect={selectAgent}
+          onNewWorkspace={() => void handleBack({ create: true })}
+          onShowAll={() => void handleBack()}
         />
-
-        <ChatDrawerSlot hidden={claudeCli.chatSlotHidden}>
-          <BentoChatDrawer
-            controller={bentoChat}
-            suggestedFiles={(codeReview.summary?.files ?? []).map((file) => file.relativePath)}
-            availableModels={claudeAccounts.availableModels}
-            activeModel={claudeAccounts.activeModel}
-            onSelectModel={(model) => void claudeAccounts.selectActiveModel(model)}
-            widthPx={chatWidthPx}
-            onResizeWidth={setChatWidthPx}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <RoundedTmuxTabBar
+            tabs={controller.tabs}
+            activeTab={controller.activeTab}
+            onSelectTab={(tabId) => void controller.switchTab(tabId)}
+            onCloseTab={(tab) => void controller.requestCloseTab(tab)}
+            onRenameTab={(tabId, title) => void controller.renameTab(tabId, title)}
+            onRenameTask={controller.renameTask}
+            onOpenNewTab={(choice) => void controller.openNewTab(choice)}
+            newTabSource={{ workspaceId: workspace.id, project }}
+            creatingTabs={controller.creatingTabs}
+            reviewSlot={
+              <div className="flex h-full shrink-0 items-stretch">
+                <FilesChangedReviewCard
+                  summary={codeReview.summary}
+                  onOpenReview={() => void codeReview.openReview()}
+                  onOpenFile={(path) => {
+                    board.close();
+                    openInEditor(path);
+                  }}
+                />
+                <ClaudePanelActions
+                  chat={bentoChat}
+                  claudeCli={claudeCli}
+                  onToggleTerminal={() => void controller.toggleTerminal()}
+                  onOpenResources={() => void overlays.openResources()}
+                  onOpenBrowser={() => void controller.openBrowser()}
+                  board={{ open: board.open, onToggle: board.toggle }}
+                  activeTabId={controller.activeTabId}
+                />
+              </div>
+            }
           />
-        </ChatDrawerSlot>
+
+        <div className="relative flex min-h-0 flex-1 overflow-hidden">
+          <ViewBackdrop hidden={board.open} tabId={controller.activeTabId} />
+          <IdeMainArea
+            workspace={workspace}
+            boardOpen={board.open}
+            onSelectAgent={onOpenAgent}
+            error={controller.error}
+            onClearError={controller.clearError}
+            loading={controller.loading}
+            hasTabs={controller.tabs.length > 0}
+          />
+
+          <ChatDrawerSlot hidden={claudeCli.chatSlotHidden}>
+            <BentoChatDrawer
+              controller={bentoChat}
+              suggestedFiles={(codeReview.summary?.files ?? []).map((file) => file.relativePath)}
+              availableModels={claudeAccounts.availableModels}
+              activeModel={claudeAccounts.activeModel}
+              onSelectModel={(model) => void claudeAccounts.selectActiveModel(model)}
+              widthPx={chatWidthPx}
+              onResizeWidth={setChatWidthPx}
+            />
+          </ChatDrawerSlot>
+        </div>
+        </div>
       </div>
 
       <ShellModals
@@ -202,7 +212,6 @@ export function ProjectIdeShellPage({
         palette={palette}
         codeReview={codeReview}
         bentoChat={bentoChat}
-        onSelectAgent={selectAgent}
       />
     </div>
   );

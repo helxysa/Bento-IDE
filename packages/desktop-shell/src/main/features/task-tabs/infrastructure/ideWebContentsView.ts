@@ -6,12 +6,12 @@ import { decideWindowOpen } from './externalLinks';
 /** Altura da barra do Bento acima da view do Theia. */
 const TOP_CHROME_HEIGHT = 72;
 
-/** Área da view do Theia: abaixo da barra do Bento, sem o painel da direita (Claude/chat). */
-export function ideViewBounds(content: { readonly width: number; readonly height: number }, rightInsetPx: number): Rectangle {
+/** Área da view do Theia: abaixo da barra do Bento, entre a lateral (esquerda) e o chat (direita). */
+export function ideViewBounds(content: { readonly width: number; readonly height: number }, rightInsetPx: number, leftInsetPx = 0): Rectangle {
   return {
-    x: 0,
+    x: leftInsetPx,
     y: TOP_CHROME_HEIGHT,
-    width: Math.max(0, content.width - rightInsetPx),
+    width: Math.max(0, content.width - rightInsetPx - leftInsetPx),
     height: Math.max(0, content.height - TOP_CHROME_HEIGHT)
   };
 }

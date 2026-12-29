@@ -8,7 +8,6 @@ export interface WindowNavbarControlsProps {
   readonly onOpenSearch: () => void;
   readonly onOpenAccounts: () => void;
   readonly onOpenDiagnostics?: () => void;
-  readonly onOpenAgents?: () => void;
   readonly onOpenTools?: () => void;
   readonly showBackToOverview?: boolean;
   readonly onBackToOverview?: () => void;
@@ -18,7 +17,6 @@ export function WindowNavbarControls({
   onOpenSearch,
   onOpenAccounts,
   onOpenDiagnostics,
-  onOpenAgents,
   onOpenTools,
   showBackToOverview = false,
   onBackToOverview
@@ -67,7 +65,6 @@ export function WindowNavbarControls({
         onOpenAccounts={onOpenAccounts}
         onOpenSearch={onOpenSearch}
         {...(onOpenDiagnostics ? { onOpenDiagnostics } : {})}
-        {...(onOpenAgents ? { onOpenAgents } : {})}
         {...(onOpenTools ? { onOpenTools } : {})}
         {...(onBackToOverview ? { onBackToOverview } : {})}
       />

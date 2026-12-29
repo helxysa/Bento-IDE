@@ -12,6 +12,7 @@ export class LruWebContentsViewPool extends IdeViewActions {
   private preloadedTabId: string | null = null;
   private hostWindow: BrowserWindow | null = null;
   private rightInsetPx = 0;
+  private leftInsetPx = 0;
   /** Menu, modal ou Quadro por cima: nenhuma view aparece nem toma o foco (R82). */
   protected covered = false;
 
@@ -32,6 +33,7 @@ export class LruWebContentsViewPool extends IdeViewActions {
       this.hideAll();
       this.covered = false;
       this.rightInsetPx = 0;
+      this.leftInsetPx = 0;
     });
   }
 
@@ -82,7 +84,7 @@ export class LruWebContentsViewPool extends IdeViewActions {
     this.preloadedTabId = tabId;
     const view = this.mountView(this.hostWindow, tabId, targetUrl);
     view.setVisible(false);
-    view.setBounds(ideViewBounds(this.hostWindow.getContentBounds(), this.rightInsetPx));
+    view.setBounds(ideViewBounds(this.hostWindow.getContentBounds(), this.rightInsetPx, this.leftInsetPx));
     return true;
   }
 
@@ -130,6 +132,12 @@ export class LruWebContentsViewPool extends IdeViewActions {
       return;
     }
     this.rightInsetPx = normalized;
+    this.syncActiveBounds();
+  }
+
+  /** Largura da lateral de Workspaces: a view é nativa e ficaria por cima dela (R89). */
+  public setLeftInset(widthPx: number): void {
+    this.leftInsetPx = Math.max(0, Math.round(widthPx));
     this.syncActiveBounds();
   }
 
@@ -184,7 +192,7 @@ export class LruWebContentsViewPool extends IdeViewActions {
   private syncActiveBounds(): void {
     const view = this.activeTabId ? this.views.get(this.activeTabId) : undefined;
     if (view && this.hostWindow && !this.hostWindow.isDestroyed()) {
-      view.setBounds(ideViewBounds(this.hostWindow.getContentBounds(), this.rightInsetPx));
+      view.setBounds(ideViewBounds(this.hostWindow.getContentBounds(), this.rightInsetPx, this.leftInsetPx));
     }
   }
 

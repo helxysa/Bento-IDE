@@ -7,7 +7,6 @@ import { useToolsSettings } from '../../tools-settings';
 import { type ClaudePanelState } from '../hooks/useClaudePanelLayout';
 import { ClaudeAccountIndicator } from './ClaudeAccountIndicator';
 import { ClaudeCliOutdatedNotice } from './ClaudeCliOutdatedNotice';
-import { AgentsButton } from './AgentsButton';
 import { ResourcesButton } from './ResourcesButton';
 import { ClaudeCliToggleButton } from './ClaudeCliToggleButton';
 import { ClaudeRestartButton } from './ClaudeRestartButton';
@@ -17,7 +16,6 @@ export interface ClaudePanelActionsProps {
   readonly chat: { readonly open: boolean; readonly openChat: () => void; readonly closeChat: () => void };
   readonly claudeCli: ClaudePanelState;
   readonly onToggleTerminal: () => void;
-  readonly onOpenAgents: () => void;
   readonly onOpenResources: () => void;
   readonly onOpenBrowser: () => void;
   /** Aba ativa (bolinha do globo). */
@@ -26,7 +24,7 @@ export interface ClaudePanelActionsProps {
 }
 
 /** Botões Terminal (ícone), CLI e, se o chat estiver ligado, Chat da barra de abas. O chat só é aberto/fechado, nunca alterado. */
-export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAgents, onOpenResources, onOpenBrowser, activeTabId, board }: ClaudePanelActionsProps) {
+export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenResources, onOpenBrowser, activeTabId, board }: ClaudePanelActionsProps) {
   // Tela "Ferramentas": navegador desligado esconde o globo.
   const browserEnabled = useToolsSettings().settings?.browserEnabled !== false;
   // Versão nova do Bento: só o ↺ do Claude avisa (R75); reabre na aba ativa.
@@ -72,7 +70,6 @@ export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAg
         onToggleChat={overBoard(toggleChat)}
       />
       {browserEnabled ? <BrowserButton onOpen={overBoard(onOpenBrowser)} tabId={activeTabId} /> : null}
-      <AgentsButton onOpen={onOpenAgents} />
       <ResourcesButton onOpen={onOpenResources} />
       <ProjectSkillsButton
         tabId={activeTabId}

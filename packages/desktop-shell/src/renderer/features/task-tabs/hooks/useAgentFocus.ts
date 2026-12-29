@@ -8,6 +8,8 @@ const NOOP = (): void => undefined;
 export interface AgentFocusRequest {
   readonly tabId: string;
   readonly nonce: number;
+  /** `false` = só ativar a aba, sem ligar o CLI (lateral). */
+  readonly showCli?: boolean;
 }
 
 export interface AgentFocusOptions {
@@ -20,7 +22,7 @@ export interface AgentFocusOptions {
 }
 
 /**
- * Vindo da Central de Agentes: depois que as abas do projeto carregam, ativa a aba do agente e
+ * Vindo da lateral ou do Quadro: depois que as abas do projeto carregam, ativa a aba do agente e
  * mostra o terminal do Claude dela. Se a aba não existe mais, só encerra o pedido.
  */
 export function useAgentFocus({ request, tabs, loading, switchTab, showClaudeCli, onHandled }: AgentFocusOptions): void {
@@ -29,7 +31,7 @@ export function useAgentFocus({ request, tabs, loading, switchTab, showClaudeCli
       return undefined;
     }
     if (tabs.some((tab) => tab.id === request.tabId)) {
-      void switchTab(request.tabId).then(() => showClaudeCli(request.tabId));
+      void switchTab(request.tabId).then(() => (request.showCli === false ? undefined : showClaudeCli(request.tabId)));
       onHandled();
       return undefined;
     }
@@ -43,29 +45,30 @@ export function useAgentFocus({ request, tabs, loading, switchTab, showClaudeCli
 
 export interface AgentSelectionOptions {
   readonly projectId: string;
-  readonly dismiss: () => void;
   readonly switchTab: (tabId: string) => Promise<void>;
   readonly showClaudeCli: (tabId: string) => void;
   readonly onOpenAgent: (target: AgentTarget) => void;
 }
 
 /** Clique num agente: no mesmo projeto, troca de aba aqui; em outro, pede ao App para abri-lo. */
+export function selectAgentTarget(options: AgentSelectionOptions, target: AgentTarget): void {
+  const { projectId, switchTab, showClaudeCli, onOpenAgent } = options;
+  if (target.projectId !== projectId) {
+    onOpenAgent(target);
+    return;
+  }
+  // Já está no projeto: com aba, troca para ela; sem aba, nada a fazer.
+  const { tabId, showCli } = target;
+  if (tabId) {
+    void switchTab(tabId).then(() => (showCli === false ? undefined : showClaudeCli(tabId)));
+  }
+}
+
 export function useAgentSelection(options: AgentSelectionOptions) {
-  const { projectId, dismiss, switchTab, showClaudeCli, onOpenAgent } = options;
+  const { projectId, switchTab, showClaudeCli, onOpenAgent } = options;
   return useCallback(
-    (target: AgentTarget) => {
-      dismiss();
-      if (target.projectId === projectId) {
-        // Já está no projeto: com aba, troca para ela; sem aba, só fecha a Central.
-        if (target.tabId) {
-          const { tabId } = target;
-          void switchTab(tabId).then(() => showClaudeCli(tabId));
-        }
-        return;
-      }
-      onOpenAgent(target);
-    },
-    [projectId, dismiss, switchTab, showClaudeCli, onOpenAgent]
+    (target: AgentTarget) => selectAgentTarget({ projectId, switchTab, showClaudeCli, onOpenAgent }, target),
+    [projectId, switchTab, showClaudeCli, onOpenAgent]
   );
 }
 
@@ -77,13 +80,12 @@ export interface AgentsCenterWiring {
     readonly switchTab: (tabId: string) => Promise<void>;
   };
   readonly setTerminalMode: (value: boolean, tabId?: string) => void;
-  readonly dismiss: () => void;
   readonly focusRequest: AgentFocusRequest | null | undefined;
   readonly onFocusHandled: (() => void) | undefined;
   readonly onOpenAgent: AgentSelectionOptions['onOpenAgent'];
 }
 
-/** Liga a Central de Agentes ao shell: foco vindo de fora e clique nos nós. */
+/** Liga a lateral e o Quadro ao shell: foco vindo de fora e clique nos nós. */
 export function useAgentsCenter(wiring: AgentsCenterWiring) {
   const { setTerminalMode, controller } = wiring;
   const showClaudeCli = useCallback((tabId: string) => setTerminalMode(true, tabId), [setTerminalMode]);
@@ -97,7 +99,6 @@ export function useAgentsCenter(wiring: AgentsCenterWiring) {
   });
   return useAgentSelection({
     projectId: wiring.projectId,
-    dismiss: wiring.dismiss,
     switchTab: controller.switchTab,
     showClaudeCli,
     onOpenAgent: wiring.onOpenAgent

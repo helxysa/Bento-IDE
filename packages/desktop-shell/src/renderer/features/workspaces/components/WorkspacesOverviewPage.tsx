@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { type ProjectDto, type WorkspaceDto } from '@bento/core-domain';
 import {
@@ -7,7 +7,6 @@ import {
   PillButton,
   WindowNavbarControls
 } from '../../../shared/ui';
-import { AgentsCenterModal, type AgentTarget } from '../../agents';
 import { ToolsSettingsModal } from '../../tools-settings';
 import {
   ClaudeAccountsSettingsModal,
@@ -31,19 +30,23 @@ import { WorkspaceGrid } from './WorkspaceGrid';
 export interface WorkspacesOverviewPageProps {
   readonly onOpenProject?: (workspace: WorkspaceDto, project: ProjectDto) => void;
   readonly onOpenDiagnostics?: () => void;
-  readonly onOpenAgent: (target: AgentTarget) => void;
+  /** Vindo do "+" da lateral: já abre o modal de criar (uma vez). */
+  readonly initialCreateOpen?: boolean;
+  readonly onCreateShown?: () => void;
 }
 
 export function WorkspacesOverviewPage({
   onOpenProject,
   onOpenDiagnostics,
-  onOpenAgent
+  initialCreateOpen = false,
+  onCreateShown
 }: WorkspacesOverviewPageProps) {
   const controller = useWorkspacesController();
   const claudeAccounts = useClaudeAccountsController();
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(initialCreateOpen);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => onCreateShown?.(), []);
   const [accountsModalOpen, setAccountsModalOpen] = useState(false);
-  const [agentsOpen, setAgentsOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [branchesTarget, setBranchesTarget] = useState<MainBranchesTarget | null>(null);
   const [pendingDeletion, setPendingDeletion] = useState<PendingDeletion | null>(null);
@@ -106,7 +109,6 @@ export function WorkspacesOverviewPage({
         <WindowNavbarControls
           onOpenSearch={palette.openPalette}
           onOpenAccounts={() => setAccountsModalOpen(true)}
-          onOpenAgents={() => setAgentsOpen(true)}
           onOpenTools={() => setToolsOpen(true)}
           {...(onOpenDiagnostics ? { onOpenDiagnostics } : {})}
         />
@@ -179,15 +181,6 @@ export function WorkspacesOverviewPage({
         open={accountsModalOpen}
         controller={claudeAccounts}
         onClose={() => setAccountsModalOpen(false)}
-      />
-
-      <AgentsCenterModal
-        open={agentsOpen}
-        onClose={() => setAgentsOpen(false)}
-        onSelect={(target) => {
-          setAgentsOpen(false);
-          onOpenAgent(target);
-        }}
       />
 
       <ToolsSettingsModal open={toolsOpen} onClose={() => setToolsOpen(false)} />

@@ -16,6 +16,8 @@ export interface WorkspaceRemindersProps {
   readonly reminders: ReadonlyArray<WorkspaceReminder> | undefined;
   /** Abre o Quadro do workspace no cartão do lembrete; ausente = sem "Ver no Quadro". */
   readonly onShowOnBoard?: ((reminderId: string) => void) | undefined;
+  /** Quando o mesmo workspace aparece duas vezes na tela (topo e lateral). */
+  readonly testIdPrefix?: string;
 }
 
 /** Largo para ler título e texto; `popoverBox` encolhe se a janela for menor. */
@@ -25,11 +27,33 @@ const MENU = 'z-[1000] overflow-y-auto rounded-md border border-white/[0.14] bg-
 
 const ICON = `${HIT_AREA_ICON} inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-zinc-400 hover:bg-white/[0.09] hover:text-zinc-100`;
 
+interface ReminderButtonProps {
+  readonly testId: { readonly prefix: string | undefined; readonly name: string };
+  readonly pending: ReadonlyArray<WorkspaceReminder>;
+  readonly onClick: () => void;
+}
+
+function ReminderButton({ testId: { prefix = '', name }, pending, onClick }: ReminderButtonProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Lembretes de ${name}`}
+      title={pending.length > 0 ? `Pendente: ${pending.map((reminder) => reminder.title).join(', ')}` : 'Lembretes'}
+      data-testid={`${prefix}reminders-${name}`}
+      className={ICON}
+    >
+      <Tag size={12} strokeWidth={1.6} />
+      {pending.length > 0 ? <span data-testid={`${prefix}reminders-dot-${name}`} className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-violet-300" /> : null}
+    </button>
+  );
+}
+
 /**
  * Lembretes do workspace (R79): ícone com bolinha quando há algum aberto; no menu, os abertos, os
  * concluídos recolhidos e um campo para criar. Clicar num lembrete abre o texto inteiro para editar.
  */
-export function WorkspaceReminders({ workspaceId, workspaceName, reminders: initial, onShowOnBoard }: WorkspaceRemindersProps) {
+export function WorkspaceReminders({ workspaceId, workspaceName, reminders: initial, onShowOnBoard, testIdPrefix }: WorkspaceRemindersProps) {
   const state = useReminders(workspaceId, initial ?? []);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -41,17 +65,7 @@ export function WorkspaceReminders({ workspaceId, workspaceName, reminders: init
   const current = state.reminders.find((reminder) => reminder.id === selected) ?? null;
   return (
     <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-label={`Lembretes de ${workspaceName}`}
-        title={pending.length > 0 ? `Pendente: ${pending.map((reminder) => reminder.title).join(', ')}` : 'Lembretes'}
-        data-testid={`reminders-${workspaceName}`}
-        className={ICON}
-      >
-        <Tag size={12} strokeWidth={1.6} />
-        {pending.length > 0 ? <span data-testid={`reminders-dot-${workspaceName}`} className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-violet-300" /> : null}
-      </button>
+      <ReminderButton testId={{ prefix: testIdPrefix, name: workspaceName }} pending={pending} onClick={() => setOpen((value) => !value)} />
       {open && style ? createPortal(
         <div ref={menuRef} style={style} data-testid={`reminders-menu-${workspaceName}`} className={MENU}>
           {current ? (

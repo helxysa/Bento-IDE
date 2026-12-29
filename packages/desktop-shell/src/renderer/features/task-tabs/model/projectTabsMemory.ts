@@ -19,6 +19,10 @@ export function rememberProjectTabs(tabs: ReadonlyArray<TaskTabDto>, activeTabId
   const projectId = tabs[0]?.projectId;
   if (projectId && tabs.every((tab) => tab.projectId === projectId)) {
     snapshots.set(projectId, { tabs, activeTabId });
+    // O pedido vale até a aba pedida ficar ativa.
+    if (requested.get(projectId) === activeTabId) {
+      requested.delete(projectId);
+    }
     try {
       window.localStorage.setItem(LAST_PROJECT_KEY, projectId);
     } catch {
@@ -37,6 +41,17 @@ export function lastOpenedProjectId(): string | null {
 
 export function recallProjectTabs(projectId: string): ProjectTabsSnapshot | null {
   return snapshots.get(projectId) ?? null;
+}
+
+/** Aba pedida de fora (lateral): vence a última vista, mesmo em projeto ainda não visitado. */
+const requested = new Map<string, string>();
+
+export function preferTab(projectId: string, tabId: string): void {
+  requested.set(projectId, tabId);
+}
+
+export function preferredTabOf(projectId: string): string | null {
+  return requested.get(projectId) ?? null;
 }
 
 export function forgetProjectTabs(projectId: string): void {
