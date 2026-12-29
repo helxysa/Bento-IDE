@@ -1,59 +1,13 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import {
-  _electron as electron,
   expect,
   test,
   type ElectronApplication,
   type Page
 } from '@playwright/test';
+import { claudeLaunches, closeBento, launchBento, testFolder } from './bento';
 
-const execFileAsync = promisify(execFile);
-const MAIN_ENTRY = path.resolve(__dirname, '../../packages/desktop-shell/out/main/index.js');
-
-async function launchApp(envOverrides: Record<string, string>): Promise<ElectronApplication> {
-  const cleanEnv: Record<string, string> = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) {
-      cleanEnv[key] = value;
-    }
-  }
-  Object.assign(cleanEnv, envOverrides);
-
-  return electron.launch({
-    args: ['--no-sandbox', '--ozone-platform-hint=auto', MAIN_ENTRY],
-    env: cleanEnv
-  });
-}
-
-async function closeAppCleanly(app: ElectronApplication | null): Promise<void> {
-  if (!app) {
-    return;
-  }
-  await app
-    .evaluate(({ app: electronApp }) => {
-      setImmediate(() => electronApp.quit());
-    })
-    .catch(() => undefined);
-  await new Promise<void>((resolve) => {
-    const proc = app.process();
-    if (!proc || proc.exitCode !== null) {
-      resolve();
-      return;
-    }
-    const timer = setTimeout(() => {
-      proc.kill('SIGKILL');
-      resolve();
-    }, 3000);
-    proc.once('exit', () => {
-      clearTimeout(timer);
-      resolve();
-    });
-  });
-}
 
 async function registerAccountsInModal(page: Page, secretToken: string): Promise<void> {
   await page.getByTestId('navbar-settings-button').click();
@@ -86,29 +40,18 @@ async function registerAccountsInModal(page: Page, secretToken: string): Promise
 
 test.describe('E3 E2E — Multi-Conta Claude Code (OAuth + API Token)', () => {
   test('cadastra 2 OAuth + 1 Token sem plaintext e abre o Claude da aba com a conta padrão da Workspace', async () => {
-    const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-e3-e2e-'));
+    const tempRoot = await testFolder();
     const projectDir = path.join(tempRoot, 'projeto-ai');
     await fs.mkdir(projectDir, { recursive: true });
 
-    const registryPath = path.join(tempRoot, 'registry.json');
-    const tabsPath = path.join(tempRoot, 'tabs.json');
     const claudeAccountsPath = path.join(tempRoot, 'claude-accounts.json');
     const vaultPath = path.join(tempRoot, 'vault.json');
-    const claudeProfilesDir = path.join(tempRoot, 'claude-profiles');
-    const tmuxSocketPath = path.join(tempRoot, 'tmux', 'bento.sock');
     const secretToken = 'sk-ant-api03-e2e-secret-token-42';
 
     let app: ElectronApplication | null = null;
 
     try {
-      app = await launchApp({
-        BENTO_REGISTRY_PATH: registryPath,
-        BENTO_TABS_PATH: tabsPath,
-        BENTO_CLAUDE_ACCOUNTS_PATH: claudeAccountsPath,
-        BENTO_VAULT_PATH: vaultPath,
-        BENTO_CLAUDE_ACCOUNTS_DIR: claudeProfilesDir,
-        BENTO_TMUX_SOCKET: tmuxSocketPath
-      });
+      app = await launchBento(tempRoot);
       const page = await app.firstWindow();
       await page.waitForLoadState('domcontentloaded');
 
@@ -147,24 +90,9 @@ test.describe('E3 E2E — Multi-Conta Claude Code (OAuth + API Token)', () => {
       const chosen = (await readAccounts()).accounts.find((account) => account.label === 'Claude Pro Pessoal')!;
       await expect.poll(async () => (await readAccounts()).activeSession?.accountId).toBe(chosen.id);
       await page.getByTestId('toggle-claude-cli-button').click();
-      const { tabs } = JSON.parse(await fs.readFile(tabsPath, 'utf-8')) as { tabs: { tmuxSessionName: string }[] };
-      const claudeSession = `${tabs[0]!.tmuxSessionName}_claude`;
-      await expect
-        .poll(
-          () =>
-            execFileAsync('/usr/bin/tmux', ['-S', tmuxSocketPath, 'show-environment', '-t', claudeSession, 'CLAUDE_CONFIG_DIR']).then(
-              ({ stdout }) => stdout.trim(),
-              () => null
-            ),
-          { timeout: 15_000 }
-        )
-        .toBe(`CLAUDE_CONFIG_DIR=${chosen.configDir}`);
+      await expect.poll(() => claudeLaunches(tempRoot), { timeout: 15_000 }).toContain(`CLAUDE_CONFIG_DIR=${chosen.configDir}\n`);
     } finally {
-      await closeAppCleanly(app);
-      await execFileAsync('/usr/bin/tmux', ['-S', tmuxSocketPath, 'kill-server']).catch(
-        () => undefined
-      );
-      await fs.rm(tempRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      await closeBento(app, tempRoot);
     }
   });
 });

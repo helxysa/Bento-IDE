@@ -1,20 +1,15 @@
-import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import {
-  _electron as electron,
   expect,
   test,
   type ElectronApplication,
   type Page
 } from '@playwright/test';
+import { closeBento, hasSession, initRepo, launchBento, PRIVATE_FILE_MODE, testFolder } from './bento';
 import { callMcpTool, type McpConfigFile } from './ideMcp';
 
-const execFileAsync = promisify(execFile);
-const MAIN_ENTRY = path.resolve(__dirname, '../../packages/desktop-shell/out/main/index.js');
 
 interface PersistedTab {
   readonly id: string;
@@ -32,37 +27,8 @@ async function initTempGitProject(rootDir: string): Promise<string> {
   await fs.writeFile(path.join(repoDir, 'README.md'), '# Original\n', 'utf-8');
   await fs.writeFile(path.join(repoDir, '.env'), 'APP_ENV=local\n', 'utf-8');
   await fs.writeFile(path.join(repoDir, '.gitignore'), '.env*\nnode_modules/\n', 'utf-8');
-
-  await execFileAsync('/usr/bin/git', ['-C', repoDir, 'init', '-b', 'main']);
-  await execFileAsync('/usr/bin/git', ['-C', repoDir, 'config', 'user.email', 'dev@bento.local']);
-  await execFileAsync('/usr/bin/git', ['-C', repoDir, 'config', 'user.name', 'Bento Dev']);
-  await execFileAsync('/usr/bin/git', ['-C', repoDir, 'add', 'README.md', '.gitignore']);
-  await execFileAsync('/usr/bin/git', ['-C', repoDir, 'commit', '-m', 'init']);
+  await initRepo(repoDir);
   return repoDir;
-}
-
-async function hasTmuxSession(socketPath: string, sessionName: string): Promise<boolean> {
-  try {
-    await execFileAsync('/usr/bin/tmux', ['-S', socketPath, 'has-session', '-t', sessionName]);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function launchApp(envOverrides: Record<string, string>): Promise<ElectronApplication> {
-  const cleanEnv: Record<string, string> = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) {
-      cleanEnv[key] = value;
-    }
-  }
-  Object.assign(cleanEnv, envOverrides);
-
-  return electron.launch({
-    args: ['--no-sandbox', '--ozone-platform-hint=auto', MAIN_ENTRY],
-    env: cleanEnv
-  });
 }
 
 async function createFalconAndOpenIde(
@@ -104,20 +70,14 @@ async function theiaHasClaudeTerminal(app: ElectronApplication): Promise<boolean
 }
 
 test.describe('Toggle Chat / Claude Code no terminal do Theia', () => {
-  test('alterna para o terminal, cria sessão tmux própria e volta ao chat sem fechá-la', async () => {
-    const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-claude-cli-e2e-'));
+  test('alterna para o terminal, cria sessão própria e volta ao chat sem fechá-la', async () => {
+    const tempRoot = await testFolder();
     const repoDir = await initTempGitProject(tempRoot);
     const tabsPath = path.join(tempRoot, 'tabs.json');
-    const tmuxSocketPath = path.join(tempRoot, 'tmux', 'bento.sock');
     let app: ElectronApplication | null = null;
 
     try {
-      app = await launchApp({
-        BENTO_REGISTRY_PATH: path.join(tempRoot, 'registry.json'),
-        BENTO_TABS_PATH: tabsPath,
-        BENTO_WORKTREES_DIR: path.join(tempRoot, 'worktrees'),
-        BENTO_TMUX_SOCKET: tmuxSocketPath
-      });
+      app = await launchBento(tempRoot);
       const page = await app.firstWindow();
       await page.waitForLoadState('domcontentloaded');
       await createFalconAndOpenIde(app, page, repoDir);
@@ -128,24 +88,18 @@ test.describe('Toggle Chat / Claude Code no terminal do Theia', () => {
       const toggle = page.getByTestId('toggle-claude-cli-button');
       await toggle.click();
       await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-      await expect.poll(() => hasTmuxSession(tmuxSocketPath, claudeSession), { timeout: 15_000 }).toBe(true);
+      await expect.poll(() => hasSession(tempRoot, claudeSession), { timeout: 15_000 }).toBe(true);
       await expect.poll(() => theiaHasClaudeTerminal(app!), { timeout: 30_000 }).toBe(true);
 
       await toggle.click();
       await expect(toggle).toHaveAttribute('aria-pressed', 'false');
       await expect.poll(() => theiaHasClaudeTerminal(app!), { timeout: 10_000 }).toBe(false);
-      expect(await hasTmuxSession(tmuxSocketPath, claudeSession)).toBe(true);
+      expect(await hasSession(tempRoot, claudeSession)).toBe(true);
 
       await toggle.click();
       await expect.poll(() => theiaHasClaudeTerminal(app!), { timeout: 15_000 }).toBe(true);
     } finally {
-      if (app) {
-        await app.evaluate(({ app: electronApp }) => setImmediate(() => electronApp.quit())).catch(() => undefined);
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-        app.process().kill('SIGKILL');
-      }
-      await execFileAsync('/usr/bin/tmux', ['-S', tmuxSocketPath, 'kill-server']).catch(() => undefined);
-      await fs.rm(tempRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      await closeBento(app, tempRoot);
     }
   });
 });
@@ -172,21 +126,14 @@ async function clickDialogButton(app: ElectronApplication, label: string): Promi
 test.describe('MCP do IDE com o Theia real'
 , () => {
   test('open_file_at_line abre no editor, get_active_editor lê de volta e segredo de fora é recusado', async () => {
-    const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-mcp-e2e-'));
+    const tempRoot = await testFolder();
     const repoDir = await initTempGitProject(tempRoot);
     await fs.writeFile(path.join(repoDir, 'README.md'), '# Original\nlinha 2\nlinha 3\n', 'utf-8');
     const mcpDir = path.join(tempRoot, 'mcp');
-    const tmuxSocketPath = path.join(tempRoot, 'tmux', 'bento.sock');
     let app: ElectronApplication | null = null;
 
     try {
-      app = await launchApp({
-        BENTO_REGISTRY_PATH: path.join(tempRoot, 'registry.json'),
-        BENTO_TABS_PATH: path.join(tempRoot, 'tabs.json'),
-        BENTO_WORKTREES_DIR: path.join(tempRoot, 'worktrees'),
-        BENTO_TMUX_SOCKET: tmuxSocketPath,
-        BENTO_MCP_DIR: mcpDir
-      });
+      app = await launchBento(tempRoot);
       const page = await app.firstWindow();
       await page.waitForLoadState('domcontentloaded');
       await createFalconAndOpenIde(app, page, repoDir);
@@ -199,7 +146,7 @@ test.describe('MCP do IDE com o Theia real'
       await expect.poll(findConfig, { timeout: 15_000 }).toBeDefined();
       const configFile = (await findConfig())!;
       const config = (JSON.parse(await fs.readFile(path.join(mcpDir, configFile), 'utf-8')) as McpConfigFile).mcpServers['bento-ide']!;
-      expect((await fs.stat(path.join(mcpDir, configFile))).mode & 0o777).toBe(0o600);
+      expect((await fs.stat(path.join(mcpDir, configFile))).mode & 0o777).toBe(PRIVATE_FILE_MODE);
 
       await expect.poll(async () => (await callMcpTool(config, 'open_file_at_line', { path: 'README.md', line: 3 })).isError, { timeout: 30_000 }).toBe(false);
       await expect
@@ -255,13 +202,7 @@ test.describe('MCP do IDE com o Theia real'
       const denied = await fetch(config.url, { method: 'POST', body: '{}' });
       expect(denied.status).toBe(401);
     } finally {
-      if (app) {
-        await app.evaluate(({ app: electronApp }) => setImmediate(() => electronApp.quit())).catch(() => undefined);
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-        app.process().kill('SIGKILL');
-      }
-      await execFileAsync('/usr/bin/tmux', ['-S', tmuxSocketPath, 'kill-server']).catch(() => undefined);
-      await fs.rm(tempRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      await closeBento(app, tempRoot);
     }
   });
 });

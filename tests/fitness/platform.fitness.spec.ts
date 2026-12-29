@@ -160,6 +160,13 @@ describe('FF-83: teste que não roda no Windows diz o porquê', () => {
     expect({ raw, withoutReason }).toEqual({ raw: [], withoutReason: [] });
   });
 
+  it('teste de tela roda nos dois sistemas: a diferença entre eles fica em tests/e2e/bento.ts', () => {
+    const tied = collectFiles(path.join(REPO_ROOT, 'tests/e2e'), ['.ts'], false)
+      .filter((file) => /process\.platform|os\.platform\(\)|\/usr\/bin\//.test(fs.readFileSync(file, 'utf-8')))
+      .map(toRelativeRepoPath);
+    expect(tied).toEqual(['tests/e2e/bento.ts']);
+  });
+
   it('o que falta no Windows só diminui, marco a marco (docs/planos/PLANO-port-windows.md)', () => {
     const pending = specs.flatMap((file) =>
       [...file.content.matchAll(/windowsPending\('(M\d)', '([^']+)'\)\.(?:it|describe)\(\s*['"`](.+?)['"`],/g)].map(

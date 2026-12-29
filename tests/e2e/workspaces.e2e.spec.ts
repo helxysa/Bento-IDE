@@ -1,24 +1,8 @@
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
-import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test';
+import { expect, test, type ElectronApplication } from '@playwright/test';
+import { closeBento, launchBento, testFolder } from './bento';
 
-const MAIN_ENTRY = path.resolve(__dirname, '../../packages/desktop-shell/out/main/index.js');
-
-async function launchBentoApp(registryPath: string): Promise<ElectronApplication> {
-  const cleanEnv: Record<string, string> = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) {
-      cleanEnv[key] = value;
-    }
-  }
-  cleanEnv['BENTO_REGISTRY_PATH'] = registryPath;
-
-  return electron.launch({
-    args: ['--no-sandbox', '--ozone-platform-hint=auto', MAIN_ENTRY],
-    env: cleanEnv
-  });
-}
 
 async function stubFolderPicker(app: ElectronApplication, folderPath: string): Promise<void> {
   await app.evaluate(({ dialog }, targetPath) => {
@@ -29,9 +13,9 @@ async function stubFolderPicker(app: ElectronApplication, folderPath: string): P
   }, folderPath);
 }
 
-test.describe('E1 E2E — Overview de Workspaces & Vínculo de Projetos (Electron Pop!_OS)', () => {
+test.describe('E1 E2E — Overview de Workspaces & Vínculo de Projetos', () => {
   test('cria workspace, vincula 2 pastas, bloqueia duplicada, remove item, reinicia e exclui workspace', async () => {
-    const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-e2e-'));
+    const tempRoot = await testFolder();
     const registryPath = path.join(tempRoot, 'registry.json');
     const projectXDir = path.join(tempRoot, 'projeto-x');
     const projectYDir = path.join(tempRoot, 'projeto-y');
@@ -41,7 +25,7 @@ test.describe('E1 E2E — Overview de Workspaces & Vínculo de Projetos (Electro
     let app: ElectronApplication | null = null;
 
     try {
-      app = await launchBentoApp(registryPath);
+      app = await launchBento(tempRoot);
       const page = await app.firstWindow();
       await page.waitForLoadState('domcontentloaded');
 
@@ -76,7 +60,7 @@ test.describe('E1 E2E — Overview de Workspaces & Vínculo de Projetos (Electro
 
       // Reiniciar o app Electron e validar persistência real em disco
       await app.close();
-      app = await launchBentoApp(registryPath);
+      app = await launchBento(tempRoot);
       const reopenedPage = await app.firstWindow();
       await reopenedPage.waitForLoadState('domcontentloaded');
 
@@ -92,10 +76,7 @@ test.describe('E1 E2E — Overview de Workspaces & Vínculo de Projetos (Electro
       const persisted = JSON.parse(persistedRaw) as { workspaces: unknown[] };
       expect(persisted.workspaces).toHaveLength(0);
     } finally {
-      if (app) {
-        await app.close();
-      }
-      await fs.rm(tempRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      await closeBento(app, tempRoot);
     }
   });
 });

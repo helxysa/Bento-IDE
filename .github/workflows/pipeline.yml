@@ -115,31 +115,32 @@ jobs:
       - name: Build do app
         run: yarn build
 
-  # Etapa 3c: o app de verdade, clicado do começo ao fim, numa tela virtual (só Linux: os testes usam o tmux).
+  # Etapa 3c: o app de verdade, clicado do começo ao fim, em cada sistema (no Linux, numa tela virtual).
   screens:
-    name: 3c. Testes de tela
+    name: 3c. Testes de tela (${{ matrix.system }})
     if: ${{ !inputs.tested }}
-    runs-on: ubuntu-22.04
-    timeout-minutes: 20
+    strategy:
+      # A falha de um sistema não esconde o resultado do outro.
+      fail-fast: false
+      matrix:
+        include:
+          - system: Linux
+            runner: ubuntu-22.04
+            screen: xvfb-run -a -s '-screen 0 1600x1000x24'
+          - system: Windows
+            runner: windows-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      # Os testes só olham a sessão em que o Claude abre: um programa parado evita baixar e abrir o de verdade.
-      # Sem `exec`: o processo precisa continuar se chamando `claude`, senão o Bento acha que ele saiu e o reabre.
-      - name: Programa parado no lugar do Claude Code
-        run: |
-          mkdir -p ~/.local/bin
-          cat > ~/.local/bin/claude <<'EOF'
-          #!/bin/sh
-          if [ "$1" = --version ]; then echo 99.0.0; else sleep infinity; fi
-          EOF
-          chmod +x ~/.local/bin/claude
       - name: Build do Theia
         run: yarn build:ide
       - name: Build do app
         run: yarn build
       - name: Testes de tela
-        run: xvfb-run -a -s '-screen 0 1600x1000x24' yarn test:e2e --reporter=list,github
+        # Com aspas: sem elas o PowerShell separa na vírgula.
+        run: ${{ matrix.screen }} yarn test:e2e "--reporter=list,github"
 
   # Etapa 4: gera o executável igual ao da Release e confere se ele está completo e abre.
   package:

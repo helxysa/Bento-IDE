@@ -1,25 +1,14 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
-import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { closeBento, git, initRepo, launchBento, testFolder } from './bento';
 import { createWorktree, ideMcpOf } from './ideMcp';
 
-const run = promisify(execFile);
-const MAIN_ENTRY = path.resolve(__dirname, '../../packages/desktop-shell/out/main/index.js');
-
-async function git(cwd: string, ...args: string[]): Promise<void> {
-  await run('/usr/bin/git', ['-C', cwd, '-c', 'user.email=d@b.l', '-c', 'user.name=d', ...args]);
-}
-
-async function initRepo(root: string): Promise<string> {
+async function projectWithBranches(root: string): Promise<string> {
   const repo = path.join(root, 'projeto-falcon');
   await fs.mkdir(repo, { recursive: true });
   await fs.writeFile(path.join(repo, 'README.md'), 'main\n');
-  await git(repo, 'init', '-b', 'main');
-  await git(repo, 'add', '.');
-  await git(repo, 'commit', '-m', 'init');
+  await initRepo(repo);
   await git(repo, 'checkout', '-b', 'homologacao');
   await fs.writeFile(path.join(repo, 'so-na-homologacao.txt'), 'h\n');
   await git(repo, 'add', '.');
@@ -33,30 +22,13 @@ async function initRepo(root: string): Promise<string> {
   return repo;
 }
 
-function launch(env: Record<string, string>): Promise<ElectronApplication> {
-  const clean: Record<string, string> = {};
-  for (const [k, v] of Object.entries(process.env)) {
-    if (k !== 'ELECTRON_RUN_AS_NODE' && v !== undefined) clean[k] = v;
-  }
-  return electron.launch({
-    args: ['--no-sandbox', '--ozone-platform-hint=auto', MAIN_ENTRY],
-    env: { ...clean, ...env }
-  });
-}
-
 test.describe('Branches principais e pastas compartilhadas', () => {
   test('lista todas as branches, salva a escolha e a worktree da aba nasce a partir dela', async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-branches-e2e-'));
-    const repo = await initRepo(root);
+    const root = await testFolder();
+    const repo = await projectWithBranches(root);
     const tabsPath = path.join(root, 'tabs.json');
     const mcpDir = path.join(root, 'mcp');
-    const app = await launch({
-      BENTO_REGISTRY_PATH: path.join(root, 'registry.json'),
-      BENTO_TABS_PATH: tabsPath,
-      BENTO_WORKTREES_DIR: path.join(root, 'worktrees'),
-      BENTO_TMUX_SOCKET: path.join(root, 'tmux', 'bento.sock'),
-      BENTO_MCP_DIR: mcpDir
-    });
+    const app = await launchBento(root);
     try {
       const page = await app.firstWindow();
       await page.waitForLoadState('domcontentloaded');
@@ -140,15 +112,7 @@ test.describe('Branches principais e pastas compartilhadas', () => {
         .toBe(false);
       expect(await fs.readFile(path.join(repo, 'docs-extra', 'guia.md'), 'utf-8')).toBe('guia\n');
     } finally {
-      await app
-        .evaluate(({ app: electronApp }) => {
-          setImmediate(() => electronApp.quit());
-        })
-        .catch(() => undefined);
-      await run('/usr/bin/tmux', ['-S', path.join(root, 'tmux', 'bento.sock'), 'kill-server']).catch(
-        () => undefined
-      );
-      await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+      await closeBento(app, root);
     }
   });
 });

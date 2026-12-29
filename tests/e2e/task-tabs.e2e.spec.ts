@@ -1,19 +1,14 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import {
-  _electron as electron,
   expect,
   test,
   type ElectronApplication,
   type Page
 } from '@playwright/test';
+import { closeBento, hasSession, initRepo, launchBento, testFolder } from './bento';
 import { createWorktree, ideMcpOf } from './ideMcp';
 
-const execFileAsync = promisify(execFile);
-const MAIN_ENTRY = path.resolve(__dirname, '../../packages/desktop-shell/out/main/index.js');
 
 interface PersistedTab {
   readonly id: string;
@@ -31,37 +26,8 @@ async function initTempGitProject(rootDir: string): Promise<string> {
   await fs.writeFile(path.join(repoDir, 'README.md'), '# Original\n', 'utf-8');
   await fs.writeFile(path.join(repoDir, '.env'), 'APP_ENV=local\n', 'utf-8');
   await fs.writeFile(path.join(repoDir, '.gitignore'), '.env*\nnode_modules/\n', 'utf-8');
-
-  await execFileAsync('/usr/bin/git', ['-C', repoDir, 'init', '-b', 'main']);
-  await execFileAsync('/usr/bin/git', ['-C', repoDir, 'config', 'user.email', 'dev@bento.local']);
-  await execFileAsync('/usr/bin/git', ['-C', repoDir, 'config', 'user.name', 'Bento Dev']);
-  await execFileAsync('/usr/bin/git', ['-C', repoDir, 'add', 'README.md', '.gitignore']);
-  await execFileAsync('/usr/bin/git', ['-C', repoDir, 'commit', '-m', 'init']);
+  await initRepo(repoDir);
   return repoDir;
-}
-
-async function hasTmuxSession(socketPath: string, sessionName: string): Promise<boolean> {
-  try {
-    await execFileAsync('/usr/bin/tmux', ['-S', socketPath, 'has-session', '-t', `=${sessionName}`]);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function launchApp(envOverrides: Record<string, string>): Promise<ElectronApplication> {
-  const cleanEnv: Record<string, string> = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) {
-      cleanEnv[key] = value;
-    }
-  }
-  Object.assign(cleanEnv, envOverrides);
-
-  return electron.launch({
-    args: ['--no-sandbox', '--ozone-platform-hint=auto', MAIN_ENTRY],
-    env: cleanEnv
-  });
 }
 
 async function createFalconAndOpenIde(
@@ -83,25 +49,16 @@ async function createFalconAndOpenIde(
 }
 
 test.describe('E2 E2E — Abas estilo tmux, Pool LRU & Proteção Dirty', () => {
-  test('abre 7 abas na mesma pasta, mantém tmux vivo na hibernação e protege aba com worktree suja', async () => {
-    const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-e2-e2e-'));
+  test('abre 7 abas na mesma pasta, mantém a sessão viva na hibernação e protege aba com worktree suja', async () => {
+    const tempRoot = await testFolder();
     const repoDir = await initTempGitProject(tempRoot);
-    const registryPath = path.join(tempRoot, 'registry.json');
     const tabsPath = path.join(tempRoot, 'tabs.json');
-    const worktreesDir = path.join(tempRoot, 'worktrees');
-    const tmuxSocketPath = path.join(tempRoot, 'tmux', 'bento.sock');
     const mcpDir = path.join(tempRoot, 'mcp');
 
     let app: ElectronApplication | null = null;
 
     try {
-      app = await launchApp({
-        BENTO_REGISTRY_PATH: registryPath,
-        BENTO_TABS_PATH: tabsPath,
-        BENTO_WORKTREES_DIR: worktreesDir,
-        BENTO_TMUX_SOCKET: tmuxSocketPath,
-        BENTO_MCP_DIR: mcpDir
-      });
+      app = await launchBento(tempRoot);
       const page = await app.firstWindow();
       await page.waitForLoadState('domcontentloaded');
 
@@ -122,8 +79,8 @@ test.describe('E2 E2E — Abas estilo tmux, Pool LRU & Proteção Dirty', () => 
       const tab1 = tabs.find((t) => t.index === 1)!;
       const tab2 = tabs.find((t) => t.index === 2)!;
 
-      // AC-E2.3: Sessão tmux da Aba 1 continua viva mesmo após hibernar visualmente
-      expect(await hasTmuxSession(tmuxSocketPath, tab1.tmuxSessionName)).toBe(true);
+      // AC-E2.3: Sessão da Aba 1 continua viva mesmo após hibernar visualmente
+      expect(await hasSession(tempRoot, tab1.tmuxSessionName)).toBe(true);
 
       // AC-E2.2: .env copiado na worktree criada pelo Claude da Aba 2 + edição isolada sem afetar o projeto
       await page.getByTestId('task-tab-2').click();
@@ -139,35 +96,12 @@ test.describe('E2 E2E — Abas estilo tmux, Pool LRU & Proteção Dirty', () => 
       await page.getByTestId('confirm-dialog-submit').click();
       await expect(page.getByTestId('task-tab-2')).toHaveCount(0);
       for (const session of [tab2.tmuxSessionName, `${tab2.tmuxSessionName}_claude`]) {
-        await expect.poll(() => hasTmuxSession(tmuxSocketPath, session)).toBe(false);
+        await expect.poll(() => hasSession(tempRoot, session)).toBe(false);
       }
       await expect.poll(() => fs.access(worktree).then(() => true, () => false)).toBe(false);
       expect(await fs.readFile(path.join(repoDir, 'README.md'), 'utf-8')).toBe('# Original\n');
     } finally {
-      if (app) {
-        await app
-          .evaluate(({ app: electronApp }) => {
-            setImmediate(() => electronApp.quit());
-          })
-          .catch(() => undefined);
-        await new Promise<void>((resolve) => {
-          const proc = app?.process();
-          if (!proc || proc.exitCode !== null) {
-            resolve();
-            return;
-          }
-          const timer = setTimeout(() => {
-            proc.kill('SIGKILL');
-            resolve();
-          }, 3000);
-          proc.once('exit', () => {
-            clearTimeout(timer);
-            resolve();
-          });
-        });
-      }
-      await execFileAsync('/usr/bin/tmux', ['-S', tmuxSocketPath, 'kill-server']).catch(() => undefined);
-      await fs.rm(tempRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      await closeBento(app, tempRoot);
     }
   });
 });

@@ -192,8 +192,9 @@ describe('FF-40: CI e Release rodam o mesmo pipeline; só a Release publica, dep
     for (const stage of ['ci:workflows', 'check:all', 'build:ide', 'build', 'ci:package', 'ci:verify-package']) {
       expect(scripts['ci:local']).toContain(`yarn ${stage}`);
     }
-    // Os testes de tela abrem janela (R23): só no CI, numa tela virtual.
-    expect(pipeline).toMatch(/run: xvfb-run .* yarn test:e2e/);
+    // Os testes de tela abrem janela (R23): só no CI, nos dois sistemas (no Linux, numa tela virtual).
+    expect(pipeline).toMatch(/runner: ubuntu-22\.04\n\s+screen: xvfb-run .*\n\s+- system: Windows\n\s+runner: windows-latest\n/);
+    expect(pipeline).toContain('run: ${{ matrix.screen }} yarn test:e2e');
     expect(scripts['ci:local']).not.toContain('test:e2e');
   });
 
@@ -213,7 +214,7 @@ describe('FF-40: CI e Release rodam o mesmo pipeline; só a Release publica, dep
     expect(pipeline.indexOf('yarn ci:verify-package')).toBeLessThan(pipeline.indexOf('actions/upload-artifact'));
     expect(pipeline).not.toContain('--publish always');
     // Só as etapas do Windows saem do Ubuntu 22.04 (o AppImage precisa da glibc antiga).
-    expect([...pipeline.matchAll(/runs-on: (?!ubuntu-22\.04)(\S+)/g)].map(([, runner]) => runner)).toEqual(['windows-latest', 'windows-latest']);
+    expect([...pipeline.matchAll(/runs-on: (?!ubuntu-22\.04|\$\{\{ matrix\.runner)(\S+)/g)].map(([, runner]) => runner)).toEqual(['windows-latest', 'windows-latest']);
     for (const job of ['windows', 'package_windows']) {
       expect(pipeline).toMatch(new RegExp(`\\n {2}${job}:\\n(?: {4}.*\\n)*? {4}runs-on: windows-latest\\n`));
     }
