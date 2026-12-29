@@ -97,6 +97,7 @@ export class LruWebContentsViewPool extends IdeViewActions {
         this.emitActiveFileName(extractFileNameFromTheiaTitle(title));
       }
     });
+    view.webContents.on('did-finish-load', () => this.replayClaude(tabId));
     this.views.set(tabId, view);
     host.contentView.addChildView(view);
     void view.webContents.loadURL(targetUrl).then(startTimer(this.timing, 'view.loaded'), () => undefined);
@@ -206,6 +207,7 @@ export class LruWebContentsViewPool extends IdeViewActions {
       view.webContents.close({ waitForBeforeUnload: false });
     }
     this.views.delete(tabId);
+    this.claudeStates.delete(tabId);
     if (this.preloadedTabId === tabId) {
       this.preloadedTabId = null;
     }

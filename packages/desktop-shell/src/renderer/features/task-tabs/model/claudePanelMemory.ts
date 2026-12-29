@@ -6,6 +6,8 @@
  *   deixou numa aba precisa valer para as outras abas do mesmo projeto (e guardada no localStorage).
  */
 const terminalModes = new Map<string, boolean>();
+/** Abas em que o CLI fechou ou falhou (valor = motivo da falha): o botão apaga só nelas. */
+const closedTabs = new Map<string, string | null>();
 const PANEL_WIDTHS_KEY = 'bento.claudePanelWidths';
 const panelWidths = new Map<string, number>(loadPanelWidths());
 
@@ -60,4 +62,17 @@ export function rememberPanelWidth(scope: string | null, widthPx: number): boole
 /** Largura a pedir ao Theia: a última real do projeto; antes do primeiro uso, o padrão. */
 export function panelWidthToRequest(scope: string | null, defaultWidthPx: number): number {
   return (scope ? panelWidths.get(scope) : undefined) ?? defaultWidthPx;
+}
+
+export function closePanelOfTab(tabId: string, reason: string | null): void {
+  closedTabs.set(tabId, reason);
+}
+
+export function reopenPanelOfTab(tabId: string): void {
+  closedTabs.delete(tabId);
+}
+
+/** undefined = o CLI não fechou nesta aba; null = fechou; texto = falhou. */
+export function closedPanelOfTab(tabId: string | null): string | null | undefined {
+  return tabId ? closedTabs.get(tabId) : undefined;
 }

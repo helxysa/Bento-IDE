@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { type TaskTabDto } from '@bento/core-domain';
 import {
+  closedPanelOfTab,
+  closePanelOfTab,
   panelWidthToRequest,
   rememberPanelWidth,
   rememberTerminalMode,
   rememberedTerminalMode,
+  reopenPanelOfTab,
   terminalModeScope
 } from '../model/claudePanelMemory';
 
@@ -16,7 +19,7 @@ export interface ClaudeTerminalModeState {
   /** Conta com que a sessão do terminal do Claude foi iniciada (null = desconhecida). */
   readonly accountLabel: string | null;
   readonly error: string | null;
-  readonly setTerminalMode: (value: boolean) => void;
+  readonly setTerminalMode: (value: boolean, targetTabId?: string) => void;
   /** Recria a sessão do terminal com a conta ativa agora. Só roda por ação explícita. */
   readonly restartTerminal: () => void;
   /** O Claude aberto usa um navegador de uma versão do Bento que saiu do disco. */
@@ -45,16 +48,23 @@ function toTabRef(tab: TaskTabDto): TabRef {
  * Modo guardado por workspace + projeto (sobrevive à página desmontar). Pedido feito antes de as
  * abas carregarem fica pendente e vale assim que houver escopo, como fazia o estado local.
  */
-function useRememberedTerminalMode(scope: string | null) {
+function useRememberedTerminalMode(scope: string | null, tabId: string | null) {
   const [, rerender] = useReducer((count: number) => count + 1, 0);
   const scopeRef = useRef(scope);
   const pendingRef = useRef<boolean | null>(null);
   scopeRef.current = scope;
+  const tabRef = useRef(tabId);
+  tabRef.current = tabId;
   if (scope && pendingRef.current !== null) {
     rememberTerminalMode(scope, pendingRef.current);
     pendingRef.current = null;
   }
-  const setTerminalMode = useCallback((value: boolean) => {
+  const setTerminalMode = useCallback((value: boolean, targetTabId?: string) => {
+    // Pedido explícito: esquece que o CLI fechou (ou falhou) nesta aba.
+    const tabToReopen = targetTabId ?? tabRef.current;
+    if (tabToReopen) {
+      reopenPanelOfTab(tabToReopen);
+    }
     if (scopeRef.current) {
       rememberTerminalMode(scopeRef.current, value);
     } else {
@@ -62,7 +72,8 @@ function useRememberedTerminalMode(scope: string | null) {
     }
     rerender();
   }, []);
-  const terminalMode = scope ? rememberedTerminalMode(scope) : pendingRef.current === true;
+  const wanted = scope ? rememberedTerminalMode(scope) : pendingRef.current === true;
+  const terminalMode = wanted && closedPanelOfTab(tabId) === undefined;
   return { terminalMode, setTerminalMode, rerender };
 }
 
@@ -82,11 +93,23 @@ function usePanelWidthReports(activeTabId: string | null, scope: string | null, 
   );
 }
 
+/** O Theia avisa quando o CLI de uma aba fecha ou falha sem o Bento pedir. */
+function usePanelStateReports(onChange: () => void): void {
+  useEffect(
+    () =>
+      window.bentoApi.taskTabs.onClaudePanelState((event) => {
+        closePanelOfTab(event.tabId, event.state === 'failed' ? (event.message ?? 'Falha ao abrir o terminal do Claude.') : null);
+        onChange();
+      }),
+    [onChange]
+  );
+}
+
 /**
  * Pedidos explícitos de reiniciar o Claude (↺ abre conversa nova; reabrir mantém a conversa).
  * Cada pedido vale uma única vez, mesmo se o efeito que o consome rodar de novo.
  */
-function useRestartRequests(setTerminalMode: (value: boolean) => void) {
+function useRestartRequests(setTerminalMode: (value: boolean, targetTabId?: string) => void) {
   const [restartCount, setRestartCount] = useState(0);
   const handledRef = useRef(0);
   const keepConversationRef = useRef(false);
@@ -119,11 +142,12 @@ export function useClaudeTerminalMode(
   widthPx: number
 ): ClaudeTerminalModeState {
   const scope = terminalModeScope(activeTab);
-  const { terminalMode, setTerminalMode, rerender } = useRememberedTerminalMode(scope);
+  const { terminalMode, setTerminalMode, rerender } = useRememberedTerminalMode(scope, activeTab?.id ?? null);
+  usePanelStateReports(rerender);
   usePanelWidthReports(activeTab?.id ?? null, scope, rerender);
   const requestedWidthPx = panelWidthToRequest(scope, Math.max(MIN_PANEL_WIDTH_PX, widthPx));
   const [accountLabel, setAccountLabel] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const error = closedPanelOfTab(activeTab?.id ?? null) ?? null;
   const [browserOutdated, setBrowserOutdated] = useState(false);
   const [claudeOutdated, setClaudeOutdated] = useState<string | null>(null);
   const [toolsOutdated, setToolsOutdated] = useState<string | null>(null);
@@ -142,8 +166,8 @@ export function useClaudeTerminalMode(
     let cancelled = false;
     const fail = (message: string) => {
       if (!cancelled) {
-        setError(message);
-        setTerminalMode(false);
+        closePanelOfTab(tab.tabId, message);
+        rerender();
       }
     };
     void window.bentoApi.taskTabs
@@ -164,7 +188,6 @@ export function useClaudeTerminalMode(
         setBrowserOutdated(response.data.browserOutdated);
         setClaudeOutdated(response.data.claudeOutdated);
         setToolsOutdated(response.data.toolsOutdated);
-        setError(null);
       })
       .catch((failure: unknown) =>
         fail(failure instanceof Error ? failure.message : 'Falha ao abrir o terminal do Claude.')
@@ -172,7 +195,7 @@ export function useClaudeTerminalMode(
     return () => {
       cancelled = true;
     };
-  }, [terminalMode, tab, requestedWidthPx, restartCount, takeRestart, setTerminalMode]);
+  }, [terminalMode, tab, requestedWidthPx, restartCount, takeRestart, rerender]);
 
   return { terminalMode, accountLabel, error, setTerminalMode, restartTerminal, browserOutdated, claudeOutdated, toolsOutdated, reopenTerminalKeepingConversation };
 }

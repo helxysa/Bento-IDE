@@ -42,7 +42,8 @@ const bentoBrowser: IdeBrowserBridgeApi = {
 };
 
 const bentoClaudePanel: IdeClaudePanelBridgeApi = {
-  reportWidth: (widthPx) => ipcRenderer.send(CLAUDE_PANEL_IPC_CHANNELS.WIDTH_REPORT, widthPx)
+  reportWidth: (widthPx) => ipcRenderer.send(CLAUDE_PANEL_IPC_CHANNELS.WIDTH_REPORT, widthPx),
+  reportState: (state, message) => ipcRenderer.send(CLAUDE_PANEL_IPC_CHANNELS.STATE_REPORT, { state, message })
 };
 
 const bentoChangedFiles: IdeChangedFilesBridgeApi = {

@@ -4,6 +4,13 @@ import { type ClaudeTerminalLaunch } from './ClaudeTerminalLauncher';
 import { resolveFileReference } from './FileReferenceResolver';
 import { claudeTerminalScript, openBrowserScript, openFileScript, runCommandScript } from './ideViewScripts';
 
+type ClaudeState = Parameters<typeof claudeTerminalScript>[0] & { readonly restart?: boolean };
+
+/** Guardado sem `restart`: recarregar a página não pode reiniciar a conversa. */
+function withoutRestart({ restart: _once, ...lasting }: ClaudeState): ClaudeState {
+  return lasting;
+}
+
 /** O que o Bento manda para a view do Theia de uma aba; o pool cuida do ciclo de vida dela. */
 export abstract class IdeViewActions {
   protected abstract readonly views: Map<string, WebContentsView>;
@@ -11,6 +18,8 @@ export abstract class IdeViewActions {
   protected abstract covered: boolean;
   /** Pedido de foco que chegou com a view coberta: vale quando ela voltar. */
   protected focusWanted: WebContentsView | null = null;
+  /** Último pedido do painel do CLI de cada view viva. */
+  protected readonly claudeStates = new Map<string, ClaudeState>();
 
   protected abstract activeView(): WebContentsView | null;
 
@@ -45,8 +54,33 @@ export abstract class IdeViewActions {
     readonly widthPx: number;
     readonly launch?: ClaudeTerminalLaunch;
     readonly restart?: boolean;
-  }): Promise<void> {
-    await this.runInView(request.tabId ? this.views.get(request.tabId) : this.activeView(), claudeTerminalScript(request), false);
+  }): Promise<boolean> {
+    const tabId = request.tabId ?? this.activeTabId;
+    if (!tabId) {
+      return false;
+    }
+    const view = this.views.get(tabId);
+    if (!view || view.webContents.isDestroyed()) {
+      // View ainda não criada (aba hibernada voltando): vai no `did-finish-load` dela.
+      this.claudeStates.set(tabId, request);
+      return true;
+    }
+    this.claudeStates.set(tabId, withoutRestart(request));
+    return view.webContents.executeJavaScript(claudeTerminalScript(request)).then(() => true, () => false);
+  }
+
+  /** O CLI fechou na tela: a view que recarregar não o reabre sozinha. */
+  public forgetClaude(tabId: string): void {
+    this.claudeStates.delete(tabId);
+  }
+
+  /** A view (re)carregou: o Theia novo não sabe se o CLI estava aberto. */
+  protected replayClaude(tabId: string): void {
+    const state = this.claudeStates.get(tabId);
+    if (state) {
+      this.claudeStates.set(tabId, withoutRestart(state));
+      void this.runInView(this.views.get(tabId), claudeTerminalScript(state), false);
+    }
   }
 
   /** Chama a ponte `window.__bentoIde` da view da aba (usada pelo servidor MCP). */

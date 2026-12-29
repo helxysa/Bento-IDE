@@ -5,7 +5,8 @@ import { TerminalService } from '@theia/terminal/lib/browser/base/terminal-servi
 import { type TerminalWidget } from '@theia/terminal/lib/browser/base/terminal-widget';
 import { BentoClaudeTerminalState, CLAUDE_TERMINAL_ID } from './BentoClaudeTerminalState.js';
 import { CLAUDE_IMAGE_PASTE_KEY, shouldForwardImagePaste } from './claudeImagePaste.js';
-import { resolveClaudePanelWidth, widthWorthReporting } from './claudePanelWidth.js';
+import { type ClaudePanelBridge, ClaudePanelReporter } from './claudePanelReporter.js';
+import { resolveClaudePanelWidth } from './claudePanelWidth.js';
 import { relayoutShellNow, relayoutWhenSettled, type SidePanelLike } from './luminoRelayout.js';
 
 const TMUX_BINARY = '/usr/bin/tmux';
@@ -29,15 +30,9 @@ interface PanelHandlerLike extends SidePanelLike {
   readonly state?: { readonly expansion?: string } & SidePanelLike['state'];
 }
 
-/** Espera o arrasto/animação terminar antes de avisar a largura. */
-const REPORT_DEBOUNCE_MS = 200;
-/** Tempo para o painel assentar na largura pedida antes de voltar a avisar mudanças. */
-const APPLY_SETTLE_MS = 800;
-
 type BentoWindow = Window & {
   __bentoClaudeTerminalState?: ClaudeTerminalDetail;
-  /** Exposto pelo preload da view do Bento: avisa a largura real do painel (só existe no app). */
-  bentoClaudePanel?: { reportWidth(widthPx: number): void };
+  bentoClaudePanel?: ClaudePanelBridge;
 };
 
 /**
@@ -58,15 +53,21 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
 
   private busy: Promise<void> = Promise.resolve();
 
-  /** Última largura avisada ao Bento (a fonte única da largura fica no Bento, por projeto). */
-  private lastReportedWidth: number | null = null;
+  /** O `restart` descarta o terminal de propósito: não é o CLI fechando. */
+  private replacing = false;
+  /** Abrindo ou reiniciando: o painel pode aparecer recolhido no meio do caminho. */
+  private working = false;
 
-  private widthObserver: ResizeObserver | null = null;
-
-  private reportTimer: number | undefined;
-
-  /** Até quando a largura ainda está sendo aplicada (abrir, trocar de aba): medida do meio não vale. */
-  private applyingUntil = 0;
+  private readonly reporter = new ClaudePanelReporter(
+    {
+      node: () => this.rightPanel()?.container?.node,
+      shownWidth: () => this.shownWidth(),
+      collapsedOutsideBento: () => this.state.active && !this.working && !this.shell.isExpanded('right'),
+      relayout: () => this.relayout(),
+      hide: () => void this.hide()
+    },
+    () => (window as BentoWindow).bentoClaudePanel
+  );
 
   public onStart(): void {
     window.addEventListener('bento:claude-terminal', (rawEvent) => {
@@ -86,7 +87,12 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
     }
     this.busy = this.busy
       .then(() => this.apply(detail))
-      .catch((error: unknown) => console.warn('[bento] terminal do Claude', error));
+      .catch((error: unknown) => {
+        console.warn('[bento] terminal do Claude', error);
+        if (detail.visible) {
+          this.reporter.failed(error);
+        }
+      });
   }
 
   private async apply(detail: ClaudeTerminalDetail): Promise<void> {
@@ -95,13 +101,24 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
       await this.hide();
       return;
     }
+    this.working = true;
+    try {
+      await this.open(detail, detail.launch);
+    } finally {
+      this.working = false;
+    }
+  }
+
+  private async open(detail: ClaudeTerminalDetail, launch: ClaudeTerminalLaunch): Promise<void> {
     if (detail.restart) {
+      this.replacing = true;
       this.terminals.getById(CLAUDE_TERMINAL_ID)?.dispose();
+      this.replacing = false;
     }
     const currentWidth = this.shownWidth() ?? null;
-    const terminal = await this.ensureTerminal(detail.launch);
+    const terminal = await this.ensureTerminal(launch);
     await this.show(terminal, resolveClaudePanelWidth({ currentWidth, requested: detail.widthPx }));
-    this.watchWidth();
+    this.reporter.watch();
   }
 
   private async ensureTerminal(launch: ClaudeTerminalLaunch): Promise<TerminalWidget> {
@@ -120,11 +137,24 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
       useServerTitle: false,
       isTransient: true
     });
-    await terminal.start();
+    try {
+      await terminal.start();
+    } catch (error) {
+      // Terminal sem processo não pode sobrar: o próximo clique o reusaria e nada apareceria.
+      terminal.dispose();
+      throw error;
+    }
     forwardImagePaste(terminal);
     // Marca como ativo antes de adicionar: o layout do Bento não pode mover ou fechar o widget.
     this.state.active = true;
     this.shell.addWidget(terminal, { area: 'right' });
+    // `exit`, X na aba do painel ou tmux morto: o botão do Bento precisa apagar.
+    terminal.onDidDispose(() => {
+      if (!this.replacing && this.state.active) {
+        void this.hide();
+        this.reporter.closed();
+      }
+    });
     return terminal;
   }
 
@@ -137,9 +167,8 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
     await this.shell.activateWidget(terminal.id);
     // Enquanto o painel abre, o Lumino passa por larguras intermediárias: avisadas, elas trocavam a
     // largura guardada pela pessoa e o CLI voltava encolhido ao trocar de aba ou workspace.
-    this.applyingUntil = performance.now() + APPLY_SETTLE_MS;
+    this.reporter.applying(widthPx);
     if (widthPx !== null) {
-      this.lastReportedWidth = widthPx;
       // A largura só vale depois que o painel está visível e com o widget revelado.
       this.shell.resize(widthPx, 'right');
       requestAnimationFrame(() => this.shell.resize(widthPx, 'right'));
@@ -154,25 +183,6 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
     this.relayout();
   }
 
-  /**
-   * Toda mudança de tamanho do painel com o CLI aberto (arrasto do divisor, janela, resize do
-   * próprio Bento) vira aviso ao Bento, que guarda a largura por workspace + projeto.
-   */
-  private watchWidth(): void {
-    const node = this.rightPanel()?.container?.node;
-    if (this.widthObserver || !node || typeof ResizeObserver === 'undefined') {
-      return;
-    }
-    this.widthObserver = new ResizeObserver(() => {
-      window.clearTimeout(this.reportTimer);
-      this.reportTimer = window.setTimeout(() => {
-        this.relayout();
-        this.reportWidth();
-      }, REPORT_DEBOUNCE_MS);
-    });
-    this.widthObserver.observe(node);
-  }
-
   /** Largura real do painel se ele está aberto, parado (sem animação) e mostrando o CLI. */
   private shownWidth(): number | undefined {
     const panel = this.rightPanel();
@@ -183,17 +193,6 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
   private claudeVisible(): boolean {
     const existing = this.terminals.getById(CLAUDE_TERMINAL_ID);
     return Boolean(existing && !existing.isDisposed) && this.state.active && this.shell.isExpanded('right');
-  }
-
-  private reportWidth(): void {
-    if (performance.now() < this.applyingUntil) {
-      return;
-    }
-    const width = widthWorthReporting(this.shownWidth(), this.lastReportedWidth);
-    if (width !== null) {
-      this.lastReportedWidth = width;
-      (window as BentoWindow).bentoClaudePanel?.reportWidth(width);
-    }
   }
 
   /** Sem isso a área principal pode ficar por baixo do painel do Claude (ver `relayoutShell`). */

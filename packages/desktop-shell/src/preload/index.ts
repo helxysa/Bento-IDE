@@ -24,6 +24,7 @@ import {
 } from '../shared/contracts/diagnostics-ipc';
 import {
   type OpenTabRequest,
+  type ClaudePanelStateEvent,
   type ClaudePanelWidthEvent,
   type TabsChangedEvent,
   type SetClaudeTerminalRequest,
@@ -118,6 +119,7 @@ const bentoApi: BentoApi = {
     onActiveFileChanged: (listener: (fileName: string | null) => void) => subscribe<string | null>(TASK_TAB_IPC_CHANNELS.ACTIVE_FILE_CHANGED, listener),
     onTabShortcut: (listener: (shortcut: TabShortcut) => void) => subscribe<TabShortcut>(TASK_TAB_IPC_CHANNELS.TAB_SHORTCUT, listener),
     onClaudePanelWidth: (listener: (event: ClaudePanelWidthEvent) => void) => subscribe<ClaudePanelWidthEvent>(TASK_TAB_IPC_CHANNELS.CLAUDE_PANEL_WIDTH_CHANGED, listener),
+    onClaudePanelState: (listener: (event: ClaudePanelStateEvent) => void) => subscribe<ClaudePanelStateEvent>(TASK_TAB_IPC_CHANNELS.CLAUDE_PANEL_STATE_CHANGED, listener),
     onTabsChanged: (listener: (event: TabsChangedEvent) => void) => subscribe<TabsChangedEvent>(TASK_TAB_IPC_CHANNELS.TABS_CHANGED, listener)
   },
   claudeAccounts: {

@@ -159,7 +159,10 @@ export class TaskTabIpcController {
       }
       const restart = parsed.restart === true;
       const launch = await this.deps.claudeTerminal.prepare(parsed.tab, restart, parsed.resume === true);
-      await this.deps.viewPool.setClaudeTerminal({ tabId: parsed.tab.tabId, visible: true, widthPx: parsed.widthPx, launch, restart });
+      const delivered = await this.deps.viewPool.setClaudeTerminal({ tabId: parsed.tab.tabId, visible: true, widthPx: parsed.widthPx, launch, restart });
+      if (!delivered) {
+        return { ok: false, error: { code: 'IDE_VIEW_NOT_LOADED', message: 'O IDE desta aba não está carregado. Troque de aba e clique em CLI de novo.' } };
+      }
       return { ok: true, data: { accountLabel: launch.accountLabel, browserOutdated: launch.browserOutdated, claudeOutdated: launch.claudeOutdated, toolsOutdated: launch.toolsOutdated } };
     });
 

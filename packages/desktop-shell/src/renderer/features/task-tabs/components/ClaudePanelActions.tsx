@@ -31,7 +31,22 @@ export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAg
   const browserEnabled = useToolsSettings().settings?.browserEnabled !== false;
   // Versão nova do Bento: só o ↺ do Claude avisa (R75); reabre na aba ativa.
   const appUpdate = useAppUpdate(activeTabId);
+  // Com o Quadro aberto a view está coberta: fecha antes, para o que foi pedido aparecer.
+  const overBoard = (action: () => void) => () => {
+    if (board.open) {
+      board.onToggle();
+    }
+    action();
+  };
+  const toggleCli = () => {
+    // Do Quadro, o clique sempre mostra o CLI, nunca desliga um que estava escondido atrás dele.
+    claudeCli.setTerminalMode(board.open || !claudeCli.terminalMode);
+  };
   const toggleChat = () => {
+    // Do Quadro, um chat que já estava aberto só precisa voltar à vista.
+    if (board.open && chat.open && !claudeCli.terminalMode) {
+      return;
+    }
     if (claudeCli.terminalMode) {
       claudeCli.setTerminalMode(false);
       chat.openChat();
@@ -51,10 +66,10 @@ export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAg
       <ClaudeCliOutdatedNotice terminalMode={claudeCli.terminalMode} version={claudeCli.claudeOutdated} />
       <IdeTabActionButtons
         chatOpen={chat.open && !claudeCli.terminalMode}
-        onToggleTerminal={onToggleTerminal}
-        onToggleChat={toggleChat}
+        onToggleTerminal={overBoard(onToggleTerminal)}
+        onToggleChat={overBoard(toggleChat)}
       />
-      {browserEnabled ? <BrowserButton onOpen={onOpenBrowser} tabId={activeTabId} /> : null}
+      {browserEnabled ? <BrowserButton onOpen={overBoard(onOpenBrowser)} tabId={activeTabId} /> : null}
       <AgentsButton onOpen={onOpenAgents} />
       <ResourcesButton onOpen={onOpenResources} />
       <ProjectSkillsButton
@@ -72,7 +87,7 @@ export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAg
         active={claudeCli.terminalMode}
         accountLabel={claudeCli.accountLabel}
         error={claudeCli.error}
-        onToggle={() => claudeCli.setTerminalMode(!claudeCli.terminalMode)}
+        onToggle={overBoard(toggleCli)}
       />
       {claudeCli.terminalMode && !claudeCli.accountMismatch ? <ClaudeRestartButton claudeCli={claudeCli} appUpdate={appUpdate} /> : null}
     </>

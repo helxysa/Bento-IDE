@@ -15,7 +15,7 @@ export interface AgentFocusOptions {
   readonly tabs: ReadonlyArray<TaskTabDto>;
   readonly loading: boolean;
   readonly switchTab: (tabId: string) => Promise<void>;
-  readonly showClaudeCli: () => void;
+  readonly showClaudeCli: (tabId: string) => void;
   readonly onHandled: () => void;
 }
 
@@ -29,7 +29,7 @@ export function useAgentFocus({ request, tabs, loading, switchTab, showClaudeCli
       return undefined;
     }
     if (tabs.some((tab) => tab.id === request.tabId)) {
-      void switchTab(request.tabId).then(showClaudeCli);
+      void switchTab(request.tabId).then(() => showClaudeCli(request.tabId));
       onHandled();
       return undefined;
     }
@@ -45,7 +45,7 @@ export interface AgentSelectionOptions {
   readonly projectId: string;
   readonly dismiss: () => void;
   readonly switchTab: (tabId: string) => Promise<void>;
-  readonly showClaudeCli: () => void;
+  readonly showClaudeCli: (tabId: string) => void;
   readonly onOpenAgent: (target: AgentTarget) => void;
 }
 
@@ -58,7 +58,8 @@ export function useAgentSelection(options: AgentSelectionOptions) {
       if (target.projectId === projectId) {
         // Já está no projeto: com aba, troca para ela; sem aba, só fecha a Central.
         if (target.tabId) {
-          void switchTab(target.tabId).then(showClaudeCli);
+          const { tabId } = target;
+          void switchTab(tabId).then(() => showClaudeCli(tabId));
         }
         return;
       }
@@ -75,7 +76,7 @@ export interface AgentsCenterWiring {
     readonly loading: boolean;
     readonly switchTab: (tabId: string) => Promise<void>;
   };
-  readonly setTerminalMode: (value: boolean) => void;
+  readonly setTerminalMode: (value: boolean, tabId?: string) => void;
   readonly dismiss: () => void;
   readonly focusRequest: AgentFocusRequest | null | undefined;
   readonly onFocusHandled: (() => void) | undefined;
@@ -85,7 +86,7 @@ export interface AgentsCenterWiring {
 /** Liga a Central de Agentes ao shell: foco vindo de fora e clique nos nós. */
 export function useAgentsCenter(wiring: AgentsCenterWiring) {
   const { setTerminalMode, controller } = wiring;
-  const showClaudeCli = useCallback(() => setTerminalMode(true), [setTerminalMode]);
+  const showClaudeCli = useCallback((tabId: string) => setTerminalMode(true, tabId), [setTerminalMode]);
   useAgentFocus({
     request: wiring.focusRequest,
     tabs: controller.tabs,

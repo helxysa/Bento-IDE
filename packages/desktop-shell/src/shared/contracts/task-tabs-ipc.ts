@@ -30,6 +30,7 @@ export const TASK_TAB_IPC_CHANNELS = {
   SET_CLAUDE_TERMINAL: 'bento:task-tabs:set-claude-terminal',
   /** Main → barra do Bento: largura real do painel do Claude CLI, com a aba dona (vinda do remetente). */
   CLAUDE_PANEL_WIDTH_CHANGED: 'bento:task-tabs:claude-panel-width-changed',
+  CLAUDE_PANEL_STATE_CHANGED: 'bento:task-tabs:claude-panel-state-changed',
   /** Main → barra do Bento: a lista de abas do projeto mudou por fora (`open_tab`, `create_worktree`); a ativa não muda. */
   TABS_CHANGED: 'bento:task-tabs:tabs-changed'
 } as const;
@@ -87,6 +88,12 @@ export interface ClaudePanelWidthEvent {
   readonly widthPx: number;
 }
 
+export interface ClaudePanelStateEvent {
+  readonly tabId: string;
+  readonly state: 'closed' | 'failed';
+  readonly message?: string | undefined;
+}
+
 export interface TaskTabsBridgeApi {
   list(projectId: string): Promise<IpcResponse<ReadonlyArray<TaskTabDto>>>;
   open(input: OpenTabRequest): Promise<IpcResponse<TabActivationResult>>;
@@ -119,5 +126,6 @@ export interface TaskTabsBridgeApi {
   /** Alt+número ou Alt+T digitado dentro do editor/terminal da aba (a view do Theia não chega ao shell). */
   onTabShortcut(listener: (shortcut: TabShortcut) => void): () => void;
   onClaudePanelWidth(listener: (event: ClaudePanelWidthEvent) => void): () => void;
+  onClaudePanelState(listener: (event: ClaudePanelStateEvent) => void): () => void;
   onTabsChanged(listener: (event: TabsChangedEvent) => void): () => void;
 }
