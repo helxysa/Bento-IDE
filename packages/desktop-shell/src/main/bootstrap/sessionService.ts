@@ -28,7 +28,8 @@ async function serve(socketPath: string): Promise<void> {
     openConsole: consoles.open,
     processes,
     windowsBuild: Number(os.release().split('.')[2] ?? 0),
-    finished: () => process.exit(0)
+    // Nunca `process.exit`: ele espera as threads do `node-pty` (uma por console, até 1 s depois de fechado) e às vezes não volta.
+    finished: () => process.kill(process.pid)
   });
   await server.listen(address.pipe).catch(() => process.exit(0));
 }

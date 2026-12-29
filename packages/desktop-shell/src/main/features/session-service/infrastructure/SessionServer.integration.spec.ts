@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -154,6 +154,20 @@ describe('serviço de sessões do Windows', { timeout: 60_000 }, () => {
     expect(await client.list()).toEqual([]);
     await sessions.terminals.ensureSession({ sessionName: 'bento_a', workingDirectory: sessions.dir, tabIndex: 1, portOffset: 0, keepOutputOnExit: true });
     expect(await sessions.terminals.listSessions()).toEqual(['bento_a']);
+  });
+
+  it('mandado parar, sai mesmo com uma thread ocupada (o node-pty deixa uma por console): preso, ele seguraria o endereço', async () => {
+    const { address, launch, sessions } = await setup();
+    await sessions.powerOff();
+    const busy = path.join(sessions.dir, 'ocupada.cjs');
+    // Só na principal: o `--require` vale também para cada thread nova.
+    fs.writeFileSync(busy, `const { isMainThread, Worker } = require('node:worker_threads'); if (isMainThread) new Worker("require('node:crypto').pbkdf2Sync('a', 'b', 1e8, 64, 'sha512')", { eval: true });`);
+    const entry = await sessionServiceEntry();
+    const startService = (): void => void spawn(process.execPath, ['--require', busy, entry, sessions.socketPath], { stdio: 'ignore', windowsHide: true });
+    const client = new SessionServiceClient({ address, startService });
+    await client.create(launch('bento_a', FOREVER));
+    await client.stop();
+    await vi.waitFor(async () => expect(await servicesAt(sessions.socketPath)).toEqual([]), { timeout: 5000, interval: 50 });
   });
 
   it('quem olha e não acompanha faz o programa esperar, sem encher a memória nem travar as outras sessões; depois recebe tudo', async () => {
