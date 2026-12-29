@@ -1,3 +1,4 @@
+import { LatestByKey } from '../LatestByKey';
 import fs from 'node:fs';
 import { detectAutomaticShares } from '../infrastructure/SharedPathsLinker';
 import {
@@ -54,6 +55,8 @@ export interface TaskTabIpcControllerDeps {
 }
 
 export class TaskTabIpcController {
+  private readonly claudeRequests = new LatestByKey();
+
   public constructor(private readonly deps: TaskTabIpcControllerDeps) {}
 
   public register(): void {
@@ -153,13 +156,15 @@ export class TaskTabIpcController {
   private registerTerminalAndFileHandlers(): void {
     this.registerHandler(TASK_TAB_IPC_CHANNELS.SET_CLAUDE_TERMINAL, async (payload) => {
       const parsed = claudeTerminalSchema.parse(payload);
+      const isLatest = this.claudeRequests.begin(parsed.tab.tabId);
       if (!parsed.visible) {
         await this.deps.viewPool.setClaudeTerminal({ tabId: parsed.tab.tabId, visible: false, widthPx: parsed.widthPx });
         return { ok: true, data: { accountLabel: null, browserOutdated: false, claudeOutdated: null, toolsOutdated: null } };
       }
       const restart = parsed.restart === true;
       const launch = await this.deps.claudeTerminal.prepare(parsed.tab, restart, parsed.resume === true);
-      const delivered = await this.deps.viewPool.setClaudeTerminal({ tabId: parsed.tab.tabId, visible: true, widthPx: parsed.widthPx, launch, restart });
+      // Enquanto preparava, veio outro pedido da aba (desligar, por exemplo): o "mostrar" não passa por cima.
+      const delivered = !isLatest() || await this.deps.viewPool.setClaudeTerminal({ tabId: parsed.tab.tabId, visible: true, widthPx: parsed.widthPx, launch, restart });
       if (!delivered) {
         return { ok: false, error: { code: 'IDE_VIEW_NOT_LOADED', message: 'O IDE desta aba não está carregado. Troque de aba e clique em CLI de novo.' } };
       }

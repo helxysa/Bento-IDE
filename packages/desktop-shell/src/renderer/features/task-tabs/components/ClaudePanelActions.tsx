@@ -47,8 +47,10 @@ export function ClaudePanelActions({ chat, claudeCli, onToggleTerminal, onOpenAg
     if (board.open && chat.open && !claudeCli.terminalMode) {
       return;
     }
-    if (claudeCli.terminalMode) {
-      claudeCli.setTerminalMode(false);
+    const wasCli = claudeCli.terminalMode;
+    // Também com o botão apagado (falha, `exit`): o Chat é o desligar do CLI (R86).
+    claudeCli.setTerminalMode(false);
+    if (wasCli) {
       chat.openChat();
       return;
     }

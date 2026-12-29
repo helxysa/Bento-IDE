@@ -48,3 +48,18 @@ export function dismissOfferForSession(projectId: string): void {
 export function shouldOfferInstall(skills: ProjectSkillsDto | null): boolean {
   return skills?.offerInstall === true && !dismissedThisSession.has(skills.projectId);
 }
+
+export interface SkillsNoticeInput {
+  /** A pessoa clicou no botão Skills: aviso nunca abre sozinho, porque cobre a IDE (R87). */
+  readonly asked: boolean;
+  readonly panelOpen: boolean;
+  readonly offerPending: boolean;
+  readonly reopenPending: boolean;
+}
+
+export function skillsNoticeToShow({ asked, panelOpen, offerPending, reopenPending }: SkillsNoticeInput): 'offer' | 'reopen' | null {
+  if (!asked || panelOpen) {
+    return null;
+  }
+  return offerPending ? 'offer' : reopenPending ? 'reopen' : null;
+}
