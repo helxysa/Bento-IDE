@@ -7,6 +7,7 @@ import { _electron as electron, type ElectronApplication } from '@playwright/tes
 import { sessionAddressOf } from '../../packages/desktop-shell/src/main/features/session-service/infrastructure/sessionAddress';
 import { SessionServiceClient } from '../../packages/desktop-shell/src/main/features/session-service/infrastructure/SessionServiceClient';
 import { locateGit } from '../../packages/desktop-shell/src/main/platform/gitBinary';
+import { removeTree } from '../../packages/desktop-shell/src/main/shared/heldFiles';
 import { fakeProgram } from '../support/fakeProgram';
 
 const run = promisify(execFile);
@@ -95,5 +96,5 @@ export async function closeBento(app: ElectronApplication | null, root: string):
     main.kill('SIGKILL');
   }
   await (onWindows ? sessionService(root).stop() : tmux(root, 'kill-server')).catch(() => undefined);
-  await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  await removeTree(root);
 }
