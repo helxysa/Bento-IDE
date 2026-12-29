@@ -58,13 +58,27 @@ describe('tela guardada de uma sessão', () => {
     expect(screen.title).toBe('meu título');
   });
 
-  it('cresce no ponto da saída em que o console cresceu: depois dele, a tela redesenhada já teria rolado', async () => {
-    const screen = await screenWith('PS C:\\> ');
-    const resized = screen.resizeWithConsole({ cols: 40, rows: 12 });
-    await new Promise<void>((done) => screen.write(`\x1b[8;12;40t\x1b[HPS C:\\> ${'\r\n'.repeat(11)}\x1b[1;9H`, done));
-    await resized;
-    expect(screen.text()).toBe(`PS C:\\> ${'\n'.repeat(12)}`);
-  });
+  const numbered = (from: number, to: number): string[] => Array.from({ length: to - from + 1 }, (_, index) => `linha ${from + index}`);
+  /** O que o console escreve ao mudar de tamanho: a tela dele inteira, com o cursor no fim do texto. */
+  const repaint = (lines: ReadonlyArray<string>, rows: number, column: number): string =>
+    `\x1b[?25l\x1b[H${[...lines, ...Array.from({ length: rows - lines.length }, () => '')].map((line) => `${line}\x1b[K`).join('\r\n')}\x1b[${lines.length};${column}H\x1b[?25h`;
+  const RESIZES: Readonly<Record<string, readonly [before: string, rows: number, output: string, after: ReadonlyArray<string>]>> = {
+    'cresce sem rolar a tela redesenhada': ['PS> ', 12, repaint(['PS>'], 12, 5), ['PS> oi']],
+    'encolhe sem perder o que sai da tela': [[...numbered(1, 20), 'PS> '].join('\r\n'), 5, repaint([...numbered(17, 20), 'PS>'], 5, 5), [...numbered(1, 20), 'PS> oi']],
+    'encolhe com uma linha ainda por rolar': [numbered(1, 20).join('\r\n'), 5, `\x1b[5;1H\n${repaint(numbered(17, 21), 5, 9)}`, [...numbered(1, 20), 'linha 21oi']],
+    'cursor no alto: o redesenho começa sem mover o cursor': ['a\x1b[2J\x1b[H', 12, `\x1b[?25l${Array.from({ length: 12 }, () => '\x1b[K').join('\r\n')}\x1b[H\x1b[?25h`, ['oi']]
+  };
+
+  for (const [name, [before, rows, output, after]] of Object.entries(RESIZES)) {
+    it(`muda de tamanho junto com o console: ${name}`, async () => {
+      const screen = await screenWith(before);
+      const resized = screen.resizeWithConsole({ cols: 40, rows });
+      await new Promise<void>((done) => screen.write(output, done));
+      await resized;
+      await new Promise<void>((done) => screen.write('oi', done));
+      expect(screen.text().trimEnd().split('\n')).toEqual(after);
+    });
+  }
 
   it('a posição do cursor só existe quando já há texto', async () => {
     expect((await screenWith('')).cursor()).toBeNull();

@@ -122,14 +122,27 @@ export class ServiceSession {
   public resize(size: TerminalSize): Promise<void> {
     if (size.cols !== this.size.cols || size.rows !== this.size.rows) {
       this.size = size;
-      if (this.console) {
-        this.console.resize(size);
-        this.resized = this.screen.resizeWithConsole(size);
-      } else {
-        this.screen.resize(size);
-      }
+      // Um de cada vez: com dois pedidos no ar não dá para saber de qual é o redesenho que chega.
+      this.resized = this.resized.then(() => this.fit(size));
     }
     return this.resized;
+  }
+
+  private fit(size: TerminalSize): Promise<void> | void {
+    if (this.closed || size !== this.size) {
+      return;
+    }
+    if (!this.console) {
+      this.screen.resize(size);
+      return;
+    }
+    const fitted = this.screen.resizeWithConsole(size);
+    try {
+      this.console.resize(size);
+    } catch {
+      // O programa acabou de sair: o seguinte já abre neste tamanho.
+    }
+    return fitted;
   }
 
   /** Fecha o console; os processos soltos dele são de quem chamou. */

@@ -3,8 +3,8 @@ import { restoreScreen, screenLines } from './screenText';
 import { type TerminalSize } from './sessionProtocol';
 
 const SCROLLBACK_LINES = 5000;
-/** Windows antigo pode não marcar a mudança de tamanho na saída: depois disso a tela muda assim mesmo. */
-const RESIZE_MARK_LIMIT_MS = 300;
+/** Console que não redesenha ao mudar de tamanho: depois disso a tela muda assim mesmo. */
+const REPAINT_LIMIT_MS = 300;
 
 /** A tela de uma sessão, guardada por um emulador sem janela: é ela que volta quando alguém se liga. */
 export class SessionScreen {
@@ -12,15 +12,13 @@ export class SessionScreen {
   private currentTitle = '';
   private cursorHidden = false;
   /** Tamanho novo à espera do ponto certo da saída. */
-  private sizing: { readonly size: TerminalSize; readonly apply: () => void; readonly cancel: () => void } | null = null;
+  private sizing: { readonly rows: number; readonly apply: () => void; readonly cancel: () => void } | null = null;
 
   public constructor(size: TerminalSize, windowsBuild: number) {
     this.terminal = new Terminal({
       ...size,
       scrollback: SCROLLBACK_LINES,
       allowProposedApi: true,
-      // Sem isto o xterm não entrega o aviso de tamanho do console a quem o escuta (abaixo).
-      windowOptions: { setWinSizeChars: true },
       windowsPty: { backend: 'conpty', buildNumber: windowsBuild }
     });
     this.terminal.onTitleChange((title) => {
@@ -32,10 +30,11 @@ export class SessionScreen {
         return false;
       });
     }
-    // O console escreve `ESC[8;<linhas>;<colunas>t` no ponto da saída em que passa ao tamanho novo.
-    this.terminal.parser.registerCsiHandler({ final: 't' }, ([kind, rows, cols]) => {
+    // Ao mudar de tamanho o console redesenha a tela: vai ao alto dela ou, se ainda há linha por rolar, primeiro ao pé.
+    // shortcut: programa que vá ao alto nesses milissegundos adianta a mudança e pode custar uma linha; ver se alguém notar.
+    this.terminal.parser.registerCsiHandler({ final: 'H' }, ([row, column]) => {
       const { sizing } = this;
-      if (sizing && kind === 8 && rows === sizing.size.rows && cols === sizing.size.cols) {
+      if (sizing && Number(column ?? 0) <= 1 && (Number(row) <= 1 || row === sizing.rows)) {
         sizing.apply();
       }
       return false;
@@ -66,7 +65,12 @@ export class SessionScreen {
    * ainda escreveu no tamanho antigo seria coberto quando ele redesenha a tela no novo.
    */
   public resizeWithConsole(size: TerminalSize): Promise<void> {
-    this.sizing?.cancel();
+    const { cursorX, cursorY } = this.terminal.buffer.active;
+    // Já no alto, o console redesenha sem ir até lá; e não há linha a perder.
+    if (cursorX + cursorY === 0) {
+      this.resize(size);
+      return Promise.resolve();
+    }
     return new Promise((done) => {
       const finish = (): void => {
         clearTimeout(limit);
@@ -77,8 +81,8 @@ export class SessionScreen {
         this.resize(size);
         finish();
       };
-      const limit = setTimeout(apply, RESIZE_MARK_LIMIT_MS);
-      this.sizing = { size, apply, cancel: finish };
+      const limit = setTimeout(apply, REPAINT_LIMIT_MS);
+      this.sizing = { rows: size.rows, apply, cancel: finish };
     });
   }
 

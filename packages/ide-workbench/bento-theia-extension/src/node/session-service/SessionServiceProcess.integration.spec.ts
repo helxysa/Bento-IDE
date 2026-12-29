@@ -2,6 +2,8 @@ import 'reflect-metadata';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
+import { Terminal } from '@xterm/headless';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { openTestSessions, type TestSessions, windowsOnly } from '@bento/test-support';
 import { type ShellProcess, type ShellProcessOptions } from '@theia/terminal/lib/node/shell-process.js';
@@ -81,6 +83,37 @@ windowsOnly('no Linux o Theia roda o tmux attach').describe('terminal do Theia l
     await vi.waitFor(() => expect(view.shown()).toContain('90020'), WAIT);
     await sessions.terminals.killSession('bento_aba_claude');
     await vi.waitFor(() => expect(view.ends).toEqual([0]), WAIT);
+  });
+
+  it.each([
+    ['alto, medido antes de a tela chegar', 31, 0],
+    ['baixo, medido depois', 10, 400]
+  ])('fechar e reabrir não perde nem repete linha, aqui e na tela guardada: terminal %s', async (_name, rows, measuredAfter) => {
+    await session('bento_aba_claude');
+    /** Como o Theia: cria em 80x24 e só depois mede o painel. */
+    const look = async (typed: string, expected: string): Promise<string[]> => {
+      const { terminal } = await open({ ...asked('bento_aba_claude'), cols: 80, rows: 24 });
+      const page = new Terminal({ cols: 80, rows: 24, allowProposedApi: true, windowsPty: { backend: 'conpty' } });
+      terminal.createOutputStream().on('data', (chunk) => page.write(String(chunk)));
+      const lines = (): string[] => Array.from({ length: page.buffer.active.length }, (_, row) => page.buffer.active.getLine(row)?.translateToString(true) ?? '').filter((line) => line !== '');
+      await new Promise((resolve) => setTimeout(resolve, measuredAfter));
+      page.resize(110, rows);
+      terminal.resize(110, rows);
+      await vi.waitFor(() => expect(lines().at(-1)).toMatch(/PS .*>/), WAIT);
+      terminal.write(typed);
+      await vi.waitFor(() => expect(lines().join('\n')).toContain(expected), WAIT);
+      terminal.kill();
+      return lines();
+    };
+    const numbers = (lines: ReadonlyArray<string>): string[] => lines.filter((line) => line.startsWith('linha '));
+    const all = Array.from({ length: 60 }, (_, index) => `linha ${index + 1}`);
+
+    await look('1..60 | % { "linha $_" }; "fim"\r', '\nfim\nPS ');
+    await look('um', '> um');
+    const last = await look(' dois', '> um dois');
+    const stored = stripVTControlCharacters(await sessions.screen('bento_aba_claude')).split('\n').map((line) => line.trimEnd()).filter((line) => line !== '');
+    expect(numbers(last)).toEqual(all);
+    expect(stored).toEqual(last);
   });
 
   it('sessão que não existe: diz o motivo no terminal e fecha com erro', async () => {

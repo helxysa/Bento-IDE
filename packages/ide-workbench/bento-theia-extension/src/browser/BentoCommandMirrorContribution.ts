@@ -1,10 +1,13 @@
 import { ApplicationShell, type FrontendApplicationContribution } from '@theia/core/lib/browser';
 import { type TabBarToolbarContribution, type TabBarToolbarRegistry } from '@theia/core/lib/browser/shell/tab-bar-toolbar';
 import { type CommandContribution, type CommandRegistry } from '@theia/core/lib/common/command';
+import { OS } from '@theia/core/lib/common/os';
 import { inject, injectable } from '@theia/core/shared/inversify';
 import { TerminalService } from '@theia/terminal/lib/browser/base/terminal-service';
 import { type TerminalWidget } from '@theia/terminal/lib/browser/base/terminal-widget';
+import { type TerminalWidgetImpl } from '@theia/terminal/lib/browser/terminal-widget-impl';
 import { commandTerminalId, isCommandTerminalId } from './commandMirror.js';
+import { followConsoleResize } from './consoleResize.js';
 import { isBottomTerminalId } from './terminalToggle.js';
 import { guardTerminalRendering, type TerminalInternals } from './terminalWebgl.js';
 
@@ -55,7 +58,10 @@ export class BentoCommandMirrorContribution implements FrontendApplicationContri
     // Fechado no main (limite de terminais da aba): a aba do terminal sai junto.
     this.api?.onClosed?.((sessionName) => this.terminals.getById(commandTerminalId(sessionName))?.dispose());
     // Terminais de comando sem WebGL; os outros (Claude incluído) sobrevivem à perda do contexto.
-    const guard = (widget: TerminalWidget) => guardTerminalRendering(widget as unknown as TerminalInternals, isCommandTerminalId(widget.id));
+    const guard = (widget: TerminalWidget) => {
+      guardTerminalRendering(widget as unknown as TerminalInternals, isCommandTerminalId(widget.id));
+      followConsoleResize((widget as TerminalWidgetImpl).getTerminal(), OS.backend.isWindows);
+    };
     this.terminals.all.forEach(guard);
     this.terminals.onDidCreateTerminal(guard);
   }

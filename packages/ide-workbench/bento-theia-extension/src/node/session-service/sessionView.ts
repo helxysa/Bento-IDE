@@ -28,6 +28,9 @@ export interface SessionViewEvents {
 
 type FromService = { readonly data: string } | { readonly result: unknown } | { readonly exit: number } | { readonly error: string };
 
+/** Apaga tela, histórico e modos: o que vem depois é a tela inteira. */
+const BLANK = '\x1bc';
+
 const encode = (message: object): string => `${JSON.stringify(message)}\n`;
 
 export interface FirstLook {
@@ -42,6 +45,8 @@ export class SessionView {
   private readonly socket: net.Socket;
   /** O que a pessoa fizer antes de os dois lados se reconhecerem espera aqui. */
   private readonly waiting: string[];
+  /** O tamanho com que o Theia cria o terminal; null depois que ele mediu o painel. */
+  private created: FirstLook | null;
   private trusted = false;
   private ended = false;
   private pending = '';
@@ -51,6 +56,7 @@ export class SessionView {
     first: FirstLook,
     private readonly events: SessionViewEvents
   ) {
+    this.created = first;
     this.waiting = [encode({ op: 'attach', ...first })];
     this.socket = net.connect(address.pipe);
     this.socket.setEncoding('utf8');
@@ -64,8 +70,15 @@ export class SessionView {
     this.send({ op: 'write', data });
   }
 
+  /** Na primeira medida do painel a tela vem inteira de novo: a outra pode ter chegado num terminal já de outro tamanho. */
   public resize(cols: number, rows: number): void {
-    this.send({ op: 'resize', cols, rows });
+    const { created } = this;
+    if (created && (cols !== created.cols || rows !== created.rows)) {
+      this.created = null;
+      this.send({ op: 'attach', name: created.name, cols, rows });
+    } else {
+      this.send({ op: 'resize', cols, rows });
+    }
   }
 
   /** Deixa de ver; a sessão continua. */
@@ -97,7 +110,7 @@ export class SessionView {
     } else if ('data' in message) {
       this.events.onData(message.data);
     } else if ('result' in message) {
-      this.events.onData(String(message.result));
+      this.events.onData(`${BLANK}${String(message.result)}`);
     } else {
       this.end('error' in message ? message.error : null);
     }
