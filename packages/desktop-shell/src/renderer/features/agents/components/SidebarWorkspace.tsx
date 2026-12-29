@@ -14,27 +14,28 @@ export interface SidebarWorkspaceProps {
   readonly onSelect: (target: AgentTarget) => void;
 }
 
-/** Projeto que abre ao clicar no nome do workspace: o último usado nele, se ainda existe. */
-function projectToEnter(workspace: AgentWorkspaceDto, currentWorkspaceId: string): string | null {
-  if (workspace.workspaceId === currentWorkspaceId) {
-    return null;
-  }
+/** Projeto que abre ao entrar pelo nome do workspace: o último usado nele, se ainda existe. */
+function projectToEnter(workspace: AgentWorkspaceDto): string | null {
   const last = lastProjectOf(workspace.workspaceId);
   return workspace.projects.some((project) => project.projectId === last) ? last : null;
 }
 
 export function SidebarWorkspace({ workspace, expanded, current, memory, onToggle, onSelect }: SidebarWorkspaceProps) {
   const { workspaceId, workspaceName } = workspace;
+  const here = workspaceId === current.workspaceId;
+  const enter = () => onSelect({ workspaceId, projectId: projectToEnter(workspace), tabId: null });
   return (
     <li className="relative">
       <WorkspaceColorEdge color={workspace.color} side="left" />
-      <div className="flex h-7 items-center gap-0.5 pl-1 pr-1">
-        <button type="button" onClick={onToggle} aria-expanded={expanded} aria-label={`${expanded ? 'Recolher' : 'Expandir'} ${workspaceName}`} data-testid={`sidebar-expand-${workspaceId}`} className={`flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-zinc-500 hover:bg-white/[0.09] ${FOCUS_RING}`}>
-          {expanded ? <ChevronDown size={12} strokeWidth={1.6} /> : <ChevronRight size={12} strokeWidth={1.6} />}
-        </button>
-        <button type="button" disabled={workspace.projects.length === 0} onClick={() => onSelect({ workspaceId, projectId: projectToEnter(workspace, current.workspaceId), tabId: null })} data-testid={`sidebar-workspace-${workspaceId}`} className={`min-w-0 flex-1 cursor-pointer truncate rounded-md py-1 text-left font-medium text-zinc-100 hover:bg-white/[0.05] disabled:cursor-default disabled:text-zinc-500 ${FOCUS_RING}`}>
-          {workspaceName}
-        </button>
+      <div className="flex h-7 items-center gap-1 pl-1 pr-1">
+        <div className="flex min-w-0 flex-1 items-center rounded-md hover:bg-white/[0.05]">
+          <button type="button" onClick={onToggle} aria-expanded={expanded} aria-label={`${expanded ? 'Recolher' : 'Expandir'} ${workspaceName}`} data-testid={`sidebar-expand-${workspaceId}`} className={`flex h-6 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-zinc-500 hover:text-zinc-100 ${FOCUS_RING}`}>
+            {expanded ? <ChevronDown size={12} strokeWidth={1.6} /> : <ChevronRight size={12} strokeWidth={1.6} />}
+          </button>
+          <button type="button" disabled={workspace.projects.length === 0} onClick={here ? onToggle : enter} aria-expanded={here ? expanded : undefined} data-testid={`sidebar-workspace-${workspaceId}`} className={`min-w-0 flex-1 cursor-pointer truncate rounded-md py-1 pl-0.5 text-left font-medium text-zinc-100 disabled:cursor-default disabled:text-zinc-500 ${FOCUS_RING}`}>
+            {workspaceName}
+          </button>
+        </div>
         <WorkspaceReminders workspaceId={workspaceId} workspaceName={workspaceName} reminders={workspace.reminders} testIdPrefix="sidebar-" />
       </div>
       {expanded ? (

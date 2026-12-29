@@ -8,7 +8,7 @@ A sessão do Claude CLI do terminal nativo de uma aba: tmux `<sessão da aba>_cl
 De onde vem: só metadados do tmux (`pane_title` para o título, `session_activity` para o "há X") e a árvore de processos (`ps`). Nada da saída do terminal é lido. A consulta é a cada 5 s, com a lateral aberta e a janela visível.
 
 ## Navegação
-- O nome do workspace abre o último projeto usado nele; o nome do projeto ou da aba vai direto. A seta só abre a lista.
+- O nome do workspace abre o último projeto usado nele; o nome do projeto ou da aba vai direto. No workspace em que você já está, o nome abre e fecha a lista. A seta só abre e fecha, sem sair de onde está.
 - Navegar pela lateral não liga nem desliga o CLI. Clicar num agente no Quadro liga.
 
 ## Limites
