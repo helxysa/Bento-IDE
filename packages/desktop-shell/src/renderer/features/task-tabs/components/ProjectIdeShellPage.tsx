@@ -170,7 +170,7 @@ export function ProjectIdeShellPage({
       </div>
 
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        <ViewBackdrop hidden={board.open} />
+        <ViewBackdrop hidden={board.open} tabId={controller.activeTabId} />
         <IdeMainArea
           workspace={workspace}
           boardOpen={board.open}

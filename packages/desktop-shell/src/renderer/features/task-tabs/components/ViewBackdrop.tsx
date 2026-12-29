@@ -1,13 +1,20 @@
+import { useRef } from 'react';
 import { useViewSnapshot } from '../hooks/useIdeViewCover';
 
 export interface ViewBackdropProps {
   /** O Quadro ocupa o lugar da view: sem foto atrás dele. */
   readonly hidden: boolean;
+  readonly tabId: string | null;
 }
 
-export function ViewBackdrop({ hidden }: ViewBackdropProps) {
+export function ViewBackdrop({ hidden, tabId }: ViewBackdropProps) {
   const src = useViewSnapshot();
-  if (!src || hidden) {
+  // A foto é da aba em que foi tirada: trocou de aba por baixo do modal, ela não vale.
+  const shot = useRef({ src, tabId });
+  if (shot.current.src !== src) {
+    shot.current = { src, tabId };
+  }
+  if (!src || hidden || shot.current.tabId !== tabId) {
     return null;
   }
   return (

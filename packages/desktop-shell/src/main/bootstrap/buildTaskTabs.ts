@@ -125,6 +125,7 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
 
 /** IPC que atende as views do Theia de cada aba: largura do painel, pré-carga e pastas do explorador. */
 function buildViewIpcs(deps: TaskTabsWiringDeps): ReadonlyArray<{ register(): void }> {
+  deps.claudeTerminal.onBeforeReplace((tabId) => deps.viewPool.detachClaude(tabId));
   const panelWidth = new ClaudePanelWidthIpcController({
     onClosed: (tabId) => deps.viewPool.forgetClaude(tabId),
     tabIdForWebContents: (id) => deps.viewPool.tabIdForWebContents(id),

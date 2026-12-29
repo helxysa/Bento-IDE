@@ -94,7 +94,8 @@ export class ClaudePanelReporter {
     if (target?.closest?.('.lm-SplitPanel-handle')) {
       // Outro arrasto logo em seguida: o fim do anterior não pode ler o meio deste.
       window.clearTimeout(this.dragTimer);
-      this.dragFrom = this.view.shownWidth() ?? null;
+      // Com o fim do anterior pendente, o começo continua sendo o primeiro.
+      this.dragFrom ??= this.view.shownWidth() ?? null;
     }
   }
 
@@ -138,7 +139,14 @@ export class ClaudePanelReporter {
 
   private changed(): void {
     this.view.relayout();
-    if (performance.now() < this.applyingUntil || this.dragFrom !== null) {
+    const applying = this.applyingUntil - performance.now();
+    if (applying > 0) {
+      // Ainda abrindo: confere quando assentar, para um recolhimento no meio não se perder.
+      window.clearTimeout(this.timer);
+      this.timer = window.setTimeout(() => this.changed(), applying);
+      return;
+    }
+    if (this.dragFrom !== null) {
       return;
     }
     if (this.view.collapsedOutsideBento()) {

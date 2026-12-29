@@ -69,6 +69,11 @@ export abstract class IdeViewActions {
     return view.webContents.executeJavaScript(claudeTerminalScript(request)).then(() => true, () => false);
   }
 
+  /** A sessão tmux vai ser recriada: o Theia descarta o terminal antigo, sem avisar que fechou. */
+  public async detachClaude(tabId: string): Promise<void> {
+    await this.runInView(this.views.get(tabId), claudeTerminalScript({ visible: false, widthPx: null, restart: true }), false);
+  }
+
   /** O CLI fechou na tela: a view que recarregar não o reabre sozinha. */
   public forgetClaude(tabId: string): void {
     this.claudeStates.delete(tabId);

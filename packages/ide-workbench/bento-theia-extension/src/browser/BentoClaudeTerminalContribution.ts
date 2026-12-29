@@ -101,6 +101,11 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
 
   private async apply(detail: ClaudeTerminalDetail): Promise<void> {
     await this.state.layoutReady;
+    if (detail.restart) {
+      this.replacing = true;
+      this.terminals.getById(CLAUDE_TERMINAL_ID)?.dispose();
+      this.replacing = false;
+    }
     if (!detail.visible || !detail.launch) {
       await this.hide();
       return;
@@ -114,11 +119,6 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
   }
 
   private async open(detail: ClaudeTerminalDetail, launch: ClaudeTerminalLaunch): Promise<void> {
-    if (detail.restart) {
-      this.replacing = true;
-      this.terminals.getById(CLAUDE_TERMINAL_ID)?.dispose();
-      this.replacing = false;
-    }
     const currentWidth = this.shownWidth() ?? null;
     const terminal = await this.ensureTerminal(launch);
     await this.show(terminal, currentWidth, detail.widthPx);

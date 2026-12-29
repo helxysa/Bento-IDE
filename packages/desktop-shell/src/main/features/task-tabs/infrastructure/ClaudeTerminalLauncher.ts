@@ -23,7 +23,14 @@ export { buildClaudeCommand } from './claudeCommand';
 export class ClaudeTerminalLauncher {
   private readonly sessionAccounts = new Map<string, string | null>();
 
+  private beforeReplace: (tabId: string) => Promise<unknown> = async () => undefined;
+
   public constructor(private readonly deps: ClaudeTerminalLauncherDeps) {}
+
+  /** Avisado antes de matar a sessão para recriá-la: quem está anexado solta antes (não é o CLI fechando). */
+  public onBeforeReplace(listener: (tabId: string) => Promise<unknown>): void {
+    this.beforeReplace = listener;
+  }
 
   /**
    * `resume` (só com `restart`): o Claude novo volta à mesma conversa (`--continue`). `initialPrompt`
@@ -35,6 +42,9 @@ export class ClaudeTerminalLauncher {
     const sessionName = claudeSessionName(tab.tmuxSessionName);
     // Se o Claude já saiu (sobrou só o shell), reabre com a config atual em vez de reanexar no shell.
     const relaunch = restart || (await this.claudeExited(tab.tmuxSessionName, sessionName));
+    if (relaunch) {
+      await this.beforeReplace(tab.tabId);
+    }
     const existed = await this.sessionPreexisted(sessionName, relaunch);
     const resumeNow = await this.shouldResume(tab.tmuxSessionName, sessionName, { relaunch, keepConversation: resume === true });
     const { command, tools, outdated } = await this.commandFor(tab, claudeBin, configDirOf(account), {

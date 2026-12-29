@@ -8,7 +8,7 @@ import {
 import { CLAUDE_PANEL_IPC_CHANNELS } from '../../../../shared/contracts/claude-panel-ipc';
 
 const widthSchema = z.number().finite().min(1).max(10000);
-const stateSchema = z.object({ state: z.enum(['closed', 'failed']), message: z.string().max(500).optional() });
+const stateSchema = z.object({ state: z.enum(['closed', 'failed']), message: z.string().transform((text) => text.slice(0, 500)).optional() });
 
 export interface ClaudePanelWidthIpcControllerDeps {
   readonly onClosed: (tabId: string) => void;

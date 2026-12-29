@@ -88,6 +88,27 @@ describe('avisos do painel do CLI', () => {
     expect([sent, panel.width]).toEqual([[500], 500]);
   });
 
+  it('um clique no divisor logo depois do arrasto não perde a largura', async () => {
+    await open(null);
+    listeners.get('pointerdown')!(handle);
+    panel.width = 450;
+    listeners.get('pointerup')!();
+    listeners.get('pointerdown')!(handle);
+    listeners.get('pointerup')!();
+    await settle();
+    expect([sent, panel.width]).toEqual([[450], 450]);
+  });
+
+  it('recolher enquanto ainda abre também avisa o Bento', async () => {
+    const target = reporter();
+    panel.width = target.applying(null);
+    target.watch();
+    panel.collapsed = true;
+    resized();
+    await settle();
+    expect(sent).toEqual(['closed']);
+  });
+
   it('mudança que não é arrasto volta para a devida, sem guardar (L4)', async () => {
     await open(null);
     panel.width = 320;
