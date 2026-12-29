@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { type ProjectDto, type TaskTabDto, type WorkspaceDto } from '@bento/core-domain';
 import { type NewTabChoice } from '../../../../shared/contracts/task-tabs-ipc';
+import { closeNoticeLater } from '../model/closeNoticeLater';
 import { rememberProjectTabs } from '../model/projectTabsMemory';
 import { useExternalTabChanges } from './useExternalTabChanges';
 import { useProjectTabsBootstrap } from './useProjectTabsBootstrap';
@@ -19,6 +20,9 @@ export interface TaskTabsControllerState {
   readonly creatingTabs: number;
   readonly error: string | null;
   readonly clearError: () => void;
+  /** Motivo de a última aba pedida não ter aberto; some sozinho. */
+  readonly openError: string | null;
+  readonly clearOpenError: () => void;
   readonly openNewTab: (choice?: NewTabChoice) => Promise<void>;
   readonly switchTab: (tabId: string) => Promise<void>;
   readonly requestCloseTab: (tab: TaskTabDto) => Promise<void>;
@@ -44,9 +48,13 @@ export function useTaskTabsController(
   const [activeFileName, setActiveFileName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creatingTabs, setCreatingTabs] = useState(0);
+  const [openError, setOpenError] = useState<string | null>(null);
+  const clearOpenError = useCallback(() => setOpenError(null), []);
+  useEffect(() => closeNoticeLater(openError, clearOpenError), [openError, clearOpenError]);
 
   const openNewTab = useCallback(async (choice?: NewTabChoice) => {
     setError(null);
+    setOpenError(null);
     setCreatingTabs((count) => count + 1);
     const response = await window.bentoApi.taskTabs
       .open({
@@ -59,7 +67,7 @@ export function useTaskTabsController(
       })
       .finally(() => setCreatingTabs((count) => count - 1));
     if (!response.ok) {
-      setError(response.error.message);
+      setOpenError(response.error.message);
       return;
     }
     setTabs(response.data.tabs);
@@ -127,6 +135,8 @@ export function useTaskTabsController(
     creatingTabs,
     error,
     clearError,
+    openError,
+    clearOpenError,
     openNewTab,
     switchTab,
     requestCloseTab: closing.requestCloseTab,

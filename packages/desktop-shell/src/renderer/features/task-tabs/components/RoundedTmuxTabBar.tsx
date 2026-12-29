@@ -5,6 +5,7 @@ import { type NewTabSource } from '../hooks/useEnvironmentRepositories';
 import { BranchMetaSegment } from './BranchMetaSegment';
 import { CreatingTabSegment } from './CreatingTabSegment';
 import { NewTabBranchMenu } from './NewTabBranchMenu';
+import { OpenTabErrorSegment } from './OpenTabErrorSegment';
 import { PillTabItem } from './PillTabItem';
 import { RenameTaskMenu } from './RenameTaskMenu';
 
@@ -22,6 +23,8 @@ export interface RoundedTmuxTabBarProps {
   readonly reviewSlot?: ReactNode;
   /** Abas sendo criadas no main: um segmento "Criando…" por aba, até ela chegar. */
   readonly creatingTabs?: number;
+  readonly openError: string | null;
+  readonly onClearOpenError: () => void;
 }
 
 /** Barra de abas estilo tmux: abas e botões são segmentos da altura toda, separados por linha fina. */
@@ -36,7 +39,9 @@ export function RoundedTmuxTabBar({
   newTabSource,
   onMenuOpenChange,
   reviewSlot,
-  creatingTabs = 0
+  creatingTabs = 0,
+  openError,
+  onClearOpenError
 }: RoundedTmuxTabBarProps) {
   return (
     <div
@@ -65,6 +70,8 @@ export function RoundedTmuxTabBar({
           onMenuOpenChange={onMenuOpenChange}
         />
       </div>
+
+      {openError ? <OpenTabErrorSegment message={openError} onClose={onClearOpenError} /> : null}
 
       <div className="flex shrink-0 items-stretch">
         {reviewSlot}

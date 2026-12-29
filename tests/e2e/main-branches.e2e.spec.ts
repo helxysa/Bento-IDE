@@ -116,6 +116,19 @@ test.describe('Branches principais e pastas compartilhadas', () => {
       const extraLink = path.join(tab2Dir, 'docs-extra');
       expect((await fs.lstat(extraLink)).isSymbolicLink()).toBe(true);
 
+      // aba que não abre: o motivo fica na barra depois que o editor volta, e some sozinho
+      await app.evaluate(({ ipcMain }) => {
+        ipcMain.removeHandler('bento:task-tabs:open');
+        ipcMain.handle('bento:task-tabs:open', () => ({ ok: false, error: { code: 'TESTE', message: 'O terminal não abriu.' } }));
+      });
+      await page.getByTestId('new-task-tab-button').click();
+      await page.getByTestId('new-tab-from-homologacao').click();
+      const openError = page.getByTestId('open-tab-error');
+      await expect(openError).toContainText('O terminal não abriu.');
+      await page.waitForTimeout(1_000);
+      await expect(openError).toBeVisible();
+      await expect(openError).toHaveCount(0, { timeout: 10_000 });
+
       // desmarcar: aviso aparece e, ao salvar, sai de todas as worktrees
       await page.getByTestId('back-to-overview-button').click();
       await page.getByTestId('configure-branches-projeto-falcon').click();
