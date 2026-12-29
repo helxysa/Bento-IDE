@@ -2,7 +2,15 @@ import { type AgentNodeDto, type TabMemoryDto } from '@bento/core-domain';
 import { FOCUS_RING } from '../../../shared/ui';
 import { tabRowHint } from './sidebarHint';
 
+/** Cor que marca onde a pessoa está: a do workspace, ou o violeta do app. */
+export interface SidebarAccent {
+  readonly line: string;
+  readonly tint: string;
+}
+
 export interface SidebarTabRowProps {
+  readonly accent: SidebarAccent;
+  readonly folder?: string | undefined;
   readonly agent: AgentNodeDto;
   readonly current: boolean;
   readonly memory?: TabMemoryDto | undefined;
@@ -10,17 +18,18 @@ export interface SidebarTabRowProps {
 }
 
 /** Uma aba do projeto, com o mesmo nome da barra; bolinha verde = Claude rodando. */
-export function SidebarTabRow({ agent, current, memory, onSelect }: SidebarTabRowProps) {
+export function SidebarTabRow({ agent, current, memory, onSelect, accent, folder }: SidebarTabRowProps) {
   return (
     <button
       type="button"
       onClick={onSelect}
       data-testid={`sidebar-tab-${agent.tabId}`}
-      title={tabRowHint(agent, memory)}
+      title={tabRowHint(agent, memory, folder)}
       {...(current ? { 'aria-current': 'page' as const } : {})}
-      className={`flex h-8 w-full cursor-pointer items-center gap-1.5 rounded-md pl-10 pr-2 text-left hover:bg-white/[0.05] ${current ? 'bg-white/[0.07] text-zinc-100' : 'text-zinc-400'} ${FOCUS_RING}`}
+      className={`relative flex h-8 w-full cursor-pointer items-center gap-1.5 rounded-md pl-[42px] pr-2 text-left ${current ? `${accent.tint} text-zinc-100` : 'text-zinc-400 hover:bg-white/[0.05]'} ${FOCUS_RING}`}
     >
-      <span aria-hidden="true" className={`text-[8px] ${agent.status === 'active' ? 'text-emerald-400' : 'text-zinc-600'}`}>●</span>
+      {current ? <span aria-hidden="true" className={`absolute left-8 h-3.5 w-[3px] rounded-full ${accent.line}`} /> : null}
+      <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${agent.status === 'active' ? 'bg-emerald-400' : 'bg-zinc-600'}`} />
       <span className="truncate">{agent.title}</span>
     </button>
   );

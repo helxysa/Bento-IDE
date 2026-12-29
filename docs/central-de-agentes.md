@@ -1,6 +1,6 @@
 # Lateral de Workspaces e agentes
 
-A lateral da tela do IDE mostra workspace › projeto › aba, com o mesmo nome e a mesma ordem da barra de abas. Substitui o antigo modal Central de Agentes.
+A lateral da tela do IDE mostra workspace › aba (com 2+ pastas, um grupo por pasta), com o mesmo nome e a mesma ordem da barra de abas. Substitui o antigo modal Central de Agentes.
 
 ## Agente
 A sessão do Claude CLI do terminal nativo de uma aba: tmux `<sessão da aba>_claude`. Bolinha verde = Claude rodando. O chat próprio do Bento não entra aqui.
@@ -8,7 +8,7 @@ A sessão do Claude CLI do terminal nativo de uma aba: tmux `<sessão da aba>_cl
 De onde vem: só metadados do tmux (`pane_title` para o título, `session_activity` para o "há X") e a árvore de processos (`ps`). Nada da saída do terminal é lido. A consulta é a cada 5 s, com a lateral aberta e a janela visível.
 
 ## Navegação
-- O nome do workspace abre o último projeto usado nele; o nome do projeto ou da aba vai direto. No workspace em que você já está, o nome abre e fecha a lista. A seta só abre e fecha, sem sair de onde está.
+- O nome do workspace abre o último projeto usado nele; o nome da aba vai direto (e o da pasta, quando ela não tem aba). No workspace em que você já está, o nome abre e fecha a lista. A seta só abre e fecha, sem sair de onde está.
 - Navegar pela lateral não liga nem desliga o CLI. Clicar num agente no Quadro liga.
 
 ## Limites

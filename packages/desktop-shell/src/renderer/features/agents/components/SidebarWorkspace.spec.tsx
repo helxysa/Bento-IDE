@@ -6,13 +6,15 @@ import { SidebarWorkspace } from './SidebarWorkspace';
 import { tabRowHint } from './sidebarHint';
 
 const agent = { tabId: 't1', tabIndex: 1, tabTitle: 'api', branchName: null, isRootTab: true, title: 'api', conversation: 'corrigir login', status: 'active', lastActivityAt: null } as AgentNodeDto;
+const alfa = { projectId: 'p1', projectName: 'alfa', agents: [agent] };
 const workspace: AgentWorkspaceDto = {
   workspaceId: 'w1', workspaceName: 'Um', color: null, reminders: [],
-  projects: [{ projectId: 'p1', projectName: 'alfa', agents: [agent] }, { projectId: 'p2', projectName: 'gama', agents: [] }]
+  projects: [alfa, { projectId: 'p2', projectName: 'gama', agents: [] }]
 };
+const count = (html: string, part: string) => html.split(part).length - 1;
 
-const render = (expanded: boolean, value = workspace) =>
-  renderToStaticMarkup(<SidebarWorkspace workspace={value} expanded={expanded} current={{ workspaceId: 'w1', projectId: 'p1', tabId: 't1' }} memory={new Map()} onToggle={() => undefined} onSelect={() => undefined} />);
+const render = (expanded: boolean, value = workspace, here = 'w1') =>
+  renderToStaticMarkup(<SidebarWorkspace workspace={value} expanded={expanded} current={{ workspaceId: here, projectId: 'p1', tabId: 't1' }} memory={new Map()} onToggle={() => undefined} onSelect={() => undefined} />);
 
 type Props = { readonly 'data-testid'?: string; readonly onClick?: () => void; readonly children?: ReactNode };
 
@@ -28,15 +30,48 @@ function find(node: ReactNode, testId: string): Props | null {
 }
 
 describe('linha de workspace da lateral', () => {
-  it('expandido mostra projetos (mesmo sem aba, R50) e a aba atual marcada', () => {
-    const html = render(true);
-    expect(html).toContain('data-testid="sidebar-project-p2"');
+  it('uma pasta: as abas vêm direto, sem a linha com o nome da pasta', () => {
+    const html = render(true, { ...workspace, projects: [alfa] });
+    expect(html).not.toContain('sidebar-project-');
+    expect(html).not.toContain('>alfa<');
     expect(html).toMatch(/data-testid="sidebar-tab-t1"[^>]*aria-current="page"/);
   });
 
-  it('recolhido esconde os projetos; workspace sem projeto não entra', () => {
+  it('duas pastas: grupo com nome para leitor de tela e linha fina; nome à vista só na pasta sem aba', () => {
+    const html = render(true);
+    expect(html).toContain('aria-label="Pasta alfa"');
+    expect(html).toContain('border-t border-white/[0.08]');
+    expect(html).not.toContain('sidebar-project-p1');
+    expect(html).toContain('data-testid="sidebar-project-p2"');
+  });
+
+  it('recolhido esconde as pastas; workspace sem projeto não entra', () => {
     expect(render(false)).not.toContain('sidebar-project-');
     expect(render(true, { ...workspace, projects: [] })).toMatch(/disabled=""[^>]*data-testid="sidebar-workspace-w1"/);
+  });
+
+  it('a cor do workspace fica junto do nome e marca a aba atual, mesmo com o mouse em cima', () => {
+    const html = render(true, { ...workspace, color: 'laranja' });
+    expect(count(html, 'bg-orange-400/70')).toBe(2);
+    const row = html.match(/<button[^>]*sidebar-tab-t1[^>]*>/)?.[0] ?? '';
+    expect(row).toContain('bg-orange-400/[0.12]');
+    expect(row).not.toContain('hover:bg-');
+    expect(html).not.toContain('workspace-color-edge');
+  });
+
+  it('sem cor (ou cor desconhecida): nome sem marca, aba atual em violeta', () => {
+    for (const color of [null, 'xadrez']) {
+      const html = render(true, { ...workspace, color });
+      expect(count(html, 'bg-violet-400/70')).toBe(1);
+      expect(html).toContain('bg-violet-400/[0.12]');
+    }
+  });
+
+  it('aba atual fora da vista (recolhido ou sem aba): o fundo vai na linha do workspace', () => {
+    expect(render(false)).toContain('data-testid="sidebar-current-row"');
+    expect(render(true)).not.toContain('sidebar-current-row');
+    expect(render(true, { ...workspace, projects: [{ ...alfa, agents: [] }] })).toContain('data-testid="sidebar-current-row"');
+    expect(render(false, workspace, 'outro')).not.toContain('sidebar-current-row');
   });
 
   it('seta e nome numa peça só: o nome entra no outro workspace; no atual, abre e fecha a lista', () => {
@@ -53,6 +88,7 @@ describe('linha de workspace da lateral', () => {
   it('a dica traz conversa, branch e memória', () => {
     const MB = 1024 ** 2;
     const memory = { tabId: 't1', claude: 700 * MB, browser: 0, terminal: 0, commandTerminals: 0, commandTerminalCount: 0, total: 700 * MB, view: 300 * MB, all: 1000 * MB };
+    expect(tabRowHint(agent, memory, 'alfa')).toContain('aba 1 · raiz · pasta alfa');
     expect(tabRowHint(agent, memory)).toBe('api — conversa: corrigir login\naba 1 · raiz\n1000 MB · Memória: Claude e MCPs 700 MB · Editor 300 MB');
   });
 });
