@@ -19,7 +19,8 @@ interface ClaudeTerminalLaunch {
 
 interface ClaudeTerminalDetail {
   readonly visible: boolean;
-  readonly widthPx: number;
+  /** Largura que a pessoa deixou arrastando; null = nunca arrastou (40% da janela). */
+  readonly widthPx: number | null;
   readonly launch?: ClaudeTerminalLaunch;
   readonly restart?: boolean;
 }
@@ -64,7 +65,10 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
       shownWidth: () => this.shownWidth(),
       collapsedOutsideBento: () => this.state.active && !this.working && !this.shell.isExpanded('right'),
       relayout: () => this.relayout(),
-      hide: () => void this.hide()
+      hide: () => void this.hide(),
+      windowWidth: () => window.innerWidth,
+      leftWidth: () => document.getElementById('theia-left-content-panel')?.offsetWidth ?? 0,
+      resize: (widthPx) => this.shell.resize(widthPx, 'right')
     },
     () => (window as BentoWindow).bentoClaudePanel
   );
@@ -117,7 +121,7 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
     }
     const currentWidth = this.shownWidth() ?? null;
     const terminal = await this.ensureTerminal(launch);
-    await this.show(terminal, resolveClaudePanelWidth({ currentWidth, requested: detail.widthPx }));
+    await this.show(terminal, currentWidth, detail.widthPx);
     this.reporter.watch();
   }
 
@@ -158,8 +162,8 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
     return terminal;
   }
 
-  /** `widthPx` null: o painel já está na largura certa; não mexe. Foco nunca chega aqui. */
-  private async show(terminal: TerminalWidget, widthPx: number | null): Promise<void> {
+  /** `currentWidth` é a largura de antes de abrir; já certa, não mexe. Foco nunca chega aqui. */
+  private async show(terminal: TerminalWidget, currentWidth: number | null, saved: number | null): Promise<void> {
     this.state.active = true;
     this.rightPanel()?.container?.show?.();
     this.shell.expandPanel('right');
@@ -167,7 +171,7 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
     await this.shell.activateWidget(terminal.id);
     // Enquanto o painel abre, o Lumino passa por larguras intermediárias: avisadas, elas trocavam a
     // largura guardada pela pessoa e o CLI voltava encolhido ao trocar de aba ou workspace.
-    this.reporter.applying(widthPx);
+    const widthPx = resolveClaudePanelWidth({ currentWidth, requested: this.reporter.applying(saved) });
     if (widthPx !== null) {
       // A largura só vale depois que o painel está visível e com o widget revelado.
       this.shell.resize(widthPx, 'right');

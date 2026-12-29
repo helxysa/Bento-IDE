@@ -51,7 +51,7 @@ export abstract class IdeViewActions {
     /** Aba que pediu: o CLI nunca vai para a aba que estiver à vista (troca no meio prendia o Claude de uma aba no Theia de outra). */
     readonly tabId?: string;
     readonly visible: boolean;
-    readonly widthPx: number;
+    readonly widthPx: number | null;
     readonly launch?: ClaudeTerminalLaunch;
     readonly restart?: boolean;
   }): Promise<boolean> {

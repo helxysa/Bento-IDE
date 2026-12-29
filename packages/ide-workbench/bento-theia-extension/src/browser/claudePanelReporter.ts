@@ -1,4 +1,4 @@
-import { widthWorthReporting } from './claudePanelWidth.js';
+import { PANEL_WIDTH_TOLERANCE_PX, targetClaudeWidth, widthWorthReporting } from './claudePanelWidth.js';
 
 /** Espera o arrasto/animação terminar antes de avisar a largura. */
 const REPORT_DEBOUNCE_MS = 200;
@@ -19,13 +19,24 @@ export interface ClaudePanelView {
   collapsedOutsideBento(): boolean;
   relayout(): void;
   hide(): void;
+  windowWidth(): number;
+  leftWidth(): number;
+  resize(widthPx: number): void;
 }
 
-/** O que o Theia conta ao Bento sobre o painel do CLI: largura, fechado ou falhou. */
+/**
+ * Cuida da largura do painel do CLI e do que o Theia conta ao Bento. Só o arrasto da pessoa vira
+ * largura guardada; qualquer outra mudança (janela, layout, bug) volta para a guardada ou os 40%.
+ */
 export class ClaudePanelReporter {
-  private lastWidth: number | null = null;
+  private saved: number | null = null;
+  /** Largura que a tela deve manter. */
+  private settled: number | null = null;
+  /** Largura no começo de um arrasto de divisor; null fora de arrasto. */
+  private dragFrom: number | null = null;
   private observer: ResizeObserver | null = null;
   private timer: number | undefined;
+  private dragTimer: number | undefined;
   /** Até quando a largura ainda está sendo aplicada (abrir, trocar de aba): medida do meio não vale. */
   private applyingUntil = 0;
   /** Recarregar o Theia descarta o terminal, mas não é a pessoa fechando o CLI. */
@@ -35,9 +46,12 @@ export class ClaudePanelReporter {
     window.addEventListener('beforeunload', () => (this.unloading = true));
   }
 
-  public applying(widthPx: number | null): void {
+  /** Vai mostrar o CLI: `saved` é o que o Bento guardou. Devolve a largura a aplicar. */
+  public applying(saved: number | null): number {
+    this.saved = saved;
     this.applyingUntil = performance.now() + APPLY_SETTLE_MS;
-    this.lastWidth = widthPx ?? this.lastWidth;
+    this.settled = this.target();
+    return this.settled;
   }
 
   public closed(): void {
@@ -50,10 +64,6 @@ export class ClaudePanelReporter {
     this.bridge()?.reportState('failed', error instanceof Error ? error.message : String(error));
   }
 
-  /**
-   * Toda mudança de tamanho do painel com o CLI aberto (arrasto do divisor, janela, resize do
-   * próprio Bento) vira aviso ao Bento, que guarda a largura por workspace + projeto.
-   */
   public watch(): void {
     const node = this.view.node();
     if (this.observer || !node || typeof ResizeObserver === 'undefined') {
@@ -64,11 +74,66 @@ export class ClaudePanelReporter {
       this.timer = window.setTimeout(() => this.changed(), REPORT_DEBOUNCE_MS);
     });
     this.observer.observe(node);
+    // Captura na janela: o Lumino corta a propagação desses eventos no próprio divisor.
+    window.addEventListener('pointerdown', (event) => this.dragStarted(event), true);
+    window.addEventListener('pointerup', () => this.dragEnded(), true);
+    window.addEventListener('pointercancel', () => this.dragEnded(), true);
+    window.addEventListener('resize', () => window.setTimeout(() => this.restore(), REPORT_DEBOUNCE_MS));
+  }
+
+  private target(): number {
+    return targetClaudeWidth({ saved: this.saved, windowWidth: this.view.windowWidth(), leftWidth: this.view.leftWidth() });
+  }
+
+  private dragStarted(event: Event): void {
+    const target = event.target as { closest?(selector: string): unknown } | null;
+    if (target?.closest?.('.lm-SplitPanel-handle')) {
+      // Outro arrasto logo em seguida: o fim do anterior não pode ler o meio deste.
+      window.clearTimeout(this.dragTimer);
+      this.dragFrom = this.view.shownWidth() ?? null;
+    }
+  }
+
+  private dragEnded(): void {
+    if (this.dragFrom === null) {
+      return;
+    }
+    // O Lumino assenta o layout depois de soltar o mouse.
+    window.clearTimeout(this.dragTimer);
+    this.dragTimer = window.setTimeout(() => this.keepDragged(), REPORT_DEBOUNCE_MS);
+  }
+
+  /** A largura arrastada vira a escolha, dentro dos limites (painel 280px, editor 480px). */
+  private keepDragged(): void {
+    const from = this.dragFrom;
+    this.dragFrom = null;
+    const width = from === null ? null : widthWorthReporting(this.view.shownWidth(), Math.round(from));
+    if (width === null) {
+      return;
+    }
+    this.saved = width;
+    this.saved = this.settled = this.target();
+    if (Math.abs(width - this.settled) > PANEL_WIDTH_TOLERANCE_PX) {
+      this.view.resize(this.settled);
+    }
+    this.bridge()?.reportWidth(this.settled);
+  }
+
+  /** Volta para a largura devida, sem guardar nada. */
+  private restore(): void {
+    const width = this.view.shownWidth();
+    if (width === undefined || this.dragFrom !== null) {
+      return;
+    }
+    this.settled = this.target();
+    if (Math.abs(width - this.settled) > PANEL_WIDTH_TOLERANCE_PX) {
+      this.view.resize(this.settled);
+    }
   }
 
   private changed(): void {
     this.view.relayout();
-    if (performance.now() < this.applyingUntil) {
+    if (performance.now() < this.applyingUntil || this.dragFrom !== null) {
       return;
     }
     if (this.view.collapsedOutsideBento()) {
@@ -76,10 +141,9 @@ export class ClaudePanelReporter {
       this.closed();
       return;
     }
-    const width = widthWorthReporting(this.view.shownWidth(), this.lastWidth);
-    if (width !== null) {
-      this.lastWidth = width;
-      this.bridge()?.reportWidth(width);
+    const width = this.view.shownWidth();
+    if (width !== undefined && this.settled !== null && Math.abs(width - this.settled) > PANEL_WIDTH_TOLERANCE_PX) {
+      this.restore();
     }
   }
 }

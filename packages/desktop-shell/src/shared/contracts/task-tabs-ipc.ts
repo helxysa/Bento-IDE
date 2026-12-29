@@ -59,8 +59,8 @@ export interface ClaudeTerminalTabRef {
 
 export interface SetClaudeTerminalRequest {
   readonly visible: boolean;
-  /** Largura do painel do terminal: a última real do projeto; antes do primeiro uso, a do chat. */
-  readonly widthPx: number;
+  /** Largura do painel do terminal: a última real do projeto; null = a pessoa nunca arrastou. */
+  readonly widthPx: number | null;
   readonly tab: ClaudeTerminalTabRef;
   /** Recria a sessão do Claude (usa a conta ativa agora). Só por ação explícita da pessoa. */
   readonly restart?: boolean;

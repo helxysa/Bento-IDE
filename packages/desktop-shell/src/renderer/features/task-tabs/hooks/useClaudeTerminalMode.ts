@@ -3,15 +3,13 @@ import { type TaskTabDto } from '@bento/core-domain';
 import {
   closedPanelOfTab,
   closePanelOfTab,
-  panelWidthToRequest,
   rememberPanelWidth,
   rememberTerminalMode,
   rememberedTerminalMode,
   reopenPanelOfTab,
+  savedPanelWidth,
   terminalModeScope
 } from '../model/claudePanelMemory';
-
-const MIN_PANEL_WIDTH_PX = 280;
 
 export interface ClaudeTerminalModeState {
   /** true = o painel lateral mostra o Claude Code no terminal do Theia, em vez do chat. */
@@ -78,7 +76,7 @@ function useRememberedTerminalMode(scope: string | null, tabId: string | null) {
 }
 
 /**
- * Largura do painel do CLI: o Theia da aba ativa avisa a largura real a cada mudança e ela vale
+ * Largura do painel do CLI: o Theia da aba ativa avisa o que a pessoa arrastou e isso vale
  * para todas as abas do projeto. Avisos de outra aba (hibernada, escondida) são ignorados.
  */
 function usePanelWidthReports(activeTabId: string | null, scope: string | null, onChange: () => void): void {
@@ -137,15 +135,12 @@ function useRestartRequests(setTerminalMode: (value: boolean, targetTabId?: stri
  * Alterna o painel do Claude entre o chat e o Claude Code no terminal. O chat não é tocado:
  * este hook só avisa o Theia (via main) para mostrar ou esconder o terminal da aba ativa.
  */
-export function useClaudeTerminalMode(
-  activeTab: TaskTabDto | null | undefined,
-  widthPx: number
-): ClaudeTerminalModeState {
+export function useClaudeTerminalMode(activeTab: TaskTabDto | null | undefined): ClaudeTerminalModeState {
   const scope = terminalModeScope(activeTab);
   const { terminalMode, setTerminalMode, rerender } = useRememberedTerminalMode(scope, activeTab?.id ?? null);
   usePanelStateReports(rerender);
   usePanelWidthReports(activeTab?.id ?? null, scope, rerender);
-  const requestedWidthPx = panelWidthToRequest(scope, Math.max(MIN_PANEL_WIDTH_PX, widthPx));
+  const savedWidthPx = savedPanelWidth(scope);
   const [accountLabel, setAccountLabel] = useState<string | null>(null);
   const error = closedPanelOfTab(activeTab?.id ?? null) ?? null;
   const [browserOutdated, setBrowserOutdated] = useState(false);
@@ -173,7 +168,7 @@ export function useClaudeTerminalMode(
     void window.bentoApi.taskTabs
       .setClaudeTerminal({
         visible: terminalMode,
-        widthPx: requestedWidthPx,
+        widthPx: savedWidthPx,
         tab,
         ...(restart ? { restart: true, resume: restart.keepConversation } : {})
       })
@@ -195,7 +190,7 @@ export function useClaudeTerminalMode(
     return () => {
       cancelled = true;
     };
-  }, [terminalMode, tab, requestedWidthPx, restartCount, takeRestart, rerender]);
+  }, [terminalMode, tab, savedWidthPx, restartCount, takeRestart, rerender]);
 
   return { terminalMode, accountLabel, error, setTerminalMode, restartTerminal, browserOutdated, claudeOutdated, toolsOutdated, reopenTerminalKeepingConversation };
 }
