@@ -26,6 +26,8 @@ export function createIdeWebContentsView(preload: string | null | undefined, she
       sandbox: true,
       // Só o visualizador de PDF nativo do Chromium (Electron não tem outro plugin): abre `.pdf` na IDE.
       plugins: true,
+      // O bundle do Theia tem 14 MB: sem isto cada aba nova o compila de novo (o Chromium só guarda o que reusa muito).
+      v8CacheOptions: 'bypassHeatCheck',
       ...(preload ? { preload } : {})
     }
   });
