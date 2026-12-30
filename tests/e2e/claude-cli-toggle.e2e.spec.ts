@@ -86,7 +86,7 @@ test.describe('Toggle Chat / Claude Code no terminal do Theia', () => {
       const claudeSession = `${tabsFile.tabs[0]!.tmuxSessionName}_claude`;
 
       const toggle = page.getByTestId('toggle-claude-cli-button');
-      await expect.poll(() => recordTerminalWidths(app!), { timeout: 60_000 }).toBe(true);
+      await expect.poll(() => recordClaudeWidths(app!), { timeout: 60_000 }).toBe(true);
       await toggle.click();
       await expect(toggle).toHaveAttribute('aria-pressed', 'true');
       await expect.poll(() => hasSession(tempRoot, claudeSession), { timeout: 15_000 }).toBe(true);
@@ -120,8 +120,8 @@ async function inTheia<T>(app: ElectronApplication, script: string): Promise<T> 
   }, script) as Promise<T>;
 }
 
-/** Guarda as larguras por que passa cada terminal criado a partir daqui; false: o Theia ainda não subiu. */
-async function recordTerminalWidths(app: ElectronApplication): Promise<boolean> {
+/** Guarda a largura com que o terminal do Claude é ligado e as outras por que passa; false: o Theia ainda não subiu. */
+async function recordClaudeWidths(app: ElectronApplication): Promise<boolean> {
   return inTheia<boolean>(
     app,
     `(() => {
@@ -129,7 +129,12 @@ async function recordTerminalWidths(app: ElectronApplication): Promise<boolean> 
       const id = [...(container?._bindingDictionary?._map?.keys() ?? [])].find((key) => String(key) === 'Symbol(TerminalService)');
       if (!id) return false;
       const widths = (window.bentoTestWidths = new Set());
-      container.get(id).onDidCreateTerminal((widget) => widget.getTerminal().onResize(({ cols }) => widths.add(cols)));
+      container.get(id).onDidCreateTerminal((widget) => {
+        if (widget.id !== 'bento-claude-cli') return;
+        const start = widget.start.bind(widget);
+        widget.start = () => (widths.add(widget.getTerminal().cols), start());
+        widget.getTerminal().onResize(({ cols }) => widths.add(cols));
+      });
       return true;
     })()`
   ).catch(() => false);

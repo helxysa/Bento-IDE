@@ -14,4 +14,5 @@ if (!fs.existsSync(path.join(source, 'lib/typescript.js'))) {
 }
 fs.mkdirSync(path.dirname(target), { recursive: true });
 await fs.promises.rm(target, { recursive: true, force: true });
-fs.symlinkSync(source, target, 'dir');
+// O link comum (`dir`) exige administrador ou modo de desenvolvedor no Windows; no Linux o tipo é ignorado.
+fs.symlinkSync(source, target, 'junction');

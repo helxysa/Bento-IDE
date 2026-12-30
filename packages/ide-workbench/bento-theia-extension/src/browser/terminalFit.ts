@@ -38,6 +38,24 @@ export async function fitWhenSettled(terminal: MeasuringTerminal, settled: Promi
   refit();
 }
 
+interface NewTerminal extends MeasuringTerminal {
+  readonly isDisposed: boolean;
+  readonly isVisible: boolean;
+  start(): Promise<unknown>;
+}
+
+/**
+ * Liga o terminal na sessão já na largura do painel. O Theia ligaria em 80 colunas e mediria depois, e a
+ * conversa seria escrita de novo nas duas mudanças.
+ */
+export async function startFitted(terminal: NewTerminal, settled: Promise<unknown>): Promise<void> {
+  // Escondido, não há o que medir: ele mede quando aparecer.
+  await fitWhenSettled(terminal, settled, () => terminal.isVisible && terminal.doResizeTerminal?.());
+  if (!terminal.isDisposed) {
+    await terminal.start();
+  }
+}
+
 /** Diferença que é só arredondamento. */
 const CELL_TOLERANCE_PX = 0.1;
 

@@ -139,6 +139,13 @@ describe('FF-102: o repositório abre e roda no Windows e no Linux', () => {
     expect(violations).toEqual([]);
   });
 
+  it('pasta é ligada por `junction`: o link `dir` exige administrador ou modo de desenvolvedor, e o CI, que tem permissão, não acusa', () => {
+    const violations = tracked
+      .filter((file) => /\.(ts|mjs|js)$/.test(file))
+      .filter((file) => /\bsymlink(?:Sync)?\([^;]*,\s*['"]dir['"]/.test(fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8')));
+    expect(violations).toEqual([]);
+  });
+
   it('texto em LF em qualquer máquina (.gitattributes)', () => {
     expect(fs.readFileSync(path.join(REPO_ROOT, '.gitattributes'), 'utf-8')).toMatch(/^\* text=auto eol=lf$/m);
   });

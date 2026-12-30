@@ -49,8 +49,8 @@ export class GithubReleaseUpdateAdapter {
       this.file = file;
       if (!this.deps.installerOpens) {
         this.offer(version);
-      } else if (version !== this.refused) {
-        // Recusada, só a próxima abertura do Bento tenta de novo: insistir não muda a resposta do antivírus.
+      } else if (version !== this.downloaded) {
+        // Cada busca avisa de novo da mesma versão: aceita ou recusada, a resposta do antivírus vale até o Bento reabrir.
         this.deps.installerOpens(file).then(
           () => this.offer(version),
           (error: unknown) => this.refuse(version, error)

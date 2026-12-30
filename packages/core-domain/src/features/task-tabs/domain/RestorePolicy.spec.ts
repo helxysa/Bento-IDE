@@ -36,6 +36,21 @@ describe('RestorePolicy', () => {
     }
   });
 
+  it('bloco, parênteses e programa entre aspas não escondem o que o comando faz', () => {
+    for (const ok of ['(cd api && npm run dev)', '& "C:\\Program Files\\nodejs\\npm.cmd" run dev', "& 'C:\\Program Files (x86)\\ferramentas\\vite.exe'", 'NODE_OPTIONS="--inspect --trace-warnings" npm run dev', 'if (Test-Path .env) { npm run dev }', 'docker run --rm app', 'npx concurrently "npm run api" "npm run web"']) {
+      expect(canAutoRestart(ok), ok).toBe(true);
+    }
+    const refused = [
+      'if (Test-Path dist) { Remove-Item dist -Recurse -Force }; npm run dev', 'try { Stop-Process -Name node } catch {}; npm run dev', '(Stop-Process -Name node); npm run dev',
+      '(rm -rf dist); npm run dev', 'if [ -d dist ]; then mv dist velho; fi; npm run dev', 'NOTA="a b" mv dist velho',
+      '& "C:\\Program Files\\PowerShell\\7\\pwsh.exe" -File limpa.ps1', "& 'C:\\Program Files\\PowerShell\\7\\pwsh.exe' -File limpa.ps1", '& "C:\\Program Files (x86)\\Git\\bin\\bash.exe" -c algo',
+      'npx concurrently "docker rm -f app" "npm run dev"', 'npx concurrently "rm -rf dist" "npm run dev"'
+    ];
+    for (const bad of refused) {
+      expect(canAutoRestart(bad), bad).toBe(false);
+    }
+  });
+
   it('rodar de novo com clique: qualquer comando, menos o que teve segredo trocado', () => {
     expect(canRerun('npx prisma migrate dev')).toBe(true);
     expect(canRerun('curl -H "x: <segredo:TOKEN>" api')).toBe(false);
