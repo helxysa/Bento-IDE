@@ -56,6 +56,14 @@ export function competingBrowserArgs(settings: ToolsSettingsDto, extraRules: Rea
 }
 
 /**
+ * `--disallowedTools` só esconde as ferramentas: o servidor do projeto ainda sobe e gasta memória.
+ * `deniedMcpServers` (no `--settings` da aba) impede a subida. O Claude in Chrome já sai pelo `--no-chrome`.
+ */
+export function competingBrowserDenials(settings: ToolsSettingsDto): ReadonlyArray<{ readonly serverName: string }> {
+  return settings.blockCompetingBrowsers ? [{ serverName: 'playwright' }] : [];
+}
+
+/**
  * Com o MCP do IDE, worktree só pelo `create_worktree` (sai com links e `.env` e aparece na aba).
  * Conferido com o Claude Code 2.1.357 real: a regra de prefixo também pega `cd x && git worktree add`.
  * A forma com `*` no meio (`git -C <pasta> worktree add`) só com CLI novo (o mesmo das regras por parâmetro).

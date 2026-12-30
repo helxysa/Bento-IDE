@@ -55,6 +55,17 @@ describe('extensões do Claude', () => {
     await expect(get.execute('x')).rejects.toThrow('Aba não encontrada');
   });
 
+  it('bloqueio ligado e Playwright do projeto rodando: avisa e registra; desligado, não', async () => {
+    const { deps } = fakes({ ...SESSION, projectBrowser: true });
+    const onDenialIgnored = vi.fn();
+    const blocked = new GetClaudeToolsUseCase({ ...deps, blocksCompetingBrowsers: async () => true, onDenialIgnored });
+    expect((await blocked.execute('t1')).warnings).toEqual(['aviso', expect.stringContaining('Playwright do projeto')]);
+    expect(onDenialIgnored).toHaveBeenCalledWith('t1');
+    const free = new GetClaudeToolsUseCase({ ...deps, blocksCompetingBrowsers: async () => false, onDenialIgnored });
+    expect((await free.execute('t1')).warnings).toEqual(['aviso']);
+    expect(onDenialIgnored).toHaveBeenCalledTimes(1);
+  });
+
   it('reabre só o atrasado e parado; falha numa aba não segura as outras', async () => {
     const { deps, markCurrent } = fakes();
     const reopen = vi.fn(async (tab: { id: string }) => {

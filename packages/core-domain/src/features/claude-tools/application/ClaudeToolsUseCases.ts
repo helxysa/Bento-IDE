@@ -5,6 +5,7 @@ import {
   type ClaudeSessionReader,
   type ClaudeToolChoicesRepository,
   type ClaudeToolsInventoryReader,
+  type OpenClaudeSession,
   type ClaudeToolsStampRepository,
   type ClaudeToolsTarget
 } from '../domain/ClaudeToolsPorts';
@@ -55,6 +56,9 @@ export class GetClaudeToolsUseCase {
       readonly sessions: ClaudeSessionReader;
       readonly findTab: (tabId: string) => Promise<ClaudeToolsTab | null>;
       readonly activeConfigDir: () => Promise<string | null>;
+      readonly blocksCompetingBrowsers?: (() => Promise<boolean>) | undefined;
+      /** O Claude não respeitou a negação na subida (CLI antigo ou política da organização). */
+      readonly onDenialIgnored?: (tabId: string) => void;
     }
   ) {}
 
@@ -75,9 +79,17 @@ export class GetClaudeToolsUseCase {
         ...inventory.skills.map((skill) => item('skill', skill.name)),
         ...inventory.mcps.map((mcp) => item('mcp', mcp.name))
       ],
-      warnings: inventory.warnings,
+      warnings: [...inventory.warnings, ...(await this.denialWarnings(tabId, session))],
       claudeOutdated: session !== null && (await isOutdated(this.deps, tabId, target))
     };
+  }
+
+  private async denialWarnings(tabId: string, session: OpenClaudeSession | null): Promise<ReadonlyArray<string>> {
+    if (!session?.projectBrowser || !(await this.deps.blocksCompetingBrowsers?.())) {
+      return [];
+    }
+    this.deps.onDenialIgnored?.(tabId);
+    return ['O Playwright do projeto ainda está rodando nesta aba e gastando memória. Reabra o Claude; se continuar, ele ignorou o bloqueio.'];
   }
 }
 

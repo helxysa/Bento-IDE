@@ -28,6 +28,7 @@ export interface ClaudeToolsWiringDeps {
   readonly tmuxSocketPath: string;
   readonly terminalGateway: Pick<TmuxCliSessionAdapter, 'respawn'>;
   readonly logger?: Pick<BentoDiagnosticsLogger, 'info' | 'error'>;
+  readonly blocksCompetingBrowsers?: () => Promise<boolean>;
 }
 
 export interface ClaudeToolsLifecycle {
@@ -66,7 +67,14 @@ export function buildClaudeTools(deps: ClaudeToolsWiringDeps): ClaudeToolsWiring
   const findTab = async (tabId: string): Promise<ClaudeToolsTab | null> => (await deps.taskTabRepo.findById(tabId)) ?? null;
   const activeConfigDir = async (): Promise<string | null> => (await deps.claudeRepo.getActiveAccountSummary())?.configDir ?? null;
   const ipc = new ClaudeToolsIpcController({
-    get: new GetClaudeToolsUseCase({ ...useCaseDeps, sessions, findTab, activeConfigDir }),
+    get: new GetClaudeToolsUseCase({
+      ...useCaseDeps,
+      sessions,
+      findTab,
+      activeConfigDir,
+      blocksCompetingBrowsers: deps.blocksCompetingBrowsers,
+      onDenialIgnored: (tabId) => deps.logger?.info({ scope: 'claude-tools', event: 'claude.denial_ignored', message: 'O Playwright do projeto subiu mesmo com o bloqueio ligado.', details: { tabId } })
+    }),
     set: new SetClaudeToolUseCase({ ...useCaseDeps, findTab })
   });
   const prepare = new PrepareClaudeToolsUseCase(useCaseDeps);

@@ -108,7 +108,7 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): ClaudeTermi
     baseDir: deps.claudeMemoryDir,
     sources: () => claudeMemorySources(deps.claudeRepo)
   });
-  const claudeTools = buildClaudeTools(deps);
+  const claudeTools = buildClaudeTools({ ...deps, blocksCompetingBrowsers: async () => (await toolsSettings.readOrDefault()).blockCompetingBrowsers });
   const claudeTerminal = new ClaudeTerminalLauncher({
     ...claudeTools.launcherDeps,
     prepareMemoryDirectory: (workspaceDirectory) => sharedMemory.prepare(workspaceDirectory),

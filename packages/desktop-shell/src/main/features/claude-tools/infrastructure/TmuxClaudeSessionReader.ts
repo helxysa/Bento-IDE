@@ -20,22 +20,30 @@ export function parseProcesses(output: string): Process[] {
   });
 }
 
-/** O `claude` filho do painel e se há comando dele rodando; null = não há Claude. */
-export function claudeUnder(processes: ReadonlyArray<Process>, panePid: number): { readonly busy: boolean } | null {
+/** Playwright que não é o nosso: o bento-browser sai como `bento-browser-mcp.cjs`. */
+const PROJECT_BROWSER_MARK = /@playwright\/mcp|playwright-mcp(\s|"|$)/;
+
+/** O `claude` filho do painel, se há comando dele rodando e se subiu o Playwright do projeto; null = não há Claude. */
+export function claudeUnder(processes: ReadonlyArray<Process>, panePid: number): { readonly busy: boolean; readonly projectBrowser: boolean } | null {
   const claude = processes.find((item) => item.ppid === panePid && /(^|\/)claude(\s|$)/.test(item.args));
   if (!claude) {
     return null;
   }
   const pending = [claude.pid];
+  let busy = false;
+  let projectBrowser = false;
   for (let pid = pending.pop(); pid !== undefined; pid = pending.pop()) {
     for (const child of processes.filter((item) => item.ppid === pid)) {
+      // Os comandos do Claude não são servidores MCP dele: não descem.
       if (child.args.includes(CLAUDE_COMMAND_MARK)) {
-        return { busy: true };
+        busy = true;
+        continue;
       }
+      projectBrowser ||= PROJECT_BROWSER_MARK.test(child.args);
       pending.push(child.pid);
     }
   }
-  return { busy: false };
+  return { busy, projectBrowser };
 }
 
 /**
@@ -66,6 +74,7 @@ export class TmuxClaudeSessionReader implements ClaudeSessionReader {
       lastActivityEpochSec: Number(activity ?? 0),
       screen: (await this.tmux(['capture-pane', '-p', '-e', '-t', `=${session}:`])) ?? '',
       hasRunningCommand: claude.busy,
+      projectBrowser: claude.projectBrowser,
       configDir: /^CLAUDE_CONFIG_DIR=(.+)$/m.exec(environment ?? '')?.[1] ?? null
     };
   }

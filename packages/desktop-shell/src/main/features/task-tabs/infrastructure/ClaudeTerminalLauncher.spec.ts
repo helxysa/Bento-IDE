@@ -243,14 +243,14 @@ describe('memória compartilhada do projeto', () => {
     });
     await launcher.prepare(TAB);
     expect(asked).toEqual(['/tmp']);
-    expect(calls[0]?.command).toContain(`'--settings' '{"autoMemoryDirectory":"/cfg/bento/claude-memory/-home-dev-boss2-0"}'`);
+    expect(calls[0]?.command).toContain(`'--settings' '{"autoMemoryDirectory":"/cfg/bento/claude-memory/-home-dev-boss2-0",`);
   });
 
   it('sem pasta compartilhada (ou erro de disco) o Claude abre com a memória padrão', async () => {
     const failing = makeLauncher({ memory: async () => Promise.reject(new Error('EACCES')) });
     await failing.launcher.prepare(TAB);
-    expect(failing.calls[0]?.command).not.toContain('--settings');
-    expect(buildClaudeCommand('/usr/bin/claude', null, { browserEnabled: true, blockCompetingBrowsers: true, commandMirror: true, mirrorReadOnlyCommands: false, browserLean: false, hotRelease: false, restoreAfterReboot: true, autoInstallSkills: false })).not.toContain('--settings');
+    expect(failing.calls[0]?.command).not.toContain('autoMemoryDirectory');
+    expect(buildClaudeCommand('/usr/bin/claude', null, { browserEnabled: true, blockCompetingBrowsers: false, commandMirror: true, mirrorReadOnlyCommands: false, browserLean: false, hotRelease: false, restoreAfterReboot: true, autoInstallSkills: false })).not.toContain('--settings');
   });
 });
 
@@ -261,13 +261,13 @@ describe('hooks da aba (ordem da Revisão)', () => {
     await launcher.prepare(TAB);
     const command = calls[0]?.command ?? '';
     expect(command.match(/--settings/g)).toHaveLength(1);
-    expect(command).toContain(JSON.stringify({ autoMemoryDirectory: '/mem', hooks }));
+    expect(command).toContain(JSON.stringify({ autoMemoryDirectory: '/mem', hooks }).slice(0, -1));
   });
 
   it('hook que falha não impede o Claude de abrir', async () => {
     const { launcher, calls } = makeLauncher({ hooks: async () => Promise.reject(new Error('EACCES')) });
     await launcher.prepare(TAB);
     expect(calls[0]?.command).toContain('claude');
-    expect(calls[0]?.command).not.toContain('--settings');
+    expect(calls[0]?.command).not.toContain('PostToolUse');
   });
 });
