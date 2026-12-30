@@ -9,7 +9,8 @@ import { type ClaudePanelBridge, ClaudePanelReporter } from './claudePanelReport
 import { resolveClaudePanelWidth } from './claudePanelWidth.js';
 import { reportReady } from './readyReport.js';
 import { fileUri } from './nativePaths.js';
-import { relayoutShellNow, relayoutWhenSettled, type SidePanelLike } from './luminoRelayout.js';
+import { relayoutShellNow, relayoutWhenSettled, remeasure, type SidePanelLike } from './luminoRelayout.js';
+import { fitWhenSettled } from './terminalFit.js';
 
 const TMUX_BINARY = '/usr/bin/tmux';
 
@@ -129,7 +130,10 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
   private async open(detail: ClaudeTerminalDetail, launch: ClaudeTerminalLaunch): Promise<void> {
     const currentWidth = this.shownWidth() ?? null;
     const terminal = await this.ensureTerminal(launch);
-    await this.show(terminal, currentWidth, detail.widthPx);
+    const shown = this.show(terminal, currentWidth, detail.widthPx);
+    const settled = shown.then(() => relayoutWhenSettled(this.shell, this.rightPanel()));
+    void fitWhenSettled(terminal as object, settled, () => remeasure(terminal));
+    await shown;
     this.reporter.watch();
     reportReady('cli', (window as BentoWindow).bentoClaudePanel);
     const { paste } = launch;
@@ -198,7 +202,6 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
       this.shell.resize(widthPx, 'right');
       requestAnimationFrame(() => this.shell.resize(widthPx, 'right'));
     }
-    void relayoutWhenSettled(this.shell, this.rightPanel());
   }
 
   private async hide(): Promise<void> {

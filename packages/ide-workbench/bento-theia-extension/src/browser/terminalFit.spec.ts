@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type FittableTerminal, keepTerminalFitting } from './terminalFit.js';
+import { fitWhenSettled, type FittableTerminal, keepTerminalFitting } from './terminalFit.js';
 
 describe('terminal cabe no painel (R85)', () => {
   let resized: () => void = () => undefined;
@@ -64,5 +64,28 @@ describe('terminal cabe no painel (R85)', () => {
     size.height = 0;
     resized();
     expect(refits).toBe(0);
+  });
+});
+
+describe('painel do Claude abrindo (R85)', () => {
+  it.each([['abriu', () => Promise.resolve()], ['a abertura falhou', () => Promise.reject(new Error('não abriu'))]])('larguras do meio do caminho não chegam ao terminal: mede uma vez no fim (%s)', async (_, end) => {
+    const seen: string[] = [];
+    let width = 'estreita';
+    class Terminal {
+      public doResizeTerminal(): void {
+        seen.push(width);
+      }
+    }
+    const terminal = new Terminal();
+    let settle: () => void = () => undefined;
+    const settled = new Promise<void>((resolve) => (settle = resolve)).then(end);
+    const fitted = fitWhenSettled(terminal, settled, () => terminal.doResizeTerminal());
+    terminal.doResizeTerminal();
+    width = 'final';
+    settle();
+    await fitted;
+    expect(seen).toEqual(['final']);
+    terminal.doResizeTerminal();
+    expect(seen).toEqual(['final', 'final']);
   });
 });

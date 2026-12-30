@@ -21,6 +21,23 @@ export interface FittableTerminal {
   } | undefined;
 }
 
+/** `TerminalWidgetImpl` do Theia 1.77: aqui ele mede o painel e avisa a sessão. */
+interface MeasuringTerminal {
+  doResizeTerminal?(): void;
+}
+
+/**
+ * O painel abre estreito e só depois chega à largura certa. Medido no meio do caminho, o Claude escreve
+ * a conversa inteira de novo em cada largura: até `settled` nada é medido, e então `refit` mede uma vez.
+ */
+export async function fitWhenSettled(terminal: MeasuringTerminal, settled: Promise<unknown>, refit: () => void): Promise<void> {
+  terminal.doResizeTerminal = () => undefined;
+  // Abertura que falha também devolve a medida.
+  await settled.catch(() => undefined);
+  delete terminal.doResizeTerminal;
+  refit();
+}
+
 /** Diferença que é só arredondamento. */
 const CELL_TOLERANCE_PX = 0.1;
 

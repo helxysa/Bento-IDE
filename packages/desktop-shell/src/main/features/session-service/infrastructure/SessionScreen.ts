@@ -1,5 +1,5 @@
 import { Terminal } from '@xterm/headless';
-import { restoreScreen, screenLines } from './screenText';
+import { restoreScreen, screenLines, visibleRows } from './screenText';
 import { type TerminalSize } from './sessionProtocol';
 
 const SCROLLBACK_LINES = 5000;
@@ -98,8 +98,7 @@ export class SessionScreen {
 
   /** Só o que está à vista, também em programa de tela cheia. */
   public visibleText(): string {
-    const { cols, buffer: { active } } = this.terminal;
-    return screenLines(active, cols, active.baseY).join('\n');
+    return visibleRows(this.terminal).join('\n');
   }
 
   public dispose(): void {

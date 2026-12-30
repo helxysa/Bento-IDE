@@ -195,7 +195,8 @@ describe('sessões de terminal: o contrato do Bento', { timeout: 60_000 }, () =>
     const claude = fakeProgram(
       path.join(sessions.dir, 'claude'),
       `print(args[0] + ' ' + process.env.CLAUDE_CONFIG_DIR);
-      process.stdout.write('❯ ');
+      // Linha que enche a largura e o campo colado nela, como o Claude em tela cheia desenha.
+      process.stdout.write('─'.repeat(process.stdout.columns) + '❯ ');
       const root = process.env.SystemRoot;
       const [shell, ...rest] = root ? [root + '\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe', '-NoProfile', '-Command', 'Start-Sleep 60'] : ['/bin/bash', '-c', 'sleep 60; : shell-snapshots'];
       if (args[1]) require('node:child_process').spawn(shell, rest, { stdio: 'ignore', windowsHide: true });
@@ -204,7 +205,7 @@ describe('sessões de terminal: o contrato do Bento', { timeout: 60_000 }, () =>
     );
     const running = (...args: string[]): EnsureTerminalSessionRequest => request('bento_a_claude', { command: { kind: 'program', run: { program: claude, args } } });
     await sessions.terminals.ensureSession({ ...running('ANTIGO'), environment: { CLAUDE_CONFIG_DIR: '/conta' } });
-    await vi.waitFor(async () => expect((await sessions.claudeSessions.read('bento_a'))?.screen).toMatch(/ANTIGO \/conta\r?\n❯/), WAIT);
+    await vi.waitFor(async () => expect((await sessions.claudeSessions.read('bento_a'))?.screen).toMatch(/ANTIGO \/conta\r?\n─+\r?\n❯/), WAIT);
     const seen = await sessions.claudeSessions.read('bento_a');
     expect(seen?.configDir).toBe('/conta');
     expect(Date.now() / 1000 - (seen?.lastActivityEpochSec ?? 0)).toBeLessThan(20);
