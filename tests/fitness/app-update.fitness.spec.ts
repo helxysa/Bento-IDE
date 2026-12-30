@@ -19,7 +19,7 @@ function methodBody(source: string, name: string): string {
 describe('FF-76: aviso de versão nova e reiniciar sem perder nada (R75)', () => {
   it('reiniciar encerra sem matar o tmux, instala, reabre pelo AppImage e sai, nessa ordem', () => {
     const restart = methodBody(read('main/features/app-release/infrastructure/ElectronAppRestartAdapter.ts'), 'restart');
-    const order = ['shutdown()', 'installPending()', 'relaunch(', 'exit(0)'].map((step) => restart.indexOf(step));
+    const order = ['shutdown()', 'installPending()', 'startAgain()', 'exit(0)'].map((step) => restart.indexOf(step));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(read('main/features/app-release/infrastructure/ElectronAppRestartAdapter.ts')).toContain("env['APPIMAGE']");
@@ -33,6 +33,20 @@ describe('FF-76: aviso de versão nova e reiniciar sem perder nada (R75)', () =>
     // `preInit` roda antes de tudo o que o instalador faz.
     expect(script.slice(script.indexOf('!macro preInit'), script.indexOf('!macroend'))).toContain(`"${option}"`);
     expect(fs.readFileSync(path.join(REPO_ROOT, 'scripts/release/verify-installer.mjs'), 'utf-8')).toContain(`'--${option}'`);
+  });
+
+  it('no AppImage nunca reabre por app.relaunch (o filho nasce com NoNewPrivs e não monta)', () => {
+    const adapter = read('main/features/app-release/infrastructure/ElectronAppRestartAdapter.ts');
+    expect(adapter).toMatch(/if \(appImage\) \{\s+this\.deps\.reopen\([^\n]+\n\s+\} else \{\s+this\.deps\.relaunch\(\);/);
+    expect(adapter.match(/deps\.relaunch\(/g)).toHaveLength(1);
+    const wiring = read('main/bootstrap/buildAppUpdate.ts');
+    expect(wiring).toContain('reopenAfterExit(execPath, args, process.pid)');
+    expect(wiring).toContain('relaunch: () => app.relaunch()');
+    const reopeners = productionSources().filter((file) => /reopenAfterExit\(/.test(file.content)).map((file) => file.rel);
+    expect(reopeners.sort()).toEqual([
+      `${SHELL}/main/bootstrap/buildAppUpdate.ts`,
+      `${SHELL}/main/features/app-release/infrastructure/reopenAfterExit.ts`
+    ]);
   });
 
   it('só o "Reiniciar agora" reabre o app (guardando o lugar antes); nada de quitAndInstall', () => {

@@ -56,7 +56,8 @@ function harness(prepareFails = false, visible: string | null = null) {
     },
     sendToHost: (channel, payload) => void events.push([channel, payload]),
     tabSessions: { readAll: async () => (await repo.findAll()).map((tab) => ({ session: `${tab.tmuxSessionName}_claude`, alive: true, shellInFront: false })) },
-    visibleTabId: () => visible
+    visibleTabId: () => visible,
+    explorerChanged: () => undefined
   });
   return { repo, openTaskTab, gateway, prompts, events, lru };
 }

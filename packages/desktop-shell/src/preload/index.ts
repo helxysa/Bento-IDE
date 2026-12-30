@@ -12,6 +12,7 @@ import {
 } from '../shared/contracts/claude-accounts-ipc';
 import { agentsBridge } from './agentsBridge';
 import { appUpdateBridge } from './appUpdateBridge';
+import { claudeToolsBridge } from './claudeToolsBridge';
 import { projectSkillsBridge } from './projectSkillsBridge';
 import { RESOURCES_IPC_CHANNELS } from '../shared/contracts/resources-ipc';
 import { BROWSER_ACTIVITY_IPC_CHANNELS, type BrowserActivityDto } from '../shared/contracts/browser-activity-ipc';
@@ -23,6 +24,7 @@ import {
 } from '../shared/contracts/diagnostics-ipc';
 import {
   type OpenTabRequest,
+  type ClaudePanelStateEvent,
   type ClaudePanelWidthEvent,
   type TabsChangedEvent,
   type SetClaudeTerminalRequest,
@@ -96,15 +98,16 @@ const bentoApi: BentoApi = {
     listAutomaticShares: (projectRootPath: string) =>
       ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.LIST_AUTOMATIC_SHARES, { projectRootPath }),
     switch: (tabId: string) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SWITCH, { tabId }),
-    preloadView: (projectId: string, preferredTabId?: string) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.PRELOAD_VIEW, { projectId, preferredTabId }),
+    preloadView: (projectId: string, preferredTabId?: string, exact?: boolean) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.PRELOAD_VIEW, { projectId, preferredTabId, exact }),
     close: (tabId: string, force?: boolean) =>
       ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.CLOSE, { tabId, force }),
     rename: (tabId: string, title: string, branches?: boolean) =>
       ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.RENAME, { tabId, title, branches }),
     hideViews: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.HIDE_VIEWS),
     captureView: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.CAPTURE_VIEW),
-    setRightInset: (widthPx: number) =>
-      ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SET_RIGHT_INSET, { widthPx }),
+    setViewCovered: (covered: boolean) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SET_VIEW_COVERED, { covered }),
+    setLeftInset: (widthPx: number) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SET_LEFT_INSET, { widthPx }),
+    setRightInset: (widthPx: number) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SET_RIGHT_INSET, { widthPx }),
     toggleTerminal: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.TOGGLE_TERMINAL),
     openBrowser: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.OPEN_BROWSER),
     openFileInEditor: (workspaceDirectory: string, reference: string) =>
@@ -116,6 +119,7 @@ const bentoApi: BentoApi = {
     onActiveFileChanged: (listener: (fileName: string | null) => void) => subscribe<string | null>(TASK_TAB_IPC_CHANNELS.ACTIVE_FILE_CHANGED, listener),
     onTabShortcut: (listener: (shortcut: TabShortcut) => void) => subscribe<TabShortcut>(TASK_TAB_IPC_CHANNELS.TAB_SHORTCUT, listener),
     onClaudePanelWidth: (listener: (event: ClaudePanelWidthEvent) => void) => subscribe<ClaudePanelWidthEvent>(TASK_TAB_IPC_CHANNELS.CLAUDE_PANEL_WIDTH_CHANGED, listener),
+    onClaudePanelState: (listener: (event: ClaudePanelStateEvent) => void) => subscribe<ClaudePanelStateEvent>(TASK_TAB_IPC_CHANNELS.CLAUDE_PANEL_STATE_CHANGED, listener),
     onTabsChanged: (listener: (event: TabsChangedEvent) => void) => subscribe<TabsChangedEvent>(TASK_TAB_IPC_CHANNELS.TABS_CHANGED, listener)
   },
   claudeAccounts: {
@@ -211,6 +215,7 @@ const bentoApi: BentoApi = {
     set: (patch) => ipcRenderer.invoke(TOOLS_SETTINGS_IPC_CHANNELS.SET, patch)
   },
   projectSkills: projectSkillsBridge(),
+  claudeTools: claudeToolsBridge(),
   appUpdate: appUpdateBridge(subscribe),
   browserActivity: {
     onActivity: (listener) => subscribe<BrowserActivityDto>(BROWSER_ACTIVITY_IPC_CHANNELS.EVENT, listener)

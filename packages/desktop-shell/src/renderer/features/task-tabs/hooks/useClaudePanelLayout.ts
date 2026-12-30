@@ -28,7 +28,7 @@ export function resolveRightInset(chatOpen: boolean, terminalMode: boolean, widt
 /** Modo do painel do Claude (chat ou terminal), espaço reservado à direita e conta ativa. */
 export function useClaudePanelLayout(options: ClaudePanelLayoutOptions): ClaudePanelState {
   const { activeTab, chatOpen, widthPx, setRightInset, accounts, activeAccountId } = options;
-  const claudeCli = useClaudeTerminalMode(activeTab, widthPx);
+  const claudeCli = useClaudeTerminalMode(activeTab);
   const { terminalMode, accountLabel } = claudeCli;
 
   useEffect(() => {

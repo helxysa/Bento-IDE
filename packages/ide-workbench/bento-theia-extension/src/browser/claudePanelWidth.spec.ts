@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveClaudePanelWidth, widthWorthReporting } from './claudePanelWidth.js';
+import { resolveClaudePanelWidth, targetClaudeWidth, widthWorthReporting } from './claudePanelWidth.js';
 
 describe('largura do painel do Claude CLI no Theia', () => {
   it('primeiro uso (painel fechado): aplica o padrão pedido', () => {
@@ -30,5 +30,21 @@ describe('aviso de largura ao Bento', () => {
     expect(widthWorthReporting(undefined, null)).toBeNull();
     expect(widthWorthReporting(0, null)).toBeNull();
     expect(widthWorthReporting(732, 731)).toBeNull();
+  });
+});
+
+/** Cenários L1 a L3 e L5. */
+describe('largura devida do CLI', () => {
+  it('primeira abertura: 40% da janela', () => {
+    expect(targetClaudeWidth({ saved: null, windowWidth: 1920, leftWidth: 300 })).toBe(768);
+  });
+
+  it('tela estreita: cede para o editor, sem passar do piso de 280', () => {
+    expect(targetClaudeWidth({ saved: null, windowWidth: 1100, leftWidth: 300 })).toBe(320);
+    expect(targetClaudeWidth({ saved: 900, windowWidth: 800, leftWidth: 300 })).toBe(280);
+  });
+
+  it('o que a pessoa escolheu vale mesmo abaixo de 40%', () => {
+    expect(targetClaudeWidth({ saved: 350, windowWidth: 1920, leftWidth: 300 })).toBe(350);
   });
 });

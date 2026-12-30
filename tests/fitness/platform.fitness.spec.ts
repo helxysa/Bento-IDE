@@ -10,7 +10,7 @@ import { expectWithinBaseline } from './ratchet';
 const PLATFORM_HOMES = /^packages\/desktop-shell\/src\/main\/(bootstrap|platform)\//;
 const PLATFORM_CHECK = /process\.platform|os\.platform\(\)|os\.type\(\)/;
 
-describe('FF-81: o sistema só é consultado em um lugar', () => {
+describe('FF-101: o sistema só é consultado em um lugar', () => {
   it('process.platform só em main/bootstrap e main/platform', () => {
     const violations = productionSources()
       .filter((file) => !PLATFORM_HOMES.test(file.rel) && PLATFORM_CHECK.test(file.content))
@@ -19,7 +19,7 @@ describe('FF-81: o sistema só é consultado em um lugar', () => {
   });
 });
 
-describe('FF-84: worktree só é apagada por quem cuida dos links dentro dela', () => {
+describe('FF-104: worktree só é apagada por quem cuida dos links dentro dela', () => {
   it('`git worktree remove` só em main/platform/worktreeRemover.ts', () => {
     const callers = productionSources()
       .filter((file) => /['"`]worktree['"`],\s*['"`]remove['"`]/.test(file.content))
@@ -28,7 +28,7 @@ describe('FF-84: worktree só é apagada por quem cuida dos links dentro dela', 
   });
 });
 
-describe('FF-85: programa com filhos só é encerrado por quem conhece o sistema', () => {
+describe('FF-105: programa com filhos só é encerrado por quem conhece o sistema', () => {
   it('sinal para o grupo de processos e `taskkill` só em main/platform/processTrees.ts', () => {
     // O core não abre programa (FF-01); lá o nome é só um comando que não religa sozinho.
     const callers = productionSources()
@@ -43,7 +43,7 @@ describe('FF-85: programa com filhos só é encerrado por quem conhece o sistema
   });
 });
 
-describe('FF-86: programa de fundo abre direto, sem shell e sem janela piscando', () => {
+describe('FF-106: programa de fundo abre direto, sem shell e sem janela piscando', () => {
   const opensProgram = /\b(?:spawn|spawnSync|execFile|execFileSync|execFileAsync)\(/;
   const sources = productionSources().filter((file) => file.rel.startsWith('packages/'));
 
@@ -60,7 +60,7 @@ describe('FF-86: programa de fundo abre direto, sem shell e sem janela piscando'
   });
 });
 
-describe('FF-94: programa abre pelo caminho completo, nunca por um nome que o repositório possa ocupar', () => {
+describe('FF-114: programa abre pelo caminho completo, nunca por um nome que o repositório possa ocupar', () => {
   const MAIN = 'packages/desktop-shell/src/main';
   const sources = productionSources().filter((file) => file.rel.startsWith('packages/'));
   const matching = (...patterns: RegExp[]): string[] => sources.filter((file) => patterns.every((pattern) => pattern.test(file.content))).map((file) => file.rel);
@@ -76,7 +76,7 @@ describe('FF-94: programa abre pelo caminho completo, nunca por um nome que o re
   });
 });
 
-describe('FF-90: roteiro de PowerShell do Bento só enxerga os módulos do Windows', () => {
+describe('FF-110: roteiro de PowerShell do Bento só enxerga os módulos do Windows', () => {
   it('quem abre o PowerShell em segundo plano começa por WINDOWS_MODULES_ONLY: módulos da máquina já o fizeram passar de 20 s', () => {
     const scripts = productionSources().filter((file) => /'-NonInteractive'/.test(file.content));
     expect(scripts.length).toBeGreaterThan(0);
@@ -84,7 +84,7 @@ describe('FF-90: roteiro de PowerShell do Bento só enxerga os módulos do Windo
   });
 });
 
-describe('FF-88: apagar síncrono funciona em pasta com acento', () => {
+describe('FF-108: apagar síncrono funciona em pasta com acento', () => {
   it('nunca `rmSync`: no Windows ele não apaga nem avisa; arquivo sai com `unlinkSync`, pasta com `removeFolderNow`', () => {
     expect(
       productionSources()
@@ -94,7 +94,7 @@ describe('FF-88: apagar síncrono funciona em pasta com acento', () => {
   });
 });
 
-describe('FF-92: esperar quem segura um arquivo é trabalho de um lugar só', () => {
+describe('FF-112: esperar quem segura um arquivo é trabalho de um lugar só', () => {
   it('nunca `maxRetries`: o Node repete em cada nível da pasta, e uma árvore funda presa leva minutos; use `removeTree`', () => {
     expect(
       productionSources()
@@ -104,7 +104,7 @@ describe('FF-92: esperar quem segura um arquivo é trabalho de um lugar só', ()
   });
 });
 
-describe('FF-87: sessão de terminal é descrita por programa e argumentos', () => {
+describe('FF-107: sessão de terminal é descrita por programa e argumentos', () => {
   it('roteiro de `sh` (`kind: posix`) só em quem ainda não tem o equivalente do Windows, e a lista só diminui', () => {
     const creators = productionSources().filter((file) => /kind: 'posix',/.test(file.content));
     expectWithinBaseline(
@@ -114,7 +114,7 @@ describe('FF-87: sessão de terminal é descrita por programa e argumentos', () 
   });
 });
 
-describe('FF-82: o repositório abre e roda no Windows e no Linux', () => {
+describe('FF-102: o repositório abre e roda no Windows e no Linux', () => {
   const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: REPO_ROOT, encoding: 'utf-8' }).split('\0').filter(Boolean);
 
   it('nenhum par de arquivos que só difere em maiúscula, com ou sem extensão de código', () => {
@@ -144,7 +144,7 @@ describe('FF-82: o repositório abre e roda no Windows e no Linux', () => {
   });
 });
 
-describe('FF-83: teste que não roda no Windows diz o porquê', () => {
+describe('FF-103: teste que não roda no Windows diz o porquê', () => {
   const specs = collectFiles(path.join(REPO_ROOT, 'packages'), ['.spec.ts', '.spec.tsx'], false).map((abs) => ({
     rel: toRelativeRepoPath(abs),
     content: fs.readFileSync(abs, 'utf-8')

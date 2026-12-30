@@ -137,8 +137,6 @@ test.describe('MCP do IDE com o Theia real'
       const page = await app.firstWindow();
       await page.waitForLoadState('domcontentloaded');
       await createFalconAndOpenIde(app, page, repoDir);
-      // A oferta de skills cobre o editor, e apply_edit exige a aba à vista
-      await page.getByTestId('skills-offer-later').click();
       await page.getByTestId('toggle-claude-cli-button').click();
 
       const findConfig = async (): Promise<string | undefined> =>

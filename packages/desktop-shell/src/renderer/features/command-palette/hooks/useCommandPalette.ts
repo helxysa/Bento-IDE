@@ -1,3 +1,4 @@
+import { useCoverView } from '../../../shared/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FuzzyActionMatcher,
@@ -30,10 +31,10 @@ function matchesModifierShortcut(event: KeyboardEvent, key: string): boolean {
 }
 
 export function useCommandPalette(
-  actions: ReadonlyArray<ExecutablePaletteAction>,
-  onOpenChange?: (open: boolean) => void
+  actions: ReadonlyArray<ExecutablePaletteAction>
 ): CommandPaletteState {
   const [open, setOpen] = useState(false);
+  useCoverView(open);
   const [query, setQueryState] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const lastShiftUpAt = useRef<number>(0);
@@ -43,13 +44,11 @@ export function useCommandPalette(
     setQueryState('');
     setSelectedIndex(0);
     setOpen(true);
-    onOpenChange?.(true);
-  }, [onOpenChange]);
+  }, []);
 
   const closePalette = useCallback(() => {
     setOpen(false);
-    onOpenChange?.(false);
-  }, [onOpenChange]);
+  }, []);
 
   const results = useMemo(() => {
     const scored = matcher.match(actions, query);
@@ -77,10 +76,9 @@ export function useCommandPalette(
   const executeAction = useCallback(
     (action: ExecutablePaletteAction) => {
       setOpen(false);
-      onOpenChange?.(false);
       action.onExecute();
     },
-    [onOpenChange]
+    []
   );
 
   const executeSelected = useCallback(() => {

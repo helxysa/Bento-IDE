@@ -1,7 +1,7 @@
 import { readIfExists } from '../../../shared/heldFiles';
 import { ensureSessionToken, type SessionAddress } from './sessionAddress';
 import { askService, ServiceFromOtherVersion, ServiceNotRunning } from './SessionConnection';
-import { type ServiceRequest, type SessionInfo, type SessionLaunch } from './sessionProtocol';
+import { type ServiceRequest, type SessionInfo, type SessionLaunch, type SessionStep, type SessionView } from './sessionProtocol';
 
 const START_LIMIT_MS = 15_000;
 const RETRY_MS = 50;
@@ -29,6 +29,15 @@ export class SessionServiceClient {
   public async create(launch: SessionLaunch): Promise<void> {
     await this.ensureRunning();
     await this.ask({ op: 'create', launch });
+  }
+
+  /** Troca os programas de uma sessão aberta; falha sem mexer nela se o serviço ainda é o de uma versão que não sabe trocar. */
+  public async respawn(name: string, steps: ReadonlyArray<SessionStep>): Promise<void> {
+    await this.ask({ op: 'respawn', name, steps });
+  }
+
+  public async view(name: string): Promise<SessionView | null> {
+    return (await this.askIfRunning({ op: 'view', name })) as SessionView | null;
   }
 
   public async kill(names: ReadonlyArray<string>): Promise<void> {

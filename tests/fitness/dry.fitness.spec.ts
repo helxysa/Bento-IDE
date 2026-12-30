@@ -49,7 +49,7 @@ describe('FF-18: paleta fechada do system design', () => {
   });
 });
 
-describe('FF-96: um leitor só do `git worktree list`', () => {
+describe('FF-116: um leitor só do `git worktree list`', () => {
   it('quem precisa das worktrees usa `shared/worktreeList`', () => {
     const readers = productionSources().filter((file) => /'worktree',\s*'list'/.test(file.content)).map((file) => file.rel);
     expect(readers).toEqual(['packages/desktop-shell/src/main/shared/worktreeList.ts']);

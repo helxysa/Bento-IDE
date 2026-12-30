@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ElectronAppRestartAdapter, relaunchOptions } from './ElectronAppRestartAdapter';
+import { ElectronAppRestartAdapter } from './ElectronAppRestartAdapter';
 
 function setup(env: NodeJS.ProcessEnv, installedPath: string | null = null, options: { readonly installerReopens?: boolean; readonly byHand?: boolean } = {}) {
   const calls: string[] = [];
   const relaunch = vi.fn(() => calls.push('relaunch'));
+  const reopen = vi.fn((execPath: string, args: ReadonlyArray<string>) => calls.push(`reopen ${execPath} ${args.join(' ')}`));
   const adapter = new ElectronAppRestartAdapter({
     runningVersion: () => '0.1.44',
     pendingVersion: () => '0.1.45',
@@ -14,6 +15,7 @@ function setup(env: NodeJS.ProcessEnv, installedPath: string | null = null, opti
     },
     shutdown: () => calls.push('shutdown'),
     relaunch,
+    reopen,
     exit: (code) => calls.push(`exit ${code}`),
     env,
     argv: ['/tmp/.mount_bento/bento', '--no-sandbox'],
@@ -21,7 +23,7 @@ function setup(env: NodeJS.ProcessEnv, installedPath: string | null = null, opti
     updatesByHand: () => options.byHand === true,
     openDownloadPage: () => void calls.push('página')
   });
-  return { adapter, calls, relaunch };
+  return { adapter, calls, relaunch, reopen };
 }
 
 describe('Reiniciar agora (sem abrir janela nem reiniciar de verdade)', () => {
@@ -30,16 +32,19 @@ describe('Reiniciar agora (sem abrir janela nem reiniciar de verdade)', () => {
     expect(adapter.runningVersion()).toBe('0.1.44');
     expect(adapter.pendingVersion()).toBe('0.1.45');
     adapter.restart();
-    expect(calls).toEqual(['shutdown', 'install', 'relaunch', 'exit 0']);
+    expect(calls).toEqual(['shutdown', 'install', 'reopen /home/h/Apps/Bento.AppImage --no-sandbox', 'exit 0']);
   });
 
-  it('no AppImage reabre pelo arquivo (o novo, se o nome mudou), nunca pela montagem em /tmp', () => {
-    const same = setup({ APPIMAGE: '/home/h/Apps/Bento.AppImage' });
-    same.adapter.restart();
-    expect(same.relaunch).toHaveBeenCalledWith({ execPath: '/home/h/Apps/Bento.AppImage', args: ['--no-sandbox'] });
-    const renamed = setup({ APPIMAGE: '/home/h/Apps/Bento-0.1.44.AppImage' }, '/home/h/Apps/Bento-0.1.45.AppImage');
-    renamed.adapter.restart();
-    expect(renamed.relaunch).toHaveBeenCalledWith({ execPath: '/home/h/Apps/Bento-0.1.45.AppImage', args: ['--no-sandbox'] });
+  it('no AppImage nunca usa app.relaunch (o filho dele não consegue montar o AppImage)', () => {
+    const { adapter, relaunch } = setup({ APPIMAGE: '/home/h/Apps/Bento.AppImage' });
+    adapter.restart();
+    expect(relaunch).not.toHaveBeenCalled();
+  });
+
+  it('reabre pelo arquivo novo quando o nome mudou, nunca pela montagem em /tmp', () => {
+    const { adapter, reopen } = setup({ APPIMAGE: '/home/h/Apps/Bento-0.1.44.AppImage' }, '/home/h/Apps/Bento-0.1.45.AppImage');
+    adapter.restart();
+    expect(reopen).toHaveBeenCalledWith('/home/h/Apps/Bento-0.1.45.AppImage', ['--no-sandbox']);
   });
 
   it('quando o instalador reabre o app (Windows), ele só sai: reabrir por aqui abriria a versão velha no meio da troca', () => {
@@ -57,6 +62,8 @@ describe('Reiniciar agora (sem abrir janela nem reiniciar de verdade)', () => {
   });
 
   it('fora do AppImage usa o padrão do Electron', () => {
-    expect(relaunchOptions({}, ['electron', '.'], null)).toEqual({});
+    const { adapter, calls } = setup({});
+    adapter.restart();
+    expect(calls).toEqual(['shutdown', 'install', 'relaunch', 'exit 0']);
   });
 });

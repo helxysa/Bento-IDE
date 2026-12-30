@@ -51,6 +51,10 @@ export const renameSchema = z.object({
 export const rightInsetSchema = z.object({
   widthPx: z.number().min(0).max(2400)
 });
+export const leftInsetSchema = z.object({
+  widthPx: z.number().min(0).max(600)
+});
+export const viewCoveredSchema = z.object({ covered: z.boolean() });
 export const runCommandSchema = z.object({ command: z.string().min(1).max(4000), execute: z.boolean().optional() });
 
 export const claudeTerminalSchema = z.object({
@@ -58,7 +62,7 @@ export const claudeTerminalSchema = z.object({
   restart: z.boolean().optional(),
   resume: z.boolean().optional(),
   prompt: z.string().trim().min(1).max(200_000).optional(),
-  widthPx: z.number().min(280).max(2400),
+  widthPx: z.number().finite().positive().nullable(),
   tab: z.object({
     tabId: z.string().min(1),
     tmuxSessionName: z.string().min(1).max(160),

@@ -69,9 +69,9 @@ function lineText(line: IBufferLine, continues: boolean, cols: number): string {
  * Linhas do buffer, a mais antiga primeiro. Ao estreitar, o emulador nem sempre corta as que já tem:
  * sem `cols`, vêm inteiras.
  */
-export function screenLines(buffer: IBuffer, cols = Infinity): string[] {
+export function screenLines(buffer: IBuffer, cols = Infinity, from = 0): string[] {
   const lines: string[] = [];
-  for (let row = 0; row < buffer.length; row += 1) {
+  for (let row = from; row < buffer.length; row += 1) {
     const line = buffer.getLine(row);
     if (!line) {
       continue;

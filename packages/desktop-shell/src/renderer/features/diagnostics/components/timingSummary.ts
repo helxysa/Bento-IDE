@@ -6,7 +6,11 @@ const LABELS: ReadonlyArray<readonly [string, string]> = [
   ['theia.backend_ready', 'Backend do Theia de pé'],
   ['view.loaded', 'View do Theia carregada'],
   ['tab.switch', 'Troca de aba'],
-  ['tab.open', 'Criação de aba']
+  ['tab.open', 'Criação de aba'],
+  ['view.ide_ready.cold', 'Do clique ao editor pronto (aba fria)'],
+  ['view.ide_ready.preloaded', 'Do clique ao editor pronto (pré-carregada)'],
+  ['view.cli_ready.cold', 'Do clique ao CLI pronto (aba fria)'],
+  ['view.cli_ready.preloaded', 'Do clique ao CLI pronto (pré-carregada)']
 ];
 
 export interface TimingSummary {

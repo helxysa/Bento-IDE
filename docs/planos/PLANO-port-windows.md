@@ -42,7 +42,7 @@ Electron main ─ BrokerSessionAdapter ─────────┴─ \\.\pip
 
 Dentro do app seria menos código, mas fechar ou atualizar o Bento mataria os Claudes (`PLANO-terminal-proprio.md`, `PLANO-persistencia-sessoes.md`). O serviço roda de uma cópia na pasta de dados para não travar o instalador.
 
-A porta `TerminalSessionGateway` recebe `command` como descrição estruturada (`SessionCommand`: programa, argumentos, alternativa; no fim a sessão continua num shell), e cada adaptador traduz. No Linux o script gerado saiu idêntico ao anterior (1024 combinações comparadas). Desde o M4, espelho (`follow`), "Rodar de novo" (`rerun`) e histórico também são descritos assim; roteiro de `sh` só dentro do adaptador do tmux (FF-87).
+A porta `TerminalSessionGateway` recebe `command` como descrição estruturada (`SessionCommand`: programa, argumentos, alternativa; no fim a sessão continua num shell), e cada adaptador traduz. No Linux o script gerado saiu idêntico ao anterior (1024 combinações comparadas). Desde o M4, espelho (`follow`), "Rodar de novo" (`rerun`) e histórico também são descritos assim; roteiro de `sh` só dentro do adaptador do tmux (FF-107).
 
 ## 4. Marcos
 
@@ -69,7 +69,7 @@ Como ficou:
 Pronto: a mesma suíte de contrato passa em `tmux` e no serviço; 50 aberturas sem `conhost` sobrando; sessões sobrevivem ao app.
 
 Como ficou:
-- Serviço em `features/session-service` (R82), com serializador de tela próprio: o `@xterm/addon-serialize` não foi preciso.
+- Serviço em `features/session-service` (R102), com serializador de tela próprio: o `@xterm/addon-serialize` não foi preciso.
 - O Theia lê a sessão direto do serviço, sem abrir programa; o frontend pede o mesmo `tmux attach` nos dois sistemas e o backend da extensão decide.
 - Comando do Claude é ligado ao arquivo de saída pela linha de comando de quem o grava, achado pelo Restart Manager do Windows. Na ferramenta PowerShell a linha não traz o comando: só casa quando há um único à espera.
 - O `conhost` que o Windows deixa para trás na saída natural é encerrado pela hora em que o console abriu; o `conpty.dll` não foi preciso.
@@ -82,7 +82,7 @@ Memória e disco por aba, volumes do Docker, NSIS e Portable, ícone, `latest.ym
 Pronto: instalar, atualizar e desinstalar sem matar sessões; AppImage continua saindo igual.
 
 Como ficou:
-- O instalador do electron-builder encerra todo programa aberto da pasta dele. O que vive mais que o app roda de uma cópia em `%LOCALAPPDATA%\bento\runtime\<versão>` (R83).
+- O instalador do electron-builder encerra todo programa aberto da pasta dele. O que vive mais que o app roda de uma cópia em `%LOCALAPPDATA%\bento\runtime\<versão>` (R103).
 - Serviço de outra versão do protocolo é encerrado e trocado na próxima abertura; as abas voltam das fotos.
 - `node-pty` vai por `win.extraResources`, e não por `asarUnpack`: o electron-builder não tira do asar o que está fora de `packages/desktop-shell`. O resultado é o mesmo, e o AppImage não o leva.
 - Portable usa o mesmo ↺ laranja (R75), que abre a página de download.
@@ -108,7 +108,7 @@ Como ficou (cada item com teste que segura o arquivo de verdade, `holdFile` e `r
 ## 5. Decisões
 
 - A `main` avança a cada marco com CI verde (R24); quem usa Linux recebe os refactors aos poucos.
-- As versões saem do fork `nivlekrod/Bento-IDE`, e o app instalado procura lá (R75, FF-93).
+- As versões saem do fork `nivlekrod/Bento-IDE`, e o app instalado procura lá (R75, FF-113).
 - Portable só avisa que há versão nova: o electron-updater cobre apenas NSIS.
 - Sem assinatura digital: o SmartScreen avisa na instalação. O Controle Inteligente de Aplicativos do Windows 11 e o Norton 360 podem bloquear de vez (visto com uma versão de teste e com a v0.2.0). Decidido em 2026-12-26: publicar sem assinar; assinar cabe a quem é dono do projeto original.
 - 0600/0700 não têm efeito no Windows: vale a proteção da pasta do usuário (R15).

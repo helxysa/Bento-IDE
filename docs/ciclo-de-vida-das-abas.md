@@ -1,9 +1,10 @@
 # Ciclo de vida das abas (processos e memória)
 
-Cada aba tem uma pasta, duas sessões tmux fixas, os terminais de comando e um navegador headless. Esta página diz o que nasce e morre com ela. No Windows, onde se lê tmux, leia o serviço de sessões do Bento (R82).
+Cada aba tem uma pasta, duas sessões tmux fixas, os terminais de comando e um navegador headless. Esta página diz o que nasce e morre com ela. No Windows, onde se lê tmux, leia o serviço de sessões do Bento (R102).
 
 ## Pasta da aba e worktrees (R66)
 - A aba não tem mais uma worktree própria. O "+" abre na pasta do projeto (repositório único) ou na pasta mãe, em menos de 1 s, e grava na aba a branch base escolhida e, na pasta mãe, os repositórios marcados. Várias abas podem ficar na mesma pasta: mexem nos mesmos arquivos e na mesma branch (o "+" avisa). Abrir numa worktree que já existe ("Entrar" em Recursos) continua igual.
+- Explorador da pasta mãe (R80): mostra só os repositórios marcados no "+", as pastas compartilhadas, as worktrees da aba e `.claude`; os arquivos soltos continuam. As outras pastas seguem no disco, só não aparecem.
 - Worktree só pelo Claude da aba, com a ferramenta `create_worktree` do bento-ide: `<projeto>/worktrees/<tarefa>` (pasta mãe: `<projeto>/worktrees/<tarefa>/<repo>`, até 3 repositórios em paralelo), branch nova com o nome pedido, base = a pedida, senão a da aba, senão a principal do projeto. A pasta `worktrees/` sai do git do projeto pelo `.git/info/exclude`. Falha no meio desfaz o que foi criado.
 - Configuração do projeto, sozinha, em toda worktree que o Bento cria ou adota: `.env` copiado, `node_modules`/`.venv` por link quando o lockfile bate, as pastas compartilhadas da pasta vinculada e `.claude/skills`/`.claude/commands` por link. No Windows a pasta entra por junction e o arquivo por hardlink; em outro disco o arquivo é copiado e o aviso sai na resposta do `create_worktree`. Nada é sobrescrito.
 - A worktree criada é gravada nos checkouts da aba que pediu: a branch da barra, a lista "Modificados" (com o caminho `worktrees/<tarefa>/...`) e Recursos (com a aba como dona) passam a mostrá-la. A conversa do Claude continua a mesma; como a pasta fica dentro da pasta da aba, o explorador do Theia já mostra e o Claude edita sem pedir permissão por arquivo.

@@ -7,7 +7,7 @@ type Env = Readonly<Record<string, string | undefined>>;
 type ResolveEnvironment = Parameters<SessionTerminals['setSessionEnvironment']>[0];
 
 export interface ServiceSessionAdapterDeps {
-  readonly client: Pick<SessionServiceClient, 'list' | 'create' | 'kill'>;
+  readonly client: Pick<SessionServiceClient, 'list' | 'create' | 'respawn' | 'kill'>;
   readonly launchOf: (request: EnsureTerminalSessionRequest, env: Readonly<Record<string, string>>) => Promise<SessionLaunch>;
   /** Ambiente do app, a base de toda sessão. */
   readonly baseEnvironment: Env;
@@ -66,6 +66,11 @@ export class ServiceSessionAdapter implements SessionTerminals {
     ];
     const environment = mergeEnvironments(layers, [...APP_ONLY, ...(request.unsetEnvironment ?? [])]);
     await this.deps.client.create(await this.deps.launchOf(request, environment));
+  }
+
+  public async respawn(request: EnsureTerminalSessionRequest): Promise<void> {
+    const { name, steps } = await this.deps.launchOf(request, {});
+    await this.deps.client.respawn(name, steps);
   }
 
   public async killSession(sessionName: string): Promise<void> {

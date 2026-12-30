@@ -1,9 +1,9 @@
-import fs from 'node:fs';
+import { LatestByKey } from '../LatestByKey';
+import { TabViewActivator } from '../TabViewActivator';
 import { detectAutomaticShares } from '../infrastructure/SharedPathsLinker';
 import {
   type CloseTaskTabUseCase,
   type ListProjectTabsUseCase,
-  type LruTouchDecision,
   type OpenTaskTabUseCase,
   type RenameTaskTabUseCase,
   type RenameTaskUseCase,
@@ -27,6 +27,8 @@ import {
   toOpenTaskTabInput,
   renameSchema,
   rightInsetSchema,
+  leftInsetSchema,
+  viewCoveredSchema,
   runCommandSchema,
   switchSchema,
   unlinkSchema
@@ -53,7 +55,12 @@ export interface TaskTabIpcControllerDeps {
 }
 
 export class TaskTabIpcController {
-  public constructor(private readonly deps: TaskTabIpcControllerDeps) {}
+  private readonly claudeRequests = new LatestByKey();
+  private readonly views: TabViewActivator;
+
+  public constructor(private readonly deps: TaskTabIpcControllerDeps) {
+    this.views = new TabViewActivator(deps);
+  }
 
   public register(): void {
     this.registerLifecycleHandlers();
@@ -71,12 +78,14 @@ export class TaskTabIpcController {
 
     this.registerHandler(TASK_TAB_IPC_CHANNELS.OPEN, async (payload) => {
       const done = startTimer(this.timing, 'tab.open');
+      const isLatest = this.views.begin();
       const result = await this.deps.openTaskTab.execute(toOpenTaskTabInput(openSchema.parse(payload)));
       if (result.ok) {
-        await this.activateTabView(
+        await this.views.activate(
           result.value.activeTab.id,
           result.value.activeTab.workspaceDirectory,
-          result.value.lru
+          result.value.lru,
+          isLatest
         );
         done();
       }
@@ -85,9 +94,10 @@ export class TaskTabIpcController {
 
     this.registerHandler(TASK_TAB_IPC_CHANNELS.SWITCH, async (payload) => {
       const done = startTimer(this.timing, 'tab.switch');
+      const isLatest = this.views.begin();
       const result = await this.deps.switchActiveTab.execute(switchSchema.parse(payload));
       if (result.ok) {
-        await this.activateTabView(result.value.activeTab.id, result.value.activeTab.workspaceDirectory, result.value.lru);
+        await this.views.activate(result.value.activeTab.id, result.value.activeTab.workspaceDirectory, result.value.lru, isLatest);
         done();
       }
       return fromDomainResult(result);
@@ -118,7 +128,12 @@ export class TaskTabIpcController {
 
   private registerViewHandlers(): void {
     this.registerHandler(TASK_TAB_IPC_CHANNELS.HIDE_VIEWS, async () => {
-      this.deps.viewPool.hideAll();
+      this.views.hideAll();
+      return { ok: true, data: undefined };
+    });
+
+    this.registerHandler(TASK_TAB_IPC_CHANNELS.SET_VIEW_COVERED, async (payload) => {
+      this.deps.viewPool.setCovered(viewCoveredSchema.parse(payload).covered);
       return { ok: true, data: undefined };
     });
 
@@ -129,6 +144,11 @@ export class TaskTabIpcController {
     this.registerHandler(TASK_TAB_IPC_CHANNELS.SET_RIGHT_INSET, async (payload) => {
       const parsed = rightInsetSchema.parse(payload);
       this.deps.viewPool.setRightInset(parsed.widthPx);
+      return { ok: true, data: undefined };
+    });
+
+    this.registerHandler(TASK_TAB_IPC_CHANNELS.SET_LEFT_INSET, async (payload) => {
+      this.deps.viewPool.setLeftInset(leftInsetSchema.parse(payload).widthPx);
       return { ok: true, data: undefined };
     });
 
@@ -147,13 +167,18 @@ export class TaskTabIpcController {
   private registerTerminalAndFileHandlers(): void {
     this.registerHandler(TASK_TAB_IPC_CHANNELS.SET_CLAUDE_TERMINAL, async (payload) => {
       const parsed = claudeTerminalSchema.parse(payload);
+      const isLatest = this.claudeRequests.begin(parsed.tab.tabId);
       if (!parsed.visible) {
         await this.deps.viewPool.setClaudeTerminal({ tabId: parsed.tab.tabId, visible: false, widthPx: parsed.widthPx });
         return { ok: true, data: { accountLabel: null, browserOutdated: false, claudeOutdated: null, toolsOutdated: null } };
       }
       const restart = parsed.restart === true;
       const launch = await this.deps.claudeTerminal.prepare(parsed.tab, restart, parsed.resume === true, parsed.prompt);
-      await this.deps.viewPool.setClaudeTerminal({ tabId: parsed.tab.tabId, visible: true, widthPx: parsed.widthPx, launch, restart });
+      // Enquanto preparava, veio outro pedido da aba (desligar, por exemplo): o "mostrar" não passa por cima.
+      const delivered = !isLatest() || await this.deps.viewPool.setClaudeTerminal({ tabId: parsed.tab.tabId, visible: true, widthPx: parsed.widthPx, launch, restart });
+      if (!delivered) {
+        return { ok: false, error: { code: 'IDE_VIEW_NOT_LOADED', message: 'O IDE desta aba não está carregado. Troque de aba e clique em CLI de novo.' } };
+      }
       return { ok: true, data: { accountLabel: launch.accountLabel, browserOutdated: launch.browserOutdated, claudeOutdated: launch.claudeOutdated, toolsOutdated: launch.toolsOutdated } };
     });
 
@@ -175,6 +200,7 @@ export class TaskTabIpcController {
       tabId: parsed.tabId,
       ...(parsed.force !== undefined ? { force: parsed.force } : {})
     };
+    const isLatest = this.views.begin();
     const result = await this.deps.closeTaskTab.execute(closeInput);
     if (result.ok) {
       this.deps.viewPool.remove(parsed.tabId);
@@ -183,40 +209,19 @@ export class TaskTabIpcController {
         (tab) => tab.id === result.value.nextActiveTabId
       );
       if (nextTab) {
-        await this.activateTabView(nextTab.id, nextTab.workspaceDirectory, {
+        await this.views.activate(nextTab.id, nextTab.workspaceDirectory, {
           activeTabId: nextTab.id,
           mountedTabIds: result.value.mountedTabIds,
           evictedTabId: null
-        });
+        }, isLatest);
       }
     }
     return fromDomainResult(result);
   }
 
-  private async activateTabView(
-    tabId: string,
-    workspaceDirectory: string,
-    lru: LruTouchDecision
-  ): Promise<void> {
-    if (!fs.existsSync(workspaceDirectory)) {
-      this.deps.logger?.warn({
-        scope: 'task-tabs-ipc',
-        event: 'tab.workspace_dir_missing',
-        message: `Pasta vinculada não encontrada no disco: "${workspaceDirectory}".`,
-        details: { tabId, workspaceDirectory }
-      });
-    }
-    const backendReady = startTimer(this.timing, 'theia.backend_ready');
-    const baseUrl = await this.deps.theiaBackend.ensureStarted();
-    // Só conta quando o backend subiu agora (já de pé, a espera é ~0).
-    backendReady();
-    const tabUrl = this.deps.theiaBackend.buildTabUrl(baseUrl, workspaceDirectory);
-    this.deps.viewPool.activate(tabId, tabUrl, lru);
-  }
-
   /** Tempos no log de diagnóstico; espera < 20 ms (backend já de pé) não vira marca. */
   private get timing(): TimingSink {
-    return loggerTimingSink(this.deps.logger, { 'theia.backend_ready': 20 });
+    return loggerTimingSink(this.deps.logger);
   }
 
   private registerHandler<T>(channel: string, handler: (payload: unknown) => Promise<IpcResponse<T>>): void {

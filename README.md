@@ -49,7 +49,7 @@
 
 ### Organização
 
-- **Central de Agentes:** todas as abas abertas, quem está rodando e a memória de cada uma.
+- **Lateral de Workspaces:** workspace › projeto › aba para navegar, quem está rodando e a memória de cada aba na dica.
 - **Workspaces:** projetos ordenados e coloridos, com lembretes.
 - **Quadro:** checklists, notas e fluxogramas que você e o Claude escrevem.
 - **Recursos:** containers, volumes e worktrees do projeto, e o que dá para liberar.

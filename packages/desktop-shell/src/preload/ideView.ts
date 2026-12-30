@@ -13,9 +13,10 @@ import {
   type CommandMirrorStateDto,
   type IdeCommandMirrorBridgeApi
 } from '../shared/contracts/command-mirror-ipc';
+import { EXPLORER_SCOPE_IPC_CHANNELS, type IdeExplorerBridgeApi } from '../shared/contracts/explorer-scope-ipc';
 
 /**
- * Preload da view do Theia de cada aba: a ponte do navegador da aba (a aba "Navegador") e o aviso
+ * Preload da view do Theia de cada aba: a ponte do navegador da aba (a aba "Navegador"), as pastas do explorador e o aviso
  * da largura real do painel do Claude CLI (só um número; a aba vem do remetente, no main) e a lista
  * de arquivos alterados na sessão (só caminhos).
  */
@@ -41,7 +42,9 @@ const bentoBrowser: IdeBrowserBridgeApi = {
 };
 
 const bentoClaudePanel: IdeClaudePanelBridgeApi = {
-  reportWidth: (widthPx) => ipcRenderer.send(CLAUDE_PANEL_IPC_CHANNELS.WIDTH_REPORT, widthPx)
+  reportWidth: (widthPx) => ipcRenderer.send(CLAUDE_PANEL_IPC_CHANNELS.WIDTH_REPORT, widthPx),
+  reportState: (state, message) => ipcRenderer.send(CLAUDE_PANEL_IPC_CHANNELS.STATE_REPORT, { state, message }),
+  reportReady: (stage) => ipcRenderer.send(CLAUDE_PANEL_IPC_CHANNELS.READY_REPORT, stage)
 };
 
 const bentoChangedFiles: IdeChangedFilesBridgeApi = {
@@ -81,6 +84,12 @@ const bentoCommandMirror: IdeCommandMirrorBridgeApi = {
   }
 };
 
+const bentoExplorer: IdeExplorerBridgeApi = {
+  scope: () => ipcRenderer.invoke(EXPLORER_SCOPE_IPC_CHANNELS.GET),
+  onChange: (listener) => subscribe<null>(EXPLORER_SCOPE_IPC_CHANNELS.CHANGED_EVENT, () => listener())
+};
+
+contextBridge.exposeInMainWorld('bentoExplorer', bentoExplorer);
 contextBridge.exposeInMainWorld('bentoBrowser', bentoBrowser);
 contextBridge.exposeInMainWorld('bentoCommandMirror', bentoCommandMirror);
 contextBridge.exposeInMainWorld('bentoClaudePanel', bentoClaudePanel);

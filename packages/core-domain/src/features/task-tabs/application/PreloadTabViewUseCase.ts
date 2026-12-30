@@ -7,6 +7,8 @@ export interface PreloadTabViewInput {
   readonly projectId: string;
   /** Aba que a barra lembra como ativa neste projeto (vence se ainda for do projeto). */
   readonly preferredTabId?: string | undefined;
+  /** A pessoa apontou esta aba: se ela não existe mais, nenhuma outra entra no lugar. */
+  readonly exact?: boolean | undefined;
   /** View já viva (quente ou pré-carregada): nada a preparar. */
   readonly isWarm: (tabId: string) => boolean;
 }
@@ -35,7 +37,7 @@ export class PreloadTabViewUseCase {
 
   public async execute(input: PreloadTabViewInput): Promise<TaskTabDto | null> {
     const tab = tabOpenedFirst(await this.repository.findByProject(input.projectId), input.preferredTabId);
-    if (!tab || input.isWarm(tab.id)) {
+    if (!tab || input.isWarm(tab.id) || (input.exact && tab.id !== input.preferredTabId)) {
       return null;
     }
     await this.terminalGateway.ensureSession({

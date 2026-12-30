@@ -1,11 +1,5 @@
 import { type AppRestartGateway } from '@bento/core-domain';
 
-/** O que o `app.relaunch` do Electron aceita. */
-export interface RelaunchOptions {
-  readonly execPath?: string;
-  readonly args?: string[];
-}
-
 export interface ElectronAppRestartDeps {
   readonly runningVersion: () => string;
   readonly pendingVersion: () => string | null;
@@ -14,7 +8,10 @@ export interface ElectronAppRestartDeps {
   readonly installPending: () => boolean;
   /** Encerra o que é do Bento (views, Theia, navegadores) sem matar as sessões tmux. */
   readonly shutdown: () => void;
-  readonly relaunch: (options: RelaunchOptions) => void;
+  /** `app.relaunch` do Electron; só fora do AppImage. */
+  readonly relaunch: () => void;
+  /** Abre o AppImage depois que este processo sair. */
+  readonly reopen: (execPath: string, args: ReadonlyArray<string>) => void;
   readonly exit: (code: number) => void;
   readonly env: NodeJS.ProcessEnv;
   readonly argv: ReadonlyArray<string>;
@@ -23,15 +20,6 @@ export interface ElectronAppRestartDeps {
   /** O Portable não se troca sozinho, e o antivírus pode barrar o instalador. */
   readonly updatesByHand: () => boolean;
   readonly openDownloadPage: () => void;
-}
-
-/**
- * No AppImage o `process.execPath` aponta para a montagem em /tmp, que some ao sair: o app novo abre
- * pelo arquivo do AppImage (o novo, se o nome mudou). Fora dele, o padrão do Electron.
- */
-export function relaunchOptions(env: NodeJS.ProcessEnv, argv: ReadonlyArray<string>, installedPath: string | null): RelaunchOptions {
-  const appImage = installedPath ?? env['APPIMAGE'];
-  return appImage ? { execPath: appImage, args: argv.slice(1) } : {};
 }
 
 /**
@@ -58,7 +46,7 @@ export class ElectronAppRestartAdapter implements AppRestartGateway {
     this.deps.shutdown();
     const reopens = this.deps.installPending();
     if (!reopens) {
-      this.deps.relaunch(relaunchOptions(this.deps.env, this.deps.argv, this.deps.installedPath()));
+      this.startAgain();
     }
     this.deps.exit(0);
   }
@@ -69,5 +57,18 @@ export class ElectronAppRestartAdapter implements AppRestartGateway {
 
   public openDownloadPage(): void {
     this.deps.openDownloadPage();
+  }
+
+  /**
+   * No AppImage o `process.execPath` aponta para a montagem em /tmp, que some ao sair: o app novo abre
+   * pelo arquivo do AppImage (o novo, se o nome mudou). Fora dele, o padrão do Electron.
+   */
+  private startAgain(): void {
+    const appImage = this.deps.installedPath() ?? this.deps.env['APPIMAGE'];
+    if (appImage) {
+      this.deps.reopen(appImage, this.deps.argv.slice(1));
+    } else {
+      this.deps.relaunch();
+    }
   }
 }

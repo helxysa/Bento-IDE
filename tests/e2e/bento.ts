@@ -57,7 +57,8 @@ async function idleClaude(root: string): Promise<string> {
 export async function launchBento(root: string): Promise<ElectronApplication> {
   const { ELECTRON_RUN_AS_NODE: _node, ...env } = process.env as Record<string, string>;
   return electron.launch({
-    args: ['--no-sandbox', '--ozone-platform-hint=auto', MAIN_ENTRY],
+    // A página lembra o que ficou aberto (R86): sem pasta própria, um teste herdaria o painel do anterior.
+    args: ['--no-sandbox', '--ozone-platform-hint=auto', `--user-data-dir=${path.join(root, 'electron')}`, MAIN_ENTRY],
     env: {
       ...env,
       PATH: [await idleClaude(root), process.env['PATH']].join(path.delimiter),

@@ -71,6 +71,15 @@ describe('FF-26: alvo de clique na Revisão (docs/system-design.md, Controles)',
   });
 });
 
+describe('FF-15: barra de abas sem barra de rolagem (docs/system-design.md, Controles)', () => {
+  it('a faixa rolável das abas esconde a barra, que cobria as abas', () => {
+    const tabs = path.join(REPO_ROOT, 'packages/desktop-shell/src/renderer/features/task-tabs/components');
+    const strip = fs.readFileSync(path.join(tabs, 'TabStrip.tsx'), 'utf-8');
+    expect(strip).toMatch(/overflow-x-auto \[scrollbar-width:none\]/);
+    expect(fs.readFileSync(path.join(tabs, 'RoundedTmuxTabBar.tsx'), 'utf-8')).not.toContain('overflow-');
+  });
+});
+
 describe('FF-27: hover instantâneo (docs/system-design.md, Controles)', () => {
   it('nada no renderer anima cor ou opacidade: o realce do hover aparece na hora, sem sensação de atraso', () => {
     const files = collectFiles(path.join(REPO_ROOT, 'packages/desktop-shell/src/renderer'), ['.tsx', '.ts', '.css']);

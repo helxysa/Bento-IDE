@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { type TaskTabDto } from '@bento/core-domain';
-import { FOCUS_RING, IconCloseButton } from '../../../shared/ui';
+import { FOCUS_RING, IconCloseButton, useTabHover } from '../../../shared/ui';
 import { renamedTitle } from '../model/tabShortcuts';
 
 /** Mesmo limite do domínio (`TaskTabTitle`). */
@@ -8,6 +8,7 @@ const MAX_TITLE_LENGTH = 40;
 
 export interface PillTabItemProps {
   readonly tab: TaskTabDto;
+  readonly projectId: string;
   readonly isActive: boolean;
   readonly onSelect: () => void;
   readonly onClose: () => void;
@@ -49,8 +50,9 @@ function TabTitleInput({ tab, onDone }: { readonly tab: TaskTabDto; readonly onD
   );
 }
 
-export function PillTabItem({ tab, isActive, onSelect, onClose, onRename }: PillTabItemProps) {
+export function PillTabItem({ tab, projectId, isActive, onSelect, onClose, onRename }: PillTabItemProps) {
   const [editing, setEditing] = useState(false);
+  const hover = useTabHover(projectId, tab.id, isActive || editing);
   // Aba ativa com o fundo da área de baixo e linha violeta no topo: parece "ligada" ao conteúdo.
   const tabStyle = isActive
     ? "bg-[#181a1f] text-zinc-100 before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-violet-300/80 before:content-['']"
@@ -77,6 +79,7 @@ export function PillTabItem({ tab, isActive, onSelect, onClose, onRename }: Pill
       aria-selected={isActive}
       data-testid={`task-tab-${tab.index}`}
       title={`${tab.branchName ? `${tab.branchName} • ${tab.workspaceDirectory}` : tab.workspaceDirectory}\nDuplo clique ou F2 para renomear`}
+      {...hover}
       onClick={onSelect}
       onDoubleClick={() => setEditing(true)}
       onKeyDown={(event) => {
@@ -94,7 +97,7 @@ export function PillTabItem({ tab, isActive, onSelect, onClose, onRename }: Pill
       {editing ? (
         <TabTitleInput tab={tab} onDone={finishEditing} />
       ) : (
-        <span className="max-w-[160px] truncate">{tab.title}</span>
+        <span className="max-w-[160px] truncate max-xl:max-w-[11vw]">{tab.title}</span>
       )}
       <IconCloseButton
         size="sm"

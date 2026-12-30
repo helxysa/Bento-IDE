@@ -15,6 +15,8 @@ export interface ClaudeCommandOptions extends Partial<ConversationFlags> {
   readonly cliSettings?: Record<string, unknown> | null;
   readonly resume?: boolean;
   readonly paramRules?: boolean;
+  /** MCPs da pessoa e do projeto que a conta não tem (R81). */
+  readonly extraMcpConfig?: string | null;
   /**
    * Pedido com que o Claude abre: aba do `open_tab` ou comentário da Revisão (argumento posicional:
    * `claude "<pedido>"` abre a sessão interativa já com a mensagem, conferido no `claude --help`).
@@ -56,7 +58,7 @@ export function buildClaudeCommand(
 function claudeFlags(
   mcpConfig: string | null,
   settings: ToolsSettingsDto,
-  { cliSettings = null, paramRules = true }: { readonly cliSettings?: Record<string, unknown> | null; readonly paramRules?: boolean }
+  { cliSettings = null, paramRules = true, extraMcpConfig = null }: ClaudeCommandOptions
 ): string[] {
   const flags: string[] = [];
   if (cliSettings) {
@@ -65,8 +67,12 @@ function claudeFlags(
   // Sem --mcp-config não há bento-browser; CLI antigo leria a regra por parâmetro como a ferramenta inteira.
   const worktreeRules = worktreeDenyRules(mcpConfig !== null, paramRules);
   flags.push(...competingBrowserArgs({ ...settings, browserEnabled: settings.browserEnabled && mcpConfig !== null && paramRules }, worktreeRules));
+  const mcpFiles = [mcpConfig, extraMcpConfig].filter((file): file is string => file !== null);
+  if (mcpFiles.length > 0) {
+    flags.push('--mcp-config', ...mcpFiles);
+  }
   if (mcpConfig) {
-    flags.push('--mcp-config', mcpConfig, '--append-system-prompt', buildIdeGuidance(settings));
+    flags.push('--append-system-prompt', buildIdeGuidance(settings));
   }
   return flags;
 }

@@ -48,6 +48,12 @@ export interface SessionInfo {
   readonly lastActivityEpochSec: number;
 }
 
+/** O que está à vista numa sessão, com cores, e a pasta da conta do Claude com que ela nasceu. */
+export interface SessionView {
+  readonly screen: string;
+  readonly claudeConfigDir: string | null;
+}
+
 export interface TerminalSize {
   readonly cols: number;
   readonly rows: number;
@@ -57,6 +63,10 @@ export type ServiceRequest =
   | { readonly op: 'list' }
   | { readonly op: 'create'; readonly launch: SessionLaunch }
   | { readonly op: 'kill'; readonly names: ReadonlyArray<string> }
+  /** Troca os programas da sessão; quem a vê continua ligado e o ambiente segue o de quando ela nasceu. */
+  | { readonly op: 'respawn'; readonly name: string; readonly steps: ReadonlyArray<SessionStep> }
+  /** `SessionView`, ou null sem a sessão. Serviço de versão anterior responde com erro. */
+  | { readonly op: 'view'; readonly name: string }
   | { readonly op: 'screens'; readonly names: ReadonlyArray<string> }
   /** A resposta é a tela; dali em diante a conexão é daquela sessão. `keepSize`: quem se liga ainda não mediu o painel. */
   | ({ readonly op: 'attach'; readonly name: string; readonly keepSize?: boolean } & TerminalSize)

@@ -1,3 +1,4 @@
+import { type ClaudeToolsBridgeApi } from './claude-tools-ipc';
 import { type AppUpdateBridgeApi } from './app-update-ipc';
 import { type AgentsBridgeApi } from './agents-ipc';
 import { type ProjectSkillsBridgeApi } from './project-skills-ipc';
@@ -90,6 +91,7 @@ export interface BentoApi {
   readonly resources: ResourcesBridgeApi;
   readonly toolsSettings: ToolsSettingsBridgeApi;
   readonly projectSkills: ProjectSkillsBridgeApi;
+  readonly claudeTools: ClaudeToolsBridgeApi;
   readonly browserActivity: BrowserActivityBridgeApi;
   readonly appUpdate: AppUpdateBridgeApi;
 }

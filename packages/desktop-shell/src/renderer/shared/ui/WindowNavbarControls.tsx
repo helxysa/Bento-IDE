@@ -1,3 +1,4 @@
+import { useCoverView } from './viewCover';
 import { useState } from 'react';
 import { Minus, Search, Settings, Square, X } from 'lucide-react';
 import { SettingsMenuPopover } from './SettingsMenuPopover';
@@ -7,9 +8,7 @@ export interface WindowNavbarControlsProps {
   readonly onOpenSearch: () => void;
   readonly onOpenAccounts: () => void;
   readonly onOpenDiagnostics?: () => void;
-  readonly onOpenAgents?: () => void;
   readonly onOpenTools?: () => void;
-  readonly onMenuOpenChange?: (open: boolean) => void;
   readonly showBackToOverview?: boolean;
   readonly onBackToOverview?: () => void;
 }
@@ -18,19 +17,14 @@ export function WindowNavbarControls({
   onOpenSearch,
   onOpenAccounts,
   onOpenDiagnostics,
-  onOpenAgents,
   onOpenTools,
-  onMenuOpenChange,
   showBackToOverview = false,
   onBackToOverview
 }: WindowNavbarControlsProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const windowControls = useWindowControls();
 
-  const updateMenuOpen = (next: boolean) => {
-    setMenuOpen(next);
-    onMenuOpenChange?.(next);
-  };
+  useCoverView(menuOpen);
 
   return (
     <div className="bento-no-drag relative flex shrink-0 items-center gap-0.5">
@@ -49,7 +43,7 @@ export function WindowNavbarControls({
 
       <button
         type="button"
-        onClick={() => updateMenuOpen(!menuOpen)}
+        onClick={() => setMenuOpen(!menuOpen)}
         aria-label="Configurações"
         aria-expanded={menuOpen}
         title="Configurações"
@@ -66,12 +60,11 @@ export function WindowNavbarControls({
       <SettingsMenuPopover
         open={menuOpen}
         showBackToOverview={showBackToOverview}
-        onClose={() => updateMenuOpen(false)}
+        onClose={() => setMenuOpen(false)}
         onSelectAction={() => setMenuOpen(false)}
         onOpenAccounts={onOpenAccounts}
         onOpenSearch={onOpenSearch}
         {...(onOpenDiagnostics ? { onOpenDiagnostics } : {})}
-        {...(onOpenAgents ? { onOpenAgents } : {})}
         {...(onOpenTools ? { onOpenTools } : {})}
         {...(onBackToOverview ? { onBackToOverview } : {})}
       />

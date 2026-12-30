@@ -1,3 +1,5 @@
+import os from 'node:os';
+import path from 'node:path';
 import { app } from 'electron';
 import {
   ClaudeEnvStrategyRegistry,
@@ -22,6 +24,7 @@ import {
   OAuthClaudeCliStrategy
 } from '../features/claude-accounts';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
+import { type MemorySource } from '../features/task-tabs';
 import { systemProcessTrees } from './systemBrowser';
 import { systemArgumentLimit, systemLoginTerminal, systemPrograms } from './systemPrograms';
 
@@ -81,4 +84,13 @@ export function buildClaudeAccounts(deps: ClaudeAccountsWiringDeps): ClaudeAccou
     logger
   });
   return { ipc, runtime };
+}
+
+/** De onde vem a memória antiga: cada conta de login do Bento e a pasta padrão `~/.claude` (só leitura). */
+export async function claudeMemorySources(claudeRepo: JsonFileClaudeAccountRepository): Promise<MemorySource[]> {
+  const accounts = (await claudeRepo.findAll()).flatMap((account) =>
+    account.configDir ? [{ label: account.label.value, configDir: account.configDir }] : []
+  );
+  const defaultDir = process.env['CLAUDE_CONFIG_DIR']?.trim() || path.join(os.homedir(), '.claude');
+  return [...accounts, { label: 'Claude padrão', configDir: defaultDir }];
 }

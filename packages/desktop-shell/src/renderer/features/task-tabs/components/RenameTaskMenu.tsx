@@ -1,3 +1,4 @@
+import { useCoverView } from '../../../shared/ui';
 import { useCallback, useState } from 'react';
 import { PenLine } from 'lucide-react';
 import { ownTaskBranches, taskBranchName, type TaskTabDto } from '@bento/core-domain';
@@ -10,7 +11,6 @@ export interface RenameTaskMenuProps {
   readonly tab: TaskTabDto;
   /** Devolve a mensagem de erro, ou null quando a aba e as branches já trocaram. */
   readonly onRenameTask: (tabId: string, title: string) => Promise<string | null>;
-  readonly onMenuOpenChange?: (isOpen: boolean) => void;
 }
 
 function RenameTaskForm({ tab, onDone, onRenameTask }: { readonly tab: TaskTabDto; readonly onDone: () => void } & Pick<RenameTaskMenuProps, 'onRenameTask'>) {
@@ -65,16 +65,11 @@ function RenameTaskForm({ tab, onDone, onRenameTask }: { readonly tab: TaskTabDt
  * "Renomear tarefa": o nome da aba e a branch dela em todos os repositórios, juntos (Enter confirma,
  * Esc fecha). Só aparece em aba com branch própria (worktree do `create_worktree` ou do ambiente).
  */
-export function RenameTaskMenu({ tab, onRenameTask, onMenuOpenChange }: RenameTaskMenuProps) {
+export function RenameTaskMenu({ tab, onRenameTask }: RenameTaskMenuProps) {
   const [open, setOpen] = useState(false);
-  const changeOpen = useCallback(
-    (next: boolean) => {
-      setOpen(next);
-      onMenuOpenChange?.(next);
-    },
-    [onMenuOpenChange]
-  );
-  const close = useCallback(() => changeOpen(false), [changeOpen]);
+  // Sem branch própria o menu some: não pode continuar segurando a view.
+  useCoverView(open && ownTaskBranches(tab).length > 0);
+  const close = useCallback(() => setOpen(false), []);
   const ref = useCloseOnOutside(open, close);
   if (ownTaskBranches(tab).length === 0) {
     return null;
@@ -87,7 +82,7 @@ export function RenameTaskMenu({ tab, onRenameTask, onMenuOpenChange }: RenameTa
         aria-expanded={open}
         title="Renomear tarefa: nome da aba e branch juntos"
         data-testid="rename-task-button"
-        onClick={() => changeOpen(!open)}
+        onClick={() => setOpen(!open)}
         className={`${BAR_SEGMENT} ${open ? BAR_SEGMENT_TONES.active : BAR_SEGMENT_TONES.idle} ${FOCUS_RING}`}
       >
         <PenLine size={12} strokeWidth={1.6} />

@@ -66,15 +66,19 @@ export class SessionServer {
       return true;
     },
     kill: ({ names }) => this.kill(names),
+    respawn: async ({ name, steps }) => {
+      const session = this.find(name);
+      const family = await this.familyOf([session]);
+      await session.respawn(steps, () => this.deps.processes.end(family));
+      return null;
+    },
+    view: ({ name }) => this.sessions.get(name)?.view() ?? null,
     screens: async ({ names }) => {
       const found = names.flatMap((name) => [this.sessions.get(name)].flatMap((session) => (session ? [{ name, session }] : [])));
       return Object.fromEntries(await Promise.all(found.map(async ({ name, session }) => [name, await session.text()])));
     },
     attach: ({ name, cols, rows, keepSize }, peer) => {
-      const session = this.sessions.get(name);
-      if (!session) {
-        throw new Error('A sessão não existe mais.');
-      }
+      const session = this.find(name);
       peer.session = session;
       return session.attach(peer, keepSize ? undefined : { cols, rows });
     },
@@ -88,11 +92,23 @@ export class SessionServer {
     }
   };
 
+  private find(name: string): ServiceSession {
+    const session = this.sessions.get(name);
+    if (!session) {
+      throw new Error('A sessão não existe mais.');
+    }
+    return session;
+  }
+
+  private async familyOf(sessions: ReadonlyArray<ServiceSession>): Promise<ReadonlyArray<number>> {
+    const pids = sessions.flatMap((session) => session.info().pid ?? []);
+    return pids.length > 0 ? this.deps.processes.familyOf(pids).catch(() => pids) : [];
+  }
+
   /** Quem se soltou do console é achado antes e encerrado depois: fechado o console, ninguém mais liga um ao outro. */
   private async kill(names: ReadonlyArray<string>): Promise<null> {
     const targets = names.flatMap((name) => this.sessions.get(name) ?? []);
-    const pids = targets.flatMap((session) => session.info().pid ?? []);
-    const family = pids.length > 0 ? await this.deps.processes.familyOf(pids).catch(() => pids) : [];
+    const family = await this.familyOf(targets);
     targets.forEach((session) => session.close());
     names.forEach((name) => this.sessions.delete(name));
     await this.deps.processes.end(family);

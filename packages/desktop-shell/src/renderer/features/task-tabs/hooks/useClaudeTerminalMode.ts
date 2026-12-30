@@ -2,15 +2,18 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { type TaskTabDto } from '@bento/core-domain';
 import { type SetClaudeTerminalRequest } from '../../../../shared/contracts/task-tabs-ipc';
 import {
-  panelWidthToRequest,
+  closedPanelOfTab,
+  closePanelOfTab,
   rememberPanelWidth,
   rememberTerminalMode,
   rememberedTerminalMode,
+  reopenPanelOfTab,
+  savedPanelWidth,
   terminalModeScope
 } from '../model/claudePanelMemory';
-import { claudePanelErrorAfter } from '../model/claudePanelError';
 
-const MIN_PANEL_WIDTH_PX = 280;
+/** `targetTabId`: a aba que recebe o pedido, quando não é a que está à vista (lateral, Quadro). */
+type SetTerminalMode = (value: boolean, targetTabId?: string) => void;
 
 export interface ClaudeTerminalModeState {
   /** true = o painel lateral mostra o Claude Code no terminal do Theia, em vez do chat. */
@@ -18,7 +21,7 @@ export interface ClaudeTerminalModeState {
   /** Conta com que a sessão do terminal do Claude foi iniciada (null = desconhecida). */
   readonly accountLabel: string | null;
   readonly error: string | null;
-  readonly setTerminalMode: (value: boolean) => void;
+  readonly setTerminalMode: SetTerminalMode;
   /** Recria a sessão do terminal com a conta ativa agora. Só roda por ação explícita. */
   readonly restartTerminal: () => void;
   /** O Claude aberto usa um navegador de uma versão do Bento que saiu do disco. */
@@ -46,32 +49,32 @@ function toTabRef(tab: TaskTabDto): TabRef {
 }
 
 /**
- * Modo guardado por workspace + projeto (sobrevive à página desmontar). Pedido feito antes de as
- * abas carregarem fica pendente e vale assim que houver escopo, como fazia o estado local.
+ * CLI ligado vale para toda aba de todo workspace (R86). Entrar numa aba (troca, ou a página
+ * montando de novo) esquece que o CLI dela fechou ou falhou: só o botão desliga de vez.
  */
-function useRememberedTerminalMode(scope: string | null) {
+function useRememberedTerminalMode(tabId: string | null) {
   const [, rerender] = useReducer((count: number) => count + 1, 0);
-  const scopeRef = useRef(scope);
-  const pendingRef = useRef<boolean | null>(null);
-  scopeRef.current = scope;
-  if (scope && pendingRef.current !== null) {
-    rememberTerminalMode(scope, pendingRef.current);
-    pendingRef.current = null;
+  const tabRef = useRef<string | null>(null);
+  // Antes de calcular o modo: num efeito, a aba receberia "esconder" e logo depois "mostrar".
+  if (tabId && tabRef.current !== tabId) {
+    reopenPanelOfTab(tabId);
   }
-  const setTerminalMode = useCallback((value: boolean) => {
-    if (scopeRef.current) {
-      rememberTerminalMode(scopeRef.current, value);
-    } else {
-      pendingRef.current = value;
+  tabRef.current = tabId;
+  const setTerminalMode = useCallback((value: boolean, targetTabId?: string) => {
+    // Pedido explícito: esquece que o CLI fechou (ou falhou) nesta aba.
+    const tabToReopen = targetTabId ?? tabRef.current;
+    if (tabToReopen) {
+      reopenPanelOfTab(tabToReopen);
     }
+    rememberTerminalMode(value);
     rerender();
   }, []);
-  const terminalMode = scope ? rememberedTerminalMode(scope) : pendingRef.current === true;
+  const terminalMode = rememberedTerminalMode() && closedPanelOfTab(tabId) === undefined;
   return { terminalMode, setTerminalMode, rerender };
 }
 
 /**
- * Largura do painel do CLI: o Theia da aba ativa avisa a largura real a cada mudança e ela vale
+ * Largura do painel do CLI: o Theia da aba ativa avisa o que a pessoa arrastou e isso vale
  * para todas as abas do projeto. Avisos de outra aba (hibernada, escondida) são ignorados.
  */
 function usePanelWidthReports(activeTabId: string | null, scope: string | null, onChange: () => void): void {
@@ -86,13 +89,25 @@ function usePanelWidthReports(activeTabId: string | null, scope: string | null, 
   );
 }
 
+/** O Theia avisa quando o CLI de uma aba fecha ou falha sem o Bento pedir. */
+function usePanelStateReports(onChange: () => void): void {
+  useEffect(
+    () =>
+      window.bentoApi.taskTabs.onClaudePanelState((event) => {
+        closePanelOfTab(event.tabId, event.state === 'failed' ? (event.message ?? 'Falha ao abrir o terminal do Claude.') : null);
+        onChange();
+      }),
+    [onChange]
+  );
+}
+
 type OnceRequest = Pick<SetClaudeTerminalRequest, 'restart' | 'resume' | 'prompt'>;
 
 /**
  * Pedidos explícitos ao Claude (↺ abre conversa nova; reabrir mantém a conversa; texto da Revisão).
  * Cada pedido vale uma única vez, mesmo se o efeito que o consome rodar de novo.
  */
-function useOnceRequests(setTerminalMode: (value: boolean) => void) {
+function useOnceRequests(setTerminalMode: SetTerminalMode) {
   const [requestCount, setRequestCount] = useState(0);
   const pendingRef = useRef<OnceRequest>({});
   const request = useCallback(
@@ -118,16 +133,14 @@ function useOnceRequests(setTerminalMode: (value: boolean) => void) {
  * Alterna o painel do Claude entre o chat e o Claude Code no terminal. O chat não é tocado:
  * este hook só avisa o Theia (via main) para mostrar ou esconder o terminal da aba ativa.
  */
-export function useClaudeTerminalMode(
-  activeTab: TaskTabDto | null | undefined,
-  widthPx: number
-): ClaudeTerminalModeState {
+export function useClaudeTerminalMode(activeTab: TaskTabDto | null | undefined): ClaudeTerminalModeState {
   const scope = terminalModeScope(activeTab);
-  const { terminalMode, setTerminalMode, rerender } = useRememberedTerminalMode(scope);
+  const { terminalMode, setTerminalMode, rerender } = useRememberedTerminalMode(activeTab?.id ?? null);
+  usePanelStateReports(rerender);
   usePanelWidthReports(activeTab?.id ?? null, scope, rerender);
-  const requestedWidthPx = panelWidthToRequest(scope, Math.max(MIN_PANEL_WIDTH_PX, widthPx));
+  const savedWidthPx = savedPanelWidth(scope);
   const [accountLabel, setAccountLabel] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const error = closedPanelOfTab(activeTab?.id ?? null) ?? null;
   const [browserOutdated, setBrowserOutdated] = useState(false);
   const [claudeOutdated, setClaudeOutdated] = useState<string | null>(null);
   const [toolsOutdated, setToolsOutdated] = useState<string | null>(null);
@@ -138,9 +151,6 @@ export function useClaudeTerminalMode(
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const tab = useMemo(() => (activeTab ? toTabRef(activeTab) : null), [tabId]);
 
-  // O motivo é da aba em que o Claude não abriu.
-  useEffect(() => setError(null), [tabId]);
-
   useEffect(() => {
     if (!tab) {
       return;
@@ -148,14 +158,14 @@ export function useClaudeTerminalMode(
     let cancelled = false;
     const fail = (message: string) => {
       if (!cancelled) {
-        setError((previous) => claudePanelErrorAfter(previous, { visible: terminalMode, failure: message }));
-        setTerminalMode(false);
+        closePanelOfTab(tab.tabId, message);
+        rerender();
       }
     };
     void window.bentoApi.taskTabs
       .setClaudeTerminal({
         visible: terminalMode,
-        widthPx: requestedWidthPx,
+        widthPx: savedWidthPx,
         tab,
         ...takeRequest()
       })
@@ -170,7 +180,6 @@ export function useClaudeTerminalMode(
         setBrowserOutdated(response.data.browserOutdated);
         setClaudeOutdated(response.data.claudeOutdated);
         setToolsOutdated(response.data.toolsOutdated);
-        setError((previous) => claudePanelErrorAfter(previous, { visible: terminalMode, failure: null }));
       })
       .catch((failure: unknown) =>
         fail(failure instanceof Error ? failure.message : 'Falha ao abrir o terminal do Claude.')
@@ -178,7 +187,7 @@ export function useClaudeTerminalMode(
     return () => {
       cancelled = true;
     };
-  }, [terminalMode, tab, requestedWidthPx, requestCount, takeRequest, setTerminalMode]);
+  }, [terminalMode, tab, savedWidthPx, requestCount, takeRequest, rerender]);
 
   return { terminalMode, accountLabel, error, setTerminalMode, restartTerminal, browserOutdated, claudeOutdated, toolsOutdated, reopenTerminalKeepingConversation, sendPrompt };
 }

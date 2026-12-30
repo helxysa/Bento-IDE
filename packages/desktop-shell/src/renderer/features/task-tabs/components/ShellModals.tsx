@@ -1,10 +1,10 @@
+import { useCoverView } from '../../../shared/ui';
 import { type WorkspaceDto } from '@bento/core-domain';
 import { UsageModal, type useBentoChatController } from '../../chat-ux';
 import { ClaudeAccountsSettingsModal, type useClaudeAccountsController } from '../../claude-accounts';
 import { DiffReviewModal, type useCodeReviewController } from '../../code-review';
 import { SearchEverywhereModal, type useCommandPalette } from '../../command-palette';
 import { DiagnosticsLogsModal } from '../../diagnostics';
-import { AgentsCenterModal, type AgentTarget } from '../../agents';
 import { ResourcesModal } from '../../resources';
 import { ToolsSettingsModal } from '../../tools-settings';
 import { type useShellOverlays } from '../hooks/useShellOverlays';
@@ -19,7 +19,6 @@ export interface ShellModalsProps {
   readonly palette: ReturnType<typeof useCommandPalette>;
   readonly codeReview: ReturnType<typeof useCodeReviewController>;
   readonly bentoChat: ReturnType<typeof useBentoChatController>;
-  readonly onSelectAgent: (target: AgentTarget) => void;
   readonly onSendToClaude: (prompt: string) => void;
 }
 
@@ -32,6 +31,7 @@ function enterWorktree(controller: ReturnType<typeof useTaskTabsController>, dir
 /** Todos os modais que ficam por cima da IDE. */
 export function ShellModals(props: ShellModalsProps) {
   const { workspace, controller, overlays, claudeAccounts, palette, codeReview, bentoChat } = props;
+  useCoverView(controller.dirtyTabPendingClose !== null);
   return (
     <>
       <DirtyWorktreeConfirmModal
@@ -48,7 +48,6 @@ export function ShellModals(props: ShellModalsProps) {
       />
       <SearchEverywhereModal palette={palette} />
       <DiffReviewModal controller={codeReview} onSendToClaude={props.onSendToClaude} />
-      <AgentsCenterModal open={overlays.agentsOpen} onClose={overlays.closeAgents} onSelect={props.onSelectAgent} />
       <ResourcesModal
         open={overlays.resourcesOpen}
         tabId={controller.activeTabId}

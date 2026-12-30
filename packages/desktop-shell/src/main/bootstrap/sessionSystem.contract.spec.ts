@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type EnsureTerminalSessionRequest, type ProgramCall } from '@bento/core-domain';
-import { holdFile, isRunning, openTestSessions, type TestSessions, windowsOnly } from '@bento/test-support';
+import { fakeProgram, holdFile, isRunning, openTestSessions, type TestSessions, windowsOnly } from '@bento/test-support';
 
 /**
  * O que o resto do Bento espera das sessões de terminal, igual no tmux (Linux) e no serviço de
@@ -186,6 +186,47 @@ describe('sessões de terminal: o contrato do Bento', { timeout: 60_000 }, () =>
       expect(await sessions.screen('bento_a')).toMatch(/guardada[\s\S]*segunda linha[\s\S]*\S/);
       expect(await sessions.screen('bento_a_cmd1')).toMatch(/guardada[\s\S]*segunda linha/);
     }, WAIT);
+  });
+
+  it('Claude da aba: conta, tela e comando rodando; trocar o programa encerra o antigo e mantém sessão e conta', async () => {
+    const { sessions, request } = await setup();
+    const pid = path.join(sessions.dir, 'pid');
+    // O segundo argumento manda rodar um comando, como o Claude roda os dele.
+    const claude = fakeProgram(
+      path.join(sessions.dir, 'claude'),
+      `print(args[0] + ' ' + process.env.CLAUDE_CONFIG_DIR);
+      process.stdout.write('❯ ');
+      const root = process.env.SystemRoot;
+      const [shell, ...rest] = root ? [root + '\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe', '-NoProfile', '-Command', 'Start-Sleep 60'] : ['/bin/bash', '-c', 'sleep 60; : shell-snapshots'];
+      if (args[1]) require('node:child_process').spawn(shell, rest, { stdio: 'ignore', windowsHide: true });
+      fs.writeFileSync(${JSON.stringify(pid)}, String(process.pid));
+      setInterval(() => {}, 1000);`
+    );
+    const running = (...args: string[]): EnsureTerminalSessionRequest => request('bento_a_claude', { command: { kind: 'program', run: { program: claude, args } } });
+    await sessions.terminals.ensureSession({ ...running('ANTIGO'), environment: { CLAUDE_CONFIG_DIR: '/conta' } });
+    await vi.waitFor(async () => expect((await sessions.claudeSessions.read('bento_a'))?.screen).toMatch(/ANTIGO \/conta\r?\n❯/), WAIT);
+    const seen = await sessions.claudeSessions.read('bento_a');
+    expect(seen?.configDir).toBe('/conta');
+    expect(Date.now() / 1000 - (seen?.lastActivityEpochSec ?? 0)).toBeLessThan(20);
+    expect(await sessions.claudeSessions.isRunningCommand('bento_a')).toBe(false);
+    const old = await vi.waitFor(() => Number(fs.readFileSync(pid, 'utf8') || NaN), WAIT);
+
+    await sessions.terminals.respawn(running('NOVO', 'comando'));
+    await vi.waitFor(async () => expect((await sessions.claudeSessions.read('bento_a'))?.screen).toContain('NOVO /conta'), WAIT);
+    expect((await sessions.claudeSessions.read('bento_a'))?.screen).not.toContain('ANTIGO');
+    await vi.waitFor(async () => expect(await sessions.claudeSessions.isRunningCommand('bento_a')).toBe(true), WAIT);
+    await vi.waitFor(() => expect(isRunning(old)).toBe(false), WAIT);
+    expect(await sessions.terminals.listSessions()).toEqual(['bento_a_claude']);
+    expect(await sessions.claudeSessions.read('bento_outra')).toBeNull();
+  });
+
+  it('perguntar pelo Claude de uma aba que não tem um só diz que não há: os outros terminais seguem abertos', async () => {
+    const { sessions, request } = await setup();
+    await sessions.terminals.ensureSession(request('bento_a', { command: { kind: 'program', run: node(FOREVER) } }));
+    expect(await sessions.claudeSessions.read('bento_a')).toBeNull();
+    // Sem ter o que olhar, a resposta segura é "ocupado".
+    expect(await sessions.claudeSessions.isRunningCommand('bento_a')).toBe(true);
+    expect(await sessions.terminals.listSessions()).toEqual(['bento_a']);
   });
 
   it('Claude em execução é o programa da sessão `_claude`; quando ele sai, sobra o shell', async () => {

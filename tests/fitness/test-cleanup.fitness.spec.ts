@@ -26,7 +26,7 @@ describe('FF-75: limpeza de pasta nos testes tenta de novo', () => {
 /** De 32768 para cima o Linux dá a porta a qualquer conexão: o Chromium sobe sem controle, e o teste espera à toa. */
 const DRAWN_PORT = /39300|PortOffset: async \(\) => [1-9]|\b(?:port: |tabPort\()(?!0\b|[12]\d_\d{3}\b)\d/;
 
-describe('FF-95: navegador de teste em porta que o sistema não sorteia', () => {
+describe('FF-115: navegador de teste em porta que o sistema não sorteia', () => {
   it('`port: 0` ou uma fixa abaixo de 32768 (`tabPort`)', () => {
     const violations = collectFiles(path.join(REPO_ROOT, 'packages'), ['.spec.ts'], false)
       .map((file) => ({ rel: toRelativeRepoPath(file), content: fs.readFileSync(file, 'utf-8') }))

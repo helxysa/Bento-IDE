@@ -18,6 +18,8 @@ export const TASK_TAB_IPC_CHANNELS = {
   HIDE_VIEWS: 'bento:task-tabs:hide-views',
   CAPTURE_VIEW: 'bento:task-tabs:capture-view',
   SET_RIGHT_INSET: 'bento:task-tabs:set-right-inset',
+  SET_LEFT_INSET: 'bento:task-tabs:set-left-inset',
+  SET_VIEW_COVERED: 'bento:task-tabs:set-view-covered',
   ACTIVE_FILE_CHANGED: 'bento:task-tabs:active-file-changed',
   TAB_SHORTCUT: 'bento:task-tabs:tab-shortcut',
   TOGGLE_TERMINAL: 'bento:task-tabs:toggle-terminal',
@@ -29,6 +31,7 @@ export const TASK_TAB_IPC_CHANNELS = {
   SET_CLAUDE_TERMINAL: 'bento:task-tabs:set-claude-terminal',
   /** Main → barra do Bento: largura real do painel do Claude CLI, com a aba dona (vinda do remetente). */
   CLAUDE_PANEL_WIDTH_CHANGED: 'bento:task-tabs:claude-panel-width-changed',
+  CLAUDE_PANEL_STATE_CHANGED: 'bento:task-tabs:claude-panel-state-changed',
   /** Main → barra do Bento: a lista de abas do projeto mudou por fora (`open_tab`, `create_worktree`); a ativa não muda. */
   TABS_CHANGED: 'bento:task-tabs:tabs-changed'
 } as const;
@@ -57,8 +60,8 @@ export interface ClaudeTerminalTabRef {
 
 export interface SetClaudeTerminalRequest {
   readonly visible: boolean;
-  /** Largura do painel do terminal: a última real do projeto; antes do primeiro uso, a do chat. */
-  readonly widthPx: number;
+  /** Largura do painel do terminal: a última real do projeto; null = a pessoa nunca arrastou. */
+  readonly widthPx: number | null;
   readonly tab: ClaudeTerminalTabRef;
   /** Recria a sessão do Claude (usa a conta ativa agora). Só por ação explícita da pessoa. */
   readonly restart?: boolean;
@@ -88,12 +91,18 @@ export interface ClaudePanelWidthEvent {
   readonly widthPx: number;
 }
 
+export interface ClaudePanelStateEvent {
+  readonly tabId: string;
+  readonly state: 'closed' | 'failed';
+  readonly message?: string | undefined;
+}
+
 export interface TaskTabsBridgeApi {
   list(projectId: string): Promise<IpcResponse<ReadonlyArray<TaskTabDto>>>;
   open(input: OpenTabRequest): Promise<IpcResponse<TabActivationResult>>;
   switch(tabId: string): Promise<IpcResponse<TabActivationResult>>;
-  /** Carrega escondida a view da aba que o projeto abriria (antes do clique); true se começou a carregar. */
-  preloadView(projectId: string, preferredTabId?: string): Promise<IpcResponse<boolean>>;
+  /** Carrega antes do clique a view da aba que abriria (`exact`: só a apontada); true se começou. */
+  preloadView(projectId: string, preferredTabId?: string, exact?: boolean): Promise<IpcResponse<boolean>>;
   close(tabId: string, force?: boolean): Promise<IpcResponse<CloseTaskTabOutput>>;
   /** `branches`: "Renomear tarefa", troca também a branch da aba em todos os repositórios (`git branch -m`). */
   rename(tabId: string, title: string, branches?: boolean): Promise<IpcResponse<TaskTabDto>>;
@@ -101,6 +110,9 @@ export interface TaskTabsBridgeApi {
   /** Foto (data URL PNG) da view ativa do Theia, para servir de fundo enquanto ela está escondida. */
   captureView(): Promise<IpcResponse<string | null>>;
   setRightInset(widthPx: number): Promise<IpcResponse<void>>;
+  setLeftInset(widthPx: number): Promise<IpcResponse<void>>;
+  /** Menu, modal ou Quadro por cima: a view da aba ativa fica escondida até liberar. */
+  setViewCovered(covered: boolean): Promise<IpcResponse<void>>;
   toggleTerminal(): Promise<IpcResponse<void>>;
   /** Abre (ou traz para frente) a aba "Navegador" no editor do Theia da aba ativa. */
   openBrowser(): Promise<IpcResponse<void>>;
@@ -118,5 +130,6 @@ export interface TaskTabsBridgeApi {
   /** Alt+número ou Alt+T digitado dentro do editor/terminal da aba (a view do Theia não chega ao shell). */
   onTabShortcut(listener: (shortcut: TabShortcut) => void): () => void;
   onClaudePanelWidth(listener: (event: ClaudePanelWidthEvent) => void): () => void;
+  onClaudePanelState(listener: (event: ClaudePanelStateEvent) => void): () => void;
   onTabsChanged(listener: (event: TabsChangedEvent) => void): () => void;
 }

@@ -23,12 +23,12 @@ describe('FF-45: abrir o app e trocar de workspace rápido (R67)', () => {
     expect(read('packages/desktop-shell/src/main/bootstrap/buildTheiaWarmup.ts')).toMatch(/resolveEnvOrConfigFile\('BENTO_THEIA_PORT_PATH', 'theia-port\.json'\)/);
   });
 
-  it('pré-carga de view: no máximo 1 por vez e nunca com memória apertada', () => {
+  it('pré-carga de view: no máximo 1 por vez e nunca com pouca memória', () => {
     const pool = read(`${TASK_TABS_INFRA}/LruWebContentsViewPool.ts`);
     expect(pool).toMatch(/pending\?\.webContents\.isLoading\(\)/);
     expect(pool).toMatch(/if \(this\.preloadedTabId && this\.preloadedTabId !== tabId\) \{\s*this\.destroyView\(this\.preloadedTabId\)/);
     expect(read('packages/desktop-shell/src/main/bootstrap/buildTheiaWarmup.ts')).toMatch(
-      /memoryAllowsPreload: \(\) => viewLimitForAvailableMemory\(os\.freemem\(\)\) === DEFAULT_MAX_ACTIVE_VIEWS/
+      /memoryAllowsPreload: \(\) => viewLimitForAvailableMemory\(os\.freemem\(\)\) > LOW_MEMORY_MAX_ACTIVE_VIEWS/
     );
   });
 
@@ -42,7 +42,7 @@ describe('FF-45: abrir o app e trocar de workspace rápido (R67)', () => {
   it('o painel do CLI vai para a aba que pediu, nunca para a que estiver à vista', () => {
     const ipc = read('packages/desktop-shell/src/main/features/task-tabs/ipc/TaskTabIpcController.ts');
     expect(ipc.match(/setClaudeTerminal\(\{ tabId: parsed\.tab\.tabId,/g)).toHaveLength(2);
-    expect(read(`${TASK_TABS_INFRA}/LruWebContentsViewPool.ts`)).toContain('request.tabId ? this.views.get(request.tabId) : this.activeView()');
+    expect(read(`${TASK_TABS_INFRA}/IdeViewActions.ts`)).toContain('const tabId = request.tabId ?? this.activeTabId;');
   });
 
   it('tabs.json e registry.json ficam em memória e são relidos só quando mudam no disco', () => {

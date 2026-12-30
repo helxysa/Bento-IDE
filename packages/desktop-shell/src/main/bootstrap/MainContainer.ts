@@ -66,6 +66,7 @@ export class MainContainer {
   private readonly theiaBackend: TheiaBackendProcessManager;
   private readonly viewPool: LruWebContentsViewPool;
   private readonly claudeHibernation: ClaudeHibernation;
+  private readonly claudeTools: ReturnType<typeof buildClaudeTerminal>['claudeTools'];
   private readonly terminalGateway = systemSessions.terminals;
   private readonly binaryResolver = new ClaudeBinaryResolver(systemPrograms);
   private readonly sessionSnapshots: SessionSnapshots;
@@ -87,7 +88,7 @@ export class MainContainer {
     this.viewPool = new LruWebContentsViewPool(path.join(__dirname, '../preload/ideView.js'), (event, ms) => this.logger.timing(event, ms));
 
     const claudeRepo = new JsonFileClaudeAccountRepository(paths.claudeAccountsPath);
-    const { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc, tabLeftovers, sessionSnapshots } = buildClaudeTerminal({
+    const { claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc, tabLeftovers, sessionSnapshots, claudeTools } = buildClaudeTerminal({
       terminalGateway: this.terminalGateway,
       tmuxSocketPath,
       binaryResolver: this.binaryResolver,
@@ -109,6 +110,7 @@ export class MainContainer {
     this.resourcesIpcController = resourcesIpc;
     this.commandMirrorIpc = commandMirrorIpc;
     this.claudeHibernation = claudeHibernation;
+    this.claudeTools = claudeTools;
 
     const taskTabs = buildTaskTabs({
       taskTabRepo,
@@ -160,6 +162,7 @@ export class MainContainer {
     this.browserPreview.ipc.register();
     this.toolsSettingsIpc.register();
     this.projectSkillsIpc.register();
+    this.claudeTools.register();
     this.commandMirrorIpc.register();
   }
 
@@ -167,6 +170,7 @@ export class MainContainer {
     startTheiaEarly(this.theiaBackend, this.logger);
     this.viewPool.attachToWindow(window);
     this.claudeHibernation.start();
+    this.claudeTools.start();
     this.changedFiles.start();
     this.stopMemorySnapshots ??= startMemorySnapshots(this.logger, this.terminalGateway, this.sessionSnapshots);
   }
@@ -177,6 +181,7 @@ export class MainContainer {
     this.stopMemorySnapshots?.();
     this.stopMemorySnapshots = null;
     this.claudeHibernation.stop();
+    this.claudeTools.stop();
     this.changedFiles.stop();
     this.viewPool.disposeAll();
     void this.ideMcp.stop();

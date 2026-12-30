@@ -3,6 +3,8 @@ import { type EnsureTerminalSessionRequest, type TerminalSessionGateway } from '
 /** Sessões de terminal como o resto do main usa: tmux no Linux, serviço de sessões no Windows. */
 export interface SessionTerminals extends TerminalSessionGateway {
   hasSession(sessionName: string): Promise<boolean>;
+  /** Troca o programa de uma sessão aberta, na mesma tela e com quem a vê ainda ligado; o ambiente é o de quando ela nasceu. */
+  respawn(request: EnsureTerminalSessionRequest): Promise<void>;
   killSessions(sessionNames: ReadonlyArray<string>): Promise<void>;
   /** Ambiente extra da aba, só ao criar a sessão (compose compartilhado da worktree, R69); o da chamada vence. */
   setSessionEnvironment(resolve: (request: Omit<EnsureTerminalSessionRequest, 'command'>) => Promise<Record<string, string>>): void;

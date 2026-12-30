@@ -1,23 +1,23 @@
+import { useCoverView, BAR_SEGMENT, BAR_SEGMENT_TONES, FOCUS_RING } from '../../../shared/ui';
 import { useState } from 'react';
 import { ChevronDown, ChevronRight, FileDiff } from 'lucide-react';
 import { type TurnDiffSummarySnapshot } from '@bento/core-domain';
-import { BAR_SEGMENT, BAR_SEGMENT_TONES, FOCUS_RING } from '../../../shared/ui';
 
 export interface FilesChangedReviewCardProps {
   readonly summary: TurnDiffSummarySnapshot | null;
   readonly onOpenReview: () => void;
   /** Clique num arquivo da lista: abre na área de código. */
   readonly onOpenFile: (relativePath: string) => void;
-  readonly onDropdownToggle?: (open: boolean) => void;
 }
 
 export function FilesChangedReviewCard({
   summary,
   onOpenReview,
-  onOpenFile,
-  onDropdownToggle
+  onOpenFile
 }: FilesChangedReviewCardProps) {
   const [expanded, setExpanded] = useState(false);
+
+  useCoverView(expanded && (summary?.totalFiles ?? 0) > 0);
 
   if (!summary || summary.totalFiles === 0) {
     return null;
@@ -25,12 +25,9 @@ export function FilesChangedReviewCard({
 
   const close = () => {
     setExpanded(false);
-    onDropdownToggle?.(false);
   };
   const toggleExpanded = () => {
-    const next = !expanded;
-    setExpanded(next);
-    onDropdownToggle?.(next);
+    setExpanded(!expanded);
   };
 
   return (

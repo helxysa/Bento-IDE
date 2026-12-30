@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type ProjectSkillsDto } from '@bento/core-domain';
-import { canInstallAll, chipStateOf, dismissOfferForSession, newSkillsOf, primaryActionOf, shouldOfferInstall } from './skillsView';
+import { canInstallAll, chipStateOf, dismissOfferForSession, newSkillsOf, primaryActionOf, shouldOfferInstall, skillsNoticeToShow } from './skillsView';
 
 const dto = (statuses: ProjectSkillsDto['skills'][number]['status'][], offerInstall = false, projectId = 'p1'): ProjectSkillsDto => ({
   projectId,
@@ -41,5 +41,20 @@ describe('chip e painel das skills', () => {
     expect(shouldOfferInstall(dto(['missing'], true, 'a'))).toBe(false);
     expect(shouldOfferInstall(dto(['missing'], true, 'b'))).toBe(true);
     expect(shouldOfferInstall(dto(['missing'], false, 'b'))).toBe(false);
+  });
+});
+
+/** O aviso cobre a IDE (e o CLI): só abre a pedido. */
+describe('aviso de skills (R87)', () => {
+  const pending = { panelOpen: false, offerPending: true, reopenPending: true };
+
+  it('não abre sozinho', () => {
+    expect(skillsNoticeToShow({ ...pending, asked: false })).toBeNull();
+  });
+
+  it('a pedido, mostra a instalação antes do reabrir; com o painel aberto, nenhum', () => {
+    expect(skillsNoticeToShow({ ...pending, asked: true })).toBe('offer');
+    expect(skillsNoticeToShow({ ...pending, asked: true, offerPending: false })).toBe('reopen');
+    expect(skillsNoticeToShow({ ...pending, asked: true, panelOpen: true })).toBeNull();
   });
 });

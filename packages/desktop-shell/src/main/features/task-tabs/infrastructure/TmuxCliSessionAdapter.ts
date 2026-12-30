@@ -125,6 +125,15 @@ export class TmuxCliSessionAdapter implements SessionTerminals {
     await this.killSessions([sessionName]);
   }
 
+  /** Troca o processo do painel pelo roteiro novo, sem fechar a sessão; o que sobrou do antigo sai. */
+  public async respawn(request: PosixSessionRequest): Promise<void> {
+    const tree = await this.processTreeOfAll(new Set([request.sessionName]));
+    const script = initialScript(request);
+    const program = script === null ? [] : ['sh', '-c', script];
+    await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'respawn-pane', '-k', '-t', `=${request.sessionName}:`, '-c', request.workingDirectory, ...program]);
+    await terminateProcesses(tree);
+  }
+
   /**
    * Encerra várias: 1 list-panes e 1 ps para todas, kill-session em blocos (o tmux recusa comando longo).
    * kill-session só manda SIGHUP: MCPs e filhos que o ignoram ficariam vivos sem a aba.

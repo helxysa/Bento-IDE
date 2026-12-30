@@ -1,17 +1,17 @@
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import { type ConsoleOpener, type OpenConsole } from './ConsoleOpener';
 import { followFile } from './followFile';
 import { SessionScreen } from './SessionScreen';
-import { type ServiceMessage, type SessionInfo, type SessionLaunch, type TerminalSize } from './sessionProtocol';
+import { startingFolder } from './startingFolder';
+import { type ServiceMessage, type SessionInfo, type SessionLaunch, type SessionStep, type SessionView, type TerminalSize } from './sessionProtocol';
 
 /** O mesmo tamanho em que o tmux abre uma sessão sem ninguém ligado. */
 const FIRST_SIZE: TerminalSize = { cols: 80, rows: 24 };
-/** Com caminho maior, o Windows não abre programa nenhum na pasta. */
-const MAX_FOLDER_LENGTH = 258;
 /** Texto ainda não mostrado a partir do qual o programa espera, e o que basta para ele seguir. */
 const PAUSE_AT = 100_000;
 const RESUME_AT = 10_000;
+/** Terminal como novo: o programa encerrado à força não desfaz a tela cheia, o mouse nem o cursor escondido. */
+const FRESH_TERMINAL = '\x1b[?25h\x1bc';
 
 /** Quem está vendo a sessão. */
 export interface SessionViewer {
@@ -26,14 +26,6 @@ export interface ServiceSessionDeps {
   readonly windowsBuild: number;
   /** A sessão acabou e não fica na lista. */
   readonly gone: () => void;
-}
-
-/** Por que nenhum programa abre nesta pasta; null = abre. */
-async function folderProblem(folder: string): Promise<string | null> {
-  if (folder.length > MAX_FOLDER_LENGTH) {
-    return 'tem um caminho comprido demais para o Windows';
-  }
-  return (await fs.stat(folder).then((stat) => stat.isDirectory(), () => false)) ? null : 'não existe mais';
 }
 
 /** Uma sessão viva: os programas dela, a tela guardada e quem está vendo. */
@@ -53,7 +45,8 @@ export class ServiceSession {
   private lastActivity = Date.now();
 
   public constructor(
-    private readonly launch: SessionLaunch,
+    /** Trocado quando outros programas entram no lugar: o que ainda chegar dos antigos é ignorado. */
+    private launch: SessionLaunch,
     private readonly deps: ServiceSessionDeps
   ) {
     this.size = { ...FIRST_SIZE, cols: launch.firstCols ?? FIRST_SIZE.cols };
@@ -69,12 +62,9 @@ export class ServiceSession {
       this.stopFollowing = followFile(follow, (text) => this.print(text), () => this.finish(0));
       return;
     }
-    const problem = this.launch.steps.length > 0 ? await folderProblem(this.folder) : null;
-    if (problem) {
-      // Como o tmux: melhor um terminal na pasta da pessoa do que nenhum.
-      this.folder = os.homedir();
-      this.print(`A pasta ${this.launch.cwd} ${problem}. O terminal abriu em ${this.folder}.\n\n`);
-    }
+    const { folder, notice } = await startingFolder(this.launch);
+    this.folder = folder;
+    this.print(notice);
     await this.openNext(0);
   }
 
@@ -91,6 +81,23 @@ export class ServiceSession {
 
   public text(): Promise<string> {
     return new Promise((resolve) => this.screen.write('', () => resolve(this.screen.text())));
+  }
+
+  public view(): Promise<SessionView> {
+    const claudeConfigDir = this.launch.env['CLAUDE_CONFIG_DIR'] ?? null;
+    return new Promise((resolve) => this.screen.write('', () => resolve({ screen: this.screen.visibleText(), claudeConfigDir })));
+  }
+
+  /** Outros programas no lugar dos que rodam, na mesma tela e com quem a vê ainda ligado. */
+  public async respawn(steps: ReadonlyArray<SessionStep>, endOld: () => Promise<void>): Promise<void> {
+    this.launch = { ...this.launch, steps };
+    this.step = -1;
+    this.alive = true;
+    this.console?.close();
+    this.console = null;
+    await endOld();
+    this.output(FRESH_TERMINAL);
+    await this.openNext(0);
   }
 
   /** Manda a tela e, dali em diante, tudo o que chegar, sem perder nem repetir nada no meio. */
@@ -190,7 +197,7 @@ export class ServiceSession {
   }
 
   private async openNext(lastCode: number): Promise<void> {
-    const { steps, env } = this.launch;
+    const { launch, launch: { steps, env } } = this;
     const next = steps.findIndex((step, index) => index > this.step && !(step.afterFailure === true && lastCode === 0));
     const step = steps[next];
     if (!step) {
@@ -201,15 +208,18 @@ export class ServiceSession {
     this.print(step.notice === undefined ? '' : `\n${step.notice}\n\n`);
     try {
       const opened = await this.deps.openConsole({ ...step, cwd: this.folder, env, size: this.size, cursor: await this.cursor() });
-      this.use(opened);
+      this.use(opened, launch);
     } catch (error: unknown) {
+      if (launch !== this.launch) {
+        return;
+      }
       this.print(`\nNão deu para abrir ${step.program}: ${error instanceof Error ? error.message : 'erro desconhecido'}\n`);
       await this.openNext(1);
     }
   }
 
-  private use(opened: OpenConsole): void {
-    if (this.closed) {
+  private use(opened: OpenConsole, launch: SessionLaunch): void {
+    if (this.closed || launch !== this.launch) {
       opened.close();
       return;
     }
@@ -217,10 +227,12 @@ export class ServiceSession {
     this.paused = false;
     // O tamanho pode ter mudado enquanto o console abria.
     opened.resize(this.size);
-    opened.onData((data) => this.output(data));
+    opened.onData((data) => void (launch === this.launch && this.output(data)));
     opened.onExit((code) => {
-      this.console = null;
-      void this.openNext(code);
+      if (launch === this.launch) {
+        this.console = null;
+        void this.openNext(code);
+      }
     });
   }
 

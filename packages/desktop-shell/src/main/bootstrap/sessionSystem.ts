@@ -2,10 +2,11 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { type AgentSessionProbe, type TabSessionStateGateway } from '@bento/core-domain';
+import { type AgentSessionProbe, type ClaudeSessionReader, type TabSessionStateGateway } from '@bento/core-domain';
 import { TmuxAgentProbe, TmuxTabSessionStateAdapter } from '../features/agents';
+import { TmuxClaudeSessionReader } from '../features/claude-tools';
 import { powerShellHistoryPaths, shellHistoryPaths, type ShellHistoryPaths } from '../features/command-mirror';
-import { createWindowsSessionLaunch, ServiceAgentProbe, ServiceSessionAdapter, ServiceSessionScreens, ServiceTabSessionStates, sessionAddressOf, SessionServiceClient } from '../features/session-service';
+import { createWindowsSessionLaunch, ServiceAgentProbe, ServiceClaudeSessionReader, ServiceSessionAdapter, ServiceSessionScreens, ServiceTabSessionStates, sessionAddressOf, SessionServiceClient } from '../features/session-service';
 import { readTmuxPanePids } from '../features/resources';
 import { resolveDefaultTmuxSocketPath, resolvePythonTerminalEnv, type SessionScreens, type SessionTerminals, TmuxCliSessionAdapter, TmuxSessionScreens } from '../features/task-tabs';
 import { dataDirectoriesFor } from '../platform/dataDirectories';
@@ -24,6 +25,8 @@ export interface SessionSystem {
   readonly isInstalled: () => Promise<boolean>;
   readonly terminals: SessionTerminals;
   readonly agentProbe: AgentSessionProbe;
+  /** Situação do Claude aberto em cada aba, para reabrir o parado com as extensões novas (R81). */
+  readonly claudeSessions: ClaudeSessionReader;
   readonly tabStates: TabSessionStateGateway;
   readonly screens: SessionScreens;
   /** Processo de cada sessão viva: dali saem todos os que ela abriu. */
@@ -56,6 +59,7 @@ function linuxSessions(socketPath: string): SessionSystem {
     isInstalled: () => fs.access('/usr/bin/tmux', fs.constants.X_OK).then(() => true, () => false),
     terminals: new TmuxCliSessionAdapter(socketPath, undefined, undefined, shellHistory),
     agentProbe: new TmuxAgentProbe(socketPath),
+    claudeSessions: new TmuxClaudeSessionReader(socketPath),
     tabStates: new TmuxTabSessionStateAdapter(socketPath),
     screens: new TmuxSessionScreens(socketPath),
     processIds: () => readTmuxPanePids(socketPath)
@@ -93,6 +97,7 @@ function windowsSessions(socketPath: string, { env, serviceEntry, outlive = laun
     isInstalled: async () => true,
     terminals: new ServiceSessionAdapter({ client, launchOf, baseEnvironment: env, projectEnvironment: resolvePythonTerminalEnv }),
     agentProbe: new ServiceAgentProbe(client, processes),
+    claudeSessions: new ServiceClaudeSessionReader(client, processes),
     tabStates: new ServiceTabSessionStates(client, processes),
     processIds: async () => new Map((await client.list().catch(() => [])).map(({ name, pid }) => [name, pid === null ? [] : [pid]])),
     screens: new ServiceSessionScreens(client, (request) => {

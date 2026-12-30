@@ -1,3 +1,4 @@
+import { EXPLORER_SCOPE_IPC_CHANNELS } from '../../shared/contracts/explorer-scope-ipc';
 import {
   CloseTaskTabUseCase,
   type IdGenerator,
@@ -17,13 +18,14 @@ import {
   type WorkspaceRepository,
   type WorktreeGateway
 } from '@bento/core-domain';
-import { buildTabHandoff, type LateTabsGateway } from './buildTabHandoff';
+import { buildTabHandoff, workspaceProjectLocator, type LateTabsGateway } from './buildTabHandoff';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import { buildViewPreload } from './buildTheiaWarmup';
 import { systemGit, systemSharedFiles } from './systemGit';
 import { systemSessions } from './systemSessions';
 import {
   ClaudePanelWidthIpcController,
+  ExplorerScopeIpcController,
   GitCliBranchRenameAdapter,
   GitCliEnvironmentAdapter,
   GitExistingWorktreeFinder,
@@ -81,7 +83,8 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
       openTaskTab,
       sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload),
       tabSessions: systemSessions.tabStates,
-      visibleTabId: () => deps.viewPool.activeTab
+      visibleTabId: () => deps.viewPool.activeTab,
+      explorerChanged: (tabId) => deps.viewPool.sendToTab(tabId, EXPLORER_SCOPE_IPC_CHANNELS.CHANGED_EVENT, null)
     })
   );
   const closeTaskTab = new CloseTaskTabUseCase(taskTabRepo, gateways, lruPolicy, teardownInBackground(deps));
@@ -110,19 +113,31 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
     releaseTab: deps.releaseTab,
     logger: deps.logger
   });
-  const panelWidth = new ClaudePanelWidthIpcController({
-    tabIdForWebContents: (id) => deps.viewPool.tabIdForWebContents(id),
-    sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload)
-  });
-  const preloadIpc = buildViewPreload(deps);
+  const views = buildViewIpcs(deps);
   const ipc: TaskTabsIpc = {
     register: () => {
       tabsIpc.register();
-      panelWidth.register();
-      preloadIpc.register();
+      views.forEach((controller) => controller.register());
     }
   };
   return { ipc, projectTabs };
+}
+
+/** IPC que atende as views do Theia de cada aba: largura do painel, pré-carga e pastas do explorador. */
+function buildViewIpcs(deps: TaskTabsWiringDeps): ReadonlyArray<{ register(): void }> {
+  deps.claudeTerminal.onBeforeReplace((tabId) => deps.viewPool.detachClaude(tabId));
+  const panelWidth = new ClaudePanelWidthIpcController({
+    onClosed: (tabId) => deps.viewPool.forgetClaude(tabId),
+    onReady: (tabId, stage) => deps.viewPool.markReady(tabId, stage),
+    tabIdForWebContents: (id) => deps.viewPool.tabIdForWebContents(id),
+    sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload)
+  });
+  const explorer = new ExplorerScopeIpcController({
+    tabIdForWebContents: (id) => deps.viewPool.tabIdForWebContents(id),
+    tabs: deps.taskTabRepo,
+    projects: workspaceProjectLocator(deps.workspaceRepo)
+  });
+  return [panelWidth, buildViewPreload(deps), explorer];
 }
 
 /**

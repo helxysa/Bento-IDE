@@ -96,6 +96,12 @@ export class SessionScreen {
     return `${screenLines(this.terminal.buffer.normal).join('\n')}\n`;
   }
 
+  /** Só o que está à vista, também em programa de tela cheia. */
+  public visibleText(): string {
+    const { cols, buffer: { active } } = this.terminal;
+    return screenLines(active, cols, active.baseY).join('\n');
+  }
+
   public dispose(): void {
     this.sizing?.cancel();
     this.terminal.dispose();

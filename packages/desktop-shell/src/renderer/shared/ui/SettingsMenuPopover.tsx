@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Layers, Search, Sparkles, Terminal, Workflow, Wrench } from 'lucide-react';
+import { Layers, Search, Sparkles, Terminal, Wrench } from 'lucide-react';
 
 export interface SettingsMenuPopoverProps {
   readonly open: boolean;
@@ -9,7 +9,6 @@ export interface SettingsMenuPopoverProps {
   readonly onOpenAccounts: () => void;
   readonly onOpenSearch: () => void;
   readonly onOpenDiagnostics?: () => void;
-  readonly onOpenAgents?: () => void;
   readonly onOpenTools?: () => void;
   readonly onBackToOverview?: () => void;
 }
@@ -22,7 +21,6 @@ export function SettingsMenuPopover({
   onOpenAccounts,
   onOpenSearch,
   onOpenDiagnostics,
-  onOpenAgents,
   onOpenTools,
   onBackToOverview
 }: SettingsMenuPopoverProps) {
@@ -94,22 +92,6 @@ export function SettingsMenuPopover({
         </span>
         <span className="text-[11px] text-zinc-500">Ctrl+K</span>
       </button>
-
-      {onOpenAgents ? (
-        <button
-          type="button"
-          role="menuitem"
-          data-testid="settings-menu-agents"
-          onClick={() => {
-            onSelectAction();
-            onOpenAgents();
-          }}
-          className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-zinc-200 hover:bg-white/[0.08]"
-        >
-          <Workflow size={13} strokeWidth={1.6} className="text-zinc-400" />
-          <span>Agentes</span>
-        </button>
-      ) : null}
 
       {onOpenTools ? (
         <button

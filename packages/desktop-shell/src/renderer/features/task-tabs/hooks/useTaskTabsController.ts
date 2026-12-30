@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type ProjectDto, type TaskTabDto, type WorkspaceDto } from '@bento/core-domain';
 import { type NewTabChoice } from '../../../../shared/contracts/task-tabs-ipc';
 import { closeNoticeLater } from '../model/closeNoticeLater';
@@ -12,6 +12,8 @@ import { useTabShortcuts } from './useTabShortcuts';
 export interface TaskTabsControllerState {
   readonly tabs: ReadonlyArray<TaskTabDto>;
   readonly activeTabId: string | null;
+  /** Muda quando uma aba nasce, é renomeada ou termina de fechar. */
+  readonly tabsKey: string;
   readonly activeTab: TaskTabDto | null;
   readonly activeFileName: string | null;
   readonly dirtyTabPendingClose: TaskTabDto | null;
@@ -52,6 +54,10 @@ export function useTaskTabsController(
   const clearOpenError = useCallback(() => setOpenError(null), []);
   useEffect(() => closeNoticeLater(openError, clearOpenError), [openError, clearOpenError]);
 
+  // A tela não remonta ao trocar de projeto: resposta do projeto que já saiu é descartada.
+  const shownProject = useRef(project.id);
+  shownProject.current = project.id;
+
   const openNewTab = useCallback(async (choice?: NewTabChoice) => {
     setError(null);
     setOpenError(null);
@@ -70,6 +76,9 @@ export function useTaskTabsController(
       setOpenError(response.error.message);
       return;
     }
+    if (response.data.activeTab.projectId !== shownProject.current) {
+      return;
+    }
     setTabs(response.data.tabs);
     setActiveTabId(response.data.activeTab.id);
   }, [workspace.id, project.id, project.name, project.path, project.sharedPaths]);
@@ -79,6 +88,9 @@ export function useTaskTabsController(
     const response = await window.bentoApi.taskTabs.switch(tabId);
     if (!response.ok) {
       setError(response.error.message);
+      return;
+    }
+    if (response.data.activeTab.projectId !== shownProject.current) {
       return;
     }
     setTabs(response.data.tabs);
@@ -103,7 +115,7 @@ export function useTaskTabsController(
     await window.bentoApi.taskTabs.openBrowser();
   }, []);
 
-  const closing = useTabClosing({ activeTabId, setTabs, setActiveTabId, setError });
+  const closing = useTabClosing({ setTabs, setActiveTabId, setError, shownProject });
   const { closingTabIds } = closing;
   const tabs = useMemo(() => allTabs.filter((tab) => !closingTabIds.has(tab.id)), [allTabs, closingTabIds]);
   useTabShortcuts(tabs, switchTab, openNewTab, toggleTerminal);
@@ -128,6 +140,7 @@ export function useTaskTabsController(
   return {
     tabs,
     activeTabId,
+    tabsKey: allTabs.map((tab) => `${tab.id}:${tab.title}`).join('|'),
     activeTab: tabs.find((tab) => tab.id === activeTabId) ?? null,
     activeFileName,
     dirtyTabPendingClose: closing.dirtyTabPendingClose,

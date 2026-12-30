@@ -1,4 +1,4 @@
-import { ApplicationShell, type FrontendApplicationContribution } from '@theia/core/lib/browser';
+import { ApplicationShell, type FrontendApplicationContribution, MessageLoop, Widget } from '@theia/core/lib/browser';
 import { type TabBarToolbarContribution, type TabBarToolbarRegistry } from '@theia/core/lib/browser/shell/tab-bar-toolbar';
 import { type CommandContribution, type CommandRegistry } from '@theia/core/lib/common/command';
 import { OS } from '@theia/core/lib/common/os';
@@ -9,6 +9,7 @@ import { type TerminalWidgetImpl } from '@theia/terminal/lib/browser/terminal-wi
 import { commandTerminalId, isCommandTerminalId } from './commandMirror.js';
 import { followConsoleResize } from './consoleResize.js';
 import { isBottomTerminalId } from './terminalToggle.js';
+import { keepTerminalFitting, type FittableTerminal } from './terminalFit.js';
 import { guardTerminalRendering, type TerminalInternals } from './terminalWebgl.js';
 
 const TMUX_BINARY = '/usr/bin/tmux';
@@ -61,6 +62,8 @@ export class BentoCommandMirrorContribution implements FrontendApplicationContri
     const guard = (widget: TerminalWidget) => {
       guardTerminalRendering(widget as unknown as TerminalInternals, isCommandTerminalId(widget.id));
       followConsoleResize((widget as TerminalWidgetImpl).getTerminal(), OS.backend.isWindows);
+      // E todo terminal refaz o ajuste quando a célula muda de tamanho (R85).
+      keepTerminalFitting(widget as unknown as FittableTerminal, () => MessageLoop.sendMessage(widget as unknown as Widget, Widget.ResizeMessage.UnknownSize));
     };
     this.terminals.all.forEach(guard);
     this.terminals.onDidCreateTerminal(guard);

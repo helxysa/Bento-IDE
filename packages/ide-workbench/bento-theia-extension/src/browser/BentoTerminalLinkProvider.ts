@@ -1,4 +1,6 @@
 import { MessageService } from '@theia/core/lib/common/message-service';
+import { FileNavigatorFilter } from '@theia/navigator/lib/browser/navigator-filter';
+import { showInExplorer } from './files/showInExplorer.js';
 import { EnvVariablesServer } from '@theia/core/lib/common/env-variables';
 import { OS } from '@theia/core/lib/common/os';
 import URI from '@theia/core/lib/common/uri';
@@ -27,6 +29,9 @@ const BARE_NAME_CACHE_SIZE = 500;
  */
 @injectable()
 export class BentoTerminalLinkProvider extends LocalFileLinkProvider {
+  @inject(FileNavigatorFilter)
+  private readonly explorerFilter!: FileNavigatorFilter;
+
   @inject(FileNavigatorContribution)
   private readonly navigator!: FileNavigatorContribution;
 
@@ -87,6 +92,7 @@ export class BentoTerminalLinkProvider extends LocalFileLinkProvider {
     }
     const directory = await this.findDirectory(searchTerm, terminal);
     if (directory) {
+      await showInExplorer(this.explorerFilter, directory, (await this.navigator.widget).model);
       await this.navigator.selectFileNode(directory);
       await this.navigator.openView({ activate: false, reveal: true });
       return;

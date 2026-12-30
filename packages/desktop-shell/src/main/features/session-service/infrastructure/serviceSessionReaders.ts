@@ -1,4 +1,4 @@
-import { type AgentProbe, type AgentSessionProbe, claudeSessionName, type SessionPaneState, type TabSessionStateGateway } from '@bento/core-domain';
+import { type AgentProbe, type AgentSessionProbe, claudeSessionName, type ClaudeSessionReader, type OpenClaudeSession, type SessionPaneState, type TabSessionStateGateway } from '@bento/core-domain';
 import { type RunningProcess, type RunningProcesses } from '../../../shared/runningProcesses';
 import { type SessionScreens } from '../../task-tabs';
 import { type SessionInfo } from './sessionProtocol';
@@ -43,6 +43,45 @@ export class ServiceAgentProbe implements AgentSessionProbe {
         }
       ])
     );
+  }
+}
+
+/** O Claude abre um shell por comando. O PowerShell que ele deixa à espera do próximo (`-NoExit`) não é comando. */
+const isCommand = ({ args: [program = '', ...args] }: RunningProcess): boolean => /(?:^|[\\/])(?:bash|pwsh|powershell)(?:\.exe)?$/i.test(program) && !args.some((arg) => /^-NoExit$/i.test(arg));
+
+/** Situação do Claude que o Bento abriu na aba. A tela fica em memória, nunca vai para log nem IPC (R18). */
+export class ServiceClaudeSessionReader implements ClaudeSessionReader {
+  public constructor(
+    private readonly client: Pick<SessionServiceClient, 'list' | 'view'>,
+    private readonly processes: RunningProcesses
+  ) {}
+
+  public async read(tabSessionName: string): Promise<OpenClaudeSession | null> {
+    const session = await this.find(tabSessionName);
+    // Serviço de uma versão anterior não sabe responder: melhor não mexer no Claude dele.
+    const view = session ? await this.client.view(session.name).catch(() => null) : null;
+    return session && view ? { paneTitle: session.title, lastActivityEpochSec: session.lastActivityEpochSec, screen: view.screen, configDir: view.claudeConfigDir } : null;
+  }
+
+  public async isRunningCommand(tabSessionName: string): Promise<boolean> {
+    const session = await this.find(tabSessionName);
+    const all = await this.processes.list();
+    const claude = all.find((item) => item.pid === session?.pid);
+    if (!claude) {
+      // Não deu para olhar: na dúvida, está ocupado.
+      return true;
+    }
+    const parents = await Promise.all(all.map(async (item) => [item, (await item.parent())?.pid] as const));
+    const family = new Set([claude.pid]);
+    for (const pid of family) {
+      parents.filter(([, parent]) => parent === pid).forEach(([item]) => family.add(item.pid));
+    }
+    return all.some((item) => item !== claude && family.has(item.pid) && isCommand(item));
+  }
+
+  private async find(tabSessionName: string): Promise<SessionInfo | null> {
+    const name = claudeSessionName(tabSessionName);
+    return (await this.client.list()).find((item) => item.name === name && item.alive && !item.atShell) ?? null;
   }
 }
 

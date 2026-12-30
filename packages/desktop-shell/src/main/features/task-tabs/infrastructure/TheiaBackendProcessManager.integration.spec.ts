@@ -125,6 +125,9 @@ linuxOnly('órfão adotado pelo init').describe('reapOrphanTheiaBackends com pro
     await new Promise((resolve) => sh.once('exit', resolve));
     expect(await until(() => processesOf(dir, 'backend').length === 1)).toBe(true);
     const [fake = 0] = processesOf(dir, 'backend');
+    // Aparece no `ps` antes de o `setsid` rodar: só líder do próprio grupo conta como backend.
+    const pgid = () => Number(execFileSync('ps', ['-o', 'pgid=', '-p', String(fake)], { encoding: 'utf-8' }).trim());
+    expect(await until(() => pgid() === fake)).toBe(true);
     const found: number[] = [];
     await reapOrphanTheiaBackends({ ownTheiaDir: dir, keepPids: [], killGroup: (pgid) => found.push(pgid) });
     const ppid = Number(execFileSync('ps', ['-o', 'ppid=', '-p', String(fake)], { encoding: 'utf-8' }).trim());

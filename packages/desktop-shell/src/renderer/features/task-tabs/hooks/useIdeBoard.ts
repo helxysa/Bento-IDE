@@ -1,19 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useCoverView } from '../../../shared/ui';
 
 export interface IdeBoardController {
   readonly activeTabId: string | null;
-  readonly hideViews: () => Promise<void>;
   readonly switchTab: (tabId: string) => Promise<void>;
 }
 
-/**
- * Quadro do workspace na área da IDE, abaixo da barra e das abas. A view do Theia fica por cima do
- * renderer, então abrir esconde a view e fechar volta para a aba que estava à vista.
- */
-export function useIdeBoard({ activeTabId, hideViews, switchTab }: IdeBoardController) {
+/** Quadro do workspace na área da IDE, abaixo da barra e das abas, com a view do Theia coberta. */
+export function useIdeBoard({ activeTabId, switchTab }: IdeBoardController) {
   const [open, setOpen] = useState(false);
+  useCoverView(open);
 
-  // Outra aba ficou ativa (nova aba, Central de Agentes): a view dela já voltou por cima.
+  // Outra aba ficou ativa (nova aba, lateral): o quadro dá lugar a ela.
   useEffect(() => setOpen(false), [activeTabId]);
 
   const switchTabClosingBoard = useCallback(
@@ -24,17 +22,8 @@ export function useIdeBoard({ activeTabId, hideViews, switchTab }: IdeBoardContr
     [switchTab]
   );
 
-  const toggle = useCallback(async () => {
-    if (!open) {
-      setOpen(true);
-      await hideViews();
-      return;
-    }
-    setOpen(false);
-    if (activeTabId) {
-      await switchTab(activeTabId);
-    }
-  }, [open, activeTabId, hideViews, switchTab]);
+  const toggle = useCallback(() => setOpen((value) => !value), []);
+  const close = useCallback(() => setOpen(false), []);
 
-  return { open, toggle, switchTab: switchTabClosingBoard };
+  return { open, toggle, close, switchTab: switchTabClosingBoard };
 }
