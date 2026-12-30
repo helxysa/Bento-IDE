@@ -26,9 +26,10 @@ import {
 } from '../features/task-tabs';
 import { resolveEnvOrConfigFile } from './bentoPaths';
 import { type BrowserPreviewWiring, buildBrowserPreview } from './buildBrowserPreview';
+import { tabLeftoversOf } from './buildTabLeftovers';
 import { buildClaudeTools, type ClaudeToolsLifecycle } from './buildClaudeTools';
 import { buildCommandMirror } from './buildCommandMirror';
-import { browserToolHookEntries, type CommandHistory, commandMirrorHookEntries, conversationHookEntries, type CommandMirrorIpcController, type HookEntries, mergeHookEntries } from '../features/command-mirror';
+import { browserToolHookEntries, commandMirrorHookEntries, conversationHookEntries, type CommandMirrorIpcController, type HookEntries, mergeHookEntries } from '../features/command-mirror';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import { buildRecordings } from './buildRecordings';
 import { buildResources } from './buildResources';
@@ -129,7 +130,7 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): ClaudeTermi
     launches: launches.stamps
   });
   const resourcesIpc = resources.ipc;
-  return { claudeTools: claudeTools.lifecycle(claudeTerminal), claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc: commandMirror.ipc, tabLeftovers: leftoversOf(commandMirror.history, commandMirror.snapshots, outsideFiles, resources.worktreeCompose), sessionSnapshots: commandMirror.snapshots, worktreeCompose: resources.worktreeCompose };
+  return { claudeTools: claudeTools.lifecycle(claudeTerminal), claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc: commandMirror.ipc, tabLeftovers: tabLeftoversOf([claudeTools.tabFiles, ideMcp], () => deps.taskTabRepo.findAll(), [outsideFiles, ...[commandMirror.history, commandMirror.snapshots, resources.worktreeCompose].map((owner) => ({ removeTab: (tabId: string) => owner.remove(tabId) }))]), sessionSnapshots: commandMirror.snapshots, worktreeCompose: resources.worktreeCompose };
 }
 
 /** Conversa do Claude de cada aba (`--session-id`/`--resume`); na abertura, sai a de abas fechadas. */
@@ -241,12 +242,4 @@ function buildOutsideFiles(deps: ClaudeTerminalWiringDeps): OutsideFilesAdapter 
     .then((tabs) => outsideFiles.pruneExcept(new Set(tabs.map((tab) => tab.id))))
     .catch(() => undefined);
   return outsideFiles;
-}
-
-function leftoversOf(history: CommandHistory, snapshots: SessionSnapshots, outsideFiles: OutsideFilesAdapter, compose: WorktreeComposeEnvAdapter): { remove(tabId: string): Promise<void> } {
-  return {
-    remove: async (tabId) => {
-      await Promise.all([history.remove(tabId), snapshots.remove(tabId), outsideFiles.removeTab(tabId), compose.remove(tabId)].map((done) => done.catch(() => undefined)));
-    }
-  };
 }

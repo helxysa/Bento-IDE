@@ -42,6 +42,8 @@ export interface ClaudeToolsWiring {
   readonly launcherDeps: Pick<ClaudeTerminalLauncherDeps, 'tools' | 'respawn'>;
   /** O reabrir sozinho precisa do launcher, que nasce depois. */
   lifecycle(launcher: ClaudeTerminalLauncher): ClaudeToolsLifecycle;
+  /** Os `--mcp-config` das abas, para sair com elas. */
+  readonly tabFiles: Pick<JsonFileToolStampsRepository, 'removeTab' | 'pruneExcept'>;
 }
 
 /** Plugins, skills e MCPs da pessoa e do projeto em todas as abas, contas e worktrees (R81). */
@@ -79,6 +81,7 @@ export function buildClaudeTools(deps: ClaudeToolsWiringDeps): ClaudeToolsWiring
   });
   const prepare = new PrepareClaudeToolsUseCase(useCaseDeps);
   return {
+    tabFiles: stamps,
     launcherDeps: {
       tools: {
         prepare: (tab, configDir) => prepare.execute(tab.tabId, { workspaceDirectory: tab.workspaceDirectory, configDir }),
