@@ -2,8 +2,8 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
-/** Acento sem escape octal na saída; caminho com mais de 260 letras no Windows. */
-const FIXED_CONFIG = ['-c', 'core.quotepath=false', '-c', 'core.longpaths=true'];
+/** Sem travar o índice só para ler; acento sem escape octal na saída; caminho com mais de 260 letras no Windows. */
+const FIXED_CONFIG = ['--no-optional-locks', '-c', 'core.quotepath=false', '-c', 'core.longpaths=true'];
 
 export interface GitCallOptions {
   readonly timeout?: number;

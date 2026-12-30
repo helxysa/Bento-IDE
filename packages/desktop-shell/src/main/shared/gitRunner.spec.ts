@@ -26,6 +26,18 @@ describe('createGitRunner', () => {
     expect((await createGitRunner(GIT_BINARY)(root, ['config', 'core.longpaths'])).trim()).toBe('true');
   });
 
+  it('ler o estado não toma a trava do índice: quem roda `git add` ao mesmo tempo não falha', async () => {
+    const file = path.join(root, 'a.ts');
+    fs.writeFileSync(file, 'x\n');
+    execFileSync(GIT_BINARY, ['-C', root, 'add', '.']);
+    const index = path.join(root, '.git', 'index');
+    const before = fs.readFileSync(index);
+    // Só a data muda: um `status` comum travaria e regravaria o índice para anotar a nova.
+    fs.utimesSync(file, new Date(0), new Date(0));
+    await createGitRunner(GIT_BINARY)(root, ['status', '--porcelain']);
+    expect(fs.readFileSync(index).equals(before)).toBe(true);
+  });
+
   it('erro do git sobe com o stderr; saída maior que o limite pedido também falha', async () => {
     const git = createGitRunner(GIT_BINARY);
     await expect(git(root, ['rev-parse', '--verify', 'nao-existe'])).rejects.toMatchObject({ stderr: expect.stringContaining('fatal') });
