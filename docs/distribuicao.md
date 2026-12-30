@@ -1,6 +1,6 @@
 # Distribuição: AppImage e Windows com atualização pelo GitHub
 
-O Bento é distribuído como um AppImage no Linux e, no Windows 10/11 x64, como instalador (`Bento-IDE-Setup.exe`) ou Portable (`Bento-IDE-Portable.exe`). Cada versão é uma Release do repositório público `nivlekrod/Bento-IDE`, e o Bento instalado se atualiza sozinho.
+O Bento é distribuído como um AppImage no Linux e, no Windows 10/11 x64, como instalador (`Bento-IDE-Setup.exe`) ou Portable (`Bento-IDE-Portable.exe`). Cada versão é uma Release do repositório público `helxysa/Bento-IDE`, e o Bento instalado se atualiza sozinho.
 
 ## Lançar uma versão
 
@@ -85,7 +85,7 @@ Não use o AppImage de `packages/desktop-shell/dist/`: o `yarn dist` apaga essa 
 
 ## Instalar no Windows
 
-1. Baixe o `Bento-IDE-Setup.exe` da última Release e abra. Ele não tem assinatura digital, então o SmartScreen avisa: "Mais informações" e "Executar assim mesmo". Duas proteções podem bloquear sem dar essa opção (visto em 26/12/2026): o Controle Inteligente de Aplicativos do Windows 11, que barrou o `bento-ide.exe` de uma versão de teste e não aceita exceção por programa, e o Norton 360, que recusou o instalador da v0.2.0. O Bento não contorna nenhuma das duas: o que resolve é assinar o programa.
+1. Baixe o `Bento-IDE-Setup.exe` da última Release e abra. Ele não tem assinatura digital, então o SmartScreen avisa: "Mais informações" e "Executar assim mesmo". Duas proteções podem bloquear sem dar essa opção (visto em 26/12/2026): o Controle Inteligente de Aplicativos do Windows 11, que barrou o `bento-ide.exe` de uma versão de teste e não aceita exceção por programa, e o Norton 360, que recusou um instalador publicado no fork. O Bento não contorna nenhuma das duas: o que resolve é assinar o programa.
 2. Ele instala só para a sua conta, em `%LOCALAPPDATA%\Programs\bento-ide`, sem pedir administrador, e cria os atalhos.
 
 O `Bento-IDE-Portable.exe` roda sem instalar. Ele se extrai para uma pasta temporária própria a cada abertura, então demora mais para abrir (na primeira vez, com o antivírus, cerca de um minuto), e não se atualiza sozinho. A pasta sai ao fechar; se o Windows for desligado com ele aberto, ela fica no `%TEMP%` (cerca de 500 MB). Os dois usam a mesma configuração e os mesmos terminais.

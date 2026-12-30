@@ -108,9 +108,9 @@ Como ficou (cada item com teste que segura o arquivo de verdade, `holdFile` e `r
 ## 5. Decisões
 
 - A `main` avança a cada marco com CI verde (R24); quem usa Linux recebe os refactors aos poucos.
-- As versões saem do fork `nivlekrod/Bento-IDE`, e o app instalado procura lá (R75, FF-113).
+- As versões saem do `helxysa/Bento-IDE`, e o app instalado procura lá (R75, FF-113).
 - Portable só avisa que há versão nova: o electron-updater cobre apenas NSIS.
-- Sem assinatura digital: o SmartScreen avisa na instalação. O Controle Inteligente de Aplicativos do Windows 11 e o Norton 360 podem bloquear de vez (visto com uma versão de teste e com a v0.2.0). Decidido em 2026-12-26: publicar sem assinar; assinar cabe a quem é dono do projeto original.
+- Sem assinatura digital: o SmartScreen avisa na instalação. O Controle Inteligente de Aplicativos do Windows 11 e o Norton 360 podem bloquear de vez (visto com uma versão de teste e com uma publicada no fork). Decidido em 2026-12-26: publicar sem assinar; assinar cabe a quem é dono do projeto original.
 - 0600/0700 não têm efeito no Windows: vale a proteção da pasta do usuário (R15).
 
 ## 6. Pontos incertos
