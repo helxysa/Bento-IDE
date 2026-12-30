@@ -5,6 +5,12 @@ import { createIdeWebContentsView, ideViewBounds } from './ideWebContentsView';
 import { IdeViewActions } from './IdeViewActions';
 import { extractFileNameFromTheiaTitle } from './theiaTitle';
 import { startTimer, type TimingSink } from '../../../shared/timing';
+import { BackgroundRelax } from './BackgroundRelax';
+import { FocusGuard } from './FocusGuard';
+import { type ReadyStage } from '../../../../shared/contracts/claude-panel-ipc';
+import { type ActivationKind, ViewReadiness } from './ViewReadiness';
+
+export { PRELOAD_DEADLINE_MS } from './BackgroundRelax';
 
 export class LruWebContentsViewPool extends IdeViewActions {
   protected readonly views = new Map<string, WebContentsView>();
@@ -13,13 +19,21 @@ export class LruWebContentsViewPool extends IdeViewActions {
   private hostWindow: BrowserWindow | null = null;
   private rightInsetPx = 0;
   private leftInsetPx = 0;
+  /** Muda a cada troca, fechamento ou saída: uma pré-carga pedida antes disso não vale mais. */
+  private changes = 0;
+  private readonly relax = new BackgroundRelax();
+  private readonly focusGuard = new FocusGuard(() => !!this.hostWindow && !this.hostWindow.isDestroyed() && this.hostWindow.isFocused());
+  private readonly readiness: ViewReadiness;
   /** Menu, modal ou Quadro por cima: nenhuma view aparece nem toma o foco (R82). */
   protected covered = false;
 
   /** `ideViewPreload`: ponte do navegador da aba exposta ao Theia (aba "Navegador"). */
   public constructor(private readonly ideViewPreload?: string, private readonly timing?: TimingSink) {
     super();
+    this.readiness = new ViewReadiness(timing);
   }
+
+  public get generation(): number { return this.changes; }
 
   public attachToWindow(window: BrowserWindow): void {
     this.hostWindow = window;
@@ -29,6 +43,7 @@ export class LruWebContentsViewPool extends IdeViewActions {
     }
     // Se a UI do shell recarregar (HMR, reload, crash), o estado React volta para a Overview.
     // As views do Theia vivem no processo main e ficariam visíveis por cima dela.
+    this.focusGuard.watch(window.webContents, () => false);
     window.webContents.on('did-start-loading', () => {
       this.hideAll();
       this.covered = false;
@@ -37,7 +52,8 @@ export class LruWebContentsViewPool extends IdeViewActions {
     });
   }
 
-  public activate(tabId: string, targetUrl: string, lru: LruTouchDecision): void {
+  public activate(tabId: string, targetUrl: string, lru: LruTouchDecision, clickedAt: number = Date.now()): void {
+    this.changes++;
     if (!this.hostWindow || this.hostWindow.isDestroyed()) {
       return;
     }
@@ -49,8 +65,14 @@ export class LruWebContentsViewPool extends IdeViewActions {
     if (this.preloadedTabId && this.preloadedTabId !== tabId) {
       this.destroyView(this.preloadedTabId);
     }
+    const kind = this.kindOf(tabId);
     this.preloadedTabId = null;
     const view = this.views.get(tabId) ?? this.mountView(this.hostWindow, tabId, targetUrl);
+    if (kind === 'preloaded') {
+      // Nasceu por baixo: volta para o topo.
+      this.hostWindow.contentView.addChildView(view);
+    }
+    this.readiness.activated(tabId, kind, clickedAt);
 
     this.activeTabId = tabId;
     this.updateVisibility();
@@ -69,13 +91,25 @@ export class LruWebContentsViewPool extends IdeViewActions {
     this.focusWanted = null;
   }
 
+  private kindOf(tabId: string): ActivationKind {
+    if (this.preloadedTabId === tabId) {
+      return 'preloaded';
+    }
+    return this.views.has(tabId) ? 'warm' : 'cold';
+  }
+
+  /** No máximo 1 pré-carga carregando por vez. */
+  public canPreload(): boolean {
+    const pending = this.preloadedTabId ? this.views.get(this.preloadedTabId) : undefined;
+    return !!this.hostWindow && !this.hostWindow.isDestroyed() && !pending?.webContents.isLoading();
+  }
+
   /**
-   * Pré-carga escondida antes do clique: a view nasce invisível, fora do LRU, e entra nele quando a aba
-   * for ativada. No máximo 1 por vez: com outra ainda carregando não faz nada; carregada, é trocada.
+   * Pré-carga antes do clique: a view fica fora do LRU até a aba ser ativada. Com uma aba à vista ela
+   * monta por baixo, desenhando; sem, fica escondida. Carregada a anterior, ela é trocada.
    */
   public preload(tabId: string, targetUrl: string): boolean {
-    const pending = this.preloadedTabId ? this.views.get(this.preloadedTabId) : undefined;
-    if (!this.hostWindow || this.hostWindow.isDestroyed() || this.views.has(tabId) || pending?.webContents.isLoading()) {
+    if (!this.canPreload() || this.views.has(tabId) || !this.hostWindow) {
       return false;
     }
     if (this.preloadedTabId) {
@@ -83,9 +117,21 @@ export class LruWebContentsViewPool extends IdeViewActions {
     }
     this.preloadedTabId = tabId;
     const view = this.mountView(this.hostWindow, tabId, targetUrl);
-    view.setVisible(false);
+    this.hostWindow.contentView.addChildView(view, 0);
     view.setBounds(ideViewBounds(this.hostWindow.getContentBounds(), this.rightInsetPx, this.leftInsetPx));
+    if (this.activeTabId) {
+      this.relax.start(tabId, view.webContents);
+    }
+    this.updateVisibility();
     return true;
+  }
+
+  /** A view avisou que a IDE (ou o CLI) está pronta. */
+  public markReady(tabId: string, stage: ReadyStage = 'ide'): void {
+    if (stage === 'ide') {
+      this.relax.end(tabId);
+    }
+    this.readiness.report(tabId, stage);
   }
 
   public hasView(tabId: string): boolean {
@@ -100,30 +146,30 @@ export class LruWebContentsViewPool extends IdeViewActions {
       }
     });
     view.webContents.on('did-finish-load', () => this.replayClaude(tabId));
+    this.focusGuard.watch(view.webContents, () => this.preloadedTabId === tabId);
     this.views.set(tabId, view);
+    this.readiness.mounted(tabId);
     host.contentView.addChildView(view);
     void view.webContents.loadURL(targetUrl).then(startTimer(this.timing, 'view.loaded'), () => undefined);
     return view;
   }
 
   public remove(tabId: string): void {
+    this.changes++;
     this.destroyView(tabId);
     if (this.activeTabId === tabId) {
       this.activeTabId = null;
+      this.updateVisibility();
     }
   }
 
   public hideAll(): void {
+    this.changes++;
+    this.readiness.leave();
     this.activeTabId = null;
     for (const view of this.views.values()) {
       view.setVisible(false);
     }
-  }
-
-  /** Foto da view ativa (data URL), ou `null` se não há view visível. */
-  public async captureActive(): Promise<string | null> {
-    const image = await this.activeView()?.webContents.capturePage().catch(() => null);
-    return image ? image.toDataURL() : null;
   }
 
   public setRightInset(widthPx: number): void {
@@ -141,28 +187,10 @@ export class LruWebContentsViewPool extends IdeViewActions {
     this.syncActiveBounds();
   }
 
-  /** Aba dona da view que mandou o IPC (a view do Theia só controla o próprio navegador). */
-  public tabIdForWebContents(webContentsId: number): string | null {
-    for (const [tabId, view] of this.views.entries()) {
-      if (!view.webContents.isDestroyed() && view.webContents.id === webContentsId) {
-        return tabId;
-      }
-    }
-    return null;
-  }
-
   /** Envia um evento para a janela principal (barra do Bento), se ela existir. */
   public sendToHost(channel: string, payload: unknown): void {
     if (this.hostWindow && !this.hostWindow.isDestroyed()) {
       this.hostWindow.webContents.send(channel, payload);
-    }
-  }
-
-  /** Envia um evento para a view do Theia da aba, se ela estiver carregada (não hibernada). */
-  public sendToTab(tabId: string, channel: string, payload: unknown): void {
-    const view = this.views.get(tabId);
-    if (view && !view.webContents.isDestroyed()) {
-      view.webContents.send(channel, payload);
     }
   }
 
@@ -180,7 +208,9 @@ export class LruWebContentsViewPool extends IdeViewActions {
 
   private updateVisibility(): void {
     for (const [id, view] of this.views.entries()) {
-      view.setVisible(id === this.activeTabId && !this.covered);
+      // A pré-carregada só aparece por baixo da ativa: sozinha cobriria a tela do Bento (R82).
+      const behind = id === this.preloadedTabId && this.activeTabId !== null;
+      view.setVisible(!this.covered && (id === this.activeTabId || behind));
     }
   }
 
@@ -189,11 +219,13 @@ export class LruWebContentsViewPool extends IdeViewActions {
     setTimeout(() => this.syncActiveBounds(), 60);
   }
 
+  /** A pré-carregada vai junto com a ativa: maior que ela, apareceria pelas bordas (R89). */
   private syncActiveBounds(): void {
-    const view = this.activeTabId ? this.views.get(this.activeTabId) : undefined;
-    if (view && this.hostWindow && !this.hostWindow.isDestroyed()) {
-      view.setBounds(ideViewBounds(this.hostWindow.getContentBounds(), this.rightInsetPx, this.leftInsetPx));
+    if (!this.activeTabId || !this.hostWindow || this.hostWindow.isDestroyed()) {
+      return;
     }
+    const bounds = ideViewBounds(this.hostWindow.getContentBounds(), this.rightInsetPx, this.leftInsetPx);
+    [this.activeTabId, this.preloadedTabId].forEach((id) => (id ? this.views.get(id)?.setBounds(bounds) : undefined));
   }
 
   private emitActiveFileName(fileName: string | null): void {
@@ -215,6 +247,8 @@ export class LruWebContentsViewPool extends IdeViewActions {
       view.webContents.close({ waitForBeforeUnload: false });
     }
     this.views.delete(tabId);
+    this.relax.end(tabId);
+    this.readiness.forget(tabId);
     this.claudeStates.delete(tabId);
     if (this.preloadedTabId === tabId) {
       this.preloadedTabId = null;

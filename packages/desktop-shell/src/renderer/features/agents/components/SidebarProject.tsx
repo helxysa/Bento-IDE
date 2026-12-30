@@ -24,7 +24,7 @@ export function SidebarProject({ project, grouped, currentProject, currentTabId,
         </button>
       ) : null}
       {project.agents.map((agent) => (
-        <SidebarTabRow key={agent.tabId} agent={agent} folder={folder} accent={accent} current={agent.tabId === currentTabId} memory={memory.get(agent.tabId)} onSelect={() => onSelect(agent.tabId)} />
+        <SidebarTabRow key={agent.tabId} agent={agent} projectId={project.projectId} folder={folder} accent={accent} current={agent.tabId === currentTabId} memory={memory.get(agent.tabId)} onSelect={() => onSelect(agent.tabId)} />
       ))}
     </li>
   );

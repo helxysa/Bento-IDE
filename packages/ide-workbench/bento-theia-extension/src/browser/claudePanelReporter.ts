@@ -9,6 +9,7 @@ const APPLY_SETTLE_MS = 800;
 export interface ClaudePanelBridge {
   reportWidth(widthPx: number): void;
   reportState(state: 'closed' | 'failed', message?: string): void;
+  reportReady?(stage: 'ide' | 'cli'): void;
 }
 
 export interface ClaudePanelView {

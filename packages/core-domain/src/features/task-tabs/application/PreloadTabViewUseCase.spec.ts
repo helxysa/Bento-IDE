@@ -47,6 +47,12 @@ describe('PreloadTabViewUseCase', () => {
     expect((await useCase.execute({ projectId: 'p1', preferredTabId: 'x', isWarm: () => false }))?.id).toBe('b');
   });
 
+  it('pedido exato (hover numa aba): aba de outro projeto ou fechada não vira outra', async () => {
+    const { useCase, sessions } = setup([tab('a', 1, 'active')]);
+    expect(await useCase.execute({ projectId: 'p1', preferredTabId: 'sumiu', exact: true, isWarm: () => false })).toBeNull();
+    expect(sessions).toEqual([]);
+  });
+
   it('view já quente ou projeto sem abas: nada a fazer, nenhuma sessão criada', async () => {
     const { useCase, sessions } = setup([tab('a', 1, 'active')]);
     expect(await useCase.execute({ projectId: 'p1', isWarm: (id) => id === 'a' })).toBeNull();

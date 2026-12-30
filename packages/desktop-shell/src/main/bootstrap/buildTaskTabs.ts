@@ -128,6 +128,7 @@ function buildViewIpcs(deps: TaskTabsWiringDeps): ReadonlyArray<{ register(): vo
   deps.claudeTerminal.onBeforeReplace((tabId) => deps.viewPool.detachClaude(tabId));
   const panelWidth = new ClaudePanelWidthIpcController({
     onClosed: (tabId) => deps.viewPool.forgetClaude(tabId),
+    onReady: (tabId, stage) => deps.viewPool.markReady(tabId, stage),
     tabIdForWebContents: (id) => deps.viewPool.tabIdForWebContents(id),
     sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload)
   });

@@ -18,11 +18,13 @@ export interface TabViewActivatorDeps {
  */
 export class TabViewActivator {
   private readonly requests = new LatestByKey();
+  private clickedAt = Date.now();
 
   public constructor(private readonly deps: TabViewActivatorDeps) {}
 
   /** Chamar ao receber o pedido, antes de qualquer espera. */
   public begin(): () => boolean {
+    this.clickedAt = Date.now();
     return this.requests.begin('view');
   }
 
@@ -45,7 +47,7 @@ export class TabViewActivator {
     const baseUrl = await this.deps.theiaBackend.ensureStarted();
     backendReady();
     if (isLatest()) {
-      this.deps.viewPool.activate(tabId, this.deps.theiaBackend.buildTabUrl(baseUrl, workspaceDirectory), lru);
+      this.deps.viewPool.activate(tabId, this.deps.theiaBackend.buildTabUrl(baseUrl, workspaceDirectory), lru, this.clickedAt);
     } else if (lru.evictedTabId) {
       // O LRU já contou esta aba: a despejada sai mesmo sem a troca.
       this.deps.viewPool.remove(lru.evictedTabId);

@@ -99,8 +99,8 @@ export interface TaskTabsBridgeApi {
   list(projectId: string): Promise<IpcResponse<ReadonlyArray<TaskTabDto>>>;
   open(input: OpenTabRequest): Promise<IpcResponse<TabActivationResult>>;
   switch(tabId: string): Promise<IpcResponse<TabActivationResult>>;
-  /** Carrega escondida a view da aba que o projeto abriria (antes do clique); true se começou a carregar. */
-  preloadView(projectId: string, preferredTabId?: string): Promise<IpcResponse<boolean>>;
+  /** Carrega antes do clique a view da aba que abriria (`exact`: só a apontada); true se começou. */
+  preloadView(projectId: string, preferredTabId?: string, exact?: boolean): Promise<IpcResponse<boolean>>;
   close(tabId: string, force?: boolean): Promise<IpcResponse<CloseTaskTabOutput>>;
   /** `branches`: "Renomear tarefa", troca também a branch da aba em todos os repositórios (`git branch -m`). */
   rename(tabId: string, title: string, branches?: boolean): Promise<IpcResponse<TaskTabDto>>;

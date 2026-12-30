@@ -98,7 +98,7 @@ const bentoApi: BentoApi = {
     listAutomaticShares: (projectRootPath: string) =>
       ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.LIST_AUTOMATIC_SHARES, { projectRootPath }),
     switch: (tabId: string) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SWITCH, { tabId }),
-    preloadView: (projectId: string, preferredTabId?: string) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.PRELOAD_VIEW, { projectId, preferredTabId }),
+    preloadView: (projectId: string, preferredTabId?: string, exact?: boolean) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.PRELOAD_VIEW, { projectId, preferredTabId, exact }),
     close: (tabId: string, force?: boolean) =>
       ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.CLOSE, { tabId, force }),
     rename: (tabId: string, title: string, branches?: boolean) =>

@@ -1,5 +1,5 @@
 import { type AgentNodeDto, type TabMemoryDto } from '@bento/core-domain';
-import { FOCUS_RING } from '../../../shared/ui';
+import { FOCUS_RING, useTabHover } from '../../../shared/ui';
 import { tabRowHint } from './sidebarHint';
 
 /** Cor que marca onde a pessoa está: a do workspace, ou o violeta do app. */
@@ -10,6 +10,7 @@ export interface SidebarAccent {
 
 export interface SidebarTabRowProps {
   readonly accent: SidebarAccent;
+  readonly projectId: string;
   readonly folder?: string | undefined;
   readonly agent: AgentNodeDto;
   readonly current: boolean;
@@ -18,10 +19,12 @@ export interface SidebarTabRowProps {
 }
 
 /** Uma aba do projeto, com o mesmo nome da barra; bolinha verde = Claude rodando. */
-export function SidebarTabRow({ agent, current, memory, onSelect, accent, folder }: SidebarTabRowProps) {
+export function SidebarTabRow({ agent, current, memory, onSelect, accent, folder, projectId }: SidebarTabRowProps) {
+  const hover = useTabHover(projectId, agent.tabId, current);
   return (
     <button
       type="button"
+      {...hover}
       onClick={onSelect}
       data-testid={`sidebar-tab-${agent.tabId}`}
       title={tabRowHint(agent, memory, folder)}

@@ -17,3 +17,4 @@ export { WORKSPACE_COLOR_CHOICES, WORKSPACE_COLOR_TONES, WorkspaceColorEdge, wor
 export { useCloseOnOutside } from './useCloseOnOutside';
 export { WorkspaceReminders, type WorkspaceRemindersProps } from './WorkspaceReminders';
 export { createViewCover, type ViewCover, ViewCoverContext, useCoverView } from './viewCover';
+export { useTabHover } from './useTabHover';

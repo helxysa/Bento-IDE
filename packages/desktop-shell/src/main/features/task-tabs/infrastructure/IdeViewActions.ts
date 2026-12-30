@@ -111,6 +111,30 @@ export abstract class IdeViewActions {
     await this.runInView(this.activeView(), runCommandScript(command, execute), true);
   }
 
+  /** Foto da view ativa (data URL), ou `null` se não há view visível. */
+  public async captureActive(): Promise<string | null> {
+    const image = await this.activeView()?.webContents.capturePage().catch(() => null);
+    return image ? image.toDataURL() : null;
+  }
+
+  /** Aba dona da view que mandou o IPC (a view do Theia só controla o próprio navegador). */
+  public tabIdForWebContents(webContentsId: number): string | null {
+    for (const [tabId, view] of this.views.entries()) {
+      if (!view.webContents.isDestroyed() && view.webContents.id === webContentsId) {
+        return tabId;
+      }
+    }
+    return null;
+  }
+
+  /** Envia um evento para a view do Theia da aba, se ela estiver carregada (não hibernada). */
+  public sendToTab(tabId: string, channel: string, payload: unknown): void {
+    const view = this.views.get(tabId);
+    if (view && !view.webContents.isDestroyed()) {
+      view.webContents.send(channel, payload);
+    }
+  }
+
   /** Roda um script na view do Theia (sem view carregada, não faz nada). */
   protected async runInView(view: WebContentsView | null | undefined, script: string, focus: boolean): Promise<void> {
     if (!view || view.webContents.isDestroyed()) {

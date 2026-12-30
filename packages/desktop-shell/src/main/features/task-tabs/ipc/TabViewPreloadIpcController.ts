@@ -2,28 +2,38 @@ import { z } from 'zod';
 import { type PreloadTabViewUseCase } from '@bento/core-domain';
 import { TASK_TAB_IPC_CHANNELS } from '../../../../shared/contracts/task-tabs-ipc';
 import { type BentoDiagnosticsLogger } from '../../diagnostics';
+import { LatestByKey } from '../LatestByKey';
 import { registerIpcHandler } from '../../../shared/ipcRespond';
 
 const preloadSchema = z.object({
   projectId: z.string().min(1).max(200),
-  preferredTabId: z.string().min(1).max(200).optional()
+  preferredTabId: z.string().min(1).max(200).optional(),
+  exact: z.boolean().optional()
 });
 
 export interface TabViewPreloadDeps {
   readonly preloadTabView: Pick<PreloadTabViewUseCase, 'execute'>;
   /** Backend do Theia (sobe junto com o app; aqui só espera ficar pronto). */
   readonly theiaBackend: { ensureStarted(): Promise<string>; buildTabUrl(baseUrl: string, workspaceDirectory: string): string };
-  readonly viewPool: { hasView(tabId: string): boolean; preload(tabId: string, targetUrl: string): boolean };
+  readonly viewPool: {
+    readonly generation: number;
+    canPreload(): boolean;
+    hasView(tabId: string): boolean;
+    preload(tabId: string, targetUrl: string): boolean;
+  };
   /** Memória sobrando (fora dos degraus apertados do LRU): pré-carga nunca com memória apertada. */
   readonly memoryAllowsPreload: () => boolean;
   readonly logger?: Pick<BentoDiagnosticsLogger, 'error'>;
 }
 
 /**
- * Pré-carga da view antes do clique (tela de Workspaces e hover num workspace). Devolve se começou a
- * carregar; nunca muda a aba ativa nem o LRU, e no máximo 1 por vez (o pool recusa a segunda).
+ * Pré-carga da view antes do clique (tela de Workspaces e hover num workspace ou numa aba). Devolve se
+ * começou a carregar; nunca muda a aba ativa nem o LRU, e no máximo 1 por vez. Vale o último pedido, e
+ * uma troca ou fechamento de aba durante a espera a cancela.
  */
 export class TabViewPreloadIpcController {
+  private readonly requests = new LatestByKey();
+
   public constructor(private readonly deps: TabViewPreloadDeps) {}
 
   public register(): void {
@@ -34,15 +44,22 @@ export class TabViewPreloadIpcController {
   }
 
   public async preload(payload: unknown): Promise<boolean> {
-    const { projectId, preferredTabId } = preloadSchema.parse(payload);
-    if (!this.deps.memoryAllowsPreload()) {
+    const { projectId, preferredTabId, exact } = preloadSchema.parse(payload);
+    const isLatest = this.requests.begin('preload');
+    const { viewPool } = this.deps;
+    // Antes do use case: ele cria a sessão tmux da aba, que sobraria à toa se o pool recusasse.
+    if (!this.deps.memoryAllowsPreload() || !viewPool.canPreload()) {
       return false;
     }
-    const tab = await this.deps.preloadTabView.execute({ projectId, preferredTabId, isWarm: (id) => this.deps.viewPool.hasView(id) });
+    const generation = viewPool.generation;
+    const tab = await this.deps.preloadTabView.execute({ projectId, preferredTabId, exact, isWarm: (id) => viewPool.hasView(id) });
     if (!tab) {
       return false;
     }
     const baseUrl = await this.deps.theiaBackend.ensureStarted();
-    return this.deps.viewPool.preload(tab.id, this.deps.theiaBackend.buildTabUrl(baseUrl, tab.workspaceDirectory));
+    if (!isLatest() || generation !== viewPool.generation) {
+      return false;
+    }
+    return viewPool.preload(tab.id, this.deps.theiaBackend.buildTabUrl(baseUrl, tab.workspaceDirectory));
   }
 }

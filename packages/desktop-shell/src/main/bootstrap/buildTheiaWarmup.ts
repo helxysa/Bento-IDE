@@ -1,6 +1,6 @@
 import os from 'node:os';
 import {
-  DEFAULT_MAX_ACTIVE_VIEWS,
+  LOW_MEMORY_MAX_ACTIVE_VIEWS,
   PreloadTabViewUseCase,
   type TaskTabRepository,
   type TerminalSessionGateway,
@@ -69,13 +69,13 @@ export interface ViewPreloadDeps {
   readonly logger: BentoDiagnosticsLogger;
 }
 
-/** Pré-carga da view antes do clique; nunca com memória apertada (abaixo do degrau cheio do LRU). */
+/** Pré-carga da view antes do clique; nunca no degrau de pouca memória do LRU (abaixo de 1,5 GB). */
 export function buildViewPreload(deps: ViewPreloadDeps): TabViewPreloadIpcController {
   return new TabViewPreloadIpcController({
     preloadTabView: new PreloadTabViewUseCase(deps.taskTabRepo, deps.terminalGateway),
     theiaBackend: deps.theiaBackend,
     viewPool: deps.viewPool,
-    memoryAllowsPreload: () => viewLimitForAvailableMemory(os.freemem()) === DEFAULT_MAX_ACTIVE_VIEWS,
+    memoryAllowsPreload: () => viewLimitForAvailableMemory(os.freemem()) > LOW_MEMORY_MAX_ACTIVE_VIEWS,
     logger: deps.logger
   });
 }

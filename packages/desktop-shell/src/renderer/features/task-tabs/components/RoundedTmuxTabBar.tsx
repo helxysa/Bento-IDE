@@ -50,6 +50,7 @@ export function RoundedTmuxTabBar({
             <PillTabItem
               key={tab.id}
               tab={tab}
+              projectId={newTabSource.project.id}
               isActive={tab.id === activeTab?.id}
               onSelect={() => onSelectTab(tab.id)}
               onClose={() => onCloseTab(tab)}

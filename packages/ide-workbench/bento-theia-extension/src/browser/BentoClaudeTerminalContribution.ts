@@ -7,6 +7,7 @@ import { BentoClaudeTerminalState, CLAUDE_TERMINAL_ID } from './BentoClaudeTermi
 import { CLAUDE_IMAGE_PASTE_KEY, shouldForwardImagePaste } from './claudeImagePaste.js';
 import { type ClaudePanelBridge, ClaudePanelReporter } from './claudePanelReporter.js';
 import { resolveClaudePanelWidth } from './claudePanelWidth.js';
+import { reportReady } from './readyReport.js';
 import { relayoutShellNow, relayoutWhenSettled, type SidePanelLike } from './luminoRelayout.js';
 
 const TMUX_BINARY = '/usr/bin/tmux';
@@ -74,6 +75,7 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
   );
 
   public onStart(): void {
+    void this.state.layoutReady.then(() => reportReady('ide', (window as BentoWindow).bentoClaudePanel));
     window.addEventListener('bento:claude-terminal', (rawEvent) => {
       this.enqueue((rawEvent as CustomEvent<ClaudeTerminalDetail>).detail);
     });
@@ -123,6 +125,7 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
     const terminal = await this.ensureTerminal(launch);
     await this.show(terminal, currentWidth, detail.widthPx);
     this.reporter.watch();
+    reportReady('cli', (window as BentoWindow).bentoClaudePanel);
   }
 
   private async ensureTerminal(launch: ClaudeTerminalLaunch): Promise<TerminalWidget> {

@@ -24,6 +24,7 @@ vi.mock('./ideWebContentsView', () => ({
         isDestroyed: () => state.closed,
         close: () => (state.closed = true),
         getTitle: () => '',
+        setBackgroundThrottling: () => undefined,
         loadURL: (url: string) => {
           state.url = url;
           return Promise.resolve();
@@ -51,7 +52,7 @@ function poolWithWindow() {
 const lru = (tabId: string) => ({ activeTabId: tabId, mountedTabIds: [tabId], evictedTabId: null });
 
 describe('LruWebContentsViewPool.preload', () => {
-  it('carrega escondida, no máximo 1 por vez, e troca a anterior só depois de carregada', () => {
+  it('sem aba à vista carrega escondida, no máximo 1 por vez, e troca a anterior só depois de carregada', () => {
     created.length = 0;
     const pool = poolWithWindow();
     expect(pool.preload('a', 'http://127.0.0.1:1/#/a')).toBe(true);
