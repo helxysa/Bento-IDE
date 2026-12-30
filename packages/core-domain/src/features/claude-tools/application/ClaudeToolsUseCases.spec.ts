@@ -56,7 +56,7 @@ describe('extensões do Claude', () => {
   });
 
   it('bloqueio ligado e Playwright do projeto rodando: avisa e registra; desligado, não', async () => {
-    const { deps } = fakes({ ...SESSION, projectBrowser: true });
+    const { deps } = fakes({ ...SESSION, projectBrowser: true, denialPassed: true });
     const onDenialIgnored = vi.fn();
     const blocked = new GetClaudeToolsUseCase({ ...deps, blocksCompetingBrowsers: async () => true, onDenialIgnored });
     expect((await blocked.execute('t1')).warnings).toEqual(['aviso', expect.stringContaining('Playwright do projeto')]);
@@ -64,6 +64,14 @@ describe('extensões do Claude', () => {
     const free = new GetClaudeToolsUseCase({ ...deps, blocksCompetingBrowsers: async () => false, onDenialIgnored });
     expect((await free.execute('t1')).warnings).toEqual(['aviso']);
     expect(onDenialIgnored).toHaveBeenCalledTimes(1);
+  });
+
+  it('Claude aberto antes do bloqueio: pede para reabrir, sem registrar que ele o ignorou', async () => {
+    const { deps } = fakes({ ...SESSION, projectBrowser: true, denialPassed: false });
+    const onDenialIgnored = vi.fn();
+    const get = new GetClaudeToolsUseCase({ ...deps, blocksCompetingBrowsers: async () => true, onDenialIgnored });
+    expect((await get.execute('t1')).warnings).toEqual(['aviso', expect.stringContaining('↺')]);
+    expect(onDenialIgnored).not.toHaveBeenCalled();
   });
 
   it('reabre só o atrasado e parado; falha numa aba não segura as outras', async () => {

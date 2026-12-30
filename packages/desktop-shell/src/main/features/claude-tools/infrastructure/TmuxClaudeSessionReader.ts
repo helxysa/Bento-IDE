@@ -24,7 +24,7 @@ export function parseProcesses(output: string): Process[] {
 const PROJECT_BROWSER_MARK = /@playwright\/mcp|playwright-mcp(\s|"|$)/;
 
 /** O `claude` filho do painel, se há comando dele rodando e se subiu o Playwright do projeto; null = não há Claude. */
-export function claudeUnder(processes: ReadonlyArray<Process>, panePid: number): { readonly busy: boolean; readonly projectBrowser: boolean } | null {
+export function claudeUnder(processes: ReadonlyArray<Process>, panePid: number): { readonly busy: boolean; readonly projectBrowser: boolean; readonly denialPassed: boolean } | null {
   const claude = processes.find((item) => item.ppid === panePid && /(^|\/)claude(\s|$)/.test(item.args));
   if (!claude) {
     return null;
@@ -39,11 +39,12 @@ export function claudeUnder(processes: ReadonlyArray<Process>, panePid: number):
         busy = true;
         continue;
       }
-      projectBrowser ||= PROJECT_BROWSER_MARK.test(child.args);
+      // O nosso, fora do AppImage, também é `@playwright/mcp`, mas sempre com `--cdp-endpoint`.
+      projectBrowser ||= PROJECT_BROWSER_MARK.test(child.args) && !child.args.includes('--cdp-endpoint');
       pending.push(child.pid);
     }
   }
-  return { busy, projectBrowser };
+  return { busy, projectBrowser, denialPassed: claude.args.includes('deniedMcpServers') };
 }
 
 /**
@@ -75,6 +76,7 @@ export class TmuxClaudeSessionReader implements ClaudeSessionReader {
       screen: (await this.tmux(['capture-pane', '-p', '-e', '-t', `=${session}:`])) ?? '',
       hasRunningCommand: claude.busy,
       projectBrowser: claude.projectBrowser,
+      denialPassed: claude.denialPassed,
       configDir: /^CLAUDE_CONFIG_DIR=(.+)$/m.exec(environment ?? '')?.[1] ?? null
     };
   }

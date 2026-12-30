@@ -88,8 +88,12 @@ export class GetClaudeToolsUseCase {
     if (!session?.projectBrowser || !(await this.deps.blocksCompetingBrowsers?.())) {
       return [];
     }
+    const running = 'O Playwright do projeto está rodando nesta aba e gastando memória.';
+    if (!session.denialPassed) {
+      return [`${running} Este Claude abriu antes do bloqueio: reabra com ↺.`];
+    }
     this.deps.onDenialIgnored?.(tabId);
-    return ['O Playwright do projeto ainda está rodando nesta aba e gastando memória. Reabra o Claude; se continuar, ele ignorou o bloqueio.'];
+    return [`${running} O bloqueio não pegou este servidor.`];
   }
 }
 
