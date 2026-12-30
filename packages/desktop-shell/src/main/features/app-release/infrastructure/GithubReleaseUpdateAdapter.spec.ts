@@ -86,6 +86,9 @@ describe('GithubReleaseUpdateAdapter', () => {
     opened();
     await vi.waitFor(() => expect(announce).toHaveBeenCalledWith('0.2.0'));
     expect(adapter.pendingVersion()).toBe('0.2.0');
+    // Cada busca avisa de novo da versão já baixada.
+    emitDownloaded('0.2.0');
+    expect(installerOpens).toHaveBeenCalledTimes(1);
     adapter.installPending();
     expect(updater.install).toHaveBeenCalledTimes(1);
   });

@@ -10,7 +10,7 @@ import { resolveClaudePanelWidth } from './claudePanelWidth.js';
 import { reportReady } from './readyReport.js';
 import { fileUri } from './nativePaths.js';
 import { relayoutShellNow, relayoutWhenSettled, remeasure, type SidePanelLike } from './luminoRelayout.js';
-import { fitWhenSettled } from './terminalFit.js';
+import { fitWhenSettled, startFitted } from './terminalFit.js';
 
 const TMUX_BINARY = '/usr/bin/tmux';
 
@@ -62,7 +62,7 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
   /** O terminal já mostra a sessão: antes disso, o `tmux attach` ainda não lê o que chega. */
   private attached: Promise<void> = Promise.resolve();
 
-  /** O `restart` descarta o terminal de propósito: não é o CLI fechando. */
+  /** O Bento está descartando o terminal de propósito: não é o CLI fechando. */
   private replacing = false;
   /** Abrindo ou reiniciando: o painel pode aparecer recolhido no meio do caminho. */
   private working = false;
@@ -111,9 +111,7 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
   private async apply(detail: ClaudeTerminalDetail): Promise<void> {
     await this.state.layoutReady;
     if (detail.restart) {
-      this.replacing = true;
-      this.terminals.getById(CLAUDE_TERMINAL_ID)?.dispose();
-      this.replacing = false;
+      this.discard();
     }
     if (!detail.visible || !detail.launch) {
       await this.hide();
@@ -129,10 +127,15 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
 
   private async open(detail: ClaudeTerminalDetail, launch: ClaudeTerminalLaunch): Promise<void> {
     const currentWidth = this.shownWidth() ?? null;
-    const terminal = await this.ensureTerminal(launch);
+    const existing = this.openTerminal();
+    const terminal = existing ?? (await this.addTerminal(launch));
     const shown = this.show(terminal, currentWidth, detail.widthPx);
     const settled = shown.then(() => relayoutWhenSettled(this.shell, this.rightPanel()));
-    void fitWhenSettled(terminal as object, settled, () => remeasure(terminal));
+    if (existing) {
+      void fitWhenSettled(terminal as object, settled, () => remeasure(terminal));
+    } else {
+      await this.start(terminal, settled);
+    }
     await shown;
     this.reporter.watch();
     reportReady('cli', (window as BentoWindow).bentoClaudePanel);
@@ -143,11 +146,30 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
     }
   }
 
-  private async ensureTerminal(launch: ClaudeTerminalLaunch): Promise<TerminalWidget> {
+  private openTerminal(): TerminalWidget | undefined {
     const existing = this.terminals.getById(CLAUDE_TERMINAL_ID);
-    if (existing && !existing.isDisposed) {
-      return existing;
+    return existing?.isDisposed ? undefined : existing;
+  }
+
+  private discard(): void {
+    this.replacing = true;
+    this.terminals.getById(CLAUDE_TERMINAL_ID)?.dispose();
+    this.replacing = false;
+  }
+
+  private async start(terminal: TerminalWidget, settled: Promise<unknown>): Promise<void> {
+    try {
+      await startFitted(terminal, settled);
+    } catch (error) {
+      // Terminal sem processo não pode sobrar: o próximo clique o reusaria e nada apareceria.
+      this.discard();
+      await this.hide();
+      throw error;
     }
+  }
+
+  /** Põe o terminal no painel, ainda sem ligar na sessão: isso espera a medida (`start`). */
+  private async addTerminal(launch: ClaudeTerminalLaunch): Promise<TerminalWidget> {
     const terminal = await this.terminals.newTerminal({
       id: CLAUDE_TERMINAL_ID,
       title: 'Claude Code',
@@ -166,13 +188,6 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
         resolve();
       });
     });
-    try {
-      await terminal.start();
-    } catch (error) {
-      // Terminal sem processo não pode sobrar: o próximo clique o reusaria e nada apareceria.
-      terminal.dispose();
-      throw error;
-    }
     forwardImagePaste(terminal);
     // Marca como ativo antes de adicionar: o layout do Bento não pode mover ou fechar o widget.
     this.state.active = true;
@@ -219,8 +234,7 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
   }
 
   private claudeVisible(): boolean {
-    const existing = this.terminals.getById(CLAUDE_TERMINAL_ID);
-    return Boolean(existing && !existing.isDisposed) && this.state.active && this.shell.isExpanded('right');
+    return this.openTerminal() !== undefined && this.state.active && this.shell.isExpanded('right');
   }
 
   /** Sem isso a área principal pode ficar por baixo do painel do Claude (ver `relayoutShell`). */
