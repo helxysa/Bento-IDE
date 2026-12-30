@@ -58,8 +58,8 @@ export type ServiceRequest =
   | { readonly op: 'create'; readonly launch: SessionLaunch }
   | { readonly op: 'kill'; readonly names: ReadonlyArray<string> }
   | { readonly op: 'screens'; readonly names: ReadonlyArray<string> }
-  /** A resposta é a tela; dali em diante a conexão é daquela sessão. */
-  | ({ readonly op: 'attach'; readonly name: string } & TerminalSize)
+  /** A resposta é a tela; dali em diante a conexão é daquela sessão. `keepSize`: quem se liga ainda não mediu o painel. */
+  | ({ readonly op: 'attach'; readonly name: string; readonly keepSize?: boolean } & TerminalSize)
   | { readonly op: 'write'; readonly data: string }
   | ({ readonly op: 'resize' } & TerminalSize)
   | { readonly op: 'stop' };

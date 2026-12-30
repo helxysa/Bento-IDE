@@ -94,7 +94,7 @@ export class ServiceSession {
   }
 
   /** Manda a tela e, dali em diante, tudo o que chegar, sem perder nem repetir nada no meio. */
-  public async attach(viewer: SessionViewer, size: TerminalSize): Promise<void> {
+  public async attach(viewer: SessionViewer, size: TerminalSize = this.size): Promise<void> {
     await this.resize(size);
     this.screen.write('', () => {
       if (this.closed) {

@@ -41,20 +41,23 @@ function styleChange(from: string, to: string): string {
 }
 
 /** Uma linha da tela em texto com cores, sem o vazio do fim (a não ser que ela continue na seguinte). */
-function lineText(line: IBufferLine, continues: boolean): string {
+function lineText(line: IBufferLine, continues: boolean, cols: number): string {
   let text = '';
   let kept = 0;
   let style = '';
-  for (let column = 0; column < line.length; column += 1) {
+  const end = Math.min(line.length, cols);
+  for (let column = 0; column < end; column += 1) {
     const cell = line.getCell(column);
     // Largura 0: segunda metade de um caractere largo.
     if (!cell || cell.getWidth() === 0) {
       continue;
     }
     const next = styleOf(cell);
-    text += styleChange(style, next) + (cell.getChars() || ' ');
+    // Caractere largo cortado ao meio pela borda some, como no terminal.
+    const chars = column + cell.getWidth() > end ? '' : cell.getChars();
+    text += styleChange(style, next) + (chars || ' ');
     style = next;
-    if (cell.getChars() !== '' || !cell.isBgDefault() || continues) {
+    if (chars !== '' || !cell.isBgDefault() || continues) {
       kept = text.length;
     }
   }
@@ -62,15 +65,18 @@ function lineText(line: IBufferLine, continues: boolean): string {
   return visible.includes('\x1b[') ? `${visible}${RESET}` : visible;
 }
 
-/** Linhas inteiras do buffer, a mais antiga primeiro. */
-export function screenLines(buffer: IBuffer): string[] {
+/**
+ * Linhas do buffer, a mais antiga primeiro. Ao estreitar, o emulador nem sempre corta as que já tem:
+ * sem `cols`, vêm inteiras.
+ */
+export function screenLines(buffer: IBuffer, cols = Infinity): string[] {
   const lines: string[] = [];
   for (let row = 0; row < buffer.length; row += 1) {
     const line = buffer.getLine(row);
     if (!line) {
       continue;
     }
-    const text = lineText(line, buffer.getLine(row + 1)?.isWrapped === true);
+    const text = lineText(line, buffer.getLine(row + 1)?.isWrapped === true, cols);
     if (line.isWrapped && lines.length > 0) {
       lines.push(`${lines.pop() ?? ''}${text}`);
     } else {
@@ -99,9 +105,9 @@ function modesOf(terminal: Terminal): string {
 
 /** Sequência que refaz histórico, tela, cursor e modos num terminal vazio do mesmo tamanho. */
 export function restoreScreen(terminal: Terminal): string {
-  const { normal, alternate, active } = terminal.buffer;
-  const main = `${screenLines(normal).join('\r\n')}${cursorAt(normal)}`;
+  const { cols, buffer: { normal, alternate, active } } = terminal;
+  const main = `${screenLines(normal, cols).join('\r\n')}${cursorAt(normal)}`;
   // Programa de tela cheia (editor, pager): a tela dele vai por cima da comum.
-  const full = active.type === 'alternate' ? `\x1b[?1049h\x1b[H${screenLines(alternate).join('\r\n')}${cursorAt(alternate)}` : '';
+  const full = active.type === 'alternate' ? `\x1b[?1049h\x1b[H${screenLines(alternate, cols).join('\r\n')}${cursorAt(alternate)}` : '';
   return `${main}${full}${modesOf(terminal)}`;
 }

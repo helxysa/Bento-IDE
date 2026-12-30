@@ -116,6 +116,30 @@ windowsOnly('no Linux o Theia roda o tmux attach').describe('terminal do Theia l
     expect(stored).toEqual(last);
   });
 
+  it('reabrir no mesmo tamanho não mexe no programa: o Claude clássico escreve a conversa de novo a cada mudança', async () => {
+    fs.writeFileSync(path.join(sessions.dir, 'medidas.cjs'), `
+      process.stdin.setRawMode(true).on('data', () => console.log('tecla'));
+      process.stdout.on('resize', () => console.log('mudou ' + process.stdout.columns + 'x' + process.stdout.rows));
+      console.log('no ar');`);
+    await session('bento_aba_claude');
+    const kept = async (): Promise<string[]> => stripVTControlCharacters(await sessions.screen('bento_aba_claude')).split('\n').map((line) => line.trimEnd());
+    /** Como o Theia: cria em 80x24, repete esse tamanho ao ligar e só depois manda o medido. */
+    const look = async (cols: number, rows: number, typed: string, expected: string): Promise<void> => {
+      const { terminal } = await open({ ...asked('bento_aba_claude'), cols: 80, rows: 24 });
+      terminal.resize(80, 24);
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      terminal.resize(cols, rows);
+      terminal.write(typed);
+      await vi.waitFor(async () => expect(await kept()).toContain(expected), WAIT);
+      terminal.kill();
+    };
+    await look(110, 31, 'node medidas.cjs\r', 'no ar');
+    await look(110, 31, 'x', 'tecla');
+    expect((await kept()).filter((line) => line.startsWith('mudou'))).toEqual([]);
+    // Painel do tamanho exato em que o Theia cria o terminal.
+    await look(80, 24, '', 'mudou 80x24');
+  });
+
   it('sessão que não existe: diz o motivo no terminal e fecha com erro', async () => {
     await session('bento_outra');
     const view = await open(asked('bento_sumiu_cmd1'));

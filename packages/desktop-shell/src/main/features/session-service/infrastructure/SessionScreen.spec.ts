@@ -80,6 +80,20 @@ describe('tela guardada de uma sessão', () => {
     });
   }
 
+  // Nestes dois o emulador guarda as linhas na largura antiga, que só cresce.
+  for (const [name, build, start] of [['programa de tela cheia', BUILD, '\x1b[?1049h\x1b[H'], ['terminal comum no Windows 10', 19045, '']] as const) {
+    it(`estreitou antes de alguém se ligar: cada linha no lugar dela (${name})`, async () => {
+      const screen = new SessionScreen({ cols: 57, rows: 8 }, build);
+      await new Promise<void>((done) => screen.write(`${start}${'a'.repeat(39)}日${'b'.repeat(20)}\r\nfim`, done));
+      screen.resize(SIZE);
+      const viewer = new Terminal({ ...SIZE, allowProposedApi: true });
+      await new Promise<void>((done) => viewer.write(screen.restoreText(), done));
+      const { active } = viewer.buffer;
+      expect([0, 1, 2].map((row) => active.getLine(row)?.translateToString(true))).toEqual([`${'a'.repeat(39)} `, 'bbbb', 'fim']);
+      screen.dispose();
+    });
+  }
+
   it('a posição do cursor só existe quando já há texto', async () => {
     expect((await screenWith('')).cursor()).toBeNull();
     expect((await screenWith('ab\r\nc')).cursor()).toEqual({ row: 1, column: 1 });

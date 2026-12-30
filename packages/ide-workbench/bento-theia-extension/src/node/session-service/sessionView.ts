@@ -31,6 +31,9 @@ type FromService = { readonly data: string } | { readonly result: unknown } | { 
 /** Apaga tela, histórico e modos: o que vem depois é a tela inteira. */
 const BLANK = '\x1bc';
 
+/** Com que o Theia cria o terminal quando ainda não mediu o painel. */
+const UNMEASURED = { cols: 80, rows: 24 };
+
 const encode = (message: object): string => `${JSON.stringify(message)}\n`;
 
 export interface FirstLook {
@@ -45,8 +48,9 @@ export class SessionView {
   private readonly socket: net.Socket;
   /** O que a pessoa fizer antes de os dois lados se reconhecerem espera aqui. */
   private readonly waiting: string[];
-  /** O tamanho com que o Theia cria o terminal; null depois que ele mediu o painel. */
-  private created: FirstLook | null;
+  /** A sessão, enquanto o Theia não mediu o painel; null depois. */
+  private unmeasured: string | null;
+  private repeated = false;
   private trusted = false;
   private ended = false;
   private pending = '';
@@ -56,8 +60,10 @@ export class SessionView {
     first: FirstLook,
     private readonly events: SessionViewEvents
   ) {
-    this.created = first;
-    this.waiting = [encode({ op: 'attach', ...first })];
+    const keepSize = first.cols === UNMEASURED.cols && first.rows === UNMEASURED.rows;
+    this.unmeasured = keepSize ? first.name : null;
+    // Passar pelo tamanho provisório faria o Claude escrever a conversa inteira de novo.
+    this.waiting = [encode({ op: 'attach', ...first, keepSize })];
     this.socket = net.connect(address.pipe);
     this.socket.setEncoding('utf8');
     this.socket.on('data', (chunk: string) => this.read(chunk));
@@ -72,12 +78,15 @@ export class SessionView {
 
   /** Na primeira medida do painel a tela vem inteira de novo: a outra pode ter chegado num terminal já de outro tamanho. */
   public resize(cols: number, rows: number): void {
-    const { created } = this;
-    if (created && (cols !== created.cols || rows !== created.rows)) {
-      this.created = null;
-      this.send({ op: 'attach', name: created.name, cols, rows });
-    } else {
+    const name = this.unmeasured;
+    if (name === null) {
       this.send({ op: 'resize', cols, rows });
+    } else if (!this.repeated && cols === UNMEASURED.cols && rows === UNMEASURED.rows) {
+      // O Theia repete o tamanho provisório ao ligar o terminal; na segunda vez é o painel que mede isso.
+      this.repeated = true;
+    } else {
+      this.unmeasured = null;
+      this.send({ op: 'attach', name, cols, rows });
     }
   }
 

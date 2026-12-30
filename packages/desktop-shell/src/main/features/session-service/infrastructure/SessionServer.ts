@@ -70,13 +70,13 @@ export class SessionServer {
       const found = names.flatMap((name) => [this.sessions.get(name)].flatMap((session) => (session ? [{ name, session }] : [])));
       return Object.fromEntries(await Promise.all(found.map(async ({ name, session }) => [name, await session.text()])));
     },
-    attach: ({ name, cols, rows }, peer) => {
+    attach: ({ name, cols, rows, keepSize }, peer) => {
       const session = this.sessions.get(name);
       if (!session) {
         throw new Error('A sessão não existe mais.');
       }
       peer.session = session;
-      return session.attach(peer, { cols, rows });
+      return session.attach(peer, keepSize ? undefined : { cols, rows });
     },
     write: ({ data }, peer) => peer.session?.write(data),
     resize: ({ cols, rows }, peer) => void peer.session?.resize({ cols, rows }),
