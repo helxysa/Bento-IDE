@@ -13,6 +13,7 @@ import {
   type CommandMirrorStateDto,
   type IdeCommandMirrorBridgeApi
 } from '../shared/contracts/command-mirror-ipc';
+import { FLUENCY_IPC_CHANNELS, type IdeFluencyBridgeApi } from '../shared/contracts/fluency-ipc';
 import { EXPLORER_SCOPE_IPC_CHANNELS, type IdeExplorerBridgeApi } from '../shared/contracts/explorer-scope-ipc';
 
 /**
@@ -84,11 +85,16 @@ const bentoCommandMirror: IdeCommandMirrorBridgeApi = {
   }
 };
 
+const bentoFluency: IdeFluencyBridgeApi = {
+  report: (report) => ipcRenderer.send(FLUENCY_IPC_CHANNELS.REPORT, report)
+};
+
 const bentoExplorer: IdeExplorerBridgeApi = {
   scope: () => ipcRenderer.invoke(EXPLORER_SCOPE_IPC_CHANNELS.GET),
   onChange: (listener) => subscribe<null>(EXPLORER_SCOPE_IPC_CHANNELS.CHANGED_EVENT, () => listener())
 };
 
+contextBridge.exposeInMainWorld('bentoFluency', bentoFluency);
 contextBridge.exposeInMainWorld('bentoExplorer', bentoExplorer);
 contextBridge.exposeInMainWorld('bentoBrowser', bentoBrowser);
 contextBridge.exposeInMainWorld('bentoCommandMirror', bentoCommandMirror);

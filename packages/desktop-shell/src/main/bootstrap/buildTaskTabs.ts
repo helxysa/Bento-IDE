@@ -1,6 +1,8 @@
+import { BrowserWindow, screen } from 'electron';
 import { EXPLORER_SCOPE_IPC_CHANNELS } from '../../shared/contracts/explorer-scope-ipc';
 import {
   CloseTaskTabUseCase,
+  displayBackend,
   type IdGenerator,
   ListProjectTabsUseCase,
   type LruViewSlotPolicy,
@@ -20,7 +22,7 @@ import {
 } from '@bento/core-domain';
 import { buildTabHandoff, workspaceProjectLocator, type LateTabsGateway } from './buildTabHandoff';
 import { TmuxTabSessionStateAdapter } from '../features/agents';
-import { type BentoDiagnosticsLogger } from '../features/diagnostics';
+import { type BentoDiagnosticsLogger, FluencyIpcController } from '../features/diagnostics';
 import { buildViewPreload } from './buildTheiaWarmup';
 import {
   ClaudePanelWidthIpcController,
@@ -137,7 +139,20 @@ function buildViewIpcs(deps: TaskTabsWiringDeps): ReadonlyArray<{ register(): vo
     tabs: deps.taskTabRepo,
     projects: workspaceProjectLocator(deps.workspaceRepo)
   });
-  return [panelWidth, buildViewPreload(deps), explorer];
+  return [panelWidth, buildViewPreload(deps), explorer, buildFluency(deps)];
+}
+
+function buildFluency(deps: TaskTabsWiringDeps): FluencyIpcController {
+  return new FluencyIpcController({
+    tabIdForWebContents: (id) => deps.viewPool.tabIdForWebContents(id),
+    logger: deps.logger,
+    screen: () => {
+      const window = BrowserWindow.getAllWindows()[0];
+      const display = window ? screen.getDisplayMatching(window.getBounds()) : screen.getPrimaryDisplay();
+      return { hz: Math.round(display.displayFrequency), scale: display.scaleFactor };
+    },
+    backend: displayBackend(process.argv, process.env, process.platform)
+  });
 }
 
 /**

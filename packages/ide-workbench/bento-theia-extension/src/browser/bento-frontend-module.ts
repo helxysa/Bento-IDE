@@ -19,6 +19,7 @@ import { BentoNavigatorFilter } from './files/BentoNavigatorFilter.js';
 import { BentoIdeDiagnostics } from './BentoIdeDiagnostics.js';
 import { BentoIdeEditProposal } from './BentoIdeEditProposal.js';
 import { BentoClaudeTerminalContribution } from './BentoClaudeTerminalContribution.js';
+import { BentoFluencyContribution } from './BentoFluencyContribution.js';
 import { BentoClaudeTerminalState } from './BentoClaudeTerminalState.js';
 import { BentoColorContribution } from './BentoColorContribution.js';
 import { BentoDraculaSyntaxContribution } from './BentoDraculaSyntaxContribution.js';
@@ -83,6 +84,8 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
   bind(BentoClaudeTerminalState).toSelf().inSingletonScope();
   bind(BentoClaudeTerminalContribution).toSelf().inSingletonScope();
   bind(FrontendApplicationContribution).toService(BentoClaudeTerminalContribution);
+  bind(BentoFluencyContribution).toSelf().inSingletonScope();
+  bind(FrontendApplicationContribution).toService(BentoFluencyContribution);
 
   // Navegador da aba como aba do editor (o Bento manda abrir pelo botão do globo).
   bind(WidgetFactory)
