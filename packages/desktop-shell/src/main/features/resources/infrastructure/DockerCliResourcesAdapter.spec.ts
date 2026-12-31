@@ -217,6 +217,9 @@ describe('DockerCliResourcesAdapter', () => {
     expect(calls.some((line) => /^(start|stop|volume rm|stats)/.test(line))).toBe(false);
     await adapter.snapshot({ stats: true });
     expect(fs.readFileSync(log, 'utf8')).toContain('stats --no-stream');
+    fs.writeFileSync(log, '');
+    await new DockerCliResourcesAdapter(fake).snapshot({ stats: true, containersOnly: true });
+    expect(fs.readFileSync(log, 'utf8')).not.toMatch(/^(system|image)/m);
   });
 
   const hasDocker = (() => {

@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { dialog } from 'electron';
@@ -5,6 +6,7 @@ import {
   LeftoverTickets,
   ListServersUseCase,
   ListTabLeftoversUseCase,
+  ReadProjectConsumptionUseCase,
   RELAUNCH_SESSION_PREFIX,
   ServerStates,
   StartServerUseCases,
@@ -18,15 +20,19 @@ import {
 import { readSecrets } from '../features/browser-flows';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import {
+  DockerCliResourcesAdapter,
+  GitWorktreeInventoryAdapter,
   JsonFileRecipeStore,
   JsonFileSeenServerStore,
   ProcProcessStopAdapter,
+  ProcTabMemoryAdapter,
   ProcTabProcessScanner,
   TabLeftoversIpcController,
   TmuxServerLauncher
 } from '../features/resources';
-import { resolveDefaultTmuxSocketPath } from '../features/task-tabs';
+import { type LruWebContentsViewPool, resolveDefaultTmuxSocketPath } from '../features/task-tabs';
 import { resolveEnvOrConfigFile } from './bentoPaths';
+import { viewMemoryOf } from './buildAgents';
 import { workspaceProjectLocator } from './buildTabHandoff';
 
 export interface RunningLeftoversDeps {
@@ -34,6 +40,7 @@ export interface RunningLeftoversDeps {
   readonly workspaceRepo: WorkspaceRepository;
   readonly terminalGateway: TerminalSessionGateway;
   readonly logger: BentoDiagnosticsLogger;
+  readonly viewPool: Pick<LruWebContentsViewPool, 'tabIdForWebContents'>;
 }
 
 /**
@@ -44,7 +51,8 @@ export function buildRunningLeftovers(deps: RunningLeftoversDeps): {
   readonly ipc: TabLeftoversIpcController;
   readonly stopper: { stop(choice: LeftoverChoice): Promise<void> };
 } {
-  const scanner = new ProcTabProcessScanner(resolveDefaultTmuxSocketPath(), resolveEnvOrConfigFile('BENTO_BROWSER_DIR', 'browser'));
+  const browserRoot = resolveEnvOrConfigFile('BENTO_BROWSER_DIR', 'browser');
+  const scanner = new ProcTabProcessScanner(resolveDefaultTmuxSocketPath(), browserRoot);
   const projects = workspaceProjectLocator(deps.workspaceRepo);
   const stopAdapter = new ProcProcessStopAdapter();
   const directory = resolveEnvOrConfigFile('BENTO_SERVERS_DIR', 'servers');
@@ -67,8 +75,19 @@ export function buildRunningLeftovers(deps: RunningLeftoversDeps): {
     seen,
     states,
     secretsOf: async (root) => Object.values(await readSecrets(root)),
-    freeBytes: () => os.freemem(),
     now: () => new Date()
+  });
+  const consumption = new ReadProjectConsumptionUseCase({
+    tabs: deps.taskTabRepo,
+    projects,
+    scanner,
+    memory: new ProcTabMemoryAdapter(resolveDefaultTmuxSocketPath(), browserRoot),
+    views: viewMemoryOf(deps.viewPool),
+    inventory: new GitWorktreeInventoryAdapter(),
+    docker: new DockerCliResourcesAdapter(),
+    directoryExists: async (folder) => (await fs.stat(folder).catch(() => null))?.isDirectory() ?? false,
+    freeRamBytes: () => os.freemem(),
+    ramBytes: () => os.totalmem()
   });
   const stop = new StopTabLeftoversUseCase(panelTickets, stopAdapter);
   const launch = new StartServerUseCases({
@@ -80,7 +99,7 @@ export function buildRunningLeftovers(deps: RunningLeftoversDeps): {
     now: () => Date.now()
   });
   void removeForgottenServers(deps, recipes);
-  const ipc = new TabLeftoversIpcController({ list, servers, stop, launch, recipes });
+  const ipc = new TabLeftoversIpcController({ list, servers, consumption, stop, launch, recipes });
   return { ipc, stopper: { stop: async (choice) => void (await closing.execute(choice)) } };
 }
 

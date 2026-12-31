@@ -38,6 +38,8 @@ export interface TabProcesses {
 export interface TabMemoryParts {
   /** Claude e tudo que ele roda (MCPs inclusos). */
   readonly claude: number;
+  /** A parte de `claude` que não é o processo do Claude: MCPs e comandos que ele roda. */
+  readonly claudeTools?: number;
   /** Navegador headless da aba. */
   readonly browser: number;
   /** Terminais que espelham os comandos do Claude (`_cmd`), e quantos são. */
@@ -53,9 +55,16 @@ export interface TabMemory extends TabMemoryParts {
   readonly total: number;
 }
 
+export interface TabMemoryOptions {
+  /** Processos contados em outra linha: entram como zero; os filhos deles continuam. */
+  readonly excludedPids?: ReadonlySet<number>;
+  /** Falhar se o `ps` não respondeu, em vez de devolver tudo zerado. */
+  readonly strict?: boolean;
+}
+
 export interface TabMemoryGateway {
   /** RAM dos processos de cada aba, por parte: sessões tmux e navegador da aba. */
-  memoryOfTabs(tabs: ReadonlyArray<TabProcesses>): Promise<ReadonlyMap<string, TabMemory>>;
+  memoryOfTabs(tabs: ReadonlyArray<TabProcesses>, options?: TabMemoryOptions): Promise<ReadonlyMap<string, TabMemory>>;
 }
 
 export interface ContainerInfo {
@@ -112,6 +121,8 @@ export type DockerSnapshot =
 export interface SnapshotOptions {
   /** `docker stats` (CPU e RAM): só com a tela Recursos aberta. */
   readonly stats?: boolean;
+  /** Sem volumes, imagens nem tamanhos (`system df`, lento): para quem só quer os containers. */
+  readonly containersOnly?: boolean;
   /** Ignora o cache de volumes e tamanhos: antes de apagar, o alvo é conferido na hora. */
   readonly fresh?: boolean;
 }

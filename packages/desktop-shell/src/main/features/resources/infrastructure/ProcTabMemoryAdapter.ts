@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { claudeSessionName, isCommandSessionOf, RELAUNCH_SESSION_PREFIX, type TabMemory, type TabMemoryGateway, type TabProcesses } from '@bento/core-domain';
+import { claudeSessionName, isCommandSessionOf, RELAUNCH_SESSION_PREFIX, type TabMemory, type TabMemoryGateway, type TabMemoryOptions, type TabProcesses } from '@bento/core-domain';
 import { ProcEnviron, resolveSocketPath } from './procReader';
 
 const execFileAsync = promisify(execFile);
@@ -95,6 +95,12 @@ export function looseProcesses(
   return rows.filter((row) => !held.has(row.pid));
 }
 
+/** O que não é o processo `claude`; sem ele reconhecido, nada é separado. */
+function toolsOf(total: number, rows: ReadonlyArray<ProcessRow>): number {
+  const own = rows.filter((row) => row.comm === 'claude');
+  return own.length === 0 ? 0 : total - own.reduce((sum, row) => sum + row.rssBytes, 0);
+}
+
 interface TabRoots {
   readonly panes: ReadonlyMap<string, number[]>;
   /** Chromium headless desta aba. */
@@ -110,12 +116,14 @@ export function tabMemoryOf(tab: TabProcesses, rows: ReadonlyArray<ProcessRow>, 
   const panesOf = (session: string) => found.panes.get(session) ?? [];
   const commandSessions = [...found.panes.keys()].filter((name) => isCommandSessionOf(tab.tabSessionName, name));
   const browser = sum(found.browsers);
+  const beforeClaude = new Set(seen);
   const claude = sum(panesOf(claudeSessionName(tab.tabSessionName)));
+  const claudeTools = toolsOf(claude, rows.filter((row) => seen.has(row.pid) && !beforeClaude.has(row.pid)));
   const commandTerminals = sum(commandSessions.flatMap(panesOf));
   const terminal = sum(panesOf(tab.tabSessionName));
   const detached = sum([...found.marks].flatMap(([pid, session]) => (session === tab.tabSessionName ? [pid] : [])));
   const total = claude + browser + commandTerminals + terminal + detached;
-  return { claude, browser, commandTerminals, commandTerminalCount: commandSessions.length, terminal, detached, total };
+  return { claude, claudeTools, browser, commandTerminals, commandTerminalCount: commandSessions.length, terminal, detached, total };
 }
 
 /**
@@ -131,8 +139,12 @@ export class ProcTabMemoryAdapter implements TabMemoryGateway {
     private readonly tmuxBinary: string = '/usr/bin/tmux'
   ) {}
 
-  public async memoryOfTabs(tabs: ReadonlyArray<TabProcesses>): Promise<ReadonlyMap<string, TabMemory>> {
-    const [rows, panes] = await Promise.all([this.listProcesses(), this.listPanes()]);
+  public async memoryOfTabs(tabs: ReadonlyArray<TabProcesses>, options: TabMemoryOptions = {}): Promise<ReadonlyMap<string, TabMemory>> {
+    const [listed, panes] = await Promise.all([this.listProcesses(), this.listPanes()]);
+    if (options.strict && listed.length === 0) {
+      throw new Error('Não deu para ler os processos.');
+    }
+    const rows = listed.map((row) => (options.excludedPids?.has(row.pid) ? { ...row, rssBytes: 0 } : row));
     const browsers = await this.browserRoots(rows);
     const loose = looseProcesses(rows, panes, browsers).map((row) => row.pid);
     const marks = await this.environ.tabSessionsOf(loose, await resolveSocketPath(this.tmuxSocketPath));

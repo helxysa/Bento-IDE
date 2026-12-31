@@ -54,7 +54,6 @@ function panel(found: { byTab?: [string, TabProcess[]][]; closed?: TabProcess[] 
     seen,
     states,
     secretsOf: async (directory: string) => secrets[directory] ?? [],
-    freeBytes: () => 500,
     now: () => new Date('2026-12-30T12:00:00Z')
   });
   return { list, recipes, states, seen };
@@ -74,7 +73,7 @@ describe('painel de servidores', () => {
       closed: [item(3, '/tmp/x')]
     });
     const result = await h.list.execute(ask);
-    expect(result).toMatchObject({ ok: true, freeBytes: 500, projectName: 'boss', readAt: '2026-12-30T12:00:00.000Z' });
+    expect(result).toMatchObject({ ok: true, projectName: 'boss', readAt: '2026-12-30T12:00:00.000Z' });
     expect(result.items.map((row) => [row.title, row.state, row.tabs.map((tab) => tab.title), row.unseen])).toEqual([
       ['backend', 'ligado', ['Login', 'Contratos'], false],
       ['/tmp/x', 'ligado', [], true]
@@ -102,6 +101,25 @@ describe('painel de servidores', () => {
     expect(h.seen.mark).not.toHaveBeenCalled();
     await h.list.execute(ask);
     expect(h.seen.mark).toHaveBeenCalledWith(['3:3']);
+  });
+
+  it('execução de teste (portas sorteadas) não vira receita, e a receita velha assim sai', async () => {
+    const test = item(1, '/p', { ports: [42431, 45745], launch: { argv: ['node', 'yarn', 'check:all'], executable: '/usr/bin/node', folder: '/p', port: null } });
+    const h = panel({ byTab: [['bento_a', [test]]] }, [{ ...recipe, id: 'bbbbbbbb', folder: '/p/x', argv: ['node', 'yarn', 'check:all'], ports: [42431] }]);
+    const result = await h.list.execute(ask);
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toMatchObject({ canStart: false, reason: 'porta temporária (teste ou build)' });
+    expect(h.recipes.recipes.size).toBe(0);
+  });
+
+  it('porta alta pedida no comando ou no PORT continua sendo servidor', async () => {
+    const high = (argv: string[], port: number | null) => item(1, '/p', { ports: [54321], launch: { argv, executable: '/usr/bin/node', folder: '/p', port } });
+    for (const found of [high(['node', 's.js', '--port=54321'], null), high(['node', 's.js'], 54321)]) {
+      const h = panel({ byTab: [['bento_a', [found]]] });
+      expect((await h.list.execute(ask)).items[0]).toMatchObject({ canStart: true });
+    }
+    const low = panel({ byTab: [['bento_a', [item(1, '/p', { ports: [32767] })]]] });
+    expect((await low.list.execute(ask)).items[0]).toMatchObject({ canStart: true });
   });
 
   it('sem receita, o item diz por que não dá para ligar de novo', async () => {

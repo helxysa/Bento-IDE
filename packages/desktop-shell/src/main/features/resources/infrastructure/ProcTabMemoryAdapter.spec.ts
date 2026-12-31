@@ -41,6 +41,13 @@ describe('memória dos processos soltos da aba', () => {
     expect(memory).toMatchObject({ terminal: 2, detached: 2, total: 4 });
   });
 
+  it('separa o que o Claude roda do processo dele; sem reconhecer o claude, não separa', () => {
+    const rows = [row(10, 1), { ...row(11, 10), comm: 'claude' }, row(12, 11), row(13, 12)];
+    const panes = new Map([['bento_0_claude', [10]]]);
+    expect(tabMemoryOf(tab(0), rows, { panes, browsers: [], marks: new Map() })).toMatchObject({ claude: 4, claudeTools: 3 });
+    expect(tabMemoryOf(tab(0), [row(10, 1), row(11, 10)], { panes, browsers: [], marks: new Map() })).toMatchObject({ claude: 2, claudeTools: 0 });
+  });
+
   it('um Bento aberto pelo terminal da aba não conta como solto', () => {
     const rows = [row(20, 1), row(30, 1), row(31, 30), row(32, 31)];
     expect(looseProcesses(rows, new Map(), new Map(), 31).map((item) => item.pid)).toEqual([20, 30]);
@@ -91,5 +98,25 @@ describe.skipIf(!fs.existsSync(TMUX))('ProcTabMemoryAdapter com tmux real', () =
     expect(t1.detached).toBeGreaterThan(0);
     expect(t1.total).toBe(t1.terminal + t1.claude + t1.commandTerminals + t1.browser + t1.detached);
     expect(memory.get('t2')?.total).toBe(0);
+  });
+});
+
+describe('memória com pids contados em outra linha', () => {
+  const tabs = [{ tabId: 't1', tabSessionName: 'bento_0' }];
+  const fake = (rows: ReturnType<typeof parseProcessRows>) => {
+    const adapter = new ProcTabMemoryAdapter('/nao/existe/tmux.sock', '/nao/existe');
+    Object.assign(adapter, { listProcesses: async () => rows, listPanes: async () => new Map([['bento_0', [10]]]) });
+    return adapter;
+  };
+
+  it('o pid excluído entra como zero e os filhos dele continuam contando', async () => {
+    const rows = parseProcessRows(' 10 1 1 fish\n 11 10 2 node\n 12 11 4 node\n');
+    const memory = await fake(rows).memoryOfTabs(tabs, { excludedPids: new Set([11]) });
+    expect(memory.get('t1')?.terminal).toBe(5 * 1024);
+  });
+
+  it('`ps` sem resposta falha no modo estrito em vez de dar zero', async () => {
+    await expect(fake([]).memoryOfTabs(tabs, { strict: true })).rejects.toThrow('Não deu para ler os processos');
+    expect((await fake([]).memoryOfTabs(tabs)).get('t1')?.total).toBe(0);
   });
 });

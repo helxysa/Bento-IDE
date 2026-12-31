@@ -58,6 +58,8 @@ function checkedName(name: string, pattern: RegExp = DOCKER_NAME): string {
   return name;
 }
 
+const NO_USAGE: DockerDiskUsage = { volumes: [], containerSizes: new Map(), buildCacheBytes: null };
+
 /** Erro do CLI em português curto: a última linha do stderr ("Error response from daemon: ..."). */
 export function dockerErrorMessage(error: unknown): string {
   const stderr = (error as { stderr?: unknown }).stderr;
@@ -98,8 +100,8 @@ export class DockerCliResourcesAdapter implements DockerGateway, DockerControlGa
       options.stats ? this.docker(['stats', '--no-stream', '--format', '{{json .}}']).catch(() => '') : Promise.resolve(''),
       // Container que saiu entre o `ps` e o `inspect` faz o inspect falhar: a próxima leitura o pega.
       list.length > 0 ? this.docker(['inspect', ...list]).catch(() => '[]') : Promise.resolve('[]'),
-      this.cachedUsage(),
-      this.docker(['image', 'ls', '--format', '{{json .}}']).catch(() => '')
+      options.containersOnly ? NO_USAGE : this.cachedUsage(),
+      options.containersOnly ? '' : this.docker(['image', 'ls', '--format', '{{json .}}']).catch(() => '')
     ]);
     const containers = parseInspect(inspect, parseStats(stats)).map((item) => ({ ...item, sizeBytes: usage.containerSizes.get(item.name) ?? null }));
     return { available: true, containers, volumes: usage.volumes, images: parseImages(images), buildCacheBytes: usage.buildCacheBytes };

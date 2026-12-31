@@ -60,6 +60,13 @@ export { recipeOf, type LaunchInfo, type RecipeResult, type RelaunchRecipe } fro
 export { RELAUNCH_SESSION_PREFIX } from './domain/TabProcessItems';
 export { ServerStates } from './domain/ServerStates';
 export { ListServersUseCase, type ServerDto, type ServersDto, type ServersRequest } from './application/ListServersUseCase';
+export {
+  ReadProjectConsumptionUseCase,
+  type ConsumptionDto,
+  type ConsumptionPartDto,
+  type ConsumptionRequest
+} from './application/ReadProjectConsumptionUseCase';
+export { type TabMemoryOptions } from './domain/ResourcePorts';
 export { StartServerUseCases } from './application/StartServerUseCases';
 export { type RecipeStore, type RelaunchStatus, type SeenServerStore, type ServerLauncherGateway } from './domain/ServerPorts';
 export { type StopResult } from './application/TabLeftoversUseCases';

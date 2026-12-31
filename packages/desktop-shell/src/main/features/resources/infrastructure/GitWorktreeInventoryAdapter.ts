@@ -79,7 +79,7 @@ export class GitWorktreeInventoryAdapter implements EnvironmentInventoryGateway 
   }
 
   private async isDirty(repo: string): Promise<boolean> {
-    const status = await this.git(repo, ['status', '--porcelain']);
+    const status = await this.git(repo, ['--no-optional-locks', 'status', '--porcelain']);
     return status !== null && status.trim().length > 0;
   }
 

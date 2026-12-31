@@ -1,6 +1,6 @@
 import { type TabProjectLocator, type TaskTab, type TaskTabRepository } from '../../task-tabs';
 import { type LeftoverTickets } from '../domain/LeftoverTickets';
-import { hasSecret, recipeId, recipeOf, type RecipeResult, type RelaunchRecipe } from '../domain/RelaunchRecipe';
+import { hasSecret, isTemporaryServer, recipeId, recipeOf, type RecipeResult, type RelaunchRecipe } from '../domain/RelaunchRecipe';
 import { type ServerStates } from '../domain/ServerStates';
 import { type TabProcess, type TabProcessFindings } from '../domain/TabProcessItems';
 import { type RecipeStore, type SeenServerStore } from '../domain/ServerPorts';
@@ -33,7 +33,6 @@ export interface ServersDto {
   readonly ok: boolean;
   readonly ticket: string;
   readonly projectName: string;
-  readonly freeBytes: number;
   readonly readAt: string;
   readonly items: ReadonlyArray<ServerDto>;
 }
@@ -55,7 +54,6 @@ export interface ListServersDependencies {
   readonly states: ServerStates;
   /** Valores de `segredos.env` da pasta. */
   readonly secretsOf: (directory: string) => Promise<ReadonlyArray<string>>;
-  readonly freeBytes: () => number;
   readonly now: () => Date;
 }
 
@@ -123,10 +121,10 @@ function recipeFor({ item, tab }: Owned, context: Context): RecipeResult {
   return recipeOf(item.launch, { tabSession: tab.tmuxSessionName, ports: item.ports, name: item.name, secrets: secretsFor(tab, context) });
 }
 
-/** Sem a aba dona, com segredo, ou trocada por um servidor que está rodando agora. */
+/** Sem a aba dona, com segredo, de porta temporária, ou trocada por um servidor que está rodando agora. */
 function isStale(recipe: RelaunchRecipe, running: ReadonlyArray<ServerDto>, context: Context): boolean {
   const tab = context.tabs.find((candidate) => candidate.tmuxSessionName === recipe.tabSession);
-  if (!tab || hasSecret(recipe.argv, secretsFor(tab, context))) {
+  if (!tab || hasSecret(recipe.argv, secretsFor(tab, context)) || isTemporaryServer(recipe.ports, recipe.port, recipe.argv)) {
     return true;
   }
   return running.some((row) =>
@@ -142,7 +140,7 @@ export class ListServersUseCase {
     const tabs = await this.deps.tabs.findAll();
     const project = await this.deps.projects.locate(request.workspaceId, request.projectId);
     const found = await this.deps.scanner.scan(tabs.map((tab) => tab.tmuxSessionName));
-    const base = { projectName: project?.name ?? '', freeBytes: this.deps.freeBytes(), readAt: this.deps.now().toISOString() };
+    const base = { projectName: project?.name ?? '', readAt: this.deps.now().toISOString() };
     if (!found.ok || !project) {
       return { ...base, ok: false, ticket: '', items: [] };
     }

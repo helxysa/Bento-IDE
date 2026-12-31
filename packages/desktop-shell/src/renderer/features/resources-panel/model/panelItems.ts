@@ -24,10 +24,6 @@ export function needsConfirm(item: ServerDto, activeTabId: string | null): boole
   return item.orphan || item.tabs.some((tab) => tab.id !== activeTabId);
 }
 
-export function usedBytes(items: ReadonlyArray<ServerDto>): number {
-  return items.reduce((total, item) => total + item.memoryBytes, 0);
-}
-
 export function copyText(item: ServerDto): string {
   const addresses = item.ports.map((port) => `http://localhost:${port}`);
   const tabs = item.tabs.map((tab) => tab.title).join(', ');

@@ -42,6 +42,18 @@ const SECRET_PATTERNS = [
   /eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{4,}/
 ];
 
+/** Início da faixa de portas que o Linux dá a quem não pede porta (`ip_local_port_range`). */
+const FIRST_TEMPORARY_PORT = 32768;
+
+/**
+ * Só portas sorteadas pelo sistema (teste, build): não é servidor para ligar de novo. Porta alta
+ * pedida no `PORT` ou no comando é de propósito e continua valendo.
+ */
+export function isTemporaryServer(ports: ReadonlyArray<number>, port: number | null, argv: ReadonlyArray<string>): boolean {
+  const asked = (value: number) => value === port || argv.some((word) => new RegExp(`(^|\\D)${value}(\\D|$)`).test(word));
+  return ports.length > 0 && ports.every((value) => value >= FIRST_TEMPORARY_PORT && !asked(value));
+}
+
 export function recipeOf(launch: LaunchInfo, owner: RecipeOwner): RecipeResult {
   const argv = wordsOf(launch.argv);
   if (typeof argv === 'string') {
@@ -49,6 +61,9 @@ export function recipeOf(launch: LaunchInfo, owner: RecipeOwner): RecipeResult {
   }
   if (hasSecret(argv, owner.secrets)) {
     return { reason: 'o comando tem senha ou token' };
+  }
+  if (isTemporaryServer(owner.ports, launch.port, argv)) {
+    return { reason: 'porta temporária (teste ou build)' };
   }
   const slash = launch.executable.lastIndexOf('/');
   return {

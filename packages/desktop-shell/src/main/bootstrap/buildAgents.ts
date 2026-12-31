@@ -40,12 +40,17 @@ export function buildAgents(deps: AgentsWiringDeps): AgentsIpcController {
     new ReadTabsMemoryUseCase(deps.taskTabRepo, {
       // O mesmo leitor da tela Recursos: um `ps` e um `list-panes -a` para todas as abas.
       processes: new ProcTabMemoryAdapter(deps.tmuxSocketPath, resolveEnvOrConfigFile('BENTO_BROWSER_DIR', 'browser')),
-      views: new ElectronViewMemoryAdapter({
-        views: () => viewProcesses(deps.viewPool),
-        metrics: () => app.getAppMetrics().map((metric) => ({ pid: metric.pid, workingSetKb: metric.memory.workingSetSize }))
-      })
+      views: viewMemoryOf(deps.viewPool)
     })
   );
+}
+
+/** Memória da tela do editor de cada aba. */
+export function viewMemoryOf(pool: Pick<LruWebContentsViewPool, 'tabIdForWebContents'>): ElectronViewMemoryAdapter {
+  return new ElectronViewMemoryAdapter({
+    views: () => viewProcesses(pool),
+    metrics: () => app.getAppMetrics().map((metric) => ({ pid: metric.pid, workingSetKb: metric.memory.workingSetSize }))
+  });
 }
 
 /** Pid do processo de cada view do Theia que está no pool agora (aba sem view fica de fora). */

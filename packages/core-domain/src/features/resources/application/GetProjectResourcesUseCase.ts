@@ -45,12 +45,17 @@ function diskRequests(environments: ReadonlyArray<EnvironmentInfo>) {
   }));
 }
 
+/** Pastas em que as abas trabalham: a delas e as das worktrees gravadas nelas. */
+export function directoriesOfTabs(tabs: ReadonlyArray<TaskTab>): string[] {
+  return tabs.flatMap((tab) => [tab.workspaceDirectory, ...tab.checkouts.map((checkout) => checkout.directory)]);
+}
+
 function sumOrNull(values: ReadonlyArray<number | null>): number | null {
   return values.some((value) => value === null) ? null : values.reduce<number>((total, value) => total + (value ?? 0), 0);
 }
 
 /** Pastas de origem dos containers que sumiram do disco (worktree apagada com o compose ainda de pé). */
-async function missingDirectories(snapshot: DockerSnapshot, exists: DirectoryExists): Promise<Set<string>> {
+export async function missingDirectories(snapshot: DockerSnapshot, exists: DirectoryExists): Promise<Set<string>> {
   if (!snapshot.available) {
     return new Set();
   }
@@ -72,8 +77,7 @@ export class GetProjectResourcesUseCase {
   public async execute(tabId: string, options: ReadOptions = { measureDisk: true }): Promise<ProjectResourcesDto> {
     const tab = await this.tabOf(tabId);
     const projectTabs = await this.deps.tabs.findByProject(tab.projectId);
-    const tabDirectories = projectTabs.flatMap((item) => [item.workspaceDirectory, ...item.checkouts.map((checkout) => checkout.directory)]);
-    const inventory = await this.deps.inventory.inventory(tab.workspaceDirectory, tabDirectories);
+    const inventory = await this.deps.inventory.inventory(tab.workspaceDirectory, directoriesOfTabs(projectTabs));
     const [sizes, memory, snapshot] = await Promise.all([
       options.measureDisk ? this.deps.disk.sizesOf(diskRequests(inventory.environments)) : new Map<string, number | null>(),
       this.deps.memory.memoryOfTabs(projectTabs.map((item) => ({ tabId: item.id, tabSessionName: item.tmuxSessionName }))),
@@ -119,9 +123,9 @@ export class GetProjectResourcesUseCase {
   }
 }
 
-function sumParts(memories: ReadonlyArray<TabMemory | undefined>): TabMemoryParts {
+export function sumParts(memories: ReadonlyArray<TabMemory | undefined>): TabMemoryParts {
   const sum = (key: keyof TabMemoryParts) => memories.reduce((total, memory) => total + (memory?.[key] ?? 0), 0);
-  return { claude: sum('claude'), browser: sum('browser'), commandTerminals: sum('commandTerminals'), commandTerminalCount: sum('commandTerminalCount'), terminal: sum('terminal'), detached: sum('detached') };
+  return { claude: sum('claude'), claudeTools: sum('claudeTools'), browser: sum('browser'), commandTerminals: sum('commandTerminals'), commandTerminalCount: sum('commandTerminalCount'), terminal: sum('terminal'), detached: sum('detached') };
 }
 
 function ownsCheckout(checkoutDirectory: string, environmentDirectory: string): boolean {

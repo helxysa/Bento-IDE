@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { type ServersDto } from '@bento/core-domain';
 import { ConfirmDialog, useCoverView, useResizeFromRight } from '../../../shared/ui';
+import { useConsumption } from '../hooks/useConsumption';
 import { PANEL_LIMITS, usePanelWidth } from '../hooks/usePanelWidth';
 import { type PendingAction, useServerActions } from '../hooks/useServerActions';
 import { useServersList } from '../hooks/useServersList';
@@ -21,11 +22,13 @@ export interface ServersPanelProps {
   readonly onShowTab: (tabId: string) => Promise<void>;
 }
 
-/** Faixa à direita com os servidores do projeto. */
+/** Faixa à direita com a memória e os servidores do projeto. */
 export function ServersPanel({ workspaceId, projectId, activeTabId, tabsKey, takenPx, onInset, onShowTab }: ServersPanelProps) {
   const { rootRef, open, overlay, widthPx, setOpen, setWidth } = usePanelWidth(onInset, takenPx);
   const [paused, setPaused] = useState(false);
   const { list, failed, refresh } = useServersList({ workspaceId, projectId, open, tabsKey, paused });
+  const changes = `${tabsKey}|${list?.items.map((item) => `${item.id}:${item.state}`).join()}`;
+  const usage = useConsumption(workspaceId, projectId, open, changes);
   const actions = useServerActions(list, { activeTabId, refresh, onShowTab });
   const startResize = useResizeFromRight(PANEL_LIMITS, setWidth);
   const confirming = actions.pending !== null;
@@ -38,12 +41,13 @@ export function ServersPanel({ workspaceId, projectId, activeTabId, tabsKey, tak
       {!open || overlay ? <CollapsedStrip list={list} failed={failed} onExpand={() => setOpen(true)} /> : null}
       {open ? (
         <aside
-          aria-label="Servidores"
+          aria-label="Consumo do projeto"
           style={{ width: `${widthPx}px` }}
           className={`flex h-full flex-col border-l border-white/[0.08] bg-[#181a1f] ${overlay ? 'absolute inset-y-0 right-0 z-20' : 'relative'}`}
         >
-          <div role="separator" aria-orientation="vertical" aria-label="Redimensionar o painel de servidores" onMouseDown={startResize} className="absolute inset-y-0 -left-0.5 z-10 w-1.5 cursor-col-resize hover:bg-violet-400/40" />
+          <div role="separator" aria-orientation="vertical" aria-label="Redimensionar o painel de consumo" onMouseDown={startResize} className="absolute inset-y-0 -left-0.5 z-10 w-1.5 cursor-col-resize hover:bg-violet-400/40" />
           <ServersList
+            {...usage}
             list={list}
             failed={failed}
             activeTabId={activeTabId}
@@ -66,7 +70,7 @@ function CollapsedStrip({ list, failed, onExpand }: { readonly list: ServersDto 
   const unseen = list?.items.some((item) => item.unseen) ?? false;
   return (
     <div className="flex h-full w-8 flex-col items-center gap-1 border-l border-white/[0.08] bg-[#1b1d23] pt-1.5">
-      <button type="button" className={`relative ${PANEL_BUTTON}`} aria-label="Abrir o painel de servidores" title={stripHint(list, count, failed)} onClick={onExpand}>
+      <button type="button" className={`relative ${PANEL_BUTTON}`} aria-label="Abrir o painel de consumo" title={stripHint(list, count, failed)} onClick={onExpand}>
         <ChevronLeft size={12} strokeWidth={1.6} />
         {unseen ? <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-violet-300" /> : null}
       </button>
@@ -77,10 +81,10 @@ function CollapsedStrip({ list, failed, onExpand }: { readonly list: ServersDto 
 
 function stripHint(list: ServersDto | null, count: number, failed: boolean): string {
   if (!list) {
-    return failed ? 'Servidores: não deu para conferir' : 'Servidores';
+    return failed ? 'Consumo: não deu para conferir' : 'Consumo';
   }
   const time = new Date(list.readAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  return `Servidores: ${count} ligados às ${time}${failed ? ' (a última leitura falhou)' : ''}`;
+  return `Consumo: ${count} ${count === 1 ? 'servidor ligado' : 'servidores ligados'} às ${time}${failed ? ' (a última leitura falhou)' : ''}`;
 }
 
 function ConfirmServerAction({ pending, onConfirm, onCancel }: { readonly pending: PendingAction | null; readonly onConfirm: () => void; readonly onCancel: () => void }) {

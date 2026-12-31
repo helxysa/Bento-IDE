@@ -2,6 +2,8 @@ import { type TabShortcut } from '../keyboard/tabShortcuts';
 import {
   type OpenTaskTabInput,
   type CloseTaskTabOutput,
+  type ConsumptionDto,
+  type ConsumptionRequest,
   type TabActivationResult,
   type TaskTabDto,
   type UnlinkSharedPathsOutput,
@@ -103,6 +105,7 @@ export interface ClaudePanelStateEvent {
 /** Painel de servidores à direita. */
 export interface ServersBridgeApi {
   list(request: ServersRequest): Promise<IpcResponse<ServersDto>>;
+  consumption(request: ConsumptionRequest): Promise<IpcResponse<ConsumptionDto>>;
   stop(choice: LeftoverChoice): Promise<IpcResponse<StopResult>>;
   start(id: string): Promise<IpcResponse<void>>;
   restart(id: string, choice: LeftoverChoice): Promise<IpcResponse<void>>;

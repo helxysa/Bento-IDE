@@ -1,6 +1,6 @@
 import { type ServerDto } from '@bento/core-domain';
 import { describe, expect, it } from 'vitest';
-import { copyText, needsConfirm, sortServers, tabsLabel, usedBytes } from './panelItems';
+import { copyText, needsConfirm, sortServers, tabsLabel } from './panelItems';
 
 const server = (id: string, changes: Partial<ServerDto> = {}): ServerDto => ({
   id,
@@ -37,8 +37,7 @@ describe('painel de servidores: modelo', () => {
     expect(needsConfirm(server('a', { orphan: true, tabs: [] }), 't1')).toBe(true);
   });
 
-  it('em uso soma os itens; copiar não leva linha de comando', () => {
-    expect(usedBytes([server('a'), server('b')])).toBe(20);
+  it('copiar não leva linha de comando', () => {
     expect(copyText(server('api'))).toBe('api · node · http://localhost:3333 · /p/api · login');
   });
 });
