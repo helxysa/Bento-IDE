@@ -20,22 +20,36 @@ export function parseProcesses(output: string): Process[] {
   });
 }
 
-/** O `claude` filho do painel e se há comando dele rodando; null = não há Claude. */
-export function claudeUnder(processes: ReadonlyArray<Process>, panePid: number): { readonly busy: boolean } | null {
+/** Playwright que não é o nosso: o bento-browser sai como `bento-browser-mcp.cjs`. */
+const PROJECT_BROWSER_MARK = /@playwright[\\/]mcp|playwright-mcp(\s|"|$)/;
+
+/** O nosso, fora do AppImage, também é `@playwright/mcp`, mas sempre com `--cdp-endpoint`. */
+export const isProjectBrowser = (commandLine: string): boolean => PROJECT_BROWSER_MARK.test(commandLine) && !commandLine.includes('--cdp-endpoint');
+
+/** O Claude foi aberto já com a negação do Playwright no `--settings`. */
+export const passedDenial = (commandLine: string): boolean => commandLine.includes('deniedMcpServers');
+
+/** O `claude` filho do painel, se há comando dele rodando e se subiu o Playwright do projeto; null = não há Claude. */
+export function claudeUnder(processes: ReadonlyArray<Process>, panePid: number): { readonly busy: boolean; readonly projectBrowser: boolean; readonly denialPassed: boolean } | null {
   const claude = processes.find((item) => item.ppid === panePid && /(^|\/)claude(\s|$)/.test(item.args));
   if (!claude) {
     return null;
   }
   const pending = [claude.pid];
+  let busy = false;
+  let projectBrowser = false;
   for (let pid = pending.pop(); pid !== undefined; pid = pending.pop()) {
     for (const child of processes.filter((item) => item.ppid === pid)) {
+      // Os comandos do Claude não são servidores MCP dele: não descem.
       if (child.args.includes(CLAUDE_COMMAND_MARK)) {
-        return { busy: true };
+        busy = true;
+        continue;
       }
+      projectBrowser ||= isProjectBrowser(child.args);
       pending.push(child.pid);
     }
   }
-  return { busy: false };
+  return { busy, projectBrowser, denialPassed: passedDenial(claude.args) };
 }
 
 /**
@@ -52,7 +66,8 @@ export class TmuxClaudeSessionReader implements ClaudeSessionReader {
     const session = claudeSessionName(tmuxSessionName);
     const pane = await this.pane(session, '#{pane_pid}\t#{window_activity}\t#{pane_title}');
     const [pid, activity, ...title] = (pane ?? '').trimEnd().split('\t');
-    if (!pid || !(await this.claudeOf(pid))) {
+    const claude = pid ? await this.claudeOf(pid) : null;
+    if (!claude) {
       return null;
     }
     const environment = await this.tmux(['show-environment', '-t', `=${session}:`, 'CLAUDE_CONFIG_DIR']);
@@ -60,6 +75,8 @@ export class TmuxClaudeSessionReader implements ClaudeSessionReader {
       paneTitle: title.join('\t'),
       lastActivityEpochSec: Number(activity ?? 0),
       screen: (await this.tmux(['capture-pane', '-p', '-e', '-t', `=${session}:`])) ?? '',
+      projectBrowser: claude.projectBrowser,
+      denialPassed: claude.denialPassed,
       configDir: /^CLAUDE_CONFIG_DIR=(.+)$/m.exec(environment ?? '')?.[1] ?? null
     };
   }

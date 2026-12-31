@@ -2,16 +2,17 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { type AgentSessionProbe, type ClaudeSessionReader, type TabSessionStateGateway } from '@bento/core-domain';
+import { type AgentSessionProbe, type ClaudeSessionReader, type ProcessStopGateway, type TabProcessScanGateway, type TabSessionStateGateway } from '@bento/core-domain';
 import { TmuxAgentProbe, TmuxTabSessionStateAdapter } from '../features/agents';
 import { TmuxClaudeSessionReader } from '../features/claude-tools';
 import { powerShellHistoryPaths, shellHistoryPaths, type ShellHistoryPaths } from '../features/command-mirror';
-import { createWindowsSessionLaunch, ServiceAgentProbe, ServiceClaudeSessionReader, ServiceSessionAdapter, ServiceSessionScreens, ServiceTabSessionStates, sessionAddressOf, SessionServiceClient } from '../features/session-service';
-import { readTmuxPanePids } from '../features/resources';
+import { createWindowsSessionLaunch, ServiceAgentProbe, ServiceClaudeSessionReader, ServiceSessionAdapter, ServiceSessionScreens, ServiceTabProcessScanner, ServiceTabSessionStates, sessionAddressOf, SessionServiceClient } from '../features/session-service';
+import { ProcEnviron, ProcProcessStopAdapter, ProcTabProcessScanner, readTmuxPanePids, resolveSocketPath } from '../features/resources';
 import { resolveDefaultTmuxSocketPath, resolvePythonTerminalEnv, type SessionScreens, type SessionTerminals, TmuxCliSessionAdapter, TmuxSessionScreens } from '../features/task-tabs';
 import { dataDirectoriesFor } from '../platform/dataDirectories';
 import { createProgramLookup } from '../platform/programLookup';
 import { createRunningProcesses, forScreens } from '../platform/runningProcesses';
+import { createWindowsOpenPrograms } from '../platform/windowsOpenPrograms';
 import { findWindowsShells } from '../platform/windowsShells';
 import { launchInPlace, type OutlivingLaunch, resolveNodeRuntime, toUnpackedPath } from '../shared/nodeRuntime';
 
@@ -33,6 +34,12 @@ export interface SessionSystem {
   readonly screens: SessionScreens;
   /** Processo de cada sessão viva: dali saem todos os que ela abriu. */
   readonly processIds: () => Promise<ReadonlyMap<string, ReadonlyArray<number>>>;
+  /** O que cada aba deixou rodando (R90); a pasta dos perfis separa o navegador do Bento. */
+  readonly tabProcesses: (browserProfileRoot: string) => TabProcessScanGateway;
+  /** Encerra o que foi mostrado à pessoa: só o `buildRunningLeftovers.ts` usa (FF-86). */
+  readonly processStop: ProcessStopGateway;
+  /** Aba de cada processo que se soltou do terminal dela; no Windows não há como saber, e vem vazio. */
+  readonly tabMarks: (pids: ReadonlyArray<number>) => Promise<ReadonlyMap<number, string>>;
   /** Variáveis com que o Theia acha as sessões (e o shell de quem abre um terminal fora delas). */
   readonly viewerEnvironment: () => Promise<Readonly<Record<string, string>>>;
   /** Hook e fila dos comandos digitados no terminal comum de cada aba (R71). */
@@ -55,6 +62,7 @@ const SERVICE_ENVIRONMENT = new Set(['APPDATA', 'COMSPEC', 'HOMEDRIVE', 'HOMEPAT
 function linuxSessions(socketPath: string): SessionSystem {
   const shellHistory = shellHistoryPaths(path.dirname(socketPath));
   const agentProbe = new TmuxAgentProbe(socketPath);
+  const environ = new ProcEnviron();
   return {
     socketPath,
     shellHistory,
@@ -66,7 +74,10 @@ function linuxSessions(socketPath: string): SessionSystem {
     claudeSessions: new TmuxClaudeSessionReader(socketPath),
     tabStates: new TmuxTabSessionStateAdapter(socketPath),
     screens: new TmuxSessionScreens(socketPath),
-    processIds: () => readTmuxPanePids(socketPath)
+    processIds: () => readTmuxPanePids(socketPath),
+    tabProcesses: (browserProfileRoot) => new ProcTabProcessScanner(socketPath, browserProfileRoot),
+    processStop: new ProcProcessStopAdapter(),
+    tabMarks: async (pids) => environ.tabSessionsOf(pids, await resolveSocketPath(socketPath))
   };
 }
 
@@ -86,6 +97,8 @@ function windowsSessions(socketPath: string, { env, serviceEntry, outlive = laun
     }
   });
   const processes = createRunningProcesses('win32', env);
+  const shownProcesses = forScreens(processes);
+  const openPrograms = createWindowsOpenPrograms(env);
   const programs = createProgramLookup('win32', env, env['USERPROFILE'] ?? os.homedir());
   const shells = () => findWindowsShells(env, programs);
   const shellHistory = powerShellHistoryPaths(path.dirname(socketPath));
@@ -101,10 +114,13 @@ function windowsSessions(socketPath: string, { env, serviceEntry, outlive = laun
     isInstalled: async () => true,
     terminals: new ServiceSessionAdapter({ client, launchOf, baseEnvironment: env, projectEnvironment: resolvePythonTerminalEnv }),
     agentProbe: new ServiceAgentProbe(client, processes),
-    screenProbe: new ServiceAgentProbe(client, forScreens(processes)),
-    claudeSessions: new ServiceClaudeSessionReader(client, processes),
+    screenProbe: new ServiceAgentProbe(client, shownProcesses),
+    claudeSessions: new ServiceClaudeSessionReader(client, processes, shownProcesses),
     tabStates: new ServiceTabSessionStates(client, processes),
     processIds: async () => new Map((await client.list().catch(() => [])).map(({ name, pid }) => [name, pid === null ? [] : [pid]])),
+    tabProcesses: () => new ServiceTabProcessScanner(client, openPrograms),
+    processStop: openPrograms,
+    tabMarks: async () => new Map(),
     screens: new ServiceSessionScreens(client, (request) => {
       const { status, stdout } = spawnSync(runtime.command, [toUnpackedPath(serviceEntry), socketPath, 'ask'], { env: { ...environment, ...runtime.env }, windowsHide: true, input: JSON.stringify(request), encoding: 'utf8', timeout: 5000, maxBuffer: 64 * 1024 * 1024 });
       if (status !== 0) {

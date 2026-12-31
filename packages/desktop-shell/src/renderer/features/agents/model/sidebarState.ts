@@ -3,6 +3,7 @@
  * página) e guardado no localStorage: aberta ou encolhida, workspaces expandidos e o último projeto
  * usado em cada um (R89).
  */
+import { type AgentWorkspaceDto } from '@bento/core-domain';
 import { type AgentTarget } from '../types';
 
 const OPEN_KEY = 'bento.sidebar.open';
@@ -50,6 +51,12 @@ export const setExpanded = (workspaceId: string, expanded: boolean): void =>
 export const lastProjectOf = (workspaceId: string): string | null => readRecord<string>(LAST_PROJECT_KEY)[workspaceId] ?? null;
 export const rememberProject = (workspaceId: string, projectId: string): void =>
   write(LAST_PROJECT_KEY, JSON.stringify({ ...readRecord<string>(LAST_PROJECT_KEY), [workspaceId]: projectId }));
+
+/** Projeto que abre ao entrar no workspace: o último usado nele, se ainda existe. */
+export function projectToEnter(workspace: Pick<AgentWorkspaceDto, 'workspaceId' | 'projects'>): string | null {
+  const last = lastProjectOf(workspace.workspaceId);
+  return workspace.projects.some((project) => project.projectId === last) ? last : null;
+}
 
 /** Em janela estreita vale o que o botão abriu agora (não é gravado); na larga, a escolha guardada. */
 export function sidebarShown(userOpen: boolean, windowWidth: number, openedWhileNarrow: boolean): boolean {

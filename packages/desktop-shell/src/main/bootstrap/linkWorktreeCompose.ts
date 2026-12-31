@@ -17,16 +17,17 @@ export function linkWorktreeCompose(
   logger?: Pick<BentoDiagnosticsLogger, 'info'>
 ): void {
   terminal.setSessionEnvironment(async (request) => {
-    const gitEntry = await fs.stat(path.join(request.workingDirectory, '.git')).catch(() => null);
+    const base = request.tabSession ?? baseSessionName(request.sessionName);
+    const tab = (await tabs.findAll()).find((candidate) => candidate.tmuxSessionName === base);
+    // Servidor religado roda numa subpasta: vale a pasta da aba dona.
+    if (!tab || (!request.tabSession && !sameDirectory(tab.workspaceDirectory, request.workingDirectory))) {
+      return {};
+    }
+    const gitEntry = await fs.stat(path.join(tab.workspaceDirectory, '.git')).catch(() => null);
     if (!gitEntry?.isFile()) {
       return {};
     }
-    const base = baseSessionName(request.sessionName);
-    const tab = (await tabs.findAll()).find((candidate) => candidate.tmuxSessionName === base);
-    if (!tab || !sameDirectory(tab.workspaceDirectory, request.workingDirectory)) {
-      return {};
-    }
-    const result = await compose.envFor({ tabId: tab.id, directory: request.workingDirectory, tabIndex: tab.index, portOffset: tab.portOffset });
+    const result = await compose.envFor({ tabId: tab.id, directory: tab.workspaceDirectory, tabIndex: tab.index, portOffset: tab.portOffset });
     logger?.info({ scope: 'resources', event: 'compose.worktree_env', message: result.notice });
     return { ...result.environment };
   });

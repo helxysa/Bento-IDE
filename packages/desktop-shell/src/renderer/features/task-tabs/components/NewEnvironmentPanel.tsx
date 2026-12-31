@@ -46,7 +46,7 @@ function RepositoryChoiceRow({ repository, checked, origin, onToggle, onOrigin }
           onChange={(event) => onOrigin(event.target.value)}
           aria-label={`Branch de origem: ${repository.name}`}
           data-testid={`new-env-origin-${path}`}
-          className="max-w-[160px] rounded-md border border-white/[0.08] bg-[#1b1d23] px-1.5 py-0.5 font-mono text-[11px] text-zinc-200 outline-none"
+          className="max-w-[160px] rounded-md border border-white/[0.08] bg-cartao px-1.5 py-0.5 font-mono text-[11px] text-zinc-200 outline-none"
         >
           {repository.mainBranches.map((branch) => (
             <option key={branch} value={branch}>

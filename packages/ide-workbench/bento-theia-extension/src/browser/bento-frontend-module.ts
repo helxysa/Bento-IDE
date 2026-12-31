@@ -7,18 +7,18 @@ import { ShellLayoutRestorer } from '@theia/core/lib/browser/shell/shell-layout-
 import { BentoShellLayoutRestorer } from './BentoShellLayoutRestorer';
 import { MonacoTextmateService } from '@theia/monaco/lib/browser/textmate/monaco-textmate-service';
 import { BentoTextmateService } from './syntax/BentoTextmateService.js';
-import { BentoBrowserContribution } from './BentoBrowserContribution.js';
 import { BentoChangedFilesContribution } from './BentoChangedFilesContribution.js';
 import { BentoChangedLinesContribution } from './BentoChangedLinesContribution.js';
 import { BENTO_CHANGED_FILES_WIDGET_ID } from './BentoChangedFilesWidget.js';
-import { BENTO_BROWSER_WIDGET_ID, BentoBrowserWidget } from './BentoBrowserWidget.js';
 import { BentoExternalFileLabels } from './BentoExternalFileLabels.js';
 import { BentoIdeBridgeContribution } from './BentoIdeBridgeContribution.js';
 import { FileNavigatorFilter } from '@theia/navigator/lib/browser/navigator-filter';
 import { BentoNavigatorFilter } from './files/BentoNavigatorFilter.js';
 import { BentoIdeDiagnostics } from './BentoIdeDiagnostics.js';
 import { BentoIdeEditProposal } from './BentoIdeEditProposal.js';
+import { BentoCardsContribution } from './BentoCardsContribution.js';
 import { BentoClaudeTerminalContribution } from './BentoClaudeTerminalContribution.js';
+import { BentoFluencyContribution } from './BentoFluencyContribution.js';
 import { BentoClaudeTerminalState } from './BentoClaudeTerminalState.js';
 import { BentoColorContribution } from './BentoColorContribution.js';
 import { BentoDraculaSyntaxContribution } from './BentoDraculaSyntaxContribution.js';
@@ -38,7 +38,9 @@ import { BentoPreferenceDefaults } from './preferences/BentoPreferenceDefaults.j
 import { bindBentoMarkdown } from './markdown/bindBentoMarkdown.js';
 import { bindBentoImage } from './image/bindBentoImage.js';
 import { bindBentoPdf } from './pdf/bindBentoPdf.js';
+import { bindBentoBrowser } from './bindBentoBrowser.js';
 import '../../src/browser/style/bento-soft-rounded.css';
+import '../../src/browser/style/bento-cards.css';
 import '../../src/browser/style/bento-material-icons.css';
 import '../../src/browser/style/bento-proposal-bar.css';
 import '../../src/browser/style/bento-browser.css';
@@ -81,15 +83,13 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
   bind(FrontendApplicationContribution).toService(BentoIdeBridgeContribution);
 
   bind(BentoClaudeTerminalState).toSelf().inSingletonScope();
+  bind(FrontendApplicationContribution).to(BentoCardsContribution).inSingletonScope();
   bind(BentoClaudeTerminalContribution).toSelf().inSingletonScope();
   bind(FrontendApplicationContribution).toService(BentoClaudeTerminalContribution);
+  bind(BentoFluencyContribution).toSelf().inSingletonScope();
+  bind(FrontendApplicationContribution).toService(BentoFluencyContribution);
 
-  // Navegador da aba como aba do editor (o Bento manda abrir pelo botão do globo).
-  bind(WidgetFactory)
-    .toDynamicValue(() => ({ id: BENTO_BROWSER_WIDGET_ID, createWidget: () => new BentoBrowserWidget() }))
-    .inSingletonScope();
-  bind(BentoBrowserContribution).toSelf().inSingletonScope();
-  bind(FrontendApplicationContribution).toService(BentoBrowserContribution);
+  bindBentoBrowser(bind);
 
   // "Modificados" no explorador + abrir sozinho o que o Claude altera (lista vem do main).
   bind(BentoChangedFilesContribution).toSelf().inSingletonScope();

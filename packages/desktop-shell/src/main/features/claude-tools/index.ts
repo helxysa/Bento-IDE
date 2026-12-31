@@ -3,5 +3,5 @@ export { ClaudeToolsInventoryAdapter } from './infrastructure/ClaudeToolsInvento
 export { ClaudeToolsSweeper } from './infrastructure/ClaudeToolsSweeper';
 export { JsonFileToolChoicesRepository } from './infrastructure/JsonFileToolChoicesRepository';
 export { JsonFileToolStampsRepository } from './infrastructure/JsonFileToolStampsRepository';
-export { TmuxClaudeSessionReader } from './infrastructure/TmuxClaudeSessionReader';
+export { isProjectBrowser, passedDenial, TmuxClaudeSessionReader } from './infrastructure/TmuxClaudeSessionReader';
 export { ClaudeToolsIpcController } from './ipc/ClaudeToolsIpcController';

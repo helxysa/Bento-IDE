@@ -6,7 +6,7 @@ import { formatBytes } from './resourceFormat';
 import { ResourceIconButton } from './ResourceIconButton';
 import { SectionTitle } from './SectionTitle';
 
-const LIST = 'divide-y divide-white/[0.08] rounded-md border border-white/[0.08] bg-[#1b1d23]';
+const LIST = 'divide-y divide-white/[0.08] rounded-md border border-white/[0.08] bg-cartao';
 const TAG_TEXT: Record<ReclaimItemDto['tag'], { readonly label: string; readonly tone: string }> = {
   safe: { label: 'Seguro', tone: 'text-violet-300' },
   check: { label: 'Confira', tone: 'text-zinc-300' },

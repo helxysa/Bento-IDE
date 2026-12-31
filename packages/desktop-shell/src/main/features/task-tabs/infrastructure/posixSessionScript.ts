@@ -43,6 +43,12 @@ function programScript({ run, fallback }: Extract<SessionCommand, { kind: 'progr
   return `${steps.join(' || ')}; exec "\${SHELL:-sh}" -l`;
 }
 
+/** O `sh` fica acima do servidor (o código de saída é o dele): o `sleep` dá tempo de o tmux ler o fim. */
+function serverScript({ run, nodeDir, port }: Extract<SessionCommand, { kind: 'server' }>): string {
+  const exports = [...(nodeDir ? [`export PATH=${singleQuote(nodeDir)}:"$PATH"`] : []), ...(port ? [`export PORT=${port}`] : [])];
+  return [...exports, call(run), 'bento_code=$?', 'sleep 0.5', 'exit $bento_code'].join('; ');
+}
+
 /** Comando da sessão como roteiro de `sh`, o que o tmux roda. */
 export function posixScript(command: PosixCommand): string {
   switch (command.kind) {
@@ -52,6 +58,8 @@ export function posixScript(command: PosixCommand): string {
       return call({ program: 'sh', args: ['-c', FOLLOW_SCRIPT, 'sh', command.file] });
     case 'rerun':
       return rerunScript(command.cwd, command.command);
+    case 'server':
+      return serverScript(command);
     case 'program':
       return programScript(command);
   }

@@ -1,4 +1,4 @@
-import { buildIdeGuidance, competingBrowserArgs, type SessionCommand, type ToolsSettingsDto, worktreeDenyRules } from '@bento/core-domain';
+import { buildIdeGuidance, competingBrowserArgs, competingBrowserDenials, type SessionCommand, type ToolsSettingsDto, worktreeDenyRules } from '@bento/core-domain';
 import { programCall } from '../../../shared/programCall';
 
 export interface ConversationFlags {
@@ -61,8 +61,9 @@ function claudeFlags(
   { cliSettings = null, paramRules = true, extraMcpConfig = null }: ClaudeCommandOptions
 ): string[] {
   const flags: string[] = [];
-  if (cliSettings) {
-    flags.push('--settings', JSON.stringify(cliSettings));
+  const sessionSettings = withDenials(cliSettings, settings);
+  if (sessionSettings) {
+    flags.push('--settings', JSON.stringify(sessionSettings));
   }
   // Sem --mcp-config não há bento-browser; CLI antigo leria a regra por parâmetro como a ferramenta inteira.
   const worktreeRules = worktreeDenyRules(mcpConfig !== null, paramRules);
@@ -75,4 +76,14 @@ function claudeFlags(
     flags.push('--append-system-prompt', buildIdeGuidance(settings));
   }
   return flags;
+}
+
+function withDenials(cliSettings: Record<string, unknown> | null, settings: ToolsSettingsDto): Record<string, unknown> | null {
+  const denials = competingBrowserDenials(settings);
+  if (denials.length === 0) {
+    return cliSettings;
+  }
+  const already = (cliSettings?.deniedMcpServers ?? []) as ReadonlyArray<{ serverName?: string }>;
+  const missing = denials.filter(({ serverName }) => !already.some((denied) => denied.serverName === serverName));
+  return { ...cliSettings, deniedMcpServers: [...already, ...missing] };
 }

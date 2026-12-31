@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveClaudePanelWidth, targetClaudeWidth, widthWorthReporting } from './claudePanelWidth.js';
+import { leftOccupiedWidth, panelToVisibleWidth, resolveClaudePanelWidth, targetClaudeWidth, visibleToPanelWidth, widthWorthReporting } from './claudePanelWidth.js';
 
 describe('largura do painel do Claude CLI no Theia', () => {
   it('primeiro uso (painel fechado): aplica o padrão pedido', () => {
@@ -46,5 +46,24 @@ describe('largura devida do CLI', () => {
 
   it('o que a pessoa escolheu vale mesmo abaixo de 40%', () => {
     expect(targetClaudeWidth({ saved: 350, windowWidth: 1920, leftWidth: 300 })).toBe(350);
+  });
+});
+
+describe('cartões: a largura guardada é a que a pessoa vê (R84)', () => {
+  it('o painel pede a folga, o respiro da borda e as duas linhas a mais; a volta é inversa', () => {
+    expect(visibleToPanelWidth(280)).toBe(298);
+    expect(panelToVisibleWidth(visibleToPanelWidth(437))).toBe(437);
+  });
+
+  it('o que não é editor nem CLI: explorador (ou só a barra de ícones), folgas e linhas', () => {
+    expect(leftOccupiedWidth(232)).toBe(266);
+    expect(leftOccupiedWidth(48)).toBe(82);
+  });
+});
+
+describe('nada aberto ao lado: o CLI ocupa o espaço', () => {
+  it('sem abas e com o painel de baixo recolhido, vai até onde dá; com algo aberto, a largura escolhida', () => {
+    expect(targetClaudeWidth({ saved: 500, windowWidth: 1216, leftWidth: 300, mainEmpty: true })).toBe(916);
+    expect(targetClaudeWidth({ saved: 500, windowWidth: 1216, leftWidth: 300, mainEmpty: false })).toBe(436);
   });
 });

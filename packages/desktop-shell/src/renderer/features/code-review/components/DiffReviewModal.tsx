@@ -38,7 +38,7 @@ export function DiffReviewModal({
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="flex h-[min(84vh,calc(100vh-2rem))] w-full max-w-5xl flex-col overflow-hidden rounded-md border border-white/[0.14] bg-[#181a1f] text-[11px] shadow-2xl"
+        className="flex h-[min(84vh,calc(100vh-2rem))] w-full max-w-5xl flex-col overflow-hidden rounded-md border border-white/[0.14] bg-cartao text-[11px] shadow-2xl"
       >
         <ReviewStatusLine branchName={controller.summary.branchName} />
 

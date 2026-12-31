@@ -139,6 +139,19 @@ linuxOnly('tmux').describe('TmuxCliSessionAdapter (Integração Real tmux)', () 
     expect(attach()).toBe(0);
   });
 
+  it('toda sessão da aba carrega o nome dela, para achar o que ela deixou rodando', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-tmux-test-'));
+    const socket = path.join(dir, 'bento.sock');
+    const adapter = new TmuxCliSessionAdapter(socket);
+    const tab = `bento_test_${crypto.randomUUID().slice(0, 8)}`;
+    for (const sessionName of [tab, `${tab}_claude`, `${tab}_cmd3`]) {
+      cleanupItems.push({ adapter, sessionName, dir });
+      await adapter.ensureSession({ sessionName, workingDirectory: dir, tabIndex: 1, portOffset: 0 });
+      const shown = execFileSync('/usr/bin/tmux', ['-S', socket, 'show-environment', '-t', `=${sessionName}`], { encoding: 'utf-8' });
+      expect(shown).toContain(`BENTO_TAB_SESSION=${tab}\n`);
+    }
+  });
+
   it('comando que termina deixa a saída na tela, sem processo vivo, até a sessão fechar', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-tmux-test-'));
     const socket = path.join(dir, 'bento.sock');

@@ -1,7 +1,7 @@
-import { type MouseEvent as ReactMouseEvent, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { MessageSquare } from 'lucide-react';
 import { type ClaudeModelId, type ClaudeModelOption } from '@bento/core-domain';
-import { IconCloseButton, LanguageFileIcon } from '../../../shared/ui';
+import { IconCloseButton, LanguageFileIcon, useResizeFromRight } from '../../../shared/ui';
 import { type BentoChatControllerState } from '../hooks/useBentoChatController';
 import { ChatActivityFeed } from './ChatActivityFeed';
 import { ChatMarkdownRenderer } from './ChatMarkdownRenderer';
@@ -34,6 +34,7 @@ export function BentoChatDrawer({
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const ignoreObserverUntilRef = useRef<number>(0);
   const { open, turns, setActiveTurnId } = controller;
+  const handleResizeStart = useResizeFromRight({ min: MIN_CHAT_WIDTH_PX, max: MAX_CHAT_WIDTH_PX }, onResizeWidth);
 
   useEffect(() => {
     if (!open || turns.length === 0) {
@@ -76,30 +77,12 @@ export function BentoChatDrawer({
     element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
-  const handleResizeStart = (event: ReactMouseEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    const handleMouseMove = (moveEvent: MouseEvent) => {
-      const maxAllowed = Math.min(MAX_CHAT_WIDTH_PX, Math.round(window.innerWidth * 0.6));
-      const clamped = Math.max(
-        MIN_CHAT_WIDTH_PX,
-        Math.min(maxAllowed, window.innerWidth - moveEvent.clientX)
-      );
-      onResizeWidth(clamped);
-    };
-    const handleMouseUp = () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
-  };
-
   return (
     <aside
       aria-label="Bento Chat"
       data-testid="bento-chat-drawer"
       style={{ width: `${widthPx}px` }}
-      className="relative flex h-full shrink-0 flex-col border-l border-white/[0.08] bg-[#181a1f]"
+      className="relative flex h-full shrink-0 flex-col border-l border-white/[0.08] bg-cartao"
     >
       <div
         role="separator"
@@ -108,7 +91,7 @@ export function BentoChatDrawer({
         onMouseDown={handleResizeStart}
         className="absolute inset-y-0 -left-0.5 z-10 w-1.5 cursor-col-resize hover:bg-sky-500/40"
       />
-      <header className="flex h-9 shrink-0 items-center justify-between border-b border-white/[0.07] bg-[#1b1d23] px-3.5">
+      <header className="flex h-9 shrink-0 items-center justify-between border-b border-white/[0.07] bg-cartao px-3.5">
           <div className="flex items-center gap-2">
             <MessageSquare size={13} strokeWidth={1.6} className="text-zinc-400" />
             <h2 className="text-xs font-medium text-zinc-200">Bento Chat</h2>
@@ -128,7 +111,7 @@ export function BentoChatDrawer({
 
           <div
             ref={scrollContainerRef}
-            className="flex-1 space-y-5 overflow-y-auto bg-[#181a1f] py-4 pl-9 pr-4"
+            className="flex-1 space-y-5 overflow-y-auto bg-cartao py-4 pl-9 pr-4"
           >
             {controller.turns.length === 0 ? (
               <p className="py-12 text-center text-xs text-zinc-500">

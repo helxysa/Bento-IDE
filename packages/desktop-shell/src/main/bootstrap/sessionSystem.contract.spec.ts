@@ -230,6 +230,31 @@ describe('sessões de terminal: o contrato do Bento', { timeout: 60_000 }, () =>
     expect(await sessions.terminals.listSessions()).toEqual(['bento_a']);
   });
 
+  it('servidor aberto no terminal da aba aparece com a porta, e só sai quando mandam desligar (R90)', async () => {
+    const { sessions, request } = await setup();
+    const script = path.join(sessions.dir, 'servidor.cjs');
+    fs.writeFileSync(script, "require('node:net').createServer().listen(0, '127.0.0.1');\n");
+    await sessions.terminals.ensureSession(request('bento_a'));
+    await sessions.type('bento_a', `node "${script}"`);
+    const scanner = sessions.tabProcesses(path.join(sessions.dir, 'navegador'));
+    const items = async () => {
+      const found = await scanner.scan(['bento_a']);
+      expect(found.ok).toBe(true);
+      return found.byTab.get('bento_a') ?? [];
+    };
+    const [server] = await vi.waitFor(async () => {
+      const found = await items();
+      expect(found[0]?.ports).toHaveLength(1);
+      return found;
+    }, WAIT);
+    expect(server).toMatchObject({ name: 'node', detached: false, usedBy: [] });
+    const shown = (server?.tree ?? []).map((item) => ({ ...item, name: 'node' }));
+    expect(await sessions.processStop.stop(shown)).toEqual([]);
+    expect(isRunning(server?.pid ?? 0)).toBe(false);
+    expect(await items()).toEqual([]);
+    expect(await sessions.terminals.listSessions()).toEqual(['bento_a']);
+  });
+
   it('Claude em execução é o programa da sessão `_claude`; quando ele sai, sobra o shell', async () => {
     const { sessions, request } = await setup();
     const flag = path.join(sessions.dir, 'sair');

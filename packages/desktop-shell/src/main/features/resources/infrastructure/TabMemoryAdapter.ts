@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { claudeSessionName, isCommandSessionOf, type TabMemory, type TabMemoryGateway, type TabProcesses } from '@bento/core-domain';
+import { claudeSessionName, isCommandSessionOf, RELAUNCH_SESSION_PREFIX, type TabMemory, type TabMemoryGateway, type TabProcesses } from '@bento/core-domain';
 import { type ProcessMemory, type ProcessRow } from '../../../shared/processMemory';
 
 /**
@@ -53,11 +53,50 @@ export interface TabMemorySources {
   readonly processes: ProcessMemory;
   /** Processos de cada sessão de terminal viva. */
   readonly sessionPids: () => Promise<ReadonlyMap<string, ReadonlyArray<number>>>;
+  /** Aba marcada em cada processo que se soltou do terminal dela. */
+  readonly tabMarks: (pids: ReadonlyArray<number>) => Promise<ReadonlyMap<number, string>>;
   readonly browserProfileRoot: string;
 }
 
 /** Chrome, Chromium, Edge e o Chromium sem janela do Playwright. */
 const BROWSER = /chrom|msedge|headless/i;
+
+/** Processos fora de todos os panes e navegadores: só entre eles há solto de aba. */
+export function looseProcesses(
+  rows: ReadonlyArray<ProcessRow>,
+  panes: ReadonlyMap<string, ReadonlyArray<number>>,
+  browsers: ReadonlyMap<string, ReadonlyArray<number>>,
+  selfPid: number = process.pid
+): ProcessRow[] {
+  const held = new Set<number>();
+  // O próprio Bento (aberto pelo terminal de uma aba, herda a marca) não é sobra dela.
+  const tabPanes = [...panes].filter(([session]) => !session.startsWith(RELAUNCH_SESSION_PREFIX)).map(([, pids]) => pids);
+  sumTreeRss(rows, [...tabPanes, ...browsers.values(), [selfPid]].flat(), held);
+  return rows.filter((row) => !held.has(row.pid));
+}
+
+interface TabRoots {
+  readonly panes: ReadonlyMap<string, ReadonlyArray<number>>;
+  /** Chromium headless desta aba. */
+  readonly browsers: ReadonlyArray<number>;
+  /** pid solto → sessão da aba marcada nele. */
+  readonly marks: ReadonlyMap<number, string>;
+}
+
+/** Navegador primeiro (pode ser filho do MCP do Claude): cada processo entra numa parte só. */
+export function tabMemoryOf(tab: TabProcesses, rows: ReadonlyArray<ProcessRow>, found: TabRoots): TabMemory {
+  const seen = new Set<number>();
+  const sum = (roots: ReadonlyArray<number>) => sumTreeRss(rows, roots, seen);
+  const panesOf = (session: string) => found.panes.get(session) ?? [];
+  const commandSessions = [...found.panes.keys()].filter((name) => isCommandSessionOf(tab.tabSessionName, name));
+  const browser = sum(found.browsers);
+  const claude = sum(panesOf(claudeSessionName(tab.tabSessionName)));
+  const commandTerminals = sum(commandSessions.flatMap(panesOf));
+  const terminal = sum(panesOf(tab.tabSessionName));
+  const detached = sum([...found.marks].flatMap(([pid, session]) => (session === tab.tabSessionName ? [pid] : [])));
+  const total = claude + browser + commandTerminals + terminal + detached;
+  return { claude, browser, commandTerminals, commandTerminalCount: commandSessions.length, terminal, detached, total };
+}
 
 /**
  * RAM dos processos de cada aba: as sessões dela (terminal e Claude, com tudo que rodam) e o
@@ -69,22 +108,10 @@ export class TabMemoryAdapter implements TabMemoryGateway {
   public async memoryOfTabs(tabs: ReadonlyArray<TabProcesses>): Promise<ReadonlyMap<string, TabMemory>> {
     const [rows, panes] = await Promise.all([this.sources.processes.list(), this.sources.sessionPids()]);
     const browsers = await this.browserRoots(rows);
-    return new Map(tabs.map((tab) => [tab.tabId, this.partsOf(tab, rows, { panes, browsers })]));
-  }
-
-  /** Navegador primeiro (pode ser filho do MCP do Claude): cada processo entra numa parte só. */
-  private partsOf(
-    tab: TabProcesses,
-    rows: ReadonlyArray<ProcessRow>,
-    found: { readonly panes: ReadonlyMap<string, ReadonlyArray<number>>; readonly browsers: ReadonlyMap<string, number[]> }
-  ): TabMemory {
-    const seen = new Set<number>();
-    const commandSessions = [...found.panes.keys()].filter((name) => isCommandSessionOf(tab.tabSessionName, name));
-    const browser = sumTreeRss(rows, found.browsers.get(this.profileOf(tab.tabId)) ?? [], seen);
-    const claude = sumTreeRss(rows, found.panes.get(claudeSessionName(tab.tabSessionName)) ?? [], seen);
-    const commandTerminals = sumTreeRss(rows, commandSessions.flatMap((name) => found.panes.get(name) ?? []), seen);
-    const terminal = sumTreeRss(rows, found.panes.get(tab.tabSessionName) ?? [], seen);
-    return { claude, browser, commandTerminals, commandTerminalCount: commandSessions.length, terminal, total: claude + browser + commandTerminals + terminal };
+    const marks = await this.sources.tabMarks(looseProcesses(rows, panes, browsers).map((row) => row.pid));
+    return new Map(
+      tabs.map((tab) => [tab.tabId, tabMemoryOf(tab, rows, { panes, browsers: browsers.get(this.profileOf(tab.tabId)) ?? [], marks })])
+    );
   }
 
   private profileOf(tabId: string): string {

@@ -45,6 +45,8 @@ export interface TabMemoryParts {
   readonly commandTerminalCount: number;
   /** Terminal comum da aba. */
   readonly terminal: number;
+  /** Processos que a aba soltou (não descendem de nenhum pane). */
+  readonly detached: number;
 }
 
 export interface TabMemory extends TabMemoryParts {

@@ -19,7 +19,7 @@ export function SidebarProject({ project, grouped, currentProject, currentTabId,
   return (
     <li aria-label={folder ? `Pasta ${folder}` : undefined} className="border-t border-white/[0.08] first:border-t-0">
       {folder && project.agents.length === 0 ? (
-        <button type="button" onClick={() => onSelect(null)} data-testid={`sidebar-project-${project.projectId}`} className={`flex h-8 w-full cursor-pointer items-center rounded-md pl-[42px] pr-2 text-left ${currentProject ? `${accent.tint} text-zinc-100` : 'text-zinc-500 hover:bg-white/[0.05]'} ${FOCUS_RING}`}>
+        <button type="button" onClick={() => onSelect(null)} data-testid={`sidebar-project-${project.projectId}`} className={`flex h-8 w-full cursor-pointer items-center rounded-md pl-[18px] pr-2 text-left ${currentProject ? `${accent.tint} text-zinc-100` : 'text-zinc-500 hover:bg-white/[0.05]'} ${FOCUS_RING}`}>
           <span className="truncate">{folder}</span>
         </button>
       ) : null}

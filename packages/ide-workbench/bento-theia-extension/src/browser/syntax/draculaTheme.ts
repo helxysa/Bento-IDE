@@ -4,7 +4,7 @@
  * (JSON, Markdown, YAML, shell, Python): o Monaco casa token por prefixo de escopo.
  */
 
-export const BENTO_EDITOR_BACKGROUND = '#181a1f';
+export const BENTO_EDITOR_BACKGROUND = '#151619';
 
 interface TokenColor {
   readonly scope: string;

@@ -15,10 +15,14 @@ export type SessionCommand =
   /** Mostra o arquivo enquanto ele cresce; quando `<arquivo>.done` aparece, mostra o fim, apaga os dois e termina. */
   | { readonly kind: 'follow'; readonly file: string }
   /** Comando de texto rodado de novo: pasta e comando no topo, código de saída no fim. */
-  | { readonly kind: 'rerun'; readonly cwd: string; readonly command: string; readonly typedIn: 'claude' | 'terminal' };
+  | { readonly kind: 'rerun'; readonly cwd: string; readonly command: string; readonly typedIn: 'claude' | 'terminal' }
+  /** Servidor ligado de novo (R92): roda com a porta e o `node` de antes e sai com o código dele. */
+  | { readonly kind: 'server'; readonly run: ProgramCall; readonly nodeDir: string | null; readonly port: number | null };
 
 export interface EnsureTerminalSessionRequest {
   readonly sessionName: string;
+  /** Aba dona, quando o nome da sessão não é o dela (servidor religado). */
+  readonly tabSession?: string;
   readonly workingDirectory: string;
   readonly tabIndex: number;
   readonly portOffset: number;

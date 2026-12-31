@@ -34,7 +34,7 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * Shell real num tmux de socket temporário (nunca o do Bento), com HOME de teste: o terminal comum
  * abre pelo roteiro do hook, recebe as linhas digitadas e a fila vira histórico da aba.
  */
-async function typeInRegularTerminal(shell: string, profile: Record<string, string>, lines: ReadonlyArray<string>) {
+async function typeInRegularTerminal(shell: string, profile: Record<string, string>, lines: ReadonlyArray<string>, recorded = 0) {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-shell-history-'));
   const home = path.join(dir, 'home');
   fs.mkdirSync(path.join(home, '.config'), { recursive: true });
@@ -56,7 +56,14 @@ async function typeInRegularTerminal(shell: string, profile: Record<string, stri
   }
   await pause(800);
   const history = new CommandHistory({ root: path.join(dir, 'history'), scrub: async (_tab, text) => text });
-  await new ShellCommandSpool({ directory: paths.spoolDir, history, tabOfSession: async () => 'tab-1', recorded: () => undefined }).drain();
+  const spool = new ShellCommandSpool({ directory: paths.spoolDir, history, tabOfSession: async () => 'tab-1', recorded: () => undefined });
+  // Máquina carregada demora a terminar o último comando: a fila é lida até todos terem fim.
+  const finished = async () => {
+    await spool.drain();
+    const entries = await history.list('tab-1');
+    return entries.filter((entry) => entry.status !== 'rodando').length;
+  };
+  await expect.poll(finished, { timeout: 15_000, interval: 250 }).toBe(recorded);
   const screen = execFileSync(TMUX, ['-S', socket, 'capture-pane', '-p', '-t', SESSION]).toString();
   return { entries: await history.list('tab-1'), screen, spoolDir: paths.spoolDir };
 }
@@ -65,7 +72,7 @@ const LINES = ['echo bento-oi', 'false', ' echo bento-privado', 'cd /; ls /nao-e
 
 describe.skipIf(!fs.existsSync(TMUX))('terminal comum grava os comandos digitados (R71, shells reais)', () => {
   it.skipIf(!FISH)('fish: comando, pasta e código; espaço no começo não grava', async () => {
-    const { entries } = await typeInRegularTerminal(FISH ?? '', {}, LINES);
+    const { entries } = await typeInRegularTerminal(FISH ?? '', {}, LINES, 3);
     expect(entries.map(({ command, cwd, status, exitCode, origin }) => ({ command, cwd, status, exitCode, origin }))).toEqual([
       { command: 'cd /; ls /nao-existe-bento', cwd: dir, status: 'erro', exitCode: 2, origin: 'terminal' },
       { command: 'false', cwd: dir, status: 'erro', exitCode: 1, origin: 'terminal' },
@@ -75,7 +82,7 @@ describe.skipIf(!fs.existsSync(TMUX))('terminal comum grava os comandos digitado
 
   it.skipIf(!fs.existsSync(BASH))('bash: lê o perfil de login, mantém o PROMPT_COMMAND dela, grava repetido e pula o privado', async () => {
     const profile = { '.profile': 'HISTCONTROL=ignoreboth\nPROMPT_COMMAND="BENTO_PC=1;"\n' };
-    const { entries, screen } = await typeInRegularTerminal(BASH, profile, [...LINES, 'false', 'false', 'echo "pc=$BENTO_PC status=$?"']);
+    const { entries, screen } = await typeInRegularTerminal(BASH, profile, [...LINES, 'false', 'false', 'echo "pc=$BENTO_PC status=$?"'], 6);
     expect(entries.map(({ command, status }) => `${status} ${command}`)).toEqual([
       'ok echo "pc=$BENTO_PC status=$?"',
       'erro false',

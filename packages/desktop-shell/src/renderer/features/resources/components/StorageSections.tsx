@@ -4,7 +4,7 @@ import { formatBytes } from './resourceFormat';
 import { ResourceIconButton } from './ResourceIconButton';
 import { SectionTitle } from './SectionTitle';
 
-const LIST = 'divide-y divide-white/[0.08] rounded-md border border-white/[0.08] bg-[#1b1d23]';
+const LIST = 'divide-y divide-white/[0.08] rounded-md border border-white/[0.08] bg-cartao';
 
 function volumeNote(volume: ProjectVolumeDto): string {
   if (volume.inUseByRunning) {

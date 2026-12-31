@@ -80,7 +80,7 @@ export function ChatModelPickerPopover({
         <div
           role="menu"
           data-testid="chat-model-picker-popover"
-          className="absolute bottom-8 left-0 z-50 w-72 overflow-hidden rounded-xl border border-white/[0.1] bg-[#22252d] p-1 shadow-2xl"
+          className="absolute bottom-8 left-0 z-50 w-72 overflow-hidden rounded-xl border border-white/[0.1] bg-controle p-1 shadow-2xl"
         >
           {view === 'effort' ? (
             <>

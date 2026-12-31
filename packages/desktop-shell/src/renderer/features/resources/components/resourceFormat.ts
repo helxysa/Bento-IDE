@@ -39,6 +39,7 @@ export function memoryPartsTitle(parts: TabMemoryParts | undefined): string {
     `Claude e MCPs: ${formatBytes(parts.claude)}`,
     `Navegador: ${formatBytes(parts.browser)}`,
     `${terminals}: ${formatBytes(parts.commandTerminals)}`,
-    `Terminal: ${formatBytes(parts.terminal)}`
+    `Terminal: ${formatBytes(parts.terminal)}`,
+    ...(parts.detached > 0 ? [`Soltos: ${formatBytes(parts.detached)}`] : [])
   ].join('\n');
 }

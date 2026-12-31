@@ -6,6 +6,7 @@ import { rememberProjectTabs } from '../model/projectTabsMemory';
 import { useExternalTabChanges } from './useExternalTabChanges';
 import { useProjectTabsBootstrap } from './useProjectTabsBootstrap';
 import { useRenameTask } from './useRenameTask';
+import { type LeftoversReview } from './useLeftoversReview';
 import { useTabClosing } from './useTabClosing';
 import { useTabShortcuts } from './useTabShortcuts';
 
@@ -34,6 +35,9 @@ export interface TaskTabsControllerState {
   readonly renameTask: (tabId: string, title: string) => Promise<string | null>;
   readonly confirmForceClose: () => Promise<void>;
   readonly cancelForceClose: () => void;
+  readonly leftoversReview: LeftoversReview | null;
+  readonly confirmLeftovers: (checked: ReadonlyArray<number>) => Promise<void>;
+  readonly cancelLeftovers: () => void;
   readonly hideViews: () => Promise<void>;
   readonly setRightInset: (widthPx: number) => Promise<void>;
   readonly toggleTerminal: () => Promise<void>;
@@ -157,6 +161,9 @@ export function useTaskTabsController(
     renameTask,
     confirmForceClose: closing.confirmForceClose,
     cancelForceClose: closing.cancelForceClose,
+    leftoversReview: closing.leftoversReview,
+    confirmLeftovers: closing.confirmLeftovers,
+    cancelLeftovers: closing.cancelLeftovers,
     hideViews,
     setRightInset,
     toggleTerminal,

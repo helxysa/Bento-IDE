@@ -22,6 +22,8 @@ export interface ClaudePanelView {
   hide(): void;
   windowWidth(): number;
   leftWidth(): number;
+  /** Nada aberto na área principal nem embaixo: o CLI ocupa o espaço. */
+  mainEmpty(): boolean;
   resize(widthPx: number): void;
 }
 
@@ -56,6 +58,13 @@ export class ClaudePanelReporter {
     return this.settled;
   }
 
+  /** Abriu ou fechou algo ao lado: a largura devida muda na hora. */
+  public areasChanged(): void {
+    if (this.settled !== null) {
+      this.restore();
+    }
+  }
+
   public closed(): void {
     if (!this.unloading) {
       this.bridge()?.reportState('closed');
@@ -87,7 +96,7 @@ export class ClaudePanelReporter {
   }
 
   private target(): number {
-    return targetClaudeWidth({ saved: this.saved, windowWidth: this.view.windowWidth(), leftWidth: this.view.leftWidth() });
+    return targetClaudeWidth({ saved: this.saved, windowWidth: this.view.windowWidth(), leftWidth: this.view.leftWidth(), mainEmpty: this.view.mainEmpty() });
   }
 
   private dragStarted(event: Event): void {
@@ -113,6 +122,11 @@ export class ClaudePanelReporter {
   private keepDragged(): void {
     const from = this.dragFrom;
     this.dragFrom = null;
+    // A largura cheia não é escolha de ninguém.
+    if (this.view.mainEmpty()) {
+      this.restore();
+      return;
+    }
     const width = from === null ? null : widthWorthReporting(this.view.shownWidth(), Math.round(from));
     if (width === null) {
       return;

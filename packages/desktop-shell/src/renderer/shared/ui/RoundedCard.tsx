@@ -14,8 +14,8 @@ export function RoundedCard({
   testId
 }: RoundedCardProps) {
   const borderClass = selected
-    ? 'border-white/[0.16] bg-[#22252d]'
-    : 'border-white/[0.07] bg-[#1e2026]/80 hover:border-white/[0.12]';
+    ? 'border-white/[0.16] bg-controle'
+    : 'border-white/[0.07] bg-controle/80 hover:border-white/[0.12]';
 
   return (
     <section

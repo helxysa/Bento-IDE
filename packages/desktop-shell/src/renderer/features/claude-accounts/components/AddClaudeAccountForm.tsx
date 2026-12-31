@@ -94,10 +94,10 @@ export function AddClaudeAccountForm({
             id="claude-default-model"
             value={defaultModel}
             onChange={(event) => setDefaultModel(event.target.value as ClaudeModelId)}
-            className="rounded-xl border border-white/[0.1] bg-[#16181d] px-3 py-2 text-sm text-zinc-100 outline-none focus:border-sky-400/60"
+            className="rounded-xl border border-white/[0.1] bg-barra px-3 py-2 text-sm text-zinc-100 outline-none focus:border-sky-400/60"
           >
             {CLAUDE_MODELS.map((model) => (
-              <option key={model.id} value={model.id} className="bg-[#1e2026] text-zinc-100">
+              <option key={model.id} value={model.id} className="bg-controle text-zinc-100">
                 {model.label}
               </option>
             ))}

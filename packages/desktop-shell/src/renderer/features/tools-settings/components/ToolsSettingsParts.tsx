@@ -54,7 +54,7 @@ export function ToolBlock({
   readonly control: ReactNode;
 }) {
   return (
-    <section className="rounded-md border border-white/[0.08] bg-[#1b1d23] px-3 py-2.5">
+    <section className="rounded-md border border-white/[0.08] bg-cartao px-3 py-2.5">
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-[12px] font-medium text-zinc-100">{title}</h3>
         {control}

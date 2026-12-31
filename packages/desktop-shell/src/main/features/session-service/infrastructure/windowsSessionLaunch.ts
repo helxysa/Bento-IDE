@@ -38,6 +38,14 @@ function textCommand({ command, typedIn }: Extract<SessionCommand, { kind: 'reru
   return { program: interactive, args: ['-NoLogo', '-Command', `${UTF8}\n${command}\n${code}`] };
 }
 
+/** Sem a pasta do servidor não há receita (R92): ninguém chega a pedir para ligar um de novo aqui. */
+function supported(command: SessionCommand | undefined): Exclude<SessionCommand, { kind: 'server' }> | undefined {
+  if (command?.kind === 'server') {
+    throw new Error('Neste sistema não dá para ligar um servidor de novo.');
+  }
+  return command;
+}
+
 type Steps = Pick<SessionLaunch, 'steps' | 'firstCols' | 'follow' | 'intro' | 'outro'>;
 
 /**
@@ -54,7 +62,8 @@ export function createWindowsSessionLaunch(deps: WindowsSessionLaunchDeps) {
     args
   });
 
-  const stepsOf = async ({ command, keepOutputOnExit, sessionName, workingDirectory }: EnsureTerminalSessionRequest, shells: SessionShells): Promise<Steps> => {
+  const stepsOf = async ({ command: asked, keepOutputOnExit, sessionName, workingDirectory }: EnsureTerminalSessionRequest, shells: SessionShells): Promise<Steps> => {
+    const command = supported(asked);
     if (command?.kind === 'follow') {
       return { steps: [], follow: command.file };
     }
