@@ -62,6 +62,9 @@ async function openedBy(claude: RunningProcess, all: ReadonlyArray<RunningProces
   return [...family.values()].filter((item) => item !== claude);
 }
 
+/** O Windows ocupado leva até 20 s para listar os programas: quem abre o painel não espera por isso. */
+const SHOWN_LIMIT_MS = 3000;
+
 /** Situação do Claude que o Bento abriu na aba. A tela fica em memória, nunca vai para log nem IPC (R18). */
 export class ServiceClaudeSessionReader implements ClaudeSessionReader {
   public constructor(
@@ -83,7 +86,8 @@ export class ServiceClaudeSessionReader implements ClaudeSessionReader {
 
   /** Só para o aviso das Extensões: sem conseguir olhar, não há o que avisar. */
   private async browserOf({ pid }: SessionInfo): Promise<{ readonly projectBrowser: boolean; readonly denialPassed: boolean }> {
-    const all = await this.shown.list();
+    const late = new Promise<RunningProcess[]>((resolve) => setTimeout(() => resolve([]), SHOWN_LIMIT_MS));
+    const all = await Promise.race([this.shown.list(), late]);
     const claude = all.find((item) => item.pid === pid);
     const servers = claude ? await openedBy(claude, all, isCommand) : [];
     return { projectBrowser: servers.some(({ args }) => isProjectBrowser(args.join(' '))), denialPassed: passedDenial(claude?.args.join(' ') ?? '') };

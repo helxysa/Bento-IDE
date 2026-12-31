@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type RunningProcess } from '../../../shared/runningProcesses';
 import { ServiceClaudeSessionReader } from './serviceSessionReaders';
 import { type SessionInfo, type SessionView } from './sessionProtocol';
@@ -19,6 +19,8 @@ function reader(children: ReadonlyArray<readonly [pid: number, parent: number, .
 }
 
 describe('Claude da aba no serviço de sessões', () => {
+  afterEach(() => void vi.useRealTimers());
+
   it('diz a conta e a tela; sem Claude na frente, ou num serviço de versão anterior, não há o que reabrir', async () => {
     expect(await reader([]).read('bento_a')).toEqual({ paneTitle: '✳ x', lastActivityEpochSec: 5, screen: '❯ ', configDir: 'C:\\conta', projectBrowser: false, denialPassed: false });
     expect(await reader([], { atShell: true }).read('bento_a')).toBeNull();
@@ -34,6 +36,14 @@ describe('Claude da aba no serviço de sessões', () => {
     expect(await seen([11, 10, 'C:\\Git\\bin\\bash.exe', '-c', 'npx @playwright/mcp'], [12, 11, 'node.exe', cli])).toBe(false);
     const denied = [10, 1, 'C:\\claude.exe', '--settings', '{"deniedMcpServers":[{"serverName":"playwright"}]}'] as const;
     expect((await reader([denied]).read('bento_a'))?.denialPassed).toBe(true);
+  });
+
+  it('Windows que demora a listar os programas não segura o painel: responde sem o aviso', async () => {
+    vi.useFakeTimers();
+    const stuck = { list: () => new Promise<never>(() => undefined) };
+    const read = new ServiceClaudeSessionReader({ list: async () => [SESSION], view: async () => VIEW }, stuck, stuck).read('bento_a');
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await Promise.race([read, 'ainda esperando'])).toMatchObject({ screen: '❯ ', projectBrowser: false, denialPassed: false });
   });
 
   it('comando rodando é o shell que o Claude abriu, em qualquer nível; servidor MCP e o PowerShell à espera não são', async () => {
