@@ -21,6 +21,13 @@ const GAP = 8;
 const MIN_CLI_PX = 232;
 
 const failures = [];
+/** No GitHub o motivo vira anotação da execução: o log inteiro só abre com login. */
+const annotate = (text) => process.env.GITHUB_ACTIONS && console.log(`::error title=Geometria dos cartões::${String(text).replaceAll('\n', '%0A')}`);
+process.on('uncaughtException', (error) => {
+  annotate(error.stack ?? error);
+  console.error(error);
+  process.exit(1);
+});
 const check = (ok, message) => {
   if (!ok) {
     failures.push(message);
@@ -273,6 +280,7 @@ try {
 }
 
 if (failures.length > 0) {
+  annotate(failures.join('\n'));
   console.error(`\n${failures.length} problema(s):\n- ${failures.join('\n- ')}`);
   process.exit(1);
 }
