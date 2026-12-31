@@ -128,7 +128,7 @@ export class TmuxCliSessionAdapter implements TerminalSessionGateway {
     const tabEnvironment = {
       BENTO_TAB_INDEX: String(request.tabIndex),
       BENTO_PORT_OFFSET: String(request.portOffset),
-      BENTO_TAB_SESSION: baseSessionName(request.sessionName)
+      BENTO_TAB_SESSION: request.tabSession ?? baseSessionName(request.sessionName)
     };
     await execFileAsync(this.tmuxBinary, buildNewSessionArgs(this.socketPath, { ...request, environment: { ...environment, ...tabEnvironment } }));
   }

@@ -48,7 +48,7 @@ describe.skipIf(!fs.existsSync(TMUX))('ProcTabProcessScanner com tmux real', { t
     await expect.poll(async () => (await items())[0]?.ports.length ?? 0, { timeout: 15_000, interval: 200 }).toBeGreaterThan(0);
     const [item, ...others] = await items();
     expect(others).toEqual([]);
-    expect(item).toMatchObject({ detached: true, folder: dir, usedBy: [] });
+    expect(item).toMatchObject({ detached: true, folder: dir, usedBy: [], launch: { argv: [process.execPath, script], executable: fs.realpathSync(process.execPath), folder: dir } });
     expect((await scanner.scan([])).closed).toHaveLength(1);
     await terminateProcesses(await treeOf([item?.pid ?? 0]));
     await new Promise((resolve) => setTimeout(resolve, 500));

@@ -40,19 +40,34 @@ export class ProcTabProcessScanner {
   /** Detalhes (comando, pasta, portas) só dos processos vindos do tmux deste Bento. */
   private async snapshotOf(stat: ProcStat, socket: string, sockets: ProcSockets): Promise<ProcessSnapshot> {
     const env = await this.environ.of(stat);
-    const bare = { ...stat, ...env, cwd: '', ports: [], connectedTo: [], bashToolShell: false, bentoBrowser: false };
+    const bare = {
+      ...stat,
+      tmux: env.tmux,
+      tabSession: env.tabSession,
+      envPort: env.port,
+      cwd: '',
+      executable: '',
+      argv: [],
+      ports: [],
+      connectedTo: [],
+      bashToolShell: false,
+      bentoBrowser: false
+    };
     if (env.tmux?.socket !== socket) {
       return bare;
     }
-    const [command, cwd, inodes] = await Promise.all([
+    const [command, cwd, executable, inodes] = await Promise.all([
       fs.readFile(`/proc/${stat.pid}/cmdline`, 'utf8').catch(() => ''),
       fs.readlink(`/proc/${stat.pid}/cwd`).catch(() => ''),
+      fs.readlink(`/proc/${stat.pid}/exe`).catch(() => ''),
       socketInodesOf(stat.pid)
     ]);
     const portsIn = (table: Map<number, number>) => inodes.flatMap((inode) => table.get(inode) ?? []);
     return {
       ...bare,
       cwd,
+      executable,
+      argv: command.replace(/\0+$/, '').split('\0'),
       ports: portsIn(sockets.listening),
       connectedTo: portsIn(sockets.connected),
       bashToolShell: command.includes('/shell-snapshots/'),

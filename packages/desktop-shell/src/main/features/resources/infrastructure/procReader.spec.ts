@@ -9,9 +9,10 @@ describe('leitura de /proc', () => {
   });
 
   it('do ambiente tira só a marca do tmux e da aba (R18)', () => {
-    const environ = 'SECRET=x\0TMUX=/run/b.sock,100,0\0TMUX_PANE=%4\0BENTO_TAB_SESSION=bento_a\0';
-    expect(parseEnviron(environ)).toEqual({ tmux: { socket: '/run/b.sock', serverPid: 100, pane: '%4' }, tabSession: 'bento_a' });
-    expect(parseEnviron('PATH=/bin\0')).toEqual({ tmux: null, tabSession: null });
+    const environ = 'SECRET=x\0PORT=3333\0TMUX=/run/b.sock,100,0\0TMUX_PANE=%4\0BENTO_TAB_SESSION=bento_a\0';
+    expect(parseEnviron(environ)).toEqual({ tmux: { socket: '/run/b.sock', serverPid: 100, pane: '%4' }, tabSession: 'bento_a', port: 3333 });
+    expect(parseEnviron('PATH=/bin\0')).toEqual({ tmux: null, tabSession: null, port: null });
+    expect(parseEnviron('PORT=abc\0').port).toBeNull();
   });
 
   it('separa quem escuta de quem está conectado nesta máquina', () => {

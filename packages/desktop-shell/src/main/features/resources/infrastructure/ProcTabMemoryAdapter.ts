@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { claudeSessionName, isCommandSessionOf, type TabMemory, type TabMemoryGateway, type TabProcesses } from '@bento/core-domain';
+import { claudeSessionName, isCommandSessionOf, RELAUNCH_SESSION_PREFIX, type TabMemory, type TabMemoryGateway, type TabProcesses } from '@bento/core-domain';
 import { ProcEnviron, resolveSocketPath } from './procReader';
 
 const execFileAsync = promisify(execFile);
@@ -90,7 +90,8 @@ export function looseProcesses(
 ): ProcessRow[] {
   const held = new Set<number>();
   // O próprio Bento (aberto pelo terminal de uma aba, herda a marca) não é sobra dela.
-  sumTreeRss(rows, [...panes.values(), ...browsers.values(), [selfPid]].flat(), held);
+  const tabPanes = [...panes].filter(([session]) => !session.startsWith(RELAUNCH_SESSION_PREFIX)).map(([, pids]) => pids);
+  sumTreeRss(rows, [...tabPanes, ...browsers.values(), [selfPid]].flat(), held);
   return rows.filter((row) => !held.has(row.pid));
 }
 

@@ -1,5 +1,7 @@
 export interface EnsureTerminalSessionRequest {
   readonly sessionName: string;
+  /** Aba dona, quando o nome da sessão não é o dela (servidor religado). */
+  readonly tabSession?: string;
   readonly workingDirectory: string;
   readonly tabIndex: number;
   readonly portOffset: number;

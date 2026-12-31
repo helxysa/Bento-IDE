@@ -46,6 +46,10 @@ describe('memória dos processos soltos da aba', () => {
     expect(looseProcesses(rows, new Map(), new Map(), 31).map((item) => item.pid)).toEqual([20, 30]);
   });
 
+  it('servidor religado (bentosrv_) conta como solto da aba dona', () => {
+    expect(looseProcesses([row(40, 1), row(41, 40)], new Map([['bentosrv_ab', [40]]]), new Map(), 999).map((item) => item.pid)).toEqual([40, 41]);
+  });
+
   it('20 abas e 600 processos em menos de 50 ms (R70)', () => {
     const rows = Array.from({ length: 600 }, (_, index) => row(index + 2, index < 40 ? 1 : (index % 40) + 2));
     const panes = new Map<string, number[]>(Array.from({ length: 20 }, (_, index) => [`bento_${index}`, [index + 2]]));

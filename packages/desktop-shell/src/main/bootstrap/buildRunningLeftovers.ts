@@ -1,14 +1,30 @@
+import os from 'node:os';
+import path from 'node:path';
 import { dialog } from 'electron';
 import {
   LeftoverTickets,
+  ListServersUseCase,
   ListTabLeftoversUseCase,
+  RELAUNCH_SESSION_PREFIX,
+  ServerStates,
+  StartServerUseCases,
   StopTabLeftoversUseCase,
   type LeftoverChoice,
+  type RecipeStore,
   type TaskTabRepository,
+  type TerminalSessionGateway,
   type WorkspaceRepository
 } from '@bento/core-domain';
+import { readSecrets } from '../features/browser-flows';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
-import { ProcProcessStopAdapter, ProcTabProcessScanner, TabLeftoversIpcController } from '../features/resources';
+import {
+  JsonFileRecipeStore,
+  JsonFileSeenServerStore,
+  ProcProcessStopAdapter,
+  ProcTabProcessScanner,
+  TabLeftoversIpcController,
+  TmuxServerLauncher
+} from '../features/resources';
 import { resolveDefaultTmuxSocketPath } from '../features/task-tabs';
 import { resolveEnvOrConfigFile } from './bentoPaths';
 import { workspaceProjectLocator } from './buildTabHandoff';
@@ -16,19 +32,81 @@ import { workspaceProjectLocator } from './buildTabHandoff';
 export interface RunningLeftoversDeps {
   readonly taskTabRepo: TaskTabRepository;
   readonly workspaceRepo: WorkspaceRepository;
+  readonly terminalGateway: TerminalSessionGateway;
   readonly logger: BentoDiagnosticsLogger;
 }
 
-/** Servidores que a aba deixou rodando: a lista do aviso de fechar e o desligamento escolhido (R90). */
+/**
+ * Servidores que as abas deixaram rodando: a lista do aviso de fechar, o desligamento escolhido
+ * (R90) e o painel da direita, que também liga de novo.
+ */
 export function buildRunningLeftovers(deps: RunningLeftoversDeps): {
   readonly ipc: TabLeftoversIpcController;
   readonly stopper: { stop(choice: LeftoverChoice): Promise<void> };
 } {
-  const tickets = new LeftoverTickets();
   const scanner = new ProcTabProcessScanner(resolveDefaultTmuxSocketPath(), resolveEnvOrConfigFile('BENTO_BROWSER_DIR', 'browser'));
-  const list = new ListTabLeftoversUseCase(deps.taskTabRepo, scanner, workspaceProjectLocator(deps.workspaceRepo), tickets);
-  const stop = new StopTabLeftoversUseCase(tickets, new ProcProcessStopAdapter(), (names) => reportFailed(deps.logger, names));
-  return { ipc: new TabLeftoversIpcController(list), stopper: { stop: (choice) => stop.execute(choice) } };
+  const projects = workspaceProjectLocator(deps.workspaceRepo);
+  const stopAdapter = new ProcProcessStopAdapter();
+  const directory = resolveEnvOrConfigFile('BENTO_SERVERS_DIR', 'servers');
+  const recipes = new JsonFileRecipeStore(path.join(directory, 'recipes.json'));
+  const seen = new JsonFileSeenServerStore(path.join(directory, 'seen.json'));
+  const states = new ServerStates();
+
+  const tickets = new LeftoverTickets();
+  const list = new ListTabLeftoversUseCase(deps.taskTabRepo, scanner, projects, tickets);
+  const closing = new StopTabLeftoversUseCase(tickets, stopAdapter, (names) => reportFailed(deps.logger, names), seen);
+
+  // O painel tem os próprios tickets: ler a cada 10 s não invalida o aviso de fechar.
+  const panelTickets = new LeftoverTickets({ attached: true, kept: 2, reusable: true });
+  const servers = new ListServersUseCase({
+    tabs: deps.taskTabRepo,
+    scanner,
+    projects,
+    tickets: panelTickets,
+    recipes,
+    seen,
+    states,
+    secretsOf: async (root) => Object.values(await readSecrets(root)),
+    freeBytes: () => os.freemem(),
+    now: () => new Date()
+  });
+  const stop = new StopTabLeftoversUseCase(panelTickets, stopAdapter);
+  const launch = new StartServerUseCases({
+    recipes,
+    launcher: launcherOf(deps),
+    states,
+    stop,
+    wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
+    now: () => Date.now()
+  });
+  void removeForgottenServers(deps, recipes);
+  const ipc = new TabLeftoversIpcController({ list, servers, stop, launch, recipes });
+  return { ipc, stopper: { stop: async (choice) => void (await closing.execute(choice)) } };
+}
+
+function launcherOf(deps: RunningLeftoversDeps): TmuxServerLauncher {
+  return new TmuxServerLauncher({
+    terminal: deps.terminalGateway,
+    socketPath: resolveDefaultTmuxSocketPath(),
+    ownerOf: async (tabSession) => {
+      const tab = (await deps.taskTabRepo.findAll()).find((item) => item.tmuxSessionName === tabSession);
+      return { tabIndex: tab?.index ?? 0, portOffset: tab?.portOffset ?? 0 };
+    }
+  });
+}
+
+/** Na abertura: sessão de servidor religado sem receita não tem como aparecer nem ser religada. */
+async function removeForgottenServers(deps: RunningLeftoversDeps, recipes: RecipeStore): Promise<void> {
+  try {
+    const known = new Set((await recipes.all()).map((recipe) => `${RELAUNCH_SESSION_PREFIX}${recipe.id}`));
+    // Sem nenhuma receita pode ser o arquivo ilegível: não encerra nada às cegas.
+    const sessions = known.size > 0 ? await deps.terminalGateway.listSessions() : [];
+    for (const name of sessions.filter((session) => session.startsWith(RELAUNCH_SESSION_PREFIX) && !known.has(session))) {
+      await deps.terminalGateway.killSession(name);
+    }
+  } catch (error: unknown) {
+    deps.logger.error({ scope: 'resources', event: 'servers.cleanup_failed', message: 'Falha ao limpar sessões de servidor', error });
+  }
 }
 
 function reportFailed(logger: BentoDiagnosticsLogger, names: ReadonlyArray<string>): void {

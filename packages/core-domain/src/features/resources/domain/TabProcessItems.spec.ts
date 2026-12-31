@@ -29,6 +29,9 @@ function proc(pid: number, ppid: number, changes: Partial<ProcessSnapshot> = {})
     connectedTo: [],
     bashToolShell: false,
     bentoBrowser: false,
+    argv: ['node'],
+    executable: '/usr/bin/node',
+    envPort: null,
     ...changes
   };
 }
@@ -40,7 +43,7 @@ describe('o que cada aba deixou rodando', () => {
   it('servidor no terminal vira um item a partir do primeiro processo abaixo do shell, com a árvore', () => {
     const rows = [shell, proc(201, 200, { name: 'npm' }), proc(202, 201, { ports: [3333], rssBytes: 4 * MB })];
     expect(find(rows).byTab.get('bento_a')).toEqual([
-      { pid: 201, startTime: 201, name: 'node', folder: '/proj/app', memoryBytes: 5 * MB, ports: [3333], detached: false, usedBy: [], tree: [{ pid: 201, startTime: 201 }, { pid: 202, startTime: 202 }] }
+      { pid: 201, startTime: 201, name: 'node', folder: '/proj/app', memoryBytes: 5 * MB, ports: [3333], detached: false, usedBy: [], tree: [{ pid: 201, startTime: 201 }, { pid: 202, startTime: 202 }], launch: { argv: ['node'], executable: '/usr/bin/node', folder: '/proj/app', port: null } }
     ]);
   });
 
@@ -96,6 +99,18 @@ describe('o que cada aba deixou rodando', () => {
     const [mine] = find(rows).byTab.get('bento_a') ?? [];
     expect(mine).toMatchObject({ pid: 500, ports: [3333], usedBy: ['bento_b'], tree: [{ pid: 500, startTime: 500 }] });
     expect(find(rows).byTab.get('bento_b')).toMatchObject([{ pid: 501, ports: [4444] }]);
+  });
+
+  it('o que roda na sessão de um servidor religado é solto da aba dona', () => {
+    const relaunched: LiveTmux = { ...live, panes: [...live.panes, { pane: '%7', session: 'bentosrv_ab', pid: 800 }] };
+    const rows = [proc(800, 100, { name: 'sh' }), proc(801, 800, { name: 'npm', argv: ['npm run dev'] }), proc(802, 801, { ports: [3333], envPort: 3333 })];
+    const [item] = findTabProcesses(rows, { live: relaunched, openTabs: open, selfPid: 999 }).byTab.get('bento_a') ?? [];
+    expect(item).toMatchObject({ pid: 801, detached: true, launch: { argv: ['npm run dev'] } });
+  });
+
+  it('servidor aberto pelo Bash do Claude: o comando é o do filho, não o do shell dele', () => {
+    const rows = [proc(500, 1, { bashToolShell: true, argv: ['bash', '-c', 'source x'] }), proc(501, 500, { argv: ['npm run dev'] }), proc(502, 501, { ports: [5173] })];
+    expect(find(rows).byTab.get('bento_a')?.[0]?.launch.argv).toEqual(['npm run dev']);
   });
 
   it('usado por: outra aba conectada numa porta dele ou trabalhando na mesma pasta', () => {

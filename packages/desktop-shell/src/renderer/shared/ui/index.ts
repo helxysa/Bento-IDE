@@ -18,3 +18,4 @@ export { useCloseOnOutside } from './useCloseOnOutside';
 export { WorkspaceReminders, type WorkspaceRemindersProps } from './WorkspaceReminders';
 export { createViewCover, type ViewCover, ViewCoverContext, useCoverView } from './viewCover';
 export { useTabHover } from './useTabHover';
+export { useResizeFromRight } from './useResizeFromRight';

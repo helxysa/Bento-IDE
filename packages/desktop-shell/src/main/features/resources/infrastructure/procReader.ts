@@ -13,9 +13,9 @@ export interface ProcStat {
   readonly state: string;
 }
 
-export type ProcEnv = Pick<ProcessMark, 'tmux' | 'tabSession'>;
+export type ProcEnv = Pick<ProcessMark, 'tmux' | 'tabSession'> & { readonly port: number | null };
 
-const NO_MARK: ProcEnv = { tmux: null, tabSession: null };
+const NO_MARK: ProcEnv = { tmux: null, tabSession: null, port: null };
 
 /** `/proc/<pid>/stat`: o nome vem entre parênteses e pode ter espaço e parêntese. */
 export function parseStat(pid: number, text: string): ProcStat | null {
@@ -56,14 +56,19 @@ export async function readProcStats(): Promise<ProcStat[]> {
 export function parseEnviron(environ: string): ProcEnv {
   const values = new Map<string, string>();
   for (const entry of environ.split('\0')) {
-    const match = /^(TMUX|TMUX_PANE|BENTO_TAB_SESSION)=(.*)$/.exec(entry);
+    const match = /^(TMUX|TMUX_PANE|BENTO_TAB_SESSION|PORT)=(.*)$/.exec(entry);
     if (match) {
       values.set(match[1] ?? '', match[2] ?? '');
     }
   }
   const [socket, serverPid] = (values.get('TMUX') ?? '').split(',');
   const tmux = socket ? { socket, serverPid: Number(serverPid), pane: values.get('TMUX_PANE') ?? '' } : null;
-  return { tmux, tabSession: values.get('BENTO_TAB_SESSION') ?? null };
+  return { tmux, tabSession: values.get('BENTO_TAB_SESSION') ?? null, port: envPortOf(values.get('PORT')) };
+}
+
+function envPortOf(value: string | undefined): number | null {
+  const port = Number(value);
+  return Number.isInteger(port) && port > 0 ? port : null;
 }
 
 /** O ambiente não muda depois que o processo nasce: lido uma vez por `pid` + instante de início. */

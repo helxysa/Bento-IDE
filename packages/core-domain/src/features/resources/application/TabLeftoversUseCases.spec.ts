@@ -33,6 +33,7 @@ const item = (pid: number, changes: Partial<TabProcess> = {}): TabProcess => ({
   detached: true,
   usedBy: [],
   tree: [{ pid, startTime: pid * 10 }],
+  launch: { argv: ['node'], executable: '/usr/bin/node', folder: '/p/backend', port: null },
   ...changes
 });
 
@@ -99,5 +100,16 @@ describe('o que a aba deixou rodando', () => {
     const pending = slow.list.execute('a');
     await vi.advanceTimersByTimeAsync(3000);
     expect(await pending).toMatchObject({ ok: false, items: [] });
+  });
+});
+
+describe('manter no fechamento', () => {
+  it('o que ficou de fora conta como visto', async () => {
+    const tickets = new LeftoverTickets();
+    const item = (pid: number) => ({ pid, startTime: pid * 10, name: 'node', folder: '/p', memoryBytes: 1, ports: [1], detached: true, usedBy: [], tree: [{ pid, startTime: pid * 10 }], launch: { argv: [], executable: '', folder: '/p', port: null } });
+    const ticket = tickets.issue([item(1), item(2)]);
+    const mark = vi.fn(async () => undefined);
+    await new StopTabLeftoversUseCase(tickets, { stop: async () => [] }, () => undefined, { seen: async () => new Set(), mark }).execute({ ticket, pids: [1] });
+    expect(mark).toHaveBeenCalledWith(['2:20']);
   });
 });

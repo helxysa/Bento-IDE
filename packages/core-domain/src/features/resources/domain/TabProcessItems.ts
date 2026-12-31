@@ -1,3 +1,4 @@
+import { type LaunchInfo } from './RelaunchRecipe';
 import { type LiveTmux, ownerOf, type ProcessMark, type ProcessOwner } from './TabProcessOwnership';
 
 export interface ProcessSnapshot extends ProcessMark {
@@ -12,6 +13,10 @@ export interface ProcessSnapshot extends ProcessMark {
   readonly bashToolShell: boolean;
   /** Chromium do bento-browser de alguma aba. */
   readonly bentoBrowser: boolean;
+  readonly argv: ReadonlyArray<string>;
+  readonly executable: string;
+  /** `PORT` do ambiente. */
+  readonly envPort: number | null;
 }
 
 export interface TabProcess {
@@ -25,7 +30,12 @@ export interface TabProcess {
   readonly usedBy: ReadonlyArray<string>;
   /** Ele e os filhos, para encerrar mesmo depois de o pai já ter saído. */
   readonly tree: ReadonlyArray<{ readonly pid: number; readonly startTime: number }>;
+  /** Como subir outro igual; só existe no processo principal do Bento, nunca vai para a tela. */
+  readonly launch: LaunchInfo;
 }
+
+/** Sessão de um servidor religado pelo painel: o que roda nela é solto, não preso à aba. */
+export const RELAUNCH_SESSION_PREFIX = 'bentosrv_';
 
 export interface TabProcessFindings {
   readonly byTab: ReadonlyMap<string, ReadonlyArray<TabProcess>>;
@@ -130,9 +140,16 @@ function rootOf(row: ProcessSnapshot, table: Table): Root | null {
   }
   const below = chain.slice(0, paneAt);
   const session = table.paneSessions.get(chain[paneAt]?.pid ?? 0) ?? '';
+  if (session.startsWith(RELAUNCH_SESSION_PREFIX)) {
+    return rootIn(below.at(-1), owner, true);
+  }
   const underClaude = session.endsWith('_claude') || below.some((above) => above.name === 'claude');
   const process = underClaude ? [...below].reverse().find((above) => above.bashToolShell) : below.at(-1);
-  return process ? { process, owner, detached: false } : null;
+  return rootIn(process, owner, false);
+}
+
+function rootIn(process: ProcessSnapshot | undefined, owner: ProcessOwner, detached: boolean): Root | null {
+  return process ? { process, owner, detached } : null;
 }
 
 /** Sobe enquanto a marca é a mesma: encerrar o pai evita que ele recrie o filho. */
@@ -187,7 +204,12 @@ function itemOf({ process, owner, detached }: Root, table: Table): TabProcess | 
   const main = members.find((member) => member.ports.length > 0) ?? process;
   const usedBy = [...new Set([...others, ...otherTabsUsing({ members, ports, folder: main.cwd, owner }, table)])].sort();
   const tree = members.map(({ pid, startTime }) => ({ pid, startTime }));
-  return { pid: process.pid, startTime: process.startTime, name: main.name, folder: main.cwd, memoryBytes, ports, detached, usedBy, tree };
+  const launch = launchOf(process.bashToolShell ? (members.find((member) => member.ppid === process.pid) ?? main) : process);
+  return { pid: process.pid, startTime: process.startTime, name: main.name, folder: main.cwd, memoryBytes, ports, detached, usedBy, tree, launch };
+}
+
+function launchOf({ argv, executable, cwd, envPort }: ProcessSnapshot): LaunchInfo {
+  return { argv, executable, folder: cwd, port: envPort };
 }
 
 interface Used {

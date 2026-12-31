@@ -8,3 +8,5 @@ export { ResourcesIpcController } from './ipc/ResourcesIpcController';
 export { ProcProcessStopAdapter } from './infrastructure/ProcProcessStopAdapter';
 export { ProcTabProcessScanner } from './infrastructure/ProcTabProcessScanner';
 export { TabLeftoversIpcController } from './ipc/TabLeftoversIpcController';
+export { JsonFileRecipeStore, JsonFileSeenServerStore } from './infrastructure/ServerStores';
+export { TmuxServerLauncher } from './infrastructure/TmuxServerLauncher';

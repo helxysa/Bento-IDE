@@ -1,4 +1,5 @@
 import { removableDirectoriesOf, type LeftoverChoice, type TabProjectLocator, type TaskTab, type TaskTabRepository } from '../../task-tabs';
+import { type SeenServerStore } from '../domain/ServerPorts';
 import { type LeftoverTickets, type StoppableProcess } from '../domain/LeftoverTickets';
 import { type TabProcess, type TabProcessFindings } from '../domain/TabProcessItems';
 
@@ -96,22 +97,37 @@ export class ListTabLeftoversUseCase {
   }
 }
 
-/** Desliga, no fechamento da aba, o que a pessoa marcou na lista. */
+export interface StopResult {
+  /** O ticket venceu: nada foi desligado. */
+  readonly expired: boolean;
+  /** Nome do que não saiu. */
+  readonly failed: ReadonlyArray<string>;
+}
+
+/** Desliga o que a pessoa marcou na lista (no fechamento da aba ou no painel). */
 export class StopTabLeftoversUseCase {
   public constructor(
     private readonly tickets: LeftoverTickets,
     private readonly stopper: ProcessStopGateway,
-    private readonly report: (names: ReadonlyArray<string>) => void
+    private readonly report: (names: ReadonlyArray<string>) => void = () => undefined,
+    /** O que a pessoa mandou manter conta como visto. */
+    private readonly seen?: SeenServerStore
   ) {}
 
-  public async execute({ ticket, pids }: LeftoverChoice): Promise<void> {
+  public async execute({ ticket, pids }: LeftoverChoice): Promise<StopResult> {
+    const expired = !this.tickets.has(ticket);
+    const kept = this.tickets.keptBy(ticket, pids);
     const processes = this.tickets.take(ticket, pids);
+    if (kept.length > 0) {
+      await this.seen?.mark(kept).catch(() => undefined);
+    }
     if (processes.length === 0) {
-      return;
+      return { expired, failed: [] };
     }
     const failed = await this.stopper.stop(processes).catch(() => [...new Set(processes.map((item) => item.name))]);
     if (failed.length > 0) {
       this.report(failed);
     }
+    return { expired, failed };
   }
 }
