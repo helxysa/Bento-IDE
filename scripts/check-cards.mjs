@@ -96,6 +96,8 @@ async function open(width) {
     window.__commands = container.get(keys.find((key) => String(key) === 'Symbol(CommandService)'));
     window.__shell = container.get(keys.find((key) => typeof key === 'function' && key.prototype?.collapsePanel && key.prototype?.addWidget));
   });
+  // O "pronto" sai antes de o explorador existir, e abrir a lateral vazia não faz nada.
+  await page.waitForFunction(() => window.__shell.getWidgets('left').some((widget) => widget.id === 'explorer-view-container'), null, { timeout: 30_000 });
   return page;
 }
 
