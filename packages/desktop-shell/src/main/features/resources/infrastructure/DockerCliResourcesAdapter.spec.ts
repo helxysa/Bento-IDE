@@ -1,8 +1,8 @@
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import { askDocker, DOCKER_BINARY, fakeProgram } from '@bento/test-support';
 import { DockerCliResourcesAdapter, dockerErrorMessage, isAllowedDockerCommand } from './DockerCliResourcesAdapter';
 import { parseSystemDf } from './dockerDiskUsage';
 import { normalizeImageReference, parseDockerSize, parseImages, parseInspect, parseStats } from './dockerParsers';
@@ -114,9 +114,13 @@ describe('parsers do Docker', () => {
   });
 });
 
+const dockerVersion = await askDocker('version', '--format', '{{.Server.Version}}');
+
 describe('DockerCliResourcesAdapter', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-docker-'));
   afterAll(() => fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+
+  const recordTo = (log: string) => `fs.appendFileSync(${JSON.stringify(log)}, args.join(' ') + '\\n');`;
 
   it('só aceita a lista fechada de subcomandos', () => {
     for (const args of [['stats', '--no-stream', '--format', 'x'], ['volume', 'ls'], ['events'], ['start', 'db'], ['stop', 'db'], ['volume', 'rm', 'x']]) {
@@ -129,8 +133,7 @@ describe('DockerCliResourcesAdapter', () => {
 
   it('ações chamam start, stop e volume rm com o nome; nome que vira opção é recusado', async () => {
     const log = path.join(dir, 'actions.log');
-    const fake = path.join(dir, 'docker-actions');
-    fs.writeFileSync(fake, `#!/bin/sh\necho "$*" >> "${log}"\n`, { mode: 0o755 });
+    const fake = fakeProgram(path.join(dir, 'docker-actions'), recordTo(log));
     const adapter = new DockerCliResourcesAdapter(fake);
     await adapter.stop('db');
     await adapter.start('db');
@@ -142,8 +145,7 @@ describe('DockerCliResourcesAdapter', () => {
 
   it('limpeza: container rm e image rm sem -f, builder prune; referência que vira opção é recusada', async () => {
     const log = path.join(dir, 'cleanup.log');
-    const fake = path.join(dir, 'docker-cleanup');
-    fs.writeFileSync(fake, `#!/bin/sh\necho "$*" >> "${log}"\n`, { mode: 0o755 });
+    const fake = fakeProgram(path.join(dir, 'docker-cleanup'), recordTo(log));
     const adapter = new DockerCliResourcesAdapter(fake);
     await adapter.removeStoppedContainer('velho-db');
     await adapter.removeUnusedImage('ghcr.io/org/app:1');
@@ -163,8 +165,7 @@ describe('DockerCliResourcesAdapter', () => {
   });
 
   it('erro do Docker vira mensagem curta; volume preso a container desligado explica o motivo', async () => {
-    const fake = path.join(dir, 'docker-erro');
-    fs.writeFileSync(fake, '#!/bin/sh\necho "Error response from daemon: remove dados: volume is in use - [abc]" >&2\nexit 1\n', { mode: 0o755 });
+    const fake = fakeProgram(path.join(dir, 'docker-erro'), "fs.writeSync(2, 'Error response from daemon: remove dados: volume is in use - [abc]\\n'); process.exit(1);");
     await expect(new DockerCliResourcesAdapter(fake).removeVolume('dados')).rejects.toThrow('preso a um container desligado');
     expect(dockerErrorMessage({ stderr: 'Error response from daemon: No such container: x\n' })).toBe('Docker: No such container: x');
     expect(dockerErrorMessage(new Error('x'))).toBe('O Docker não respondeu.');
@@ -172,8 +173,9 @@ describe('DockerCliResourcesAdapter', () => {
 
   it('docker events: avisa a cada linha e para o processo no stop', async () => {
     const log = path.join(dir, 'events.log');
-    const fake = path.join(dir, 'docker-events');
-    fs.writeFileSync(fake, `#!/bin/sh\necho "$*" >> "${log}"\necho '{"Type":"container"}'\nexec sleep 30\n`, { mode: 0o755 });
+    // Fica aberto como o de verdade; no Windows quem o adaptador encerra é o lançador, e ele sai atrás.
+    const wait = 'setInterval(() => { try { process.kill(process.ppid, 0); } catch { process.exit(); } }, 100); setTimeout(() => process.exit(), 30_000);';
+    const fake = fakeProgram(path.join(dir, 'docker-events'), `${recordTo(log)} print('{"Type":"container"}'); ${wait}`);
     let changes = 0;
     const watch = new DockerCliResourcesAdapter(fake).watch(() => {
       changes += 1;
@@ -190,21 +192,24 @@ describe('DockerCliResourcesAdapter', () => {
     expect(await new DockerCliResourcesAdapter(path.join(dir, 'nao-existe')).snapshot()).toEqual({ available: false });
   });
 
+  it('container que sumiu entre o ps e o inspect não esconde os outros', async () => {
+    // O Docker de verdade: escreve os que achou, avisa do que falta e sai com 1.
+    const inspect = `print(${JSON.stringify(INSPECT)}); fs.writeSync(2, 'error: no such object: 0123456789ab\\n'); process.exit(1);`;
+    const fake = fakeProgram(path.join(dir, 'docker-sumiu'), `if (args[0] === 'ps') print('0123456789ab'); if (args[0] === 'inspect') { ${inspect} }`);
+    const snapshot = await new DockerCliResourcesAdapter(fake).snapshot();
+    expect(snapshot.available && snapshot.containers.map((item) => item.name)).toEqual(['tech-labs-devtools-saml-idp-1', 'solto']);
+  });
+
   it('lê com um docker falso e só chama subcomandos de leitura', async () => {
     const log = path.join(dir, 'calls.log');
-    const fake = path.join(dir, 'docker');
     fs.writeFileSync(path.join(dir, 'inspect.json'), INSPECT);
     fs.writeFileSync(path.join(dir, 'stats.txt'), STATS);
     fs.writeFileSync(path.join(dir, 'df.json'), SYSTEM_DF);
     fs.writeFileSync(path.join(dir, 'images.txt'), IMAGES);
-    fs.writeFileSync(
-      fake,
-      `#!/bin/sh\necho "$*" >> "${log}"\ncase "$1" in\n` +
-        `ps) echo f21923c93deab9c7cb4ff11f104ed6746ed2b8424be0a95ea67990da59394cad ;;\n` +
-        `inspect) cat "${dir}/inspect.json" ;;\nstats) cat "${dir}/stats.txt" ;;\n` +
-        `system) cat "${dir}/df.json" ;;\nimage) cat "${dir}/images.txt" ;;\nesac\n`,
-      { mode: 0o755 }
-    );
+    const answers = { ps: 'ids.txt', inspect: 'inspect.json', stats: 'stats.txt', system: 'df.json', image: 'images.txt' };
+    fs.writeFileSync(path.join(dir, 'ids.txt'), 'f21923c93deab9c7cb4ff11f104ed6746ed2b8424be0a95ea67990da59394cad');
+    const answer = `print(fs.readFileSync(${JSON.stringify(`${dir}/`)} + ${JSON.stringify(answers)}[args[0]], 'utf8'));`;
+    const fake = fakeProgram(path.join(dir, 'docker'), recordTo(log) + answer);
     const adapter = new DockerCliResourcesAdapter(fake);
     const snapshot = await adapter.snapshot();
     expect(snapshot.available && snapshot.containers.map((item) => [item.name, item.sizeBytes])).toEqual([
@@ -219,17 +224,8 @@ describe('DockerCliResourcesAdapter', () => {
     expect(fs.readFileSync(log, 'utf8')).toContain('stats --no-stream');
   });
 
-  const hasDocker = (() => {
-    try {
-      execFileSync('docker', ['version', '--format', '{{.Server.Version}}'], { stdio: 'ignore', timeout: 5000 });
-      return true;
-    } catch {
-      return false;
-    }
-  })();
-
-  it.skipIf(!hasDocker)('Docker de verdade: lê sem erro', async () => {
-    const snapshot = await new DockerCliResourcesAdapter().snapshot();
+  it.skipIf(!dockerVersion)('Docker de verdade: lê sem erro', async () => {
+    const snapshot = await new DockerCliResourcesAdapter(DOCKER_BINARY).snapshot();
     expect(snapshot.available).toBe(true);
   }, 30_000);
 });

@@ -1,5 +1,5 @@
-import { buildIdeGuidance, competingBrowserArgs, type ToolsSettingsDto, worktreeDenyRules } from '@bento/core-domain';
-import { shellQuote } from './TmuxCliSessionAdapter';
+import { buildIdeGuidance, competingBrowserArgs, competingBrowserDenials, type SessionCommand, type ToolsSettingsDto, worktreeDenyRules } from '@bento/core-domain';
+import { programCall } from '../../../shared/programCall';
 
 export interface ConversationFlags {
   /** Conversa da aba a retomar (`--resume`); null = `--continue` da pasta. */
@@ -18,8 +18,8 @@ export interface ClaudeCommandOptions extends Partial<ConversationFlags> {
   /** MCPs da pessoa e do projeto que a conta não tem (R81). */
   readonly extraMcpConfig?: string | null;
   /**
-   * Pedido da aba aberta pelo `open_tab` (argumento posicional: `claude "<pedido>"` abre a sessão
-   * interativa já com a mensagem, conferido no `claude --help`). Só na conversa nova, nunca na retomada.
+   * Pedido com que o Claude abre: aba do `open_tab` ou comentário da Revisão (argumento posicional:
+   * `claude "<pedido>"` abre a sessão interativa já com a mensagem, conferido no `claude --help`).
    */
   readonly initialPrompt?: string;
 }
@@ -37,18 +37,22 @@ export function buildClaudeCommand(
   mcpConfig: string | null,
   settings: ToolsSettingsDto,
   options: ClaudeCommandOptions = {}
-): string {
+): SessionCommand {
   const { resume = false, resumeId = null, sessionId = null } = options;
   const flags = claudeFlags(mcpConfig, settings, options);
   // Pedido inicial (`open_tab`) logo depois do binário: as listas (`--disallowedTools`) comeriam o que viesse depois.
   const prompt = options.initialPrompt ? [options.initialPrompt] : [];
-  const fresh = [claudeBin, ...prompt, ...(sessionId ? ['--session-id', sessionId] : []), ...flags].map(shellQuote).join(' ');
-  if (resume && resumeId) {
-    const notice = `printf '\\n%s\\n\\n' ${shellQuote(RESUME_FAILED_NOTICE)}`;
-    return `${[claudeBin, '--resume', resumeId, ...flags].map(shellQuote).join(' ')} || { ${notice}; ${fresh}; }`;
+  const fresh = [...(sessionId ? ['--session-id', sessionId] : []), ...flags];
+  if (!resume) {
+    return { kind: 'program', run: programCall(claudeBin, [...prompt, ...fresh]) };
   }
-  // Sem conversa para continuar (pasta ou conta trocada), o CLI sai com erro: abre uma nova.
-  return resume ? `${[claudeBin, '--continue', ...flags].map(shellQuote).join(' ')} || ${fresh}` : fresh;
+  // Sem conversa para continuar (pasta ou conta trocada), o CLI sai com erro: abre uma nova. Sem o pedido:
+  // o Claude que cai no meio do trabalho também passa por aqui, e ele rodaria de novo sozinho.
+  return {
+    kind: 'program',
+    run: programCall(claudeBin, [...prompt, ...(resumeId ? ['--resume', resumeId] : ['--continue']), ...flags]),
+    fallback: { run: programCall(claudeBin, fresh), notice: resumeId ? RESUME_FAILED_NOTICE : null }
+  };
 }
 
 function claudeFlags(
@@ -57,8 +61,9 @@ function claudeFlags(
   { cliSettings = null, paramRules = true, extraMcpConfig = null }: ClaudeCommandOptions
 ): string[] {
   const flags: string[] = [];
-  if (cliSettings) {
-    flags.push('--settings', JSON.stringify(cliSettings));
+  const sessionSettings = withDenials(cliSettings, settings);
+  if (sessionSettings) {
+    flags.push('--settings', JSON.stringify(sessionSettings));
   }
   // Sem --mcp-config não há bento-browser; CLI antigo leria a regra por parâmetro como a ferramenta inteira.
   const worktreeRules = worktreeDenyRules(mcpConfig !== null, paramRules);
@@ -71,4 +76,14 @@ function claudeFlags(
     flags.push('--append-system-prompt', buildIdeGuidance(settings));
   }
   return flags;
+}
+
+function withDenials(cliSettings: Record<string, unknown> | null, settings: ToolsSettingsDto): Record<string, unknown> | null {
+  const denials = competingBrowserDenials(settings);
+  if (denials.length === 0) {
+    return cliSettings;
+  }
+  const already = (cliSettings?.deniedMcpServers ?? []) as ReadonlyArray<{ serverName?: string }>;
+  const missing = denials.filter(({ serverName }) => !already.some((denied) => denied.serverName === serverName));
+  return { ...cliSettings, deniedMcpServers: [...already, ...missing] };
 }

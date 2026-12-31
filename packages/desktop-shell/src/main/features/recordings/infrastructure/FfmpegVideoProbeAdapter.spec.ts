@@ -3,10 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { afterAll, describe, expect, it } from 'vitest';
+import { fakeProgram, findTestChromium, findTestFfmpeg, testProcessTrees } from '@bento/test-support';
 import { HeadlessBrowserProcess } from '../../browser-preview/infrastructure/HeadlessBrowserProcess';
-import { findChromiumBinary } from '../../browser-preview/infrastructure/ChromiumLocator';
 import { judgeVideo } from '../../ide-mcp/application/tools/videoChecks';
-import { findPlaywrightFfmpeg } from './FfmpegGifAdapter';
 import { FfmpegVideoProbeAdapter, parseFfmpegInfo } from './FfmpegVideoProbeAdapter';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-probe-'));
@@ -36,24 +35,23 @@ describe('FfmpegVideoProbeAdapter', () => {
     await expect(new FfmpegVideoProbeAdapter(async () => null).inspect('a.webm')).rejects.toThrow('playwright install ffmpeg');
   });
 
-  it.skipIf(!fs.existsSync('/bin/sh'))('arquivo que não é vídeo: erro claro', async () => {
-    const fake = path.join(dir, 'ffmpeg-falso');
-    fs.writeFileSync(fake, '#!/bin/sh\necho "Invalid data found" >&2\nexit 1\n', { mode: 0o755 });
+  it('arquivo que não é vídeo: erro claro', async () => {
+    const fake = fakeProgram(path.join(dir, 'ffmpeg-falso'), "fs.writeSync(2, 'Invalid data found\\n'); process.exit(1);");
     fs.writeFileSync(path.join(dir, 'x.webm'), 'x');
     await expect(new FfmpegVideoProbeAdapter(async () => fake).inspect(path.join(dir, 'x.webm'))).rejects.toThrow('não reconheceu');
   });
 });
 
-const ffmpeg = await findPlaywrightFfmpeg();
-const binary = await findChromiumBinary();
+const ffmpeg = await findTestFfmpeg();
+const binary = await findTestChromium();
 
 /** Vídeos gravados de verdade pelo Playwright (como o browser_start_video faz) e conferidos pelo ffmpeg dele. */
 describe.skipIf(!ffmpeg || !binary)('FfmpegVideoProbeAdapter (gravações reais)', () => {
-  const probe = new FfmpegVideoProbeAdapter();
+  const probe = new FfmpegVideoProbeAdapter(async () => ffmpeg);
   const ANIMATED = '<body style="background:#fff;font:40px sans-serif"><h1 id="h">0</h1><script>let i = 0; setInterval(() => { h.textContent = i++; }, 50);</script>';
 
   async function record(options: { viewport: { width: number; height: number }; size: { width: number; height: number }; ms: number }): Promise<string> {
-    const chrome = new HeadlessBrowserProcess({ binary: binary ?? '', port: 0, profileDir: fs.mkdtempSync(path.join(dir, 'profile-')) });
+    const chrome = new HeadlessBrowserProcess({ processes: testProcessTrees, binary: binary ?? '', port: 0, profileDir: fs.mkdtempSync(path.join(dir, 'profile-')) });
     const endpoint = (await chrome.start(() => undefined)).httpUrl;
     try {
       const browser = await chromium.connectOverCDP(endpoint);

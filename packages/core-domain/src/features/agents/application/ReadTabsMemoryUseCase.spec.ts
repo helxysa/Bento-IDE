@@ -29,14 +29,13 @@ function repo(tabs: ReadonlyArray<TaskTab>): TaskTabRepository {
     findAll: async () => tabs,
     findByProject: async () => tabs,
     findById: async () => null,
-    save: async () => undefined,
-    saveMany: async () => undefined,
+    update: async (change) => change([]),
     delete: async () => undefined
   };
 }
 
 const MB = 1024 * 1024;
-const part = (claude: number, terminal: number) => ({ claude, browser: 0, commandTerminals: 0, commandTerminalCount: 0, terminal, total: claude + terminal });
+const part = (claude: number, terminal: number) => ({ claude, browser: 0, commandTerminals: 0, detached: 0, commandTerminalCount: 0, terminal, total: claude + terminal });
 
 function sources(counter: { reads: number } = { reads: 0 }) {
   return {

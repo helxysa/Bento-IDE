@@ -37,7 +37,7 @@ export function ClaudeAccountsSettingsModal({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[84vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-[#1e2026] shadow-2xl"
+        className="flex max-h-[84vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-controle shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3.5">

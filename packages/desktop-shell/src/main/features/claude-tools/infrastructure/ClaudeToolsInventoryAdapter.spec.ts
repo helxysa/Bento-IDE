@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { windowsOnly } from '@bento/test-support';
 import { AccountToolsProjectionAdapter } from './AccountToolsProjectionAdapter';
 import { ClaudeToolsInventoryAdapter } from './ClaudeToolsInventoryAdapter';
 
@@ -54,6 +55,15 @@ describe('o que a pessoa e o projeto têm instalado', () => {
     expect(found.mcps.map((mcp) => mcp.name).sort()).toEqual(['docs', 'gitlab', 'serena']);
   });
 
+  windowsOnly('o Claude do Windows escreve a mesma pasta de dois jeitos').it('acha o que é do projeto com a pasta escrita com / ou com \\', async () => {
+    const written = at('proj').replaceAll('\\', '/');
+    await json(at('user.json'), { projects: { [at('proj')]: { enabledMcpjsonServers: ['docs'] }, [written]: { mcpServers: { serena: { command: 's' } } } } });
+    await json(at('user', 'plugins', 'installed_plugins.json'), { plugins: { 'local@m': [{ scope: 'project', projectPath: written, version: '1' }] } });
+    const found = await inventory().read({ workspaceDirectory: at('wt'), configDir: at('accounts', 'a') });
+    expect(found.plugins.map((plugin) => plugin.id)).toEqual(['local@m']);
+    expect(found.mcps.map((mcp) => mcp.name).sort()).toEqual(['docs', 'serena']);
+  });
+
   it('leva para a conta sem mexer no que é dela, e tira o que saiu da origem', async () => {
     const account = at('accounts', 'a');
     const projection = new AccountToolsProjectionAdapter(at('accounts'));
@@ -63,7 +73,8 @@ describe('o que a pessoa e o projeto têm instalado', () => {
     expect(await projection.apply(account, await inventory().read(target))).toEqual([]);
     const registry = await read(path.join(account, 'plugins', 'installed_plugins.json'));
     expect(Object.keys(registry['plugins'] ?? {}).sort()).toEqual(['local@m', 'mine@m', 'super@m']);
-    expect(await fs.readlink(path.join(account, 'skills', 'handoff'))).toBe(at('user', 'skills', 'handoff'));
+    expect((await fs.lstat(path.join(account, 'skills', 'handoff'))).isSymbolicLink()).toBe(true);
+    expect(await fs.realpath(path.join(account, 'skills', 'handoff'))).toBe(await fs.realpath(at('user', 'skills', 'handoff')));
 
     await json(at('user', 'plugins', 'installed_plugins.json'), { plugins: {} });
     await fs.rm(at('user', 'skills', 'handoff'), { recursive: true, maxRetries: 5 });

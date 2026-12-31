@@ -1,13 +1,12 @@
-import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { type CatalogSkill, type InstalledSkillState, isBentoSkillName, type ProjectSkillsGateway } from '@bento/core-domain';
+import { type GitRunner } from '../../../shared/gitRunner';
+import { removeTree, renameWithRetry } from '../../../shared/heldFiles';
+import { type SharedFiles } from '../../../shared/sharedFiles';
 import { addExcludeEntries, linkProjectSkills, removeExcludeEntries } from '../../task-tabs';
 import { readSkillMarker, SKILL_MARKER_FILE, skillFolderHash, skillMarkerContent } from './skillFolder';
-
-const execFileAsync = promisify(execFile);
 
 export interface SkillSource {
   folderOf(name: string): string;
@@ -46,7 +45,8 @@ interface SkillPaths {
 export class FsProjectSkillsAdapter implements ProjectSkillsGateway {
   public constructor(
     private readonly source: SkillSource,
-    private readonly gitBinary = 'git'
+    private readonly git: GitRunner,
+    private readonly files: SharedFiles
   ) {}
 
   public async inspect(projectDirectory: string, name: string): Promise<InstalledSkillState> {
@@ -75,10 +75,10 @@ export class FsProjectSkillsAdapter implements ProjectSkillsGateway {
       await fs.cp(this.source.folderOf(skill.name), temp, { recursive: true });
       const hash = await skillFolderHash(temp);
       await fs.writeFile(path.join(temp, SKILL_MARKER_FILE), skillMarkerContent(skill.name, { version: skill.version, hash }), 'utf-8');
-      await fs.rm(paths.dir, { recursive: true, force: true });
-      await fs.rename(temp, paths.dir);
+      await removeTree(paths.dir);
+      await renameWithRetry(temp, paths.dir);
     } finally {
-      await fs.rm(temp, { recursive: true, force: true });
+      await removeTree(temp);
     }
     await this.exclude(paths, 'add');
   }
@@ -89,7 +89,7 @@ export class FsProjectSkillsAdapter implements ProjectSkillsGateway {
     if (!state.marker) {
       throw new Error(`.claude/skills/${name} não tem a marca do Bento: ela fica como está.`);
     }
-    await fs.rm(paths.dir, { recursive: true, force: true });
+    await removeTree(paths.dir);
     await this.exclude(paths, 'remove');
   }
 
@@ -99,7 +99,7 @@ export class FsProjectSkillsAdapter implements ProjectSkillsGateway {
       const real = await fs.realpath(directory).catch(() => null);
       if (real !== null && real !== root) {
         // Melhor esforço: a worktree que não ganha o link continua funcionando, só sem a skill.
-        await linkProjectSkills(this.gitBinary, root, real).catch(() => undefined);
+        await linkProjectSkills({ git: this.git, files: this.files }, root, real).catch(() => undefined);
       }
     }
   }
@@ -126,7 +126,7 @@ export class FsProjectSkillsAdapter implements ProjectSkillsGateway {
 
   private async repositoryOf(root: string): Promise<{ readonly topLevel: string; readonly commonGitDir: string } | null> {
     try {
-      const { stdout } = await execFileAsync(this.gitBinary, ['-C', root, 'rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir'], { encoding: 'utf-8' });
+      const stdout = await this.git(root, ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir']);
       const [topLevel, commonGitDir] = stdout.split('\n').map((line) => line.trim());
       if (!topLevel || !commonGitDir) {
         return null;

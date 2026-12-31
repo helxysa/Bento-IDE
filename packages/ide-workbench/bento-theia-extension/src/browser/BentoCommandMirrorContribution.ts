@@ -1,10 +1,14 @@
-import { ApplicationShell, type FrontendApplicationContribution, MessageLoop, Widget } from '@theia/core/lib/browser';
+import { ApplicationShell, type FrontendApplicationContribution } from '@theia/core/lib/browser';
 import { type TabBarToolbarContribution, type TabBarToolbarRegistry } from '@theia/core/lib/browser/shell/tab-bar-toolbar';
 import { type CommandContribution, type CommandRegistry } from '@theia/core/lib/common/command';
+import { OS } from '@theia/core/lib/common/os';
 import { inject, injectable } from '@theia/core/shared/inversify';
 import { TerminalService } from '@theia/terminal/lib/browser/base/terminal-service';
 import { type TerminalWidget } from '@theia/terminal/lib/browser/base/terminal-widget';
+import { type TerminalWidgetImpl } from '@theia/terminal/lib/browser/terminal-widget-impl';
 import { commandTerminalId, isCommandTerminalId } from './commandMirror.js';
+import { followConsoleResize } from './consoleResize.js';
+import { remeasure } from './luminoRelayout.js';
 import { isBottomTerminalId } from './terminalToggle.js';
 import { keepTerminalFitting, type FittableTerminal } from './terminalFit.js';
 import { guardTerminalRendering, type TerminalInternals } from './terminalWebgl.js';
@@ -58,8 +62,9 @@ export class BentoCommandMirrorContribution implements FrontendApplicationContri
     // Terminais de comando sem WebGL; os outros (Claude incluído) sobrevivem à perda do contexto.
     const guard = (widget: TerminalWidget) => {
       guardTerminalRendering(widget as unknown as TerminalInternals, isCommandTerminalId(widget.id));
+      followConsoleResize((widget as TerminalWidgetImpl).getTerminal(), OS.backend.isWindows);
       // E todo terminal refaz o ajuste quando a célula muda de tamanho (R85).
-      keepTerminalFitting(widget as unknown as FittableTerminal, () => MessageLoop.sendMessage(widget as unknown as Widget, Widget.ResizeMessage.UnknownSize));
+      keepTerminalFitting(widget as unknown as FittableTerminal, () => remeasure(widget));
     };
     this.terminals.all.forEach(guard);
     this.terminals.onDidCreateTerminal(guard);

@@ -16,7 +16,8 @@ describe('ExplorerScopeIpcController', () => {
     real = path.join(folder, 'mae');
     link = path.join(folder, 'atalho');
     await mkdir(real);
-    await symlink(real, link);
+    // Junction no Windows (não exige administrador); no Linux o tipo é ignorado.
+    await symlink(real, link, 'junction');
   });
 
   afterAll(async () => {

@@ -52,8 +52,7 @@ describe('ListAgentsOverviewUseCase', () => {
       {
         findByProject: async () => [tab('t2', 2, 's2', 'Aba 2'), tab('t1', 1, 's1', 'Aba 1'), tab('t3', 3, 's3', 'Aba 3')],
         findById: async () => null,
-        save: async () => undefined,
-        saveMany: async () => undefined,
+        update: async (change) => change([]),
         delete: async () => undefined
       },
       { probeAll: async () => probes },

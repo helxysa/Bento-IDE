@@ -1,3 +1,4 @@
+import { programName } from '../../../shared/programName';
 import { isCommandSessionOf } from './TabSessions';
 
 /**
@@ -53,7 +54,11 @@ export function commandsToSettle<T extends RestorableCommand>(records: ReadonlyA
 const DANGEROUS_PROGRAMS = new Set([
   'sudo', 'su', 'doas', 'pkexec', 'rm', 'rmdir', 'unlink', 'shred', 'dd', 'truncate', 'mv', 'chmod', 'chown',
   'fdisk', 'parted', 'wipefs', 'kill', 'pkill', 'killall', 'reboot', 'shutdown', 'poweroff', 'halt',
-  'sh', 'bash', 'zsh', 'fish', 'eval', 'exec', 'xargs', 'source', '.', 'ssh', 'scp', 'rsync'
+  'sh', 'bash', 'zsh', 'fish', 'eval', 'exec', 'xargs', 'source', '.', 'ssh', 'scp', 'rsync',
+  // PowerShell e cmd, com os apelidos.
+  'remove-item', 'ri', 'del', 'erase', 'rd', 'move-item', 'mi', 'move', 'rename-item', 'rni', 'ren', 'set-content', 'clear-content', 'clc', 'out-file',
+  'stop-process', 'spps', 'taskkill', 'stop-service', 'stop-computer', 'restart-computer', 'diskpart', 'reg', 'sc', 'runas',
+  'cmd', 'powershell', 'pwsh', 'wsl', 'invoke-expression', 'iex', 'invoke-command', 'icm', 'start-process', 'saps', 'start', 'foreach-object', 'foreach', '%', 'where-object', '?'
 ]);
 
 /**
@@ -61,18 +66,20 @@ const DANGEROUS_PROGRAMS = new Set([
  * apagar, resetar, aplicar (`terraform apply`), seed, upgrade/downgrade (alembic) e afins.
  */
 const DANGEROUS_WORDS = /mkfs|migrat|deploy|push|drop|publish|release|destroy|delete|truncate|purge|prune|reset|rollback|upgrade|downgrade|seed|apply|wipe|format|clean/i;
-/** Subcomandos que apagam ou matam (`docker rm`, `docker kill`, `kubectl delete`). */
-const DANGEROUS_SUBCOMMANDS = new Set(['rm', 'rmi', 'kill', 'del']);
-const SEGMENT_SPLIT = /&&|\|\||[;|&\n]/;
-const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=\S*$/;
+/** Subcomandos que apagam ou matam (`docker rm`, `docker kill`), também dentro de aspas (`concurrently "docker rm x"`). */
+const DANGEROUS_SUBCOMMANDS = /(?<![^\s"'])(?:rm|rmi|kill|del)(?![^\s"'])/;
+/** Onde começa outro comando: também dentro de bloco, de parênteses e depois de `then`, `do` e `else`. */
+const SEGMENT_SPLIT = /&&|\|\||[;|&\n(){}]|\b(?:then|do|else)\b/;
+/** Uma palavra, com o que estiver entre aspas junto (`"C:\Program Files\x.exe"`). */
+const WORD = /(?:"[^"]*"|'[^']*'|[^\s"'])+|\S/g;
+const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 /** Redirecionamentos que não gravam arquivo. */
-const HARMLESS_REDIRECTS = /\d?>\s*\/dev\/null|\d?>&\d|&>\s*\/dev\/null/g;
+const HARMLESS_REDIRECTS = /\d?>\s*(?:\/dev\/null|\$null)|\d?>&\d|&>\s*\/dev\/null/g;
 
 function dangerousSegment(segment: string): boolean {
-  const all = segment.trim().split(/\s+/).filter((word) => word.length > 0);
+  const all = segment.match(WORD) ?? [];
   const words = all.slice(Math.max(0, all.findIndex((word) => !ENV_ASSIGNMENT.test(word))));
-  const program = words[0]?.slice(words[0].lastIndexOf('/') + 1) ?? '';
-  return DANGEROUS_PROGRAMS.has(program) || words.some((word) => DANGEROUS_SUBCOMMANDS.has(word) || DANGEROUS_WORDS.test(word));
+  return DANGEROUS_PROGRAMS.has(programName(words[0] ?? '').toLowerCase()) || words.some((word) => DANGEROUS_SUBCOMMANDS.test(word) || DANGEROUS_WORDS.test(word));
 }
 
 /**

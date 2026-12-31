@@ -66,7 +66,7 @@ async function tool(name: string, args: unknown): Promise<{ text: string; isErro
 }
 
 beforeAll(() => {
-  base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-tools-')));
+  base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-tools-')));
   root = path.join(base, 'proj');
   fs.mkdirSync(root);
   file = path.join(root, 'a.ts');
@@ -192,7 +192,7 @@ describe('gravações: GIF e fluxo no Quadro', () => {
     fs.writeFileSync(path.join(root, '.bento', 'gravacoes', 'fluxo.webm'), 'x');
     const ok = await tool('convert_video_to_gif', { video: '.bento/gravacoes/fluxo.webm' });
     expect(ok.isError).toBe(false);
-    expect(JSON.parse(ok.text)).toMatchObject({ gif: path.join('.bento', 'gravacoes', 'fluxo.gif'), frames: 3 });
+    expect(JSON.parse(ok.text)).toMatchObject({ gif: '.bento/gravacoes/fluxo.gif', frames: 3 });
     expect((await tool('convert_video_to_gif', { video: '/etc/passwd' })).isError).toBe(true);
     expect((await tool('convert_video_to_gif', { video: '.bento/gravacoes/fluxo.webm', output: 'a.png' })).isError).toBe(true);
     expect(gifCalls).toHaveLength(1);

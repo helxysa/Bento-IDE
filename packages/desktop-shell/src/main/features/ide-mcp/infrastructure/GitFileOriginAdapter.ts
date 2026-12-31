@@ -1,9 +1,9 @@
-import { execFile } from 'node:child_process';
 import path from 'node:path';
-import { promisify } from 'node:util';
+import { sameDirectory } from '@bento/core-domain';
+import { type GitRunner } from '../../../shared/gitRunner';
+import { realDirectory } from '../../../shared/realDirectory';
 import { type FileOriginGateway } from '../application/ToolTypes';
 
-const execFileAsync = promisify(execFile);
 const CACHE_TTL_MS = 5_000;
 const CACHE_MAX_ENTRIES = 64;
 const GIT_TIMEOUT_MS = 3_000;
@@ -12,11 +12,6 @@ interface Checkout {
   readonly top: string;
   readonly branch: string;
 }
-
-type GitRunner = (cwd: string, args: ReadonlyArray<string>) => Promise<string>;
-
-const defaultRunner: GitRunner = async (cwd, args) =>
-  (await execFileAsync('git', ['-C', cwd, ...args], { encoding: 'utf-8', timeout: GIT_TIMEOUT_MS })).stdout;
 
 /**
  * Diz de onde vem um arquivo fora da pasta da aba: qual checkout dentro da pasta vinculada e em
@@ -27,16 +22,16 @@ export class GitFileOriginAdapter implements FileOriginGateway {
   private readonly cache = new Map<string, { readonly at: number; readonly value: Checkout | null }>();
 
   public constructor(
-    private readonly runGit: GitRunner = defaultRunner,
+    private readonly git: GitRunner,
     private readonly now: () => number = Date.now
   ) {}
 
   public async describe(absolutePath: string, projectDirectory: string): Promise<string> {
     const checkout = await this.checkoutOf(path.dirname(absolutePath));
     if (!checkout) {
-      return path.dirname(absolutePath) === projectDirectory ? 'raiz do projeto, fora de git' : 'fora de git';
+      return sameDirectory(path.dirname(absolutePath), projectDirectory) ? 'raiz do projeto, fora de git' : 'fora de git';
     }
-    return `${this.placeOf(checkout.top, projectDirectory)} · branch ${checkout.branch}`;
+    return `${this.placeOf(checkout.top, await realDirectory(projectDirectory))} · branch ${checkout.branch}`;
   }
 
   private placeOf(top: string, projectDirectory: string): string {
@@ -63,7 +58,7 @@ export class GitFileOriginAdapter implements FileOriginGateway {
 
   private async query(directory: string): Promise<Checkout | null> {
     try {
-      const [top, ref] = (await this.runGit(directory, ['rev-parse', '--show-toplevel', '--abbrev-ref', 'HEAD'])).trim().split('\n');
+      const [top, ref] = (await this.git(directory, ['rev-parse', '--show-toplevel', '--abbrev-ref', 'HEAD'], { timeout: GIT_TIMEOUT_MS })).trim().split('\n');
       if (!top || !ref) {
         return null;
       }

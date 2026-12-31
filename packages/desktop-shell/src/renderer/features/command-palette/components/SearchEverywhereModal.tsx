@@ -52,7 +52,7 @@ export function SearchEverywhereModal({ palette }: SearchEverywhereModalProps) {
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="flex w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-[#1e2026] shadow-2xl"
+        className="flex w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-controle shadow-2xl"
       >
         <div className="flex items-center gap-2.5 border-b border-white/[0.07] px-4 py-3">
           <Search size={15} strokeWidth={1.6} className="shrink-0 text-zinc-400" />
@@ -124,7 +124,7 @@ export function SearchEverywhereModal({ palette }: SearchEverywhereModalProps) {
           )}
         </div>
 
-        <footer className="flex items-center justify-between border-t border-white/[0.06] bg-[#1b1d23] px-4 py-2 text-[10px] text-zinc-500">
+        <footer className="flex items-center justify-between border-t border-white/[0.06] bg-cartao px-4 py-2 text-[10px] text-zinc-500">
           <span>↑↓ navegar • Enter abrir</span>
           <span>Ctrl+K ou Shift+Shift</span>
         </footer>

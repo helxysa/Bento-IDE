@@ -11,10 +11,11 @@ const workspace: AgentWorkspaceDto = {
   workspaceId: 'w1', workspaceName: 'Um', color: null, reminders: [],
   projects: [alfa, { projectId: 'p2', projectName: 'gama', agents: [] }]
 };
+const organize = { canMoveUp: false, canMoveDown: true, onMove: () => undefined, onColor: () => undefined };
 const count = (html: string, part: string) => html.split(part).length - 1;
 
 const render = (expanded: boolean, value = workspace, here = 'w1') =>
-  renderToStaticMarkup(<SidebarWorkspace workspace={value} expanded={expanded} current={{ workspaceId: here, projectId: 'p1', tabId: 't1' }} memory={new Map()} onToggle={() => undefined} onSelect={() => undefined} />);
+  renderToStaticMarkup(<SidebarWorkspace workspace={value} expanded={expanded} current={{ workspaceId: here, projectId: 'p1', tabId: 't1' }} memory={new Map()} onToggle={() => undefined} onSelect={() => undefined} organize={organize} onOpenBoard={() => undefined} />);
 
 type Props = { readonly 'data-testid'?: string; readonly onClick?: () => void; readonly children?: ReactNode };
 
@@ -77,7 +78,7 @@ describe('linha de workspace da lateral', () => {
   it('seta e nome numa peça só: o nome entra no outro workspace; no atual, abre e fecha a lista', () => {
     const calls: string[] = [];
     const clickName = (currentWorkspaceId: string) => {
-      const element = SidebarWorkspace({ workspace, expanded: false, current: { workspaceId: currentWorkspaceId, projectId: 'p1', tabId: 't1' }, memory: new Map(), onToggle: () => calls.push('lista'), onSelect: (target) => calls.push(`entra ${target.workspaceId}`) });
+      const element = SidebarWorkspace({ workspace, expanded: false, current: { workspaceId: currentWorkspaceId, projectId: 'p1', tabId: 't1' }, memory: new Map(), onToggle: () => calls.push('lista'), onSelect: (target) => calls.push(`entra ${target.workspaceId}`), organize, onOpenBoard: () => undefined });
       find(element, 'sidebar-workspace-w1')?.onClick?.();
     };
     clickName('outro');
@@ -85,9 +86,17 @@ describe('linha de workspace da lateral', () => {
     expect(calls).toEqual(['entra w1', 'lista']);
   });
 
+  it('à direita, nesta ordem: lembretes, Ordem e cor, Quadro e a seta, sempre à vista', () => {
+    const html = render(false);
+    const order = ['sidebar-workspace-w1', 'sidebar-reminders-Um', 'sidebar-organize-workspace-Um', 'sidebar-open-board-Um', 'sidebar-expand-w1'].map((id) => html.indexOf(`data-testid="${id}"`));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(html).not.toContain('opacity-0');
+  });
+
   it('a dica traz conversa, branch e memória', () => {
     const MB = 1024 ** 2;
-    const memory = { tabId: 't1', claude: 700 * MB, browser: 0, terminal: 0, commandTerminals: 0, commandTerminalCount: 0, total: 700 * MB, view: 300 * MB, all: 1000 * MB };
+    const memory = { tabId: 't1', claude: 700 * MB, browser: 0, terminal: 0, commandTerminals: 0, commandTerminalCount: 0, detached: 0, total: 700 * MB, view: 300 * MB, all: 1000 * MB };
     expect(tabRowHint(agent, memory, 'alfa')).toContain('aba 1 · raiz · pasta alfa');
     expect(tabRowHint(agent, memory)).toBe('api — conversa: corrigir login\naba 1 · raiz\n1000 MB · Memória: Claude e MCPs 700 MB · Editor 300 MB');
   });

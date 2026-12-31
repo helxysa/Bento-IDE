@@ -2,7 +2,9 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { isWindowsPath } from '@bento/core-domain';
 import { resolveNodeRuntime } from '../../../shared/nodeRuntime';
+import { type ProcessTrees } from '../../../shared/processTrees';
 import { pickTheiaPort, type TheiaPortChoice } from './theiaPort';
 
 function checkServerReady(url: string): Promise<boolean> {
@@ -35,16 +37,12 @@ async function waitForServer(url: string, timeoutMs: number, exited: () => boole
 }
 
 /**
- * Em dev o Theia roda de `src-gen` (usa o node_modules do repositório); no executável só existe o
- * `lib/` empacotado pelo `theia build`, que roda sozinho.
+ * O Theia roda sempre do `lib/` empacotado pelo `theia build`, em dev e no executável. Do `src-gen`
+ * nenhuma extensão com código ativa: o Theia tropeça nos próprios JSON do cache do Node (`removeFromCache`).
  */
 export function findBackendEntry(theiaAppDir: string): string {
-  const candidates = [
-    path.join(theiaAppDir, 'src-gen', 'backend', 'main.js'),
-    path.join(theiaAppDir, 'lib', 'backend', 'main.js')
-  ];
-  const entry = candidates.find((candidate) => fs.existsSync(candidate));
-  if (!entry) {
+  const entry = path.join(theiaAppDir, 'lib', 'backend', 'main.js');
+  if (!fs.existsSync(entry)) {
     throw new Error(`Backend do Eclipse Theia não encontrado em "${theiaAppDir}". Execute yarn build:ide.`);
   }
   return entry;
@@ -63,25 +61,19 @@ export function theiaBackendArgs(backendEntry: string, port: number, theiaAppDir
   ];
 }
 
-/** Arquivos que o backend do Theia lê (abas, socket do tmux, contas) e onde a porta preferida fica gravada. */
-export interface TheiaBackendFiles {
-  readonly tabsFilePath: string;
-  readonly tmuxSocketPath: string;
-  readonly claudeAccountsPath: string;
-  readonly portFile: string;
+/** O Theia lê a pasta do `#` como caminho de URI: `/C:/x`, `//servidor/x` ou, no POSIX, o próprio caminho. */
+export function tabUrl(baseUrl: string, workspaceDirectory: string): string {
+  const normalizedBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+  const folder = isWindowsPath(workspaceDirectory) ? workspaceDirectory.replaceAll('\\', '/').replace(/^(?=[a-zA-Z]:)/, '/') : workspaceDirectory;
+  return `${normalizedBase}/#${encodeURI(folder)}`;
 }
 
-/** SIGKILL no grupo do backend (detached: ipc-bootstrap e plugin-hosts vão junto). */
-function killBackendGroup(child: ChildProcess): void {
-  try {
-    if (child.pid) {
-      process.kill(-child.pid, 'SIGKILL');
-      return;
-    }
-  } catch {
-    // Grupo já saiu ou não existe: tenta o processo.
-  }
-  child.kill('SIGKILL');
+/** O que o backend do Theia lê (abas, contas, onde estão as sessões) e onde a porta preferida fica gravada. */
+export interface TheiaBackendFiles {
+  readonly tabsFilePath: string;
+  readonly sessionEnvironment: () => Promise<Readonly<Record<string, string>>>;
+  readonly claudeAccountsPath: string;
+  readonly portFile: string;
 }
 
 export class TheiaBackendProcessManager {
@@ -95,6 +87,7 @@ export class TheiaBackendProcessManager {
   public constructor(
     private readonly theiaAppDir: string,
     private readonly files: TheiaBackendFiles,
+    private readonly processes: ProcessTrees,
     private readonly readyTimeoutMs = 25_000
   ) {}
 
@@ -130,30 +123,37 @@ export class TheiaBackendProcessManager {
   }
 
   public buildTabUrl(baseUrl: string, workspaceDirectory: string): string {
-    const normalizedBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
-    return `${normalizedBase}/#${encodeURI(workspaceDirectory)}`;
+    return tabUrl(baseUrl, workspaceDirectory);
   }
 
-  /** Encerra o backend com o grupo e não deixa subir outro (nem o que estava a caminho). */
+  /** Encerra o backend com os filhos e não deixa subir outro (nem o que estava a caminho). */
   public stop(): void {
     this.stopped = true;
     if (this.childProcess) {
-      killBackendGroup(this.childProcess);
+      this.killBackendTree(this.childProcess);
     }
     this.childProcess = null;
     this.baseUrl = null;
   }
 
+  /** Encerra na hora com tudo o que o backend abriu (ipc-bootstrap e plugin-hosts vão junto). */
+  private killBackendTree(child: ChildProcess): void {
+    if (child.pid) {
+      this.processes.kill(child.pid);
+    }
+  }
+
   private async startInternal(): Promise<string> {
     const backendEntry = findBackendEntry(this.theiaAppDir);
+    const sessionEnvironment = await this.files.sessionEnvironment();
     this.lastPort = await pickTheiaPort(this.files.portFile);
-    // `stop()` durante a escolha da porta: subir agora deixaria um backend órfão.
+    // `stop()` até aqui: subir agora deixaria um backend órfão.
     if (this.stopped) {
       throw new Error('O Bento está fechando: o Theia não sobe de novo.');
     }
     const { port } = this.lastPort;
     const url = `http://127.0.0.1:${port}`;
-    const child = this.spawnBackend(backendEntry, port);
+    const child = this.spawnBackend(backendEntry, port, sessionEnvironment);
     let exited = false;
     const onGone = (): void => {
       exited = true;
@@ -171,7 +171,7 @@ export class TheiaBackendProcessManager {
     } catch (error) {
       // Nunca deixar para trás um backend que não respondeu: a próxima tentativa perderia a referência dele.
       if (!exited) {
-        killBackendGroup(child);
+        this.killBackendTree(child);
       }
       if (this.childProcess === child) {
         this.childProcess = null;
@@ -182,20 +182,20 @@ export class TheiaBackendProcessManager {
     return url;
   }
 
-  private spawnBackend(backendEntry: string, port: number): ChildProcess {
+  private spawnBackend(backendEntry: string, port: number, sessionEnvironment: Readonly<Record<string, string>>): ChildProcess {
     const node = resolveNodeRuntime();
     // Um filho por vez: o anterior (se houver) sai antes de perder a referência.
     if (this.childProcess) {
-      killBackendGroup(this.childProcess);
+      this.killBackendTree(this.childProcess);
     }
     const child = spawn(node.command, theiaBackendArgs(backendEntry, port, this.theiaAppDir), {
       cwd: this.theiaAppDir,
-      detached: true,
+      ...this.processes.spawnOptions,
       env: {
         ...process.env,
         ...node.env,
         BENTO_TABS_PATH: this.files.tabsFilePath,
-        BENTO_TMUX_SOCKET: this.files.tmuxSocketPath,
+        ...sessionEnvironment,
         BENTO_CLAUDE_ACCOUNTS_PATH: this.files.claudeAccountsPath
       },
       stdio: 'ignore'

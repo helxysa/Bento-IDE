@@ -1,5 +1,28 @@
+/** Programa e argumentos, sem shell no meio: quem abre é que sabe citar no sistema dele. */
+export interface ProgramCall {
+  readonly program: string;
+  readonly args: ReadonlyArray<string>;
+}
+
+/** O que a sessão roda ao nascer; cada adaptador traduz para o sistema dele. */
+export type SessionCommand =
+  /** Roda o programa; se ele sair com erro, avisa e roda o `fallback`. No fim a sessão continua num shell. */
+  | {
+      readonly kind: 'program';
+      readonly run: ProgramCall;
+      readonly fallback?: { readonly run: ProgramCall; readonly notice: string | null };
+    }
+  /** Mostra o arquivo enquanto ele cresce; quando `<arquivo>.done` aparece, mostra o fim, apaga os dois e termina. */
+  | { readonly kind: 'follow'; readonly file: string }
+  /** Comando de texto rodado de novo: pasta e comando no topo, código de saída no fim. */
+  | { readonly kind: 'rerun'; readonly cwd: string; readonly command: string; readonly typedIn: 'claude' | 'terminal' }
+  /** Servidor ligado de novo (R92): roda com a porta e o `node` de antes e sai com o código dele. */
+  | { readonly kind: 'server'; readonly run: ProgramCall; readonly nodeDir: string | null; readonly port: number | null };
+
 export interface EnsureTerminalSessionRequest {
   readonly sessionName: string;
+  /** Aba dona, quando o nome da sessão não é o dela (servidor religado). */
+  readonly tabSession?: string;
   readonly workingDirectory: string;
   readonly tabIndex: number;
   readonly portOffset: number;
@@ -8,7 +31,7 @@ export interface EnsureTerminalSessionRequest {
   /** Variáveis removidas do ambiente do comando inicial. */
   readonly unsetEnvironment?: ReadonlyArray<string>;
   /** Comando inicial da sessão; ausente = shell padrão do tmux. */
-  readonly command?: string;
+  readonly command?: SessionCommand;
   /** Ao sair o comando, a tela fica com a saída e sem processo nenhum (`remain-on-exit` do tmux). */
   readonly keepOutputOnExit?: boolean;
   /**

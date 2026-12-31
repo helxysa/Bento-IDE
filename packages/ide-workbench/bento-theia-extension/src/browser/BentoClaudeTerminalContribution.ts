@@ -1,14 +1,17 @@
 import { ApplicationShell, type FrontendApplicationContribution } from '@theia/core/lib/browser';
-import URI from '@theia/core/lib/common/uri';
 import { inject, injectable } from '@theia/core/shared/inversify';
 import { TerminalService } from '@theia/terminal/lib/browser/base/terminal-service';
 import { type TerminalWidget } from '@theia/terminal/lib/browser/base/terminal-widget';
+import { type TerminalWidgetImpl } from '@theia/terminal/lib/browser/terminal-widget-impl';
 import { BentoClaudeTerminalState, CLAUDE_TERMINAL_ID } from './BentoClaudeTerminalState.js';
 import { CLAUDE_IMAGE_PASTE_KEY, shouldForwardImagePaste } from './claudeImagePaste.js';
+import { mainEmpty, type PanelHandlerLike, watchAreas } from './claudePanelAreas.js';
 import { type ClaudePanelBridge, ClaudePanelReporter } from './claudePanelReporter.js';
-import { resolveClaudePanelWidth } from './claudePanelWidth.js';
+import { leftOccupiedWidth, panelToVisibleWidth, resolveClaudePanelWidth, visibleToPanelWidth } from './claudePanelWidth.js';
 import { reportReady } from './readyReport.js';
-import { relayoutShellNow, relayoutWhenSettled, type SidePanelLike } from './luminoRelayout.js';
+import { fileUri } from './nativePaths.js';
+import { relayoutShellNow, relayoutWhenSettled, remeasure } from './luminoRelayout.js';
+import { fitWhenSettled, startFitted } from './terminalFit.js';
 
 const TMUX_BINARY = '/usr/bin/tmux';
 
@@ -16,6 +19,8 @@ interface ClaudeTerminalLaunch {
   readonly socketPath: string;
   readonly sessionName: string;
   readonly workingDirectory: string;
+  /** Texto para o Claude já aberto (comentário da Revisão), pronto para o terminal. */
+  readonly paste?: string;
 }
 
 interface ClaudeTerminalDetail {
@@ -24,12 +29,6 @@ interface ClaudeTerminalDetail {
   readonly widthPx: number | null;
   readonly launch?: ClaudeTerminalLaunch;
   readonly restart?: boolean;
-}
-
-interface PanelHandlerLike extends SidePanelLike {
-  readonly container?: { show?(): void; hide?(): void; readonly node?: HTMLElement } & SidePanelLike['container'];
-  readonly getLayoutData?: () => { readonly size?: number };
-  readonly state?: { readonly expansion?: string } & SidePanelLike['state'];
 }
 
 type BentoWindow = Window & {
@@ -55,7 +54,10 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
 
   private busy: Promise<void> = Promise.resolve();
 
-  /** O `restart` descarta o terminal de propósito: não é o CLI fechando. */
+  /** O terminal já mostra a sessão: antes disso, o `tmux attach` ainda não lê o que chega. */
+  private attached: Promise<void> = Promise.resolve();
+
+  /** O Bento está descartando o terminal de propósito: não é o CLI fechando. */
   private replacing = false;
   /** Abrindo ou reiniciando: o painel pode aparecer recolhido no meio do caminho. */
   private working = false;
@@ -68,14 +70,23 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
       relayout: () => this.relayout(),
       hide: () => void this.hide(),
       windowWidth: () => window.innerWidth,
-      leftWidth: () => document.getElementById('theia-left-content-panel')?.offsetWidth ?? 0,
-      resize: (widthPx) => this.shell.resize(widthPx, 'right')
+      leftWidth: () => leftOccupiedWidth(document.getElementById('theia-left-content-panel')?.offsetWidth ?? 0),
+      mainEmpty: () => mainEmpty(this.shell),
+      resize: (widthPx) => this.shell.resize(visibleToPanelWidth(widthPx), 'right')
     },
     () => (window as BentoWindow).bentoClaudePanel
   );
 
   public onStart(): void {
     void this.state.layoutReady.then(() => reportReady('ide', (window as BentoWindow).bentoClaudePanel));
+    watchAreas({
+      shell: this.shell,
+      mainEmpty: () => mainEmpty(this.shell),
+      left: () => (this.shell as unknown as { leftPanelHandler?: PanelHandlerLike }).leftPanelHandler,
+      right: () => this.rightPanel(),
+      areasChanged: () => this.reporter.areasChanged(),
+      relayout: () => this.relayout()
+    });
     window.addEventListener('bento:claude-terminal', (rawEvent) => {
       this.enqueue((rawEvent as CustomEvent<ClaudeTerminalDetail>).detail);
     });
@@ -104,9 +115,7 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
   private async apply(detail: ClaudeTerminalDetail): Promise<void> {
     await this.state.layoutReady;
     if (detail.restart) {
-      this.replacing = true;
-      this.terminals.getById(CLAUDE_TERMINAL_ID)?.dispose();
-      this.replacing = false;
+      this.discard();
     }
     if (!detail.visible || !detail.launch) {
       await this.hide();
@@ -122,35 +131,67 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
 
   private async open(detail: ClaudeTerminalDetail, launch: ClaudeTerminalLaunch): Promise<void> {
     const currentWidth = this.shownWidth() ?? null;
-    const terminal = await this.ensureTerminal(launch);
-    await this.show(terminal, currentWidth, detail.widthPx);
+    const existing = this.openTerminal();
+    const terminal = existing ?? (await this.addTerminal(launch));
+    const shown = this.show(terminal, currentWidth, detail.widthPx);
+    const settled = shown.then(() => relayoutWhenSettled(this.shell, this.rightPanel()));
+    if (existing) {
+      void fitWhenSettled(terminal as object, settled, () => remeasure(terminal));
+    } else {
+      await this.start(terminal, settled);
+    }
+    await shown;
     this.reporter.watch();
     reportReady('cli', (window as BentoWindow).bentoClaudePanel);
+    const { paste } = launch;
+    if (paste !== undefined) {
+      // Fora da fila: sessão que não abre não pode segurar o painel.
+      void this.attached.then(() => terminal.sendText(paste));
+    }
   }
 
-  private async ensureTerminal(launch: ClaudeTerminalLaunch): Promise<TerminalWidget> {
+  private openTerminal(): TerminalWidget | undefined {
     const existing = this.terminals.getById(CLAUDE_TERMINAL_ID);
-    if (existing && !existing.isDisposed) {
-      return existing;
+    return existing?.isDisposed ? undefined : existing;
+  }
+
+  private discard(): void {
+    this.replacing = true;
+    this.terminals.getById(CLAUDE_TERMINAL_ID)?.dispose();
+    this.replacing = false;
+  }
+
+  private async start(terminal: TerminalWidget, settled: Promise<unknown>): Promise<void> {
+    try {
+      await startFitted(terminal, settled);
+    } catch (error) {
+      // Terminal sem processo não pode sobrar: o próximo clique o reusaria e nada apareceria.
+      this.discard();
+      await this.hide();
+      throw error;
     }
+  }
+
+  /** Põe o terminal no painel, ainda sem ligar na sessão: isso espera a medida (`start`). */
+  private async addTerminal(launch: ClaudeTerminalLaunch): Promise<TerminalWidget> {
     const terminal = await this.terminals.newTerminal({
       id: CLAUDE_TERMINAL_ID,
       title: 'Claude Code',
       kind: 'bento-claude',
       shellPath: TMUX_BINARY,
       shellArgs: ['-S', launch.socketPath, 'attach-session', '-t', launch.sessionName],
-      cwd: new URI().withPath(launch.workingDirectory).withScheme('file'),
+      cwd: fileUri(launch.workingDirectory),
       destroyTermOnClose: true,
       useServerTitle: false,
       isTransient: true
     });
-    try {
-      await terminal.start();
-    } catch (error) {
-      // Terminal sem processo não pode sobrar: o próximo clique o reusaria e nada apareceria.
-      terminal.dispose();
-      throw error;
-    }
+    this.attached = new Promise((resolve) => {
+      // O `onOutput` do Theia não avisa da primeira tela.
+      const first = (terminal as TerminalWidgetImpl).getTerminal().onWriteParsed(() => {
+        first.dispose();
+        resolve();
+      });
+    });
     forwardImagePaste(terminal);
     // Marca como ativo antes de adicionar: o layout do Bento não pode mover ou fechar o widget.
     this.state.active = true;
@@ -177,10 +218,10 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
     const widthPx = resolveClaudePanelWidth({ currentWidth, requested: this.reporter.applying(saved) });
     if (widthPx !== null) {
       // A largura só vale depois que o painel está visível e com o widget revelado.
-      this.shell.resize(widthPx, 'right');
-      requestAnimationFrame(() => this.shell.resize(widthPx, 'right'));
+      const panelPx = visibleToPanelWidth(widthPx);
+      this.shell.resize(panelPx, 'right');
+      requestAnimationFrame(() => this.shell.resize(panelPx, 'right'));
     }
-    void relayoutWhenSettled(this.shell, this.rightPanel());
   }
 
   private async hide(): Promise<void> {
@@ -194,12 +235,13 @@ export class BentoClaudeTerminalContribution implements FrontendApplicationContr
   private shownWidth(): number | undefined {
     const panel = this.rightPanel();
     const settled = (panel?.state?.expansion ?? 'expanded') === 'expanded';
-    return settled && this.claudeVisible() ? panel?.getLayoutData?.().size : undefined;
+    const size = settled && this.claudeVisible() ? panel?.getLayoutData?.().size : undefined;
+    // Para fora vale a largura que se vê: é a que o Bento guarda.
+    return size === undefined ? undefined : panelToVisibleWidth(size);
   }
 
   private claudeVisible(): boolean {
-    const existing = this.terminals.getById(CLAUDE_TERMINAL_ID);
-    return Boolean(existing && !existing.isDisposed) && this.state.active && this.shell.isExpanded('right');
+    return this.openTerminal() !== undefined && this.state.active && this.shell.isExpanded('right');
   }
 
   /** Sem isso a área principal pode ficar por baixo do painel do Claude (ver `relayoutShell`). */

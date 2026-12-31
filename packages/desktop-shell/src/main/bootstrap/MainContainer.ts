@@ -28,7 +28,7 @@ import {
   JsonFileWorkspaceRepository,
   type WorkspaceIpcController
 } from '../features/workspaces';
-import { resolveBentoPaths, resolveEnvOrConfigFile } from './bentoPaths';
+import { resolveBentoPaths, resolveBrowserProfileRoot, resolveEnvOrConfigFile, resolveWorktreesRoot } from './bentoPaths';
 import { buildAgents } from './buildAgents';
 import { type BrowserPreviewWiring } from './buildBrowserPreview';
 import { buildClaudeAccounts } from './buildClaudeAccounts';
@@ -39,7 +39,9 @@ import { buildChangedFileBaseIpc, buildChangedFilesFeed, buildCodeReview } from 
 import { LateTabsGateway } from './buildTabHandoff';
 import { buildTaskTabs, type TaskTabsIpc } from './buildTaskTabs';
 import { buildWorkspaces } from './buildWorkspaces';
-import { createTerminalGateway } from './terminalGateway';
+import { systemGit, systemSharedFiles, systemWorktreeRemover } from './systemGit';
+import { systemPrograms } from './systemPrograms';
+import { systemSessions } from './systemSessions';
 import { startMemorySnapshots } from './memorySnapshots';
 import { startTheiaEarly, theiaBackendOf } from './buildTheiaWarmup';
 
@@ -65,8 +67,8 @@ export class MainContainer {
   private readonly viewPool: LruWebContentsViewPool;
   private readonly claudeHibernation: ClaudeHibernation;
   private readonly claudeTools: ReturnType<typeof buildClaudeTerminal>['claudeTools'];
-  private readonly terminalGateway = createTerminalGateway();
-  private readonly binaryResolver = new ClaudeBinaryResolver();
+  private readonly terminalGateway = systemSessions.terminals;
+  private readonly binaryResolver = new ClaudeBinaryResolver(systemPrograms);
   private readonly sessionSnapshots: SessionSnapshots;
   private readonly tabsHandoff = new LateTabsGateway();
   private stopMemorySnapshots: (() => void) | null = null;
@@ -79,10 +81,10 @@ export class MainContainer {
 
     const workspaceRepo = new JsonFileWorkspaceRepository(paths.registryPath);
 
-    const tmuxSocketPath = this.terminalGateway.getSocketPath();
+    const tmuxSocketPath = systemSessions.socketPath;
     const taskTabRepo = new JsonFileTaskTabRepository(paths.tabsPath);
     this.tabs = taskTabRepo;
-    this.theiaBackend = theiaBackendOf(paths, tmuxSocketPath);
+    this.theiaBackend = theiaBackendOf(paths);
     this.viewPool = new LruWebContentsViewPool(path.join(__dirname, '../preload/ideView.js'), (event, ms) => this.logger.timing(event, ms));
 
     const claudeRepo = new JsonFileClaudeAccountRepository(paths.claudeAccountsPath);
@@ -95,7 +97,7 @@ export class MainContainer {
       workspaceRepo,
       viewPool: this.viewPool,
       mcpDirectory: resolveEnvOrConfigFile('BENTO_MCP_DIR', 'mcp'),
-      browserProfileRoot: resolveEnvOrConfigFile('BENTO_BROWSER_DIR', 'browser'),
+      browserProfileRoot: resolveBrowserProfileRoot(),
       toolsSettingsPath: resolveEnvOrConfigFile('BENTO_TOOLS_SETTINGS_PATH', 'tools-settings.json'),
       claudeMemoryDir: resolveEnvOrConfigFile('BENTO_CLAUDE_MEMORY_DIR', 'claude-memory'),
       logger: this.logger,
@@ -112,7 +114,7 @@ export class MainContainer {
 
     const taskTabs = buildTaskTabs({
       taskTabRepo,
-      worktreeGateway: new GitCliWorktreeAdapter(),
+      worktreeGateway: new GitCliWorktreeAdapter(resolveWorktreesRoot(), systemGit, systemWorktreeRemover, systemSharedFiles),
       terminalGateway: this.terminalGateway,
       lruPolicy: memoryAwareLruPolicy(),
       idGenerator,
@@ -133,7 +135,7 @@ export class MainContainer {
     this.changedFiles = buildChangedFilesFeed({ taskTabRepo, tabClaims, viewPool: this.viewPool });
     this.chatIpcController = new BentoChatIpcController(claudeAccounts.runtime, this.logger);
     this.projectSkillsIpc = buildProjectSkills(taskTabRepo, workspaceRepo);
-    this.agentsIpcController = buildAgents({ workspaceRepo, taskTabRepo, tmuxSocketPath, viewPool: this.viewPool });
+    this.agentsIpcController = buildAgents({ workspaceRepo, taskTabRepo, viewPool: this.viewPool });
   }
 
   private buildAccounts(claudeRepo: JsonFileClaudeAccountRepository, idGenerator: CryptoIdGenerator, paths: ReturnType<typeof resolveBentoPaths>) {

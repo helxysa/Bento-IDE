@@ -1,29 +1,20 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { expectMode, runClaudeHook, testClaudeHooks } from '@bento/test-support';
+import { type ClaudeHook } from '../../../shared/claudeHooks';
 import { IdeMcpRuntime } from '../../ide-mcp';
 import { commandMirrorHookEntries, mergeHookEntries } from './CommandMirrorHooks';
-
-/** Roda o comando do hook como o Claude Code: `sh -c`, JSON no stdin. */
-function runHook(command: string, stdin: string): Promise<{ code: number; stdout: string; stderr: string; ms: number }> {
-  const started = Date.now();
-  return new Promise((resolve) => {
-    const child = execFile('/bin/sh', ['-c', command], (error, stdout, stderr) => {
-      resolve({ code: error ? Number(error.code ?? 1) : 0, stdout, stderr, ms: Date.now() - started });
-    });
-    child.stdin?.end(stdin);
-  });
-}
 
 describe('hook do Bash que alimenta o espelho', () => {
   const received: Array<{ tabId: string; body: unknown }> = [];
   let dir: string;
   let runtime: IdeMcpRuntime;
+  const hookOf = (entry: Record<string, unknown> | undefined): ClaudeHook => (entry?.['hooks'] as [ClaudeHook])[0];
 
   beforeAll(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-hook-'));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "bento hook d'ação & cia-"));
     runtime = new IdeMcpRuntime({
       directory: dir,
       bridge: { call: async () => null },
@@ -42,16 +33,15 @@ describe('hook do Bash que alimenta o espelho', () => {
 
   it('só avisa o Bento: sai com 0, sem nada no stdout ou stderr, e o token fica num arquivo 0600', async () => {
     const auth = await runtime.writeHookAuth('tab-1');
-    const [entry] = commandMirrorHookEntries(auth.url, auth.headerFile)['PreToolUse'] ?? [];
-    const command = (entry?.['hooks'] as Array<{ command: string }>)[0]?.command ?? '';
-    const body = { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: "echo 'oi' && npm i" } };
+    const [entry] = commandMirrorHookEntries(testClaudeHooks.notify(auth.url, auth.headerFile), testClaudeHooks.shellTools)['PreToolUse'] ?? [];
+    const body = { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: "echo 'olá, ação' && npm i" } };
 
-    const result = await runHook(command, JSON.stringify(body));
+    const result = await runClaudeHook(hookOf(entry), body);
 
     expect(result).toMatchObject({ code: 0, stdout: '', stderr: '' });
     expect(received).toEqual([{ tabId: 'tab-1', body }]);
-    expect(fs.statSync(auth.headerFile).mode & 0o777).toBe(0o600);
-    expect(command).not.toContain(fs.readFileSync(auth.headerFile, 'utf8').trim().split(' ').pop() ?? '<token>');
+    expectMode(auth.headerFile, 0o600);
+    expect(JSON.stringify(entry)).not.toContain(fs.readFileSync(auth.headerFile, 'utf8').trim().split(' ').pop() ?? '<token>');
   });
 
   it('a rota responde vazio (204), nunca uma decisão; sem token, 401', async () => {
@@ -66,14 +56,13 @@ describe('hook do Bash que alimenta o espelho', () => {
   it('com o Bento fechado, o hook continua mudo, sai com 0 e não segura o comando', async () => {
     const auth = await runtime.writeHookAuth('tab-1');
     await runtime.stop();
-    const [entry] = commandMirrorHookEntries(auth.url, auth.headerFile)['PostToolUse'] ?? [];
-    const result = await runHook((entry?.['hooks'] as Array<{ command: string }>)[0]?.command ?? '', '{"x":1}');
+    const result = await runClaudeHook(testClaudeHooks.notify(auth.url, auth.headerFile), { x: 1 });
     expect(result).toMatchObject({ code: 0, stdout: '', stderr: '' });
     expect(result.ms).toBeLessThan(2500);
   });
 
   it('nenhuma entrada reescreve o comando nem decide permissão', () => {
-    const entries = commandMirrorHookEntries('http://127.0.0.1:1/hooks/bash', '/x/tab.hook-auth');
+    const entries = commandMirrorHookEntries(testClaudeHooks.notify('http://127.0.0.1:1/hooks/bash', '/x/tab.hook-auth'), testClaudeHooks.shellTools);
     const text = JSON.stringify(entries);
     expect(Object.keys(entries).sort()).toEqual(['PostToolUse', 'PostToolUseFailure', 'PreToolUse']);
     expect(text).not.toMatch(/updatedInput|permissionDecision|"type":"http"/);

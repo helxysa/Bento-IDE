@@ -12,7 +12,8 @@ export function memoryHint(memory: TabMemoryDto): string {
     ['Claude e MCPs', memory.claude],
     ['Navegador', memory.browser],
     ['Terminal', memory.terminal],
-    [memory.commandTerminalCount === 1 ? '1 terminal de comando' : `${memory.commandTerminalCount} terminais de comando`, memory.commandTerminals]
+    [memory.commandTerminalCount === 1 ? '1 terminal de comando' : `${memory.commandTerminalCount} terminais de comando`, memory.commandTerminals],
+    ['Soltos', memory.detached]
   ];
   const shown = parts.filter(([, bytes]) => bytes > 0).map(([label, bytes]) => `${label} ${formatMemory(bytes)}`);
   shown.push(memory.view === null ? 'Editor fechado' : `Editor ${formatMemory(memory.view)}`);

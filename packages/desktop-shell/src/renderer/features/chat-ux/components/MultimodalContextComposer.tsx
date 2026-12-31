@@ -113,7 +113,7 @@ export function MultimodalContextComposer({
     <div
       onDragOver={(event) => event.preventDefault()}
       onDrop={handleDrop}
-      className="border-t border-white/[0.07] bg-[#181a1f] p-3"
+      className="border-t border-white/[0.07] bg-cartao p-3"
     >
       <div className="mb-2 flex items-center justify-between text-[11px] text-zinc-500">
         <span data-testid="context-usage-indicator">
@@ -154,7 +154,7 @@ export function MultimodalContextComposer({
         />
       ) : null}
 
-      <div className="flex flex-col gap-2 rounded-xl border border-white/[0.09] bg-[#1f2229] p-2.5 focus-within:border-white/[0.2]">
+      <div className="flex flex-col gap-2 rounded-xl border border-white/[0.09] bg-controle p-2.5 focus-within:border-white/[0.2]">
         <textarea
           rows={2}
           value={controller.draftText}

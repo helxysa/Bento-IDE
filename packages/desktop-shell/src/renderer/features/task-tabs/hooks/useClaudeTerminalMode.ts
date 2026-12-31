@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { type TaskTabDto } from '@bento/core-domain';
+import { type SetClaudeTerminalRequest } from '../../../../shared/contracts/task-tabs-ipc';
 import {
   closedPanelOfTab,
   closePanelOfTab,
@@ -31,6 +32,8 @@ export interface ClaudeTerminalModeState {
   readonly toolsOutdated: string | null;
   /** Reabre o Claude na mesma conversa (`--continue`), com a config atual. Só por ação explícita. */
   readonly reopenTerminalKeepingConversation: () => void;
+  /** Leva um texto ao Claude da aba, abrindo o painel se preciso. */
+  readonly sendPrompt: (prompt: string) => void;
 }
 
 type TabRef = Parameters<typeof window.bentoApi.taskTabs.setClaudeTerminal>[0]['tab'];
@@ -98,32 +101,32 @@ function usePanelStateReports(onChange: () => void): void {
   );
 }
 
+type OnceRequest = Pick<SetClaudeTerminalRequest, 'restart' | 'resume' | 'prompt'>;
+
 /**
- * Pedidos explícitos de reiniciar o Claude (↺ abre conversa nova; reabrir mantém a conversa).
+ * Pedidos explícitos ao Claude (↺ abre conversa nova; reabrir mantém a conversa; texto da Revisão).
  * Cada pedido vale uma única vez, mesmo se o efeito que o consome rodar de novo.
  */
-function useRestartRequests(setTerminalMode: SetTerminalMode) {
-  const [restartCount, setRestartCount] = useState(0);
-  const handledRef = useRef(0);
-  const keepConversationRef = useRef(false);
+function useOnceRequests(setTerminalMode: SetTerminalMode) {
+  const [requestCount, setRequestCount] = useState(0);
+  const pendingRef = useRef<OnceRequest>({});
   const request = useCallback(
-    (keepConversation: boolean) => {
-      keepConversationRef.current = keepConversation;
+    (once: OnceRequest) => {
+      pendingRef.current = once;
       setTerminalMode(true);
-      setRestartCount((count) => count + 1);
+      setRequestCount((count) => count + 1);
     },
     [setTerminalMode]
   );
-  const takeRestart = useCallback((count: number): { readonly keepConversation: boolean } | null => {
-    if (count === handledRef.current) {
-      return null;
-    }
-    handledRef.current = count;
-    return { keepConversation: keepConversationRef.current };
+  const takeRequest = useCallback((): OnceRequest => {
+    const once = pendingRef.current;
+    pendingRef.current = {};
+    return once;
   }, []);
-  const restartTerminal = useCallback(() => request(false), [request]);
-  const reopenTerminalKeepingConversation = useCallback(() => request(true), [request]);
-  return { restartCount, takeRestart, restartTerminal, reopenTerminalKeepingConversation };
+  const restartTerminal = useCallback(() => request({ restart: true, resume: false }), [request]);
+  const reopenTerminalKeepingConversation = useCallback(() => request({ restart: true, resume: true }), [request]);
+  const sendPrompt = useCallback((prompt: string) => request({ prompt }), [request]);
+  return { requestCount, takeRequest, restartTerminal, reopenTerminalKeepingConversation, sendPrompt };
 }
 
 /**
@@ -141,7 +144,7 @@ export function useClaudeTerminalMode(activeTab: TaskTabDto | null | undefined):
   const [browserOutdated, setBrowserOutdated] = useState(false);
   const [claudeOutdated, setClaudeOutdated] = useState<string | null>(null);
   const [toolsOutdated, setToolsOutdated] = useState<string | null>(null);
-  const { restartCount, takeRestart, restartTerminal, reopenTerminalKeepingConversation } = useRestartRequests(setTerminalMode);
+  const { requestCount, takeRequest, restartTerminal, reopenTerminalKeepingConversation, sendPrompt } = useOnceRequests(setTerminalMode);
 
   const tabId = activeTab?.id ?? null;
   // Só muda quando troca a aba: os campos de TabRef são fixos por aba.
@@ -152,7 +155,6 @@ export function useClaudeTerminalMode(activeTab: TaskTabDto | null | undefined):
     if (!tab) {
       return;
     }
-    const restart = takeRestart(restartCount);
     let cancelled = false;
     const fail = (message: string) => {
       if (!cancelled) {
@@ -165,7 +167,7 @@ export function useClaudeTerminalMode(activeTab: TaskTabDto | null | undefined):
         visible: terminalMode,
         widthPx: savedWidthPx,
         tab,
-        ...(restart ? { restart: true, resume: restart.keepConversation } : {})
+        ...takeRequest()
       })
       .then((response) => {
         if (cancelled) {
@@ -185,7 +187,7 @@ export function useClaudeTerminalMode(activeTab: TaskTabDto | null | undefined):
     return () => {
       cancelled = true;
     };
-  }, [terminalMode, tab, savedWidthPx, restartCount, takeRestart, rerender]);
+  }, [terminalMode, tab, savedWidthPx, requestCount, takeRequest, rerender]);
 
-  return { terminalMode, accountLabel, error, setTerminalMode, restartTerminal, browserOutdated, claudeOutdated, toolsOutdated, reopenTerminalKeepingConversation };
+  return { terminalMode, accountLabel, error, setTerminalMode, restartTerminal, browserOutdated, claudeOutdated, toolsOutdated, reopenTerminalKeepingConversation, sendPrompt };
 }

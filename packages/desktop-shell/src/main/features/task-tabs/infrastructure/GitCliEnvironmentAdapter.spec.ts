@@ -4,7 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
+import { GIT_BINARY, testGit, testSharedFiles, testWorktreeRemover } from '@bento/test-support';
 import { ENVIRONMENT_MARKER } from '../../../shared/environmentDirectory';
+import { GitWorktreeRemovalAdapter } from '../../resources';
 import { GitCliEnvironmentAdapter } from './GitCliEnvironmentAdapter';
 import { GitCliWorktreeAdapter } from './GitCliWorktreeAdapter';
 
@@ -16,7 +18,7 @@ afterEach(async () => {
 });
 
 async function git(cwd: string, ...args: string[]): Promise<string> {
-  const { stdout } = await run('/usr/bin/git', ['-C', cwd, '-c', 'user.email=t@t.t', '-c', 'user.name=t', ...args]);
+  const { stdout } = await run(GIT_BINARY, ['-C', cwd, '-c', 'user.email=t@t.t', '-c', 'user.name=t', ...args]);
   return stdout;
 }
 
@@ -43,8 +45,8 @@ async function buildParent() {
   await newRepo(path.join(parent, 'backend'), 'develop');
   await newRepo(path.join(parent, 'projetos', 'frontend'));
   await git(path.join(parent, 'backend'), 'worktree', 'add', '-b', 'manual', path.join(parent, 'wt-manual'));
-  const worktrees = new GitCliWorktreeAdapter(path.join(temp, 'gerenciadas'));
-  return { parent, worktrees, environment: new GitCliEnvironmentAdapter(worktrees) };
+  const worktrees = new GitCliWorktreeAdapter(path.join(temp, 'gerenciadas'), testGit, testWorktreeRemover, testSharedFiles);
+  return { parent, worktrees, environment: new GitCliEnvironmentAdapter(worktrees, testGit, testSharedFiles) };
 }
 
 describe('GitCliEnvironmentAdapter', () => {
@@ -87,6 +89,18 @@ describe('GitCliEnvironmentAdapter', () => {
     expect(await environment.unsharedCommits(checkouts)).toEqual(['backend']);
   });
 
+  it('git que não consegue contar os commits avisa; worktree que já não existe não tem o que perder', async () => {
+    const { parent, environment } = await buildParent();
+    const { checkouts } = await environment.provision({
+      projectRootPath: parent,
+      environmentSlug: 'ant-4-abc',
+      repositories: [{ repositoryPath: 'backend' }, { repositoryPath: 'projetos/frontend' }]
+    });
+    await fs.writeFile(path.join(parent, 'backend', '.git', 'refs', 'heads', 'bento', 'ant-4-abc'), 'estragado');
+    await fs.rm(checkouts[1]?.directory ?? '', { recursive: true, maxRetries: 10, retryDelay: 100 });
+    expect(await environment.unsharedCommits(checkouts)).toEqual(['backend']);
+  });
+
   it('repositório inválido desfaz o que já tinha criado (tudo ou nada)', async () => {
     const { parent, environment } = await buildParent();
     const attempt = environment.provision({
@@ -120,5 +134,59 @@ describe('GitCliEnvironmentAdapter', () => {
     expect(await exists(path.join(dirty.environmentDirectory, 'backend', 'rascunho.txt'))).toBe(true);
     expect(await exists(path.join(dirty.environmentDirectory, 'projetos', 'frontend'))).toBe(false);
     expect(await git(path.join(parent, 'backend'), 'branch', '--list', 'bento/limpo')).toBe('');
+  });
+});
+
+/** Pasta mãe com pasta e arquivos ligados no ambiente: na raiz dele e em subpasta. */
+async function buildSharedEnvironment(slug: string) {
+  const built = await buildParent();
+  const { parent, environment } = built;
+  const originals = { 'dados/base.csv': '1;2', '.claude/skills/x/SKILL.md': 'skill', 'CLAUDE.md': '# regras', 'config/local.json': '{}' };
+  for (const [name, content] of Object.entries(originals)) {
+    await fs.mkdir(path.dirname(path.join(parent, name)), { recursive: true });
+    await fs.writeFile(path.join(parent, name), content);
+  }
+  const repositories = [{ repositoryPath: 'backend' }, { repositoryPath: 'projetos/frontend' }];
+  const created = await environment.provision({ projectRootPath: parent, environmentSlug: slug, repositories, sharedPaths: ['dados', 'CLAUDE.md', 'config/local.json'] });
+  const envDir = created.environmentDirectory;
+  for (const name of Object.keys(originals)) {
+    expect(await exists(path.join(envDir, name))).toBe(true);
+  }
+  const survivors = async () => Object.fromEntries(await Promise.all(Object.keys(originals).map(async (name) => [name, await fs.readFile(path.join(parent, name), 'utf-8')])));
+  return { ...built, created, envDir, originals, survivors };
+}
+
+describe('apagar ambiente com pastas e arquivos compartilhados', () => {
+  it('pela limpeza de órfãos: a pasta do ambiente some e os originais ficam', async () => {
+    const { environment, envDir, originals, survivors } = await buildSharedEnvironment('orfao');
+    expect(await environment.discard(envDir)).toBe(true);
+    expect(await exists(envDir)).toBe(false);
+    expect(await survivors()).toEqual(originals);
+  });
+
+  it('pelo X da aba: a pasta do ambiente some e os originais ficam', async () => {
+    const { worktrees, created, envDir, originals, survivors } = await buildSharedEnvironment('pelo-x');
+    for (const checkout of created.checkouts) {
+      await worktrees.remove(checkout.directory, checkout.branchName);
+    }
+    expect(await exists(envDir)).toBe(false);
+    expect(await survivors()).toEqual(originals);
+  });
+
+  it('pela tela Recursos: a pasta do ambiente some e os originais ficam', async () => {
+    const { envDir, originals, survivors } = await buildSharedEnvironment('recursos');
+    await new GitWorktreeRemovalAdapter(testGit, testWorktreeRemover, testSharedFiles).remove(envDir, { force: false });
+    expect(await exists(envDir)).toBe(false);
+    expect(await survivors()).toEqual(originals);
+  });
+
+  it('arquivo que deixou de ser o compartilhado (salvo por troca) é do usuário: a pasta fica', async () => {
+    const { environment, envDir, originals, survivors } = await buildSharedEnvironment('editado');
+    const edited = path.join(envDir, 'CLAUDE.md');
+    await fs.writeFile(`${edited}.novo`, '# minhas regras');
+    await fs.rename(`${edited}.novo`, edited);
+    expect(await environment.discard(envDir)).toBe(false);
+    expect(await fs.readFile(edited, 'utf-8')).toBe('# minhas regras');
+    expect(await survivors()).toEqual(originals);
   });
 });

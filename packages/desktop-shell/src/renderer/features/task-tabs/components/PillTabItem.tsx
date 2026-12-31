@@ -55,7 +55,7 @@ export function PillTabItem({ tab, projectId, isActive, onSelect, onClose, onRen
   const hover = useTabHover(projectId, tab.id, isActive || editing);
   // Aba ativa com o fundo da área de baixo e linha violeta no topo: parece "ligada" ao conteúdo.
   const tabStyle = isActive
-    ? "bg-[#181a1f] text-zinc-100 before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-violet-300/80 before:content-['']"
+    ? "bg-fundo text-zinc-100 before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-[var(--bento-accent,rgba(167,139,250,0.7))] before:content-['']"
     : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200';
 
   const dotStyle =

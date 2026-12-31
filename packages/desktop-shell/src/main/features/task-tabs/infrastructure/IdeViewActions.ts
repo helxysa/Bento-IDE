@@ -2,7 +2,7 @@ import { type WebContentsView } from 'electron';
 import { buildIdeCallScript, type IdeBridgeMethod } from '../../ide-mcp';
 import { type ClaudeTerminalLaunch } from './ClaudeTerminalLauncher';
 import { resolveFileReference } from './FileReferenceResolver';
-import { claudeTerminalScript, openBrowserScript, openFileScript, runCommandScript } from './ideViewScripts';
+import { accentScript, claudeTerminalScript, openBrowserScript, openFileScript, runCommandScript } from './ideViewScripts';
 
 type ClaudeState = Parameters<typeof claudeTerminalScript>[0] & { readonly restart?: boolean };
 
@@ -21,7 +21,15 @@ export abstract class IdeViewActions {
   /** Último pedido do painel do CLI de cada view viva. */
   protected readonly claudeStates = new Map<string, ClaudeState>();
 
+  /** Cor de cada aba: a view que (re)carrega a recebe de novo. */
+  private readonly accents = new Map<string, string>();
+
   protected abstract activeView(): WebContentsView | null;
+
+  public async setAccent(tabId: string, css: string): Promise<void> {
+    this.accents.set(tabId, css);
+    await this.runInView(this.views.get(tabId), accentScript(css), false);
+  }
 
   public async toggleTerminal(): Promise<void> {
     await this.runInView(this.activeView(), "window.dispatchEvent(new CustomEvent('bento:toggle-terminal'))", true);
@@ -81,6 +89,10 @@ export abstract class IdeViewActions {
 
   /** A view (re)carregou: o Theia novo não sabe se o CLI estava aberto. */
   protected replayClaude(tabId: string): void {
+    const accent = this.accents.get(tabId);
+    if (accent) {
+      void this.runInView(this.views.get(tabId), accentScript(accent), false);
+    }
     const state = this.claudeStates.get(tabId);
     if (state) {
       this.claudeStates.set(tabId, withoutRestart(state));

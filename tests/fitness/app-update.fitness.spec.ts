@@ -17,14 +17,22 @@ function methodBody(source: string, name: string): string {
 }
 
 describe('FF-76: aviso de versão nova e reiniciar sem perder nada (R75)', () => {
-  it('reiniciar instala, encerra sem matar o tmux, reabre pelo AppImage e sai, nessa ordem', () => {
+  it('reiniciar encerra sem matar o tmux, instala, reabre pelo AppImage e sai, nessa ordem', () => {
     const restart = methodBody(read('main/features/app-release/infrastructure/ElectronAppRestartAdapter.ts'), 'restart');
-    const order = ['installPending()', 'shutdown()', 'startAgain()', 'exit(0)'].map((step) => restart.indexOf(step));
+    const order = ['shutdown()', 'installPending()', 'startAgain()', 'exit(0)'].map((step) => restart.indexOf(step));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(read('main/features/app-release/infrastructure/ElectronAppRestartAdapter.ts')).toContain("env['APPIMAGE']");
     const shutdown = methodBody(read('main/bootstrap/MainContainer.ts'), 'shutdown');
     expect(shutdown).not.toMatch(/kill-server|killServer|killSession|killAll(?!Now)/);
+  });
+
+  it('o modo que só abre o instalador tem o mesmo nome no app, no instalador e no ensaio do CI', () => {
+    const option = /ONLY_OPEN = '--([\w-]+)'/.exec(read('main/platform/windowsInstaller.ts'))?.[1] ?? 'falta';
+    const script = fs.readFileSync(path.join(REPO_ROOT, 'packages/desktop-shell/build/installer.nsh'), 'utf-8');
+    // `preInit` roda antes de tudo o que o instalador faz.
+    expect(script.slice(script.indexOf('!macro preInit'), script.indexOf('!macroend'))).toContain(`"${option}"`);
+    expect(fs.readFileSync(path.join(REPO_ROOT, 'scripts/release/verify-installer.mjs'), 'utf-8')).toContain(`'--${option}'`);
   });
 
   it('no AppImage nunca reabre por app.relaunch (o filho nasce com NoNewPrivs e não monta)', () => {
@@ -46,6 +54,8 @@ describe('FF-76: aviso de versão nova e reiniciar sem perder nada (R75)', () =>
     const relaunchers = sources.filter((file) => /\bapp\.relaunch\(/.test(file.content)).map((file) => file.rel);
     expect(relaunchers).toEqual([`${SHELL}/main/bootstrap/buildAppUpdate.ts`]);
     expect(sources.filter((file) => /quitAndInstall\(/.test(file.content)).map((file) => file.rel)).toEqual([]);
+    // Ligado (o padrão), o electron-updater instala sozinho ao sair, até a versão que o antivírus barrou.
+    expect(read('main/bootstrap/buildAppRelease.ts')).toContain('autoUpdater.autoInstallOnAppQuit = false;');
   });
 
   it('a tela manda só o id da aba; workspace e projeto vêm do registro', () => {

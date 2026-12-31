@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { type OpenTaskTabInput } from '@bento/core-domain';
+import { isAbsolutePath, type OpenTaskTabInput } from '@bento/core-domain';
 
 export const listSchema = z.object({ projectId: z.string().min(1) });
 export const openSchema = z.object({
@@ -14,7 +14,7 @@ export const openSchema = z.object({
     .array(z.object({ repositoryPath: z.string().min(1).max(1024), baseBranch: z.string().min(1).optional() }))
     .max(50)
     .optional(),
-  existingWorktreeDirectory: z.string().min(2).max(4096).startsWith('/').optional()
+  existingWorktreeDirectory: z.string().min(2).max(4096).refine(isAbsolutePath).optional()
 });
 
 /** Pedido validado → entrada do use case, sem campos `undefined` (exactOptionalPropertyTypes). */
@@ -39,10 +39,13 @@ export const unlinkSchema = z.object({
 });
 export const automaticSharesSchema = z.object({ projectRootPath: z.string().min(1) });
 
-export const closeSchema = z.object({
-  tabId: z.string().min(1),
-  force: z.boolean().optional()
-});
+export const closeSchema = z
+  .object({
+    tabId: z.string().min(1),
+    force: z.boolean().optional(),
+    leftovers: z.object({ ticket: z.string().max(32), pids: z.array(z.number().int().positive()).max(200) }).optional()
+  })
+  .transform(({ tabId, force, leftovers }) => ({ tabId, ...(force === undefined ? {} : { force }), ...(leftovers ? { leftovers } : {}) }));
 export const renameSchema = z.object({
   tabId: z.string().min(1),
   title: z.string(),
@@ -61,6 +64,7 @@ export const claudeTerminalSchema = z.object({
   visible: z.boolean(),
   restart: z.boolean().optional(),
   resume: z.boolean().optional(),
+  prompt: z.string().trim().min(1).max(200_000).optional(),
   widthPx: z.number().finite().positive().nullable(),
   tab: z.object({
     tabId: z.string().min(1),

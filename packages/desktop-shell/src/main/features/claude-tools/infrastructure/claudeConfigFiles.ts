@@ -31,6 +31,9 @@ export async function readJsonObject(file: string, warnings?: string[]): Promise
   }
 }
 
+/** Mesma pasta? No Windows o Claude já a escreveu com `/` e com `\\`, e a caixa das letras não conta. */
+export const samePlace = (left: string, right: string): boolean => path.relative(left, right) === '';
+
 export async function readManifest(configDir: string): Promise<ProjectionManifest> {
   const raw = (await readJsonObject(path.join(configDir, MANIFEST_FILE))) ?? {};
   const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []);

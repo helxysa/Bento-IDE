@@ -1,6 +1,9 @@
 import { type ChildProcess, spawn } from 'node:child_process';
-import { promises as fs, rmSync } from 'node:fs';
+import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { removeTree } from '../../../shared/heldFiles';
+import { type ProcessTrees } from '../../../shared/processTrees';
+import { removeFolderNow } from '../../../shared/removeFolderNow';
 
 export interface BrowserEndpoint {
   /** Para o `--cdp-endpoint` do MCP. */
@@ -14,6 +17,7 @@ export interface HeadlessBrowserOptions {
   /** 0 = o Chromium escolhe uma porta livre (lida do `DevToolsActivePort` do perfil). */
   readonly port: number;
   readonly profileDir: string;
+  readonly processes: ProcessTrees;
 }
 
 // Sem janela no sistema: nada recebe foco. O desenho da página continua igual ao de um Chromium com janela.
@@ -25,14 +29,18 @@ const BASE_ARGS = [
   '--window-size=1280,800',
   '--remote-debugging-address=127.0.0.1'
 ];
-const START_TIMEOUT_MS = 10_000;
+/** A primeira abertura depois de ligar o computador passa de 10 s em máquina lenta; se ele fecha antes, sai na hora. */
+const START_TIMEOUT_MS = 25_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Quem ocupa a porta pode aceitar a ligação e nunca responder. */
+const ENDPOINT_TIMEOUT_MS = 1000;
 
 async function readEndpoint(port: number): Promise<BrowserEndpoint | null> {
   const httpUrl = `http://127.0.0.1:${port}`;
   try {
-    const response = await fetch(`${httpUrl}/json/version`);
+    const response = await fetch(`${httpUrl}/json/version`, { signal: AbortSignal.timeout(ENDPOINT_TIMEOUT_MS) });
     if (!response.ok) {
       return null;
     }
@@ -53,14 +61,20 @@ async function readActivePort(profileDir: string): Promise<number | null> {
   }
 }
 
-function killGroup(child: ChildProcess, signal: NodeJS.Signals): void {
-  try {
-    if (child.pid) {
-      process.kill(-child.pid, signal);
+/**
+ * No Windows o arquivo segue preso por um instante depois de o processo sair (medido: até ~100 ms). Se nem
+ * esperando sair, a próxima abertura do Bento apaga: o fechamento do app nunca falha por isso.
+ */
+function removeProfileNow(profileDir: string): void {
+  const deadline = Date.now() + 500;
+  do {
+    try {
+      removeFolderNow(profileDir);
+      return;
+    } catch {
+      // arquivo ainda preso
     }
-  } catch {
-    // grupo já saiu
-  }
+  } while (Date.now() < deadline);
 }
 
 /** Um Chromium headless com perfil próprio (0700), apagado ao parar. */
@@ -79,14 +93,13 @@ export class HeadlessBrowserProcess {
     if (this.options.port !== 0 && (await readEndpoint(this.options.port))) {
       throw new Error(`A porta ${this.options.port} já está em uso por outro processo.`);
     }
-    await fs.rm(this.options.profileDir, { recursive: true, force: true });
+    await removeTree(this.options.profileDir);
     await fs.mkdir(this.options.profileDir, { recursive: true, mode: 0o700 });
     const child = spawn(
       this.options.binary,
       [...BASE_ARGS, `--remote-debugging-port=${this.options.port}`, `--user-data-dir=${this.options.profileDir}`, 'about:blank'],
-      // detached: o Chromium vira líder de um grupo; parar mata o grupo todo (a T0 mostrou que
-      // matar só o processo principal deixa os renderers órfãos).
-      { stdio: 'ignore', detached: true }
+      // Parar encerra a árvore toda (a T0 mostrou que matar só o principal deixa os renderers órfãos).
+      { ...this.options.processes.spawnOptions, stdio: 'ignore' }
     );
     this.child = child;
     this.spawnError = null;
@@ -110,25 +123,26 @@ export class HeadlessBrowserProcess {
   public async stop(): Promise<void> {
     const child = this.child;
     this.child = null;
-    if (child && child.exitCode === null) {
+    if (child?.pid && child.exitCode === null) {
       const exited = new Promise((resolve) => child.once('exit', resolve));
-      killGroup(child, 'SIGTERM');
+      this.options.processes.terminate(child.pid);
       await Promise.race([exited, sleep(3000)]);
       if (child.exitCode === null) {
-        killGroup(child, 'SIGKILL');
+        this.options.processes.kill(child.pid);
       }
     }
-    await fs.rm(this.options.profileDir, { recursive: true, force: true });
+    // Arquivo ainda preso não deixa o navegador "ligado": a próxima abertura apaga o perfil.
+    await removeTree(this.options.profileDir).catch(() => undefined);
   }
 
-  /** Encerramento síncrono para o fechamento do app (o grupo do Chromium não morre junto com o Electron). */
+  /** Encerramento síncrono para o fechamento do app (no Linux o Chromium não morre junto com o Electron). */
   public killNow(): void {
     const child = this.child;
     this.child = null;
-    if (child && child.exitCode === null) {
-      killGroup(child, 'SIGKILL');
+    if (child?.pid && child.exitCode === null) {
+      this.options.processes.kill(child.pid);
     }
-    rmSync(this.options.profileDir, { recursive: true, force: true });
+    removeProfileNow(this.options.profileDir);
   }
 
   private async waitReady(): Promise<BrowserEndpoint> {

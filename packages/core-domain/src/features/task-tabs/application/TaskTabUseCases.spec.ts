@@ -28,8 +28,12 @@ class InMemoryTaskTabRepository implements TaskTabRepository {
   public findAll = async (): Promise<ReadonlyArray<TaskTab>> => [...this.items.values()];
   public findByProject = async (projectId: string): Promise<ReadonlyArray<TaskTab>> => [...this.items.values()].filter((tab) => tab.projectId === projectId);
   public findById = async (tabId: string): Promise<TaskTab | null> => this.items.get(tabId) ?? null;
-  public save = async (tab: TaskTab): Promise<void> => void this.items.set(tab.id, tab);
-  public saveMany = async (tabs: ReadonlyArray<TaskTab>): Promise<void> => tabs.forEach((tab) => this.items.set(tab.id, tab));
+  public update = async <T>(change: (tabs: TaskTab[]) => T): Promise<T> => {
+    const all = [...this.items.values()];
+    const result = change(all);
+    all.forEach((tab) => this.items.set(tab.id, tab));
+    return result;
+  };
   public delete = async (tabId: string): Promise<void> => void this.items.delete(tabId);
 }
 
@@ -89,12 +93,9 @@ class SeqId implements IdGenerator {
 
 /** Aba com uma worktree gravada (como o `create_worktree` deixa): é ela que fechar a aba apaga. */
 async function withWorktree(h: ReturnType<typeof createHarness>, tabId: string, name: string): Promise<string> {
-  const tab = await h.repo.findById(tabId);
   const directory = `/home/dev/projeto-x/worktrees/${name}`;
-  tab?.addCheckouts([{ repositoryPath: '.', directory, branchName: `feat/${name}`, baseBranch: 'main' }]);
-  if (tab) {
-    await h.repo.save(tab);
-  }
+  const checkout = { repositoryPath: '.', directory, branchName: `feat/${name}`, baseBranch: 'main' };
+  await h.repo.update((tabs) => tabs.find((tab) => tab.id === tabId)?.addCheckouts([checkout]));
   return directory;
 }
 

@@ -1,11 +1,10 @@
 import os from 'node:os';
-import path from 'node:path';
 import { type ClaudeBinaryResolver, type JsonFileClaudeAccountRepository } from '../features/claude-accounts';
-import { TmuxAgentProbe } from '../features/agents';
 import { findTabsWithStaleBrowserMcp } from '../features/browser-preview';
 import { FileTouchLogAdapter, TabClaimsLogAdapter } from '../features/code-review';
 import { GitFileOriginAdapter, IdeMcpRuntime, OutsideFilesAdapter, type TabsGateway } from '../features/ide-mcp';
 import { buildBrowserFlows } from './buildBrowserFlows';
+import { accountOfTab, claudeMemorySources } from './buildClaudeAccounts';
 import { buildClaudeLaunches, type ClaudeLaunchesWiring } from './buildClaudeLaunches';
 import { claudeSessionName, type GetProjectResourcesUseCase, GetToolsSettingsUseCase, UpdateToolsSettingsUseCase, type WorkspaceRepository } from '@bento/core-domain';
 import { type ResourcesIpcController } from '../features/resources';
@@ -17,25 +16,30 @@ import {
   ClaudeTerminalLauncher,
   type JsonFileTaskTabRepository,
   type LruWebContentsViewPool,
-  type MemorySource,
+  openTabSessions,
   projectRootOf,
   type SessionSnapshots,
   readClaudeVersion,
-  SharedProjectMemory,
-  type TmuxCliSessionAdapter
+  type SessionTerminals,
+  SharedProjectMemory
 } from '../features/task-tabs';
 import { resolveEnvOrConfigFile } from './bentoPaths';
 import { type BrowserPreviewWiring, buildBrowserPreview } from './buildBrowserPreview';
+import { tabLeftoversOf } from './buildTabLeftovers';
 import { buildClaudeTools, type ClaudeToolsLifecycle } from './buildClaudeTools';
 import { buildCommandMirror } from './buildCommandMirror';
-import { browserToolHookEntries, type CommandHistory, commandMirrorHookEntries, conversationHookEntries, type CommandMirrorIpcController, type HookEntries, mergeHookEntries } from '../features/command-mirror';
+import { browserToolHookEntries, commandMirrorHookEntries, conversationHookEntries, type CommandMirrorIpcController, type HookEntries, mergeHookEntries } from '../features/command-mirror';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
 import { buildRecordings } from './buildRecordings';
 import { buildResources } from './buildResources';
 import { linkWorktreeCompose } from './linkWorktreeCompose';
+import { systemRunningProcesses } from './systemBrowser';
+import { systemGit } from './systemGit';
+import { systemClaudeHooks, systemPrograms } from './systemPrograms';
+import { systemOutlivingLaunch, systemSessions } from './systemSessions';
 
 export interface ClaudeTerminalWiringDeps {
-  readonly terminalGateway: TmuxCliSessionAdapter;
+  readonly terminalGateway: SessionTerminals;
   readonly tmuxSocketPath: string;
   readonly binaryResolver: ClaudeBinaryResolver;
   readonly claudeRepo: JsonFileClaudeAccountRepository;
@@ -83,8 +87,8 @@ interface ClaudeTerminalWiring {
 /** Liga o terminal do Claude Code ao servidor MCP do IDE (ferramentas que abrem arquivos etc.). */
 export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): ClaudeTerminalWiring {
   const touchDir = resolveEnvOrConfigFile('BENTO_REVIEW_TOUCH_DIR', 'review-touches');
-  const touchLog = new FileTouchLogAdapter(touchDir);
-  const tabClaims = new TabClaimsLogAdapter(touchDir);
+  const touchLog = new FileTouchLogAdapter(touchDir, systemClaudeHooks);
+  const tabClaims = new TabClaimsLogAdapter(touchDir, systemClaudeHooks);
   const toolsSettings = new JsonFileToolsSettingsRepository(deps.toolsSettingsPath);
   const resources = buildResources(deps);
   linkWorktreeCompose(deps.terminalGateway, resources.worktreeCompose, deps.taskTabRepo, deps.logger);
@@ -96,7 +100,7 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): ClaudeTermi
     commandMirror.mirror.handle(tabId, body);
   });
   const browser = browserPreview.registry;
-  const probe = new TmuxAgentProbe(deps.tmuxSocketPath);
+  const probe = systemSessions.agentProbe;
   const claudeHibernation = new ClaudeHibernation({
     listTabs: () => deps.taskTabRepo.findAll(),
     probe,
@@ -108,7 +112,7 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): ClaudeTermi
     baseDir: deps.claudeMemoryDir,
     sources: () => claudeMemorySources(deps.claudeRepo)
   });
-  const claudeTools = buildClaudeTools(deps);
+  const claudeTools = buildClaudeTools({ ...deps, blocksCompetingBrowsers: async () => (await toolsSettings.readOrDefault()).blockCompetingBrowsers });
   const claudeTerminal = new ClaudeTerminalLauncher({
     ...claudeTools.launcherDeps,
     prepareMemoryDirectory: (workspaceDirectory) => sharedMemory.prepare(workspaceDirectory),
@@ -116,20 +120,20 @@ export function buildClaudeTerminal(deps: ClaudeTerminalWiringDeps): ClaudeTermi
     takeResume: (tabSessionName) => claudeHibernation.takeResume(tabSessionName),
     resumeLinks: { mark: (name) => claudeHibernation.markLinked(name), isLinked: (name) => claudeHibernation.isLinked(name) },
     conversations,
-    terminalGateway: deps.terminalGateway,
+    terminalGateway: openTabSessions(deps.terminalGateway, deps.taskTabRepo),
     sessionExists: (name) => deps.terminalGateway.hasSession(name),
     socketPath: deps.tmuxSocketPath,
     findClaudeBinary: () => deps.binaryResolver.findBinary('claude'),
-    readClaudeVersion,
-    getActiveAccount: () => deps.claudeRepo.getActiveAccountSummary(),
+    readClaudeVersion: (claudeBin) => readClaudeVersion(systemPrograms, claudeBin),
+    getActiveAccount: (tabId) => accountOfTab(deps, tabId),
     isClaudeRunning: async (name) => (await probe.probeAll([name])).get(name)?.claudeRunning === true,
     getToolsSettings: () => toolsSettings.readOrDefault(),
     prepareMcpConfig: mcpConfigPreparer(browser, ideMcp),
-    findTabsWithStaleBrowser: findTabsWithStaleBrowserMcp,
+    findTabsWithStaleBrowser: () => findTabsWithStaleBrowserMcp(systemRunningProcesses),
     launches: launches.stamps
   });
   const resourcesIpc = resources.ipc;
-  return { claudeTools: claudeTools.lifecycle(claudeTerminal), claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc: commandMirror.ipc, tabLeftovers: leftoversOf(commandMirror.history, commandMirror.snapshots, outsideFiles, resources.worktreeCompose), sessionSnapshots: commandMirror.snapshots, worktreeCompose: resources.worktreeCompose };
+  return { claudeTools: claudeTools.lifecycle(claudeTerminal), claudeTerminal, ideMcp, browserPreview, toolsSettingsIpc, touchLog, tabClaims, claudeHibernation, resourcesIpc, commandMirrorIpc: commandMirror.ipc, tabLeftovers: tabLeftoversOf([claudeTools.tabFiles, ideMcp], () => deps.taskTabRepo.findAll(), [outsideFiles, ...[commandMirror.history, commandMirror.snapshots, resources.worktreeCompose].map((owner) => ({ removeTab: (tabId: string) => owner.remove(tabId) }))]), sessionSnapshots: commandMirror.snapshots, worktreeCompose: resources.worktreeCompose };
 }
 
 /** Conversa do Claude de cada aba (`--session-id`/`--resume`); na abertura, sai a de abas fechadas. */
@@ -147,9 +151,12 @@ function tabHooks(touchLog: FileTouchLogAdapter, tabClaims: TabClaimsLogAdapter,
   return async (workspaceDirectory: string, tabId: string): Promise<HookEntries> => {
     const review = (await touchLog.hookSettings(workspaceDirectory, await tabClaims.hookEntries(workspaceDirectory))) as HookEntries;
     const auth = await ideMcp.writeHookAuth(tabId).catch(() => null);
-    const mirror = auth ? commandMirrorHookEntries(auth.url, auth.headerFile) : null;
-    const conversation = auth ? conversationHookEntries(auth.url, auth.headerFile) : null;
-    return mergeHookEntries(review, mirror, conversation, auth ? browserToolHookEntries(auth.browserUrl, auth.headerFile) : null);
+    if (!auth) {
+      return mergeHookEntries(review);
+    }
+    const notify = systemClaudeHooks.notify(auth.url, auth.headerFile);
+    const browser = browserToolHookEntries(systemClaudeHooks.notify(auth.browserUrl, auth.headerFile));
+    return mergeHookEntries(review, commandMirrorHookEntries(notify, systemClaudeHooks.shellTools), conversationHookEntries(notify), browser);
   };
 }
 
@@ -172,10 +179,11 @@ function buildIdeTools(
       // Pasta vinculada: mesma raiz que a memória compartilhada usa (worktree → checkout principal).
       return tab ? { workspaceDirectory: tab.workspaceDirectory, projectDirectory: await projectRootOf(tab.workspaceDirectory) } : null;
     },
-    fileOrigin: new GitFileOriginAdapter(),
+    fileOrigin: new GitFileOriginAdapter(systemGit),
     outsideFiles,
     resources: { forTab: (tabId) => resources.execute(tabId, { measureDisk: false }) },
     commandHooks: commandHook,
+    outlive: systemOutlivingLaunch,
     launchNotice: deps.launches.notice,
     ...(deps.tabs ? { tabs: deps.tabs } : {}),
     recordings: buildRecordings({ taskTabRepo: deps.taskTabRepo, workspaceRepo: deps.workspaceRepo, sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload) })
@@ -218,35 +226,18 @@ function mcpConfigPreparer(browser: BrowserPreviewWiring['registry'], ideMcp: Id
       await browser.stop(tabId).catch(() => undefined);
       return ideMcp.writeConfigForTab(tabId, null);
     }
-    // Porta ocupada: o Claude abre do mesmo jeito, só sem o navegador.
+    // Sem porta ou sem Chromium: o Claude abre do mesmo jeito, só sem o navegador.
     const endpoint = await browser.reserve(tabId).catch(() => null);
     return ideMcp.writeConfigForTab(tabId, endpoint, { lean: options.browserLean === true });
   };
 }
 
-/** De onde vem a memória antiga: cada conta de login do Bento e a pasta padrão `~/.claude` (só leitura). */
-async function claudeMemorySources(claudeRepo: JsonFileClaudeAccountRepository): Promise<MemorySource[]> {
-  const accounts = (await claudeRepo.findAll()).flatMap((account) =>
-    account.configDir ? [{ label: account.label.value, configDir: account.configDir }] : []
-  );
-  const defaultDir = process.env['CLAUDE_CONFIG_DIR']?.trim() || path.join(os.homedir(), '.claude');
-  return [...accounts, { label: 'Claude padrão', configDir: defaultDir }];
-}
-
 /** Cópias só leitura de arquivos fora do projeto; na abertura, saem as de abas que já não existem. */
 function buildOutsideFiles(deps: ClaudeTerminalWiringDeps): OutsideFilesAdapter {
-  const outsideFiles = new OutsideFilesAdapter({ copiesRoot: resolveEnvOrConfigFile('BENTO_OUTSIDE_COPIES_DIR', 'copias-fora-da-aba'), home: os.homedir() });
+  const outsideFiles = new OutsideFilesAdapter({ copiesRoot: resolveEnvOrConfigFile('BENTO_OUTSIDE_COPIES_DIR', 'copias-fora-da-aba'), home: os.homedir(), git: systemGit });
   void deps.taskTabRepo
     .findAll()
     .then((tabs) => outsideFiles.pruneExcept(new Set(tabs.map((tab) => tab.id))))
     .catch(() => undefined);
   return outsideFiles;
-}
-
-function leftoversOf(history: CommandHistory, snapshots: SessionSnapshots, outsideFiles: OutsideFilesAdapter, compose: WorktreeComposeEnvAdapter): { remove(tabId: string): Promise<void> } {
-  return {
-    remove: async (tabId) => {
-      await Promise.all([history.remove(tabId), snapshots.remove(tabId), outsideFiles.removeTab(tabId), compose.remove(tabId)].map((done) => done.catch(() => undefined)));
-    }
-  };
 }

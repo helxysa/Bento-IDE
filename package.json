@@ -21,11 +21,13 @@
     "dev:desktop": "yarn workspace @bento/desktop-shell dev",
     "start:desktop": "yarn workspace @bento/desktop-shell start",
     "dist": "yarn build:ide && yarn build && yarn workspace @bento/desktop-shell dist",
-    "ci:workflows": "docker run --rm -v \"$PWD:/repo\" -w /repo rhysd/actionlint:1.7.12 -no-color",
-    "ci:package": "yarn workspace @bento/desktop-shell electron-builder --linux AppImage --publish never -c.extraMetadata.version=\"${BENTO_VERSION:-0.0.0-local}\"",
-    "ci:verify-package": "node scripts/release/verify-package.mjs \"${BENTO_VERSION:-0.0.0-local}\"",
+    "ci:workflows": "node scripts/release/lint-workflows.mjs",
+    "ci:package": "node scripts/release/package.mjs",
+    "ci:verify-package": "node scripts/release/verify-package.mjs",
+    "ci:verify-installer": "node scripts/release/verify-installer.mjs",
     "ci:verify-tag": "node scripts/release/verify-tag.mjs",
-    "ci:local": "yarn ci:workflows && yarn check:all && yarn build:ide && yarn build && yarn ci:package && yarn ci:verify-package",
+    "ci:check-cards": "node scripts/check-cards.mjs",
+    "ci:local": "yarn ci:workflows && yarn check:all && yarn build:ide && yarn ci:check-cards && yarn build && yarn ci:package && yarn ci:verify-package",
     "release:status": "node scripts/release/status.mjs"
   },
   "devDependencies": {
@@ -35,10 +37,14 @@
     "@types/node": "^22.15.0",
     "@typescript-eslint/eslint-plugin": "^8.31.0",
     "@typescript-eslint/parser": "^8.31.0",
+    "esbuild": "^0.28.2",
     "eslint": "^9.25.0",
     "eslint-plugin-react-hooks": "^5.2.0",
     "globals": "^16.0.0",
     "typescript": "^5.8.3",
     "vitest": "^3.1.2"
+  },
+  "resolutions": {
+    "node-pty": "1.2.0-beta.13"
   }
 }

@@ -1,16 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { askDocker, DOCKER_BINARY } from '@bento/test-support';
 import { DockerCliResourcesAdapter } from './DockerCliResourcesAdapter';
 
-const docker = (...args: string[]) => execFileSync('docker', args, { encoding: 'utf8', timeout: 120_000 }).trim();
-const hasDocker = (() => {
-  try {
-    docker('version', '--format', '{{.Server.Version}}');
-    return true;
-  } catch {
-    return false;
-  }
-})();
+const docker = (...args: string[]) => execFileSync(DOCKER_BINARY, args, { encoding: 'utf8', timeout: 120_000 }).trim();
+/** O Docker do Windows também roda no modo de containers Windows, que não tem a imagem do teste. */
+const hasDocker = (await askDocker('version', '--format', '{{.Server.Os}}')) === 'linux';
 
 const suffix = `${process.pid}-${Date.now()}`;
 const container = `bento-test-db-${suffix}`;
@@ -25,7 +20,7 @@ async function stateOf(adapter: DockerCliResourcesAdapter): Promise<string | und
 
 /** Docker de verdade, sem janela: desligar e religar o mesmo container mantém o dado do volume. */
 describe.skipIf(!hasDocker)('ações do Docker (integração real)', () => {
-  const adapter = new DockerCliResourcesAdapter();
+  const adapter = new DockerCliResourcesAdapter(DOCKER_BINARY);
 
   beforeAll(() => {
     docker('volume', 'create', volume);
@@ -35,7 +30,7 @@ describe.skipIf(!hasDocker)('ações do Docker (integração real)', () => {
   afterAll(() => {
     for (const args of [['rm', '-f', container], ['rm', '-f', stopped], ['volume', 'rm', '-f', volume], ['image', 'rm', ownTag]]) {
       try {
-        execFileSync('docker', args, { stdio: 'ignore' });
+        execFileSync(DOCKER_BINARY, args, { stdio: 'ignore' });
       } catch {
         // Já saiu no próprio teste.
       }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type FittableTerminal, keepTerminalFitting } from './terminalFit.js';
+import { fitWhenSettled, type FittableTerminal, keepTerminalFitting, startFitted } from './terminalFit.js';
 
 describe('terminal cabe no painel (R85)', () => {
   let resized: () => void = () => undefined;
@@ -64,5 +64,66 @@ describe('terminal cabe no painel (R85)', () => {
     size.height = 0;
     resized();
     expect(refits).toBe(0);
+  });
+});
+
+describe('painel do Claude abrindo (R85)', () => {
+  it.each([['abriu', () => Promise.resolve()], ['a abertura falhou', () => Promise.reject(new Error('não abriu'))]])('larguras do meio do caminho não chegam ao terminal: mede uma vez no fim (%s)', async (_, end) => {
+    const seen: string[] = [];
+    let width = 'estreita';
+    class Terminal {
+      public doResizeTerminal(): void {
+        seen.push(width);
+      }
+    }
+    const terminal = new Terminal();
+    let settle: () => void = () => undefined;
+    const settled = new Promise<void>((resolve) => (settle = resolve)).then(end);
+    const fitted = fitWhenSettled(terminal, settled, () => terminal.doResizeTerminal());
+    terminal.doResizeTerminal();
+    width = 'final';
+    settle();
+    await fitted;
+    expect(seen).toEqual(['final']);
+    terminal.doResizeTerminal();
+    expect(seen).toEqual(['final', 'final']);
+  });
+});
+
+describe('terminal novo do Claude (R85)', () => {
+  class NewTerminal {
+    public isDisposed = false;
+    public isVisible = true;
+    public cols = 80;
+    public readonly startedAt: number[] = [];
+    public doResizeTerminal(): void {
+      this.cols = 40;
+    }
+    public async start(): Promise<void> {
+      this.startedAt.push(this.cols);
+    }
+  }
+
+  it('liga na sessão uma vez, já na largura do painel, sem passar pelas 80 colunas do Theia', async () => {
+    const terminal = new NewTerminal();
+    let settle: () => void = () => undefined;
+    const started = startFitted(terminal, new Promise<void>((resolve) => (settle = resolve)));
+    await Promise.resolve();
+    expect(terminal.startedAt).toEqual([]);
+    settle();
+    await started;
+    expect(terminal.startedAt).toEqual([40]);
+  });
+
+  it('escondido não dá para medir: liga assim mesmo e mede quando aparecer', async () => {
+    const terminal = Object.assign(new NewTerminal(), { isVisible: false });
+    await startFitted(terminal, Promise.resolve());
+    expect(terminal.startedAt).toEqual([80]);
+  });
+
+  it('fechado enquanto o painel abria, não liga na sessão', async () => {
+    const terminal = Object.assign(new NewTerminal(), { isDisposed: true });
+    await startFitted(terminal, Promise.resolve());
+    expect(terminal.startedAt).toEqual([]);
   });
 });

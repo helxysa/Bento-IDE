@@ -1,18 +1,15 @@
-import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import {
-  _electron as electron,
   expect,
   test,
   type ElectronApplication,
   type Page
 } from '@playwright/test';
+import { closeBento, hasSession, initRepo, launchBento, PRIVATE_FILE_MODE, testFolder } from './bento';
+import { callMcpTool, type McpConfigFile } from './ideMcp';
 
-const execFileAsync = promisify(execFile);
-const MAIN_ENTRY = path.resolve(__dirname, '../../packages/desktop-shell/out/main/index.js');
 
 interface PersistedTab {
   readonly id: string;
@@ -30,37 +27,8 @@ async function initTempGitProject(rootDir: string): Promise<string> {
   await fs.writeFile(path.join(repoDir, 'README.md'), '# Original\n', 'utf-8');
   await fs.writeFile(path.join(repoDir, '.env'), 'APP_ENV=local\n', 'utf-8');
   await fs.writeFile(path.join(repoDir, '.gitignore'), '.env*\nnode_modules/\n', 'utf-8');
-
-  await execFileAsync('/usr/bin/git', ['-C', repoDir, 'init', '-b', 'main']);
-  await execFileAsync('/usr/bin/git', ['-C', repoDir, 'config', 'user.email', 'dev@bento.local']);
-  await execFileAsync('/usr/bin/git', ['-C', repoDir, 'config', 'user.name', 'Bento Dev']);
-  await execFileAsync('/usr/bin/git', ['-C', repoDir, 'add', 'README.md', '.gitignore']);
-  await execFileAsync('/usr/bin/git', ['-C', repoDir, 'commit', '-m', 'init']);
+  await initRepo(repoDir);
   return repoDir;
-}
-
-async function hasTmuxSession(socketPath: string, sessionName: string): Promise<boolean> {
-  try {
-    await execFileAsync('/usr/bin/tmux', ['-S', socketPath, 'has-session', '-t', sessionName]);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function launchApp(envOverrides: Record<string, string>): Promise<ElectronApplication> {
-  const cleanEnv: Record<string, string> = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) {
-      cleanEnv[key] = value;
-    }
-  }
-  Object.assign(cleanEnv, envOverrides);
-
-  return electron.launch({
-    args: ['--no-sandbox', '--ozone-platform-hint=auto', MAIN_ENTRY],
-    env: cleanEnv
-  });
 }
 
 async function createFalconAndOpenIde(
@@ -102,20 +70,14 @@ async function theiaHasClaudeTerminal(app: ElectronApplication): Promise<boolean
 }
 
 test.describe('Toggle Chat / Claude Code no terminal do Theia', () => {
-  test('alterna para o terminal, cria sessão tmux própria e volta ao chat sem fechá-la', async () => {
-    const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-claude-cli-e2e-'));
+  test('alterna para o terminal, cria sessão própria e volta ao chat sem fechá-la', async () => {
+    const tempRoot = await testFolder();
     const repoDir = await initTempGitProject(tempRoot);
     const tabsPath = path.join(tempRoot, 'tabs.json');
-    const tmuxSocketPath = path.join(tempRoot, 'tmux', 'bento.sock');
     let app: ElectronApplication | null = null;
 
     try {
-      app = await launchApp({
-        BENTO_REGISTRY_PATH: path.join(tempRoot, 'registry.json'),
-        BENTO_TABS_PATH: tabsPath,
-        BENTO_WORKTREES_DIR: path.join(tempRoot, 'worktrees'),
-        BENTO_TMUX_SOCKET: tmuxSocketPath
-      });
+      app = await launchBento(tempRoot);
       const page = await app.firstWindow();
       await page.waitForLoadState('domcontentloaded');
       await createFalconAndOpenIde(app, page, repoDir);
@@ -124,43 +86,27 @@ test.describe('Toggle Chat / Claude Code no terminal do Theia', () => {
       const claudeSession = `${tabsFile.tabs[0]!.tmuxSessionName}_claude`;
 
       const toggle = page.getByTestId('toggle-claude-cli-button');
+      await expect.poll(() => recordClaudeWidths(app!), { timeout: 60_000 }).toBe(true);
       await toggle.click();
       await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-      await expect.poll(() => hasTmuxSession(tmuxSocketPath, claudeSession), { timeout: 15_000 }).toBe(true);
+      await expect.poll(() => hasSession(tempRoot, claudeSession), { timeout: 15_000 }).toBe(true);
       await expect.poll(() => theiaHasClaudeTerminal(app!), { timeout: 30_000 }).toBe(true);
 
       await toggle.click();
       await expect(toggle).toHaveAttribute('aria-pressed', 'false');
       await expect.poll(() => theiaHasClaudeTerminal(app!), { timeout: 10_000 }).toBe(false);
-      expect(await hasTmuxSession(tmuxSocketPath, claudeSession)).toBe(true);
+      expect(await hasSession(tempRoot, claudeSession)).toBe(true);
 
       await toggle.click();
       await expect.poll(() => theiaHasClaudeTerminal(app!), { timeout: 15_000 }).toBe(true);
+      // Cada largura por que o terminal passa faz o Claude escrever a conversa de novo (R85).
+      await page.waitForTimeout(1_000);
+      expect(await inTheia<number[]>(app, '[...window.bentoTestWidths]')).toHaveLength(1);
     } finally {
-      if (app) {
-        await app.evaluate(({ app: electronApp }) => setImmediate(() => electronApp.quit())).catch(() => undefined);
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-        app.process().kill('SIGKILL');
-      }
-      await execFileAsync('/usr/bin/tmux', ['-S', tmuxSocketPath, 'kill-server']).catch(() => undefined);
-      await fs.rm(tempRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      await closeBento(app, tempRoot);
     }
   });
 });
-
-interface McpConfigFile {
-  mcpServers: Record<string, { url: string; headers: { Authorization: string } }>;
-}
-
-async function callMcpTool(config: McpConfigFile['mcpServers'][string], name: string, args: unknown): Promise<{ text: string; isError: boolean }> {
-  const response = await fetch(config.url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...config.headers },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })
-  });
-  const body = (await response.json()) as { result: { content: Array<{ text: string }>; isError?: boolean } };
-  return { text: body.result.content[0]!.text, isError: body.result.isError === true };
-}
 
 /** Roda JS na view do Theia (WebContentsView) e devolve o resultado. */
 async function inTheia<T>(app: ElectronApplication, script: string): Promise<T> {
@@ -174,31 +120,44 @@ async function inTheia<T>(app: ElectronApplication, script: string): Promise<T> 
   }, script) as Promise<T>;
 }
 
+/** Guarda a largura com que o terminal do Claude é ligado e as outras por que passa; false: o Theia ainda não subiu. */
+async function recordClaudeWidths(app: ElectronApplication): Promise<boolean> {
+  return inTheia<boolean>(
+    app,
+    `(() => {
+      const container = window.theia?.container;
+      const id = [...(container?._bindingDictionary?._map?.keys() ?? [])].find((key) => String(key) === 'Symbol(TerminalService)');
+      if (!id) return false;
+      const widths = (window.bentoTestWidths = new Set());
+      container.get(id).onDidCreateTerminal((widget) => {
+        if (widget.id !== 'bento-claude-cli') return;
+        const start = widget.start.bind(widget);
+        widget.start = () => (widths.add(widget.getTerminal().cols), start());
+        widget.getTerminal().onResize(({ cols }) => widths.add(cols));
+      });
+      return true;
+    })()`
+  ).catch(() => false);
+}
+
 async function clickDialogButton(app: ElectronApplication, label: string): Promise<boolean> {
   return inTheia<boolean>(
     app,
-    `(() => { const b = [...document.querySelectorAll('.bento-proposal-bar button')].find((x) => x.title === ${JSON.stringify(label)}); if (b) { b.click(); return true; } return false; })()`
+    `(() => { const b = [...document.querySelectorAll('.bento-proposal-bar button')].find((x) => x.getAttribute('aria-label') === ${JSON.stringify(label)}); if (b) { b.click(); return true; } return false; })()`
   );
 }
 
 test.describe('MCP do IDE com o Theia real'
 , () => {
-  test('open_file_at_line abre no editor, get_active_editor lê de volta e caminhos de fora são recusados', async () => {
-    const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-mcp-e2e-'));
+  test('open_file_at_line abre no editor, get_active_editor lê de volta e segredo de fora é recusado', async () => {
+    const tempRoot = await testFolder();
     const repoDir = await initTempGitProject(tempRoot);
     await fs.writeFile(path.join(repoDir, 'README.md'), '# Original\nlinha 2\nlinha 3\n', 'utf-8');
     const mcpDir = path.join(tempRoot, 'mcp');
-    const tmuxSocketPath = path.join(tempRoot, 'tmux', 'bento.sock');
     let app: ElectronApplication | null = null;
 
     try {
-      app = await launchApp({
-        BENTO_REGISTRY_PATH: path.join(tempRoot, 'registry.json'),
-        BENTO_TABS_PATH: path.join(tempRoot, 'tabs.json'),
-        BENTO_WORKTREES_DIR: path.join(tempRoot, 'worktrees'),
-        BENTO_TMUX_SOCKET: tmuxSocketPath,
-        BENTO_MCP_DIR: mcpDir
-      });
+      app = await launchBento(tempRoot);
       const page = await app.firstWindow();
       await page.waitForLoadState('domcontentloaded');
       await createFalconAndOpenIde(app, page, repoDir);
@@ -209,14 +168,16 @@ test.describe('MCP do IDE com o Theia real'
       await expect.poll(findConfig, { timeout: 15_000 }).toBeDefined();
       const configFile = (await findConfig())!;
       const config = (JSON.parse(await fs.readFile(path.join(mcpDir, configFile), 'utf-8')) as McpConfigFile).mcpServers['bento-ide']!;
-      expect((await fs.stat(path.join(mcpDir, configFile))).mode & 0o777).toBe(0o600);
+      expect((await fs.stat(path.join(mcpDir, configFile))).mode & 0o777).toBe(PRIVATE_FILE_MODE);
 
       await expect.poll(async () => (await callMcpTool(config, 'open_file_at_line', { path: 'README.md', line: 3 })).isError, { timeout: 30_000 }).toBe(false);
       await expect
         .poll(async () => JSON.parse((await callMcpTool(config, 'get_active_editor', {})).text), { timeout: 15_000 })
         .toMatchObject({ active: true, path: 'README.md', line: 3 });
 
-      for (const bad of ['../etc/passwd', '/etc/passwd']) {
+      const secret = path.join(tempRoot, 'chave.pem');
+      await fs.writeFile(secret, 'segredo');
+      for (const bad of ['../nao-existe', secret]) {
         expect((await callMcpTool(config, 'open_file', { path: bad })).isError).toBe(true);
       }
 
@@ -229,12 +190,18 @@ test.describe('MCP do IDE com o Theia real'
       expect(await json('get_workspace_context')).toMatchObject({ activeFile: 'README.md', openFiles: [{ path: 'README.md' }] });
       expect(Array.isArray(await json('get_diagnostics'))).toBe(true);
       expect((await callMcpTool(config, 'reveal_file', { path: 'README.md' })).isError).toBe(false);
+      const readme = path.join(repoDir, 'README.md');
       expect((await callMcpTool(config, 'execute_ide_command', { command: 'core.save' })).isError).toBe(false);
+      // O Theia grava esvaziando o arquivo: "salvo" antes da hora faria a próxima leitura achá-lo vazio
+      const seen = new Set<string>();
+      for (const until = Date.now() + 500; Date.now() < until; ) {
+        seen.add(readFileSync(readme, 'utf-8'));
+      }
+      expect([...seen]).toEqual(['# Original\nlinha 2\nlinha 3\n']);
       expect((await callMcpTool(config, 'execute_ide_command', { command: 'terminal:new' })).isError).toBe(true);
       expect((await callMcpTool(config, 'show_diff', { path: 'README.md', new_content: '# Novo\n' })).isError).toBe(false);
 
       // apply_edit: recusar não grava; aprovar grava. A aba precisa estar ativa e o diálogo aparece no Theia.
-      const readme = path.join(repoDir, 'README.md');
       const edit = { path: 'README.md', edits: [{ old_text: 'linha 2', new_text: 'linha dois' }] };
       const rejected = callMcpTool(config, 'apply_edit', edit);
       await expect.poll(() => clickDialogButton(app!, 'Rejeitar'), { timeout: 20_000 }).toBe(true);
@@ -242,20 +209,22 @@ test.describe('MCP do IDE com o Theia real'
       expect(await fs.readFile(readme, 'utf-8')).toBe('# Original\nlinha 2\nlinha 3\n');
 
       const approved = callMcpTool(config, 'apply_edit', edit);
-      await expect.poll(() => clickDialogButton(app!, 'Aplicar'), { timeout: 20_000 }).toBe(true);
-      expect(JSON.parse((await approved).text)).toEqual({ applied: true });
+      await expect.poll(() => clickDialogButton(app!, 'Aceitar'), { timeout: 20_000 }).toBe(true);
+      expect(JSON.parse((await approved).text)).toMatchObject({ applied: true });
       expect(await fs.readFile(readme, 'utf-8')).toBe('# Original\nlinha dois\nlinha 3\n');
+
+      // As extensões embutidas ativam: TypeScript e Vue acusam o erro de tipo
+      const typeError = "const n: number = 'x';\nconsole.log(n);\n";
+      for (const [file, content] of [['a.ts', typeError], ['B.vue', `<script setup lang="ts">\n${typeError}</script>\n`]] as const) {
+        await fs.writeFile(path.join(repoDir, file), content);
+        await callMcpTool(config, 'open_file', { path: file });
+        await expect.poll(async () => JSON.stringify(await json('get_diagnostics', { path: file })), { timeout: 20_000 }).toContain('not assignable');
+      }
 
       const denied = await fetch(config.url, { method: 'POST', body: '{}' });
       expect(denied.status).toBe(401);
     } finally {
-      if (app) {
-        await app.evaluate(({ app: electronApp }) => setImmediate(() => electronApp.quit())).catch(() => undefined);
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-        app.process().kill('SIGKILL');
-      }
-      await execFileAsync('/usr/bin/tmux', ['-S', tmuxSocketPath, 'kill-server']).catch(() => undefined);
-      await fs.rm(tempRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      await closeBento(app, tempRoot);
     }
   });
 });

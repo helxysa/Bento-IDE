@@ -1,9 +1,10 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
+import { linuxOnly } from '@bento/test-support';
 import { TmuxCliSessionAdapter } from './TmuxCliSessionAdapter';
 
 const cleanupItems: Array<{ adapter: TmuxCliSessionAdapter; sessionName: string; dir: string }> =
@@ -16,7 +17,7 @@ afterEach(async () => {
   }
 });
 
-describe('TmuxCliSessionAdapter (Integração Real tmux)', () => {
+linuxOnly('tmux').describe('TmuxCliSessionAdapter (Integração Real tmux)', () => {
   it('cria sessão detached idempotente em socket isolado e encerra de forma limpa', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-tmux-test-'));
     const socketPath = path.join(dir, 'bento.sock');
@@ -57,7 +58,7 @@ describe('TmuxCliSessionAdapter (Integração Real tmux)', () => {
       workingDirectory: os.tmpdir(),
       tabIndex: 3,
       portOffset: 30,
-      command: 'nohup sleep 6061 >/dev/null 2>&1 & sleep 6061'
+      command: { kind: 'posix', script: 'nohup sleep 6061 >/dev/null 2>&1 & sleep 6061' }
     });
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(await adapter.listSessions()).toEqual([sessionName]);
@@ -76,7 +77,7 @@ describe('TmuxCliSessionAdapter (Integração Real tmux)', () => {
     cleanupItems.push({ adapter, sessionName: keep, dir });
     const base = { workingDirectory: os.tmpdir(), tabIndex: 1, portOffset: 0 };
     await adapter.ensureSession({ ...base, sessionName: keep });
-    await adapter.ensureSession({ ...base, sessionName: 'bento_lote_0', command: 'nohup sleep 6061 >/dev/null 2>&1 & sleep 6061' });
+    await adapter.ensureSession({ ...base, sessionName: 'bento_lote_0', command: { kind: 'posix', script: 'nohup sleep 6061 >/dev/null 2>&1 & sleep 6061' } });
     const names = ['bento_lote_0', ...Array.from({ length: 109 }, (_, i) => `bento_lote_${i + 1}`)];
     // De 10 em 10: 100+ criações de uma vez travam o runner do CI (e os testes ao lado).
     for (let start = 1; start < names.length; start += 10) {
@@ -113,12 +114,42 @@ describe('TmuxCliSessionAdapter (Integração Real tmux)', () => {
     cleanupItems.push(...tabs.map(({ sessionName }) => ({ adapter, sessionName, dir })));
 
     for (const { index, sessionName, seen } of tabs) {
-      const command = `echo "$BENTO_TAB_INDEX $BENTO_PORT_OFFSET" > '${seen}'; sleep 30`;
-      await adapter.ensureSession({ sessionName, workingDirectory: dir, tabIndex: index, portOffset: index * 20, command });
+      const script = `echo "$BENTO_TAB_INDEX $BENTO_PORT_OFFSET" > '${seen}'; sleep 30`;
+      await adapter.ensureSession({ sessionName, workingDirectory: dir, tabIndex: index, portOffset: index * 20, command: { kind: 'posix', script } });
     }
     await new Promise((resolve) => setTimeout(resolve, 400));
 
     expect(await Promise.all(tabs.map(({ seen }) => fs.readFile(seen, 'utf-8')))).toEqual(['1 20\n', '2 40\n']);
+  });
+
+  it('o terminal do Theia, que se liga pelo nome com `=`, acha o da aba e nunca o Claude dela', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-tmux-test-'));
+    const socket = path.join(dir, 'bento.sock');
+    const adapter = new TmuxCliSessionAdapter(socket);
+    const sessionName = `bento_test_${crypto.randomUUID().slice(0, 8)}`;
+    const claude = `${sessionName}_claude`;
+    cleanupItems.push({ adapter, sessionName: claude, dir: path.join(dir, 'nada') }, { adapter, sessionName, dir });
+    // `-C` (modo de controle) dispensa um terminal de verdade; a entrada vazia desliga logo em seguida.
+    const attach = (): number | null =>
+      spawnSync('/usr/bin/tmux', ['-S', socket, '-C', 'attach-session', '-t', `=${sessionName}`], { input: '', timeout: 10_000 }).status;
+
+    await adapter.ensureSession({ sessionName: claude, workingDirectory: dir, tabIndex: 1, portOffset: 0 });
+    expect(attach()).toBe(1);
+    await adapter.ensureSession({ sessionName, workingDirectory: dir, tabIndex: 1, portOffset: 0 });
+    expect(attach()).toBe(0);
+  });
+
+  it('toda sessão da aba carrega o nome dela, para achar o que ela deixou rodando', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-tmux-test-'));
+    const socket = path.join(dir, 'bento.sock');
+    const adapter = new TmuxCliSessionAdapter(socket);
+    const tab = `bento_test_${crypto.randomUUID().slice(0, 8)}`;
+    for (const sessionName of [tab, `${tab}_claude`, `${tab}_cmd3`]) {
+      cleanupItems.push({ adapter, sessionName, dir });
+      await adapter.ensureSession({ sessionName, workingDirectory: dir, tabIndex: 1, portOffset: 0 });
+      const shown = execFileSync('/usr/bin/tmux', ['-S', socket, 'show-environment', '-t', `=${sessionName}`], { encoding: 'utf-8' });
+      expect(shown).toContain(`BENTO_TAB_SESSION=${tab}\n`);
+    }
   });
 
   it('comando que termina deixa a saída na tela, sem processo vivo, até a sessão fechar', async () => {
@@ -127,7 +158,7 @@ describe('TmuxCliSessionAdapter (Integração Real tmux)', () => {
     const adapter = new TmuxCliSessionAdapter(socket);
     const sessionName = `bento_test_${crypto.randomUUID().slice(0, 8)}_cmd1`;
     cleanupItems.push({ adapter, sessionName, dir });
-    await adapter.ensureSession({ sessionName, workingDirectory: dir, tabIndex: 5, portOffset: 50, command: 'echo saida-6062; exit 3', keepOutputOnExit: true });
+    await adapter.ensureSession({ sessionName, workingDirectory: dir, tabIndex: 5, portOffset: 50, command: { kind: 'posix', script: 'echo saida-6062; exit 3' }, keepOutputOnExit: true });
     await new Promise((resolve) => setTimeout(resolve, 400));
     const tmux = (args: string[]): string => execFileSync('/usr/bin/tmux', ['-S', socket, ...args, '-t', sessionName], { encoding: 'utf-8' });
 

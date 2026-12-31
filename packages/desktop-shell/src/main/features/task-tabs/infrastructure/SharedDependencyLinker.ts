@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { comparableText } from '../../../shared/comparableText';
 
 interface SharingRule {
   readonly dirName: string;
@@ -41,7 +42,7 @@ export interface DependencyLinkReport {
 async function hashIfExists(filePath: string): Promise<string | null> {
   try {
     const content = await fs.readFile(filePath);
-    return createHash('sha256').update(content).digest('hex');
+    return createHash('sha256').update(comparableText(content)).digest('hex');
   } catch {
     return null;
   }
@@ -77,10 +78,8 @@ async function manifestsMatch(
   return compared === 0 ? 'sem-manifesto' : 'igual';
 }
 
-export function symlinkTypeForPlatform(platform: NodeJS.Platform): 'dir' | 'junction' {
-  // Junction não exige privilégio de administrador no Windows.
-  return platform === 'win32' ? 'junction' : 'dir';
-}
+/** Junction não exige administrador no Windows; fora dele o Node ignora o tipo e cria um symlink. */
+export const DIRECTORY_LINK = 'junction';
 
 async function linkOne(
   rule: SharingRule,
@@ -100,7 +99,7 @@ async function linkOne(
   if (match !== 'igual') {
     return match === 'diferente' ? 'manifesto de dependências diferente' : 'sem manifesto';
   }
-  await fs.symlink(await fs.realpath(sourcePath), destPath, symlinkTypeForPlatform(process.platform));
+  await fs.symlink(await fs.realpath(sourcePath), destPath, DIRECTORY_LINK);
   return null;
 }
 

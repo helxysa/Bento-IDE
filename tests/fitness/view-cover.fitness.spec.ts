@@ -22,6 +22,7 @@ describe('FF-83: a view do IDE é coberta num lugar só (R82)', () => {
       'features/command-palette/components/SearchEverywhereModal.tsx': 'features/command-palette/hooks/useCommandPalette.ts',
       'features/diagnostics/components/DiagnosticsLogsModal.tsx': 'features/task-tabs/hooks/useShellOverlays.ts',
       'features/project-skills/components/SkillsPanel.tsx': 'features/project-skills/hooks/useSkillsPopups.ts',
+      'features/resources-panel/components/ServersPanel.tsx': 'features/resources-panel/hooks/usePanelWidth.ts',
       'features/resources/components/ResourceConfirmModal.tsx': 'features/task-tabs/hooks/useShellOverlays.ts',
       'features/resources/components/ResourcesModal.tsx': 'features/task-tabs/hooks/useShellOverlays.ts',
       'features/tools-settings/components/ToolsSettingsModal.tsx': 'features/task-tabs/hooks/useShellOverlays.ts',

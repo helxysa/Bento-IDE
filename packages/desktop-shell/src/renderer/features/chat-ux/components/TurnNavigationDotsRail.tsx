@@ -70,7 +70,7 @@ export function TurnNavigationDotsRail({
               <div
                 role="tooltip"
                 data-testid={`turn-dot-tip-${turn.index}`}
-                className="pointer-events-none absolute left-full top-1/2 z-30 ml-1.5 w-52 -translate-y-1/2 rounded-md border border-white/[0.08] bg-[#22252d] px-2.5 py-1.5 text-left shadow-lg"
+                className="pointer-events-none absolute left-full top-1/2 z-30 ml-1.5 w-52 -translate-y-1/2 rounded-md border border-white/[0.08] bg-controle px-2.5 py-1.5 text-left shadow-lg"
               >
                 <p className="text-[10px] text-zinc-500">Etapa {turn.index}</p>
                 <p className="mt-0.5 break-words text-[11px] leading-snug text-zinc-200">{summary}</p>

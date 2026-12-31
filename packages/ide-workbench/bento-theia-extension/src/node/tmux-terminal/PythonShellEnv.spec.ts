@@ -14,9 +14,11 @@ function write(rel: string, content = ''): string {
   return file;
 }
 
-function venvAt(rel: string): string {
+const joined = (...folders: string[]): string => folders.join(path.delimiter);
+
+function venvAt(rel: string, python = 'bin/python'): string {
   write(`${rel}/pyvenv.cfg`, 'home = /usr/bin\n');
-  write(`${rel}/bin/python`);
+  write(`${rel}/${python}`);
   return path.join(tmp, rel);
 }
 
@@ -29,7 +31,7 @@ function checkoutWithWorktree(): void {
 }
 
 beforeEach(() => {
-  tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-theia-pyenv-')));
+  tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-theia-pyenv-')));
 });
 
 afterEach(async () => {
@@ -41,13 +43,20 @@ describe('pythonShellEnv (shell do Theia sem sessão tmux)', () => {
     fs.mkdirSync(path.join(tmp, 'proj/.git'), { recursive: true });
     const venv = venvAt('proj/.venv');
     const env = pythonShellEnv(pathToFileURL(path.join(tmp, 'proj')).href, { PATH: '/bin' });
-    expect(env).toEqual({ VIRTUAL_ENV: venv, PATH: `${venv}/bin:/bin`, PYTHONHOME: null });
+    expect(env).toEqual({ VIRTUAL_ENV: venv, PATH: joined(path.join(venv, 'bin'), '/bin'), PYTHONHOME: null });
+  });
+
+  it('venv feito no Windows: a pasta é Scripts, e o PATH mantém o nome que já tinha', () => {
+    fs.mkdirSync(path.join(tmp, 'proj/.git'), { recursive: true });
+    const venv = venvAt('proj/.venv', 'Scripts/python.exe');
+    const env = pythonShellEnv(path.join(tmp, 'proj'), { Path: joined(path.join('/old', 'Scripts'), '/bin'), VIRTUAL_ENV: '/old' });
+    expect(env).toEqual({ VIRTUAL_ENV: venv, Path: joined(path.join(venv, 'Scripts'), '/bin'), PYTHONHOME: null });
   });
 
   it('worktree com .venv da raiz por symlink: segue o link e põe a src da worktree no PYTHONPATH', () => {
     checkoutWithWorktree();
     const rootVenv = venvAt('root/.venv');
-    fs.symlinkSync(rootVenv, path.join(tmp, 'wt/.venv'), 'dir');
+    fs.symlinkSync(rootVenv, path.join(tmp, 'wt/.venv'), 'junction');
     fs.mkdirSync(path.join(tmp, 'wt/src'));
     const env = pythonShellEnv(path.join(tmp, 'wt'), { PATH: '/bin' });
     expect(env['VIRTUAL_ENV']).toBe(rootVenv);
@@ -66,15 +75,15 @@ describe('pythonShellEnv (shell do Theia sem sessão tmux)', () => {
     fs.mkdirSync(path.join(tmp, 'proj/.git'), { recursive: true });
     const venv = venvAt('proj/.venv');
     fs.mkdirSync(path.join(tmp, 'proj/a/b'), { recursive: true });
-    const env = pythonShellEnv(path.join(tmp, 'proj/a/b'), { PATH: '/velho/bin:/bin', VIRTUAL_ENV: '/velho' });
-    expect(env['PATH']).toBe(`${venv}/bin:/bin`);
+    const env = pythonShellEnv(path.join(tmp, 'proj/a/b'), { PATH: joined(path.join('/velho', 'bin'), '/bin'), VIRTUAL_ENV: '/velho' });
+    expect(env['PATH']).toBe(joined(path.join(venv, 'bin'), '/bin'));
   });
 
   it('fora de projeto Python, symlink quebrado ou pasta inexistente: nada muda', () => {
     write('js/package.json', '{}');
     expect(pythonShellEnv(path.join(tmp, 'js'), {})).toEqual({});
     write('py/requirements.txt');
-    fs.symlinkSync(path.join(tmp, 'nada'), path.join(tmp, 'py/.venv'));
+    fs.symlinkSync(path.join(tmp, 'nada'), path.join(tmp, 'py/.venv'), 'junction');
     expect(pythonShellEnv(path.join(tmp, 'py'), {})).toEqual({});
     expect(pythonShellEnv(path.join(tmp, 'sumiu'), {})).toEqual({});
   });

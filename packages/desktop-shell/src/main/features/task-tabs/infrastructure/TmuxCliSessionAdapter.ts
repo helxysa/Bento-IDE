@@ -3,13 +3,13 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import {
-  type EnsureTerminalSessionRequest,
-  type TerminalSessionGateway
-} from '@bento/core-domain';
-import { descendantsOf, terminateProcesses } from './processTree';
+import { baseSessionName } from '@bento/core-domain';
+import { singleQuote } from '../../../shared/posixShell';
+import { descendantsOf, terminateProcesses } from '../../../shared/processTree';
+import { posixScript, type PosixSessionRequest } from './posixSessionScript';
 import { resolvePythonTerminalEnv } from './pythonTerminalEnv';
 import { type ShellHistoryLaunch, withShellHistory } from './regularShellHistory';
+import { type SessionTerminals } from './SessionTerminals';
 
 const execFileAsync = promisify(execFile);
 
@@ -29,17 +29,13 @@ export function resolveDefaultTmuxSocketPath(): string {
   return path.join(baseDir, 'bento.sock');
 }
 
-function shellQuote(value: string): string {
-  return `'${value.replace(/'/g, `'\\''`)}'`;
-}
-
 /**
  * Argumentos do `tmux new-session`. O comando vai como argv (`sh -c <script>`), sem passar pelo
  * `default-shell` do tmux: com fish como shell padrão, `unset` e `${VAR:-x}` quebram e a sessão morre.
  */
 export function buildNewSessionArgs(
   socketPath: string,
-  request: EnsureTerminalSessionRequest
+  request: PosixSessionRequest
 ): string[] {
   const args = ['-S', socketPath, 'new-session', '-d', '-s', request.sessionName, '-c', request.workingDirectory];
   for (const [key, value] of Object.entries(request.environment ?? {})) {
@@ -63,9 +59,10 @@ export function buildNewSessionArgs(
  * tela guardada e então o comando; sem comando, abre o shell da pessoa como o tmux abriria (login);
  * terminal de comando (`keepOutputOnExit`) fica só com a tela.
  */
-function initialScript(request: EnsureTerminalSessionRequest): string | null {
-  const replay = request.replayFile ? `cat ${shellQuote(request.replayFile)} 2>/dev/null` : null;
-  const main = request.command ?? (replay && !request.keepOutputOnExit ? 'exec "${SHELL:-/bin/sh}" -l' : null);
+function initialScript(request: PosixSessionRequest): string | null {
+  const replay = request.replayFile ? `cat ${singleQuote(request.replayFile)} 2>/dev/null` : null;
+  const shell = replay && !request.keepOutputOnExit ? 'exec "${SHELL:-/bin/sh}" -l' : null;
+  const main = request.command ? posixScript(request.command) : shell;
   // Terminal que fica só com a saída: processo que termina na hora (cat, echo) perde o fim no tmux 3.2,
   // que fecha o painel antes de ler tudo (2 em 30 sem a pausa, 0 com ela, no Ubuntu 22.04).
   const settle = request.keepOutputOnExit ? 'sleep 0.5' : null;
@@ -77,9 +74,7 @@ function initialScript(request: EnsureTerminalSessionRequest): string | null {
   return [...unsets, ...steps].join('; ');
 }
 
-export { shellQuote };
-
-export class TmuxCliSessionAdapter implements TerminalSessionGateway {
+export class TmuxCliSessionAdapter implements SessionTerminals {
   public constructor(
     private readonly socketPath: string = resolveDefaultTmuxSocketPath(),
     private readonly tmuxBinary: string = '/usr/bin/tmux',
@@ -95,7 +90,7 @@ export class TmuxCliSessionAdapter implements TerminalSessionGateway {
 
   public async hasSession(sessionName: string): Promise<boolean> {
     try {
-      await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'has-session', '-t', sessionName]);
+      await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'has-session', '-t', `=${sessionName}`]);
       return true;
     } catch {
       return false;
@@ -103,13 +98,13 @@ export class TmuxCliSessionAdapter implements TerminalSessionGateway {
   }
 
   /** Ambiente extra da aba, só ao criar a sessão (compose compartilhado da worktree, R69); o da chamada vence. */
-  private sessionEnvironment: (request: EnsureTerminalSessionRequest) => Promise<Record<string, string>> = async () => ({});
+  private sessionEnvironment: Parameters<SessionTerminals['setSessionEnvironment']>[0] = async () => ({});
 
-  public setSessionEnvironment(resolve: (request: EnsureTerminalSessionRequest) => Promise<Record<string, string>>): void {
+  public setSessionEnvironment(resolve: Parameters<SessionTerminals['setSessionEnvironment']>[0]): void {
     this.sessionEnvironment = resolve;
   }
 
-  public async ensureSession(request: EnsureTerminalSessionRequest): Promise<void> {
+  public async ensureSession(request: PosixSessionRequest): Promise<void> {
     if (await this.hasSession(request.sessionName)) {
       return;
     }
@@ -118,34 +113,37 @@ export class TmuxCliSessionAdapter implements TerminalSessionGateway {
     await this.createSession(withShellHistory(request, this.shellHistory));
   }
 
-  private async createSession(request: EnsureTerminalSessionRequest): Promise<void> {
+  private async createSession(request: PosixSessionRequest): Promise<void> {
     const extra = await this.sessionEnvironment(request).catch(() => ({}));
     const environment = { ...(await this.projectEnvironment(request.workingDirectory)), ...extra, ...request.environment };
     // Por `-e`: o ambiente do processo `tmux` só vale para quem sobe o servidor, e as abas seguintes
     // herdariam o índice e o offset da primeira.
-    const tabEnvironment = { BENTO_TAB_INDEX: String(request.tabIndex), BENTO_PORT_OFFSET: String(request.portOffset) };
+    // `BENTO_TAB_SESSION` diz de que aba é o processo, mesmo depois de ele se soltar do painel.
+    const tabEnvironment = {
+      BENTO_TAB_INDEX: String(request.tabIndex),
+      BENTO_PORT_OFFSET: String(request.portOffset),
+      BENTO_TAB_SESSION: request.tabSession ?? baseSessionName(request.sessionName)
+    };
     await execFileAsync(this.tmuxBinary, buildNewSessionArgs(this.socketPath, { ...request, environment: { ...environment, ...tabEnvironment } }));
   }
 
   public async killSession(sessionName: string): Promise<void> {
-    if (!(await this.hasSession(sessionName))) {
-      return;
-    }
-
-    // kill-session só manda SIGHUP: MCPs e filhos que o ignoram ficariam vivos sem a aba.
-    const tree = await this.processTreeOf(sessionName);
-    await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'kill-session', '-t', sessionName]);
-    await terminateProcesses(tree);
+    await this.killSessions([sessionName]);
   }
 
   /** Troca o processo do painel pelo roteiro novo, sem fechar a sessão; o que sobrou do antigo sai. */
-  public async respawn(sessionName: string, workingDirectory: string, script: string): Promise<void> {
-    const tree = await this.processTreeOf(sessionName);
-    await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'respawn-pane', '-k', '-t', sessionName, '-c', workingDirectory, 'sh', '-c', script]);
+  public async respawn(request: PosixSessionRequest): Promise<void> {
+    const tree = await this.processTreeOfAll(new Set([request.sessionName]));
+    const script = initialScript(request);
+    const program = script === null ? [] : ['sh', '-c', script];
+    await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'respawn-pane', '-k', '-t', `=${request.sessionName}:`, '-c', request.workingDirectory, ...program]);
     await terminateProcesses(tree);
   }
 
-  /** Encerra várias: 1 list-panes e 1 ps para todas, kill-session em blocos (o tmux recusa comando longo). */
+  /**
+   * Encerra várias: 1 list-panes e 1 ps para todas, kill-session em blocos (o tmux recusa comando longo).
+   * kill-session só manda SIGHUP: MCPs e filhos que o ignoram ficariam vivos sem a aba.
+   */
   public async killSessions(sessionNames: ReadonlyArray<string>): Promise<void> {
     const wanted = new Set(sessionNames);
     const tree = await this.processTreeOfAll(wanted);
@@ -179,25 +177,9 @@ export class TmuxCliSessionAdapter implements TerminalSessionGateway {
       const roots = panes.stdout
         .split('\n')
         .map((line) => line.split(' '))
+        // Pane morto (saída guardada na tela): o pid dele já pode ser de outro processo.
         .filter(([dead, , name]) => dead === '0' && name !== undefined && sessionNames.has(name))
         .map(([, pid]) => Number(pid))
-        .filter((pid) => pid > 0);
-      const ps = await execFileAsync('/bin/ps', ['-eo', 'pid=,ppid=']);
-      return descendantsOf(ps.stdout, roots);
-    } catch {
-      return [];
-    }
-  }
-
-  /** Pids dos panes da sessão e de todos os descendentes deles. */
-  private async processTreeOf(sessionName: string): Promise<number[]> {
-    try {
-      const panes = await execFileAsync(this.tmuxBinary, ['-S', this.socketPath, 'list-panes', '-s', '-t', sessionName, '-F', '#{pane_dead} #{pane_pid}']);
-      // Pane morto (saída guardada na tela): o pid dele já pode ser de outro processo.
-      const roots = panes.stdout
-        .split('\n')
-        .filter((line) => line.startsWith('0 '))
-        .map((line) => Number(line.slice(2)))
         .filter((pid) => pid > 0);
       const ps = await execFileAsync('/bin/ps', ['-eo', 'pid=,ppid=']);
       return descendantsOf(ps.stdout, roots);

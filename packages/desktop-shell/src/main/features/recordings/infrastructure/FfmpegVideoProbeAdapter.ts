@@ -3,7 +3,6 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { PNG } from 'pngjs';
-import { findPlaywrightFfmpeg } from './FfmpegGifAdapter';
 
 /** Quadros de amostra por vídeo e a largura deles (só para comparar, não para ver). */
 const SAMPLES = 8;
@@ -48,7 +47,7 @@ export function parseFfmpegInfo(stderr: string): FfmpegInfo {
 function runFfmpeg(binary: string, args: ReadonlyArray<string>): Promise<string> {
   return new Promise((resolve) => {
     // `ffmpeg -i` sem saída termina com erro de propósito: o que interessa é o stderr.
-    execFile(binary, ['-hide_banner', '-nostdin', ...args], { timeout: 60_000, maxBuffer: 8 * 1024 * 1024 }, (_error, _out, stderr) => resolve(String(stderr)));
+    execFile(binary, ['-hide_banner', '-nostdin', ...args], { timeout: 60_000, maxBuffer: 8 * 1024 * 1024, windowsHide: true }, (_error, _out, stderr) => resolve(String(stderr)));
   });
 }
 
@@ -116,7 +115,7 @@ function typicalContent(frames: ReadonlyArray<PNG>, info: FfmpegInfo): VideoFact
  * quanto do vídeo é página e quanto é o cinza de preenchimento.
  */
 export class FfmpegVideoProbeAdapter {
-  public constructor(private readonly ffmpeg: () => Promise<string | null> = () => findPlaywrightFfmpeg()) {}
+  public constructor(private readonly ffmpeg: () => Promise<string | null>) {}
 
   public async inspect(video: string): Promise<VideoFacts> {
     const binary = await this.ffmpeg();

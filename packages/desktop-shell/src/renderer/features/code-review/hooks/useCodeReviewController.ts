@@ -4,6 +4,7 @@ import {
   type FileDiffDetail,
   type TurnDiffSummarySnapshot
 } from '@bento/core-domain';
+import { oneAtATime } from '../model/oneAtATime';
 
 export interface CodeReviewControllerState {
   readonly summary: TurnDiffSummarySnapshot | null;
@@ -77,20 +78,18 @@ export function useCodeReviewController(
   }, [workspaceDirectory]);
 
   useEffect(() => {
-    void refresh();
+    // Uma por aba: a volta lenta da anterior não segura a primeira desta.
+    const poll = oneAtATime(refresh);
+    void poll();
     if (!workspaceDirectory) {
       return undefined;
     }
-    const timer = window.setInterval(() => {
-      if (!document.hidden) {
-        void refresh();
-      }
-    }, POLL_INTERVAL_MS);
     const onVisible = () => {
       if (!document.hidden) {
-        void refresh();
+        void poll();
       }
     };
+    const timer = window.setInterval(onVisible, POLL_INTERVAL_MS);
     window.addEventListener('focus', onVisible);
     document.addEventListener('visibilitychange', onVisible);
     return () => {

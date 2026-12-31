@@ -1,13 +1,14 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { readIfExists } from '../../../shared/heldFiles';
 import { ensureRecordingsFolder } from '../../recordings';
 import { checkCode, type FlowCheck } from './flowChecks';
 import { readSecrets, scrubSecrets } from './flowSecrets';
 import { type FlowRunner } from './FlowRunner';
 import { type FlowStore } from './FlowStore';
 
-const SESSIONS_RELATIVE_DIR = path.join('.bento', 'sessoes');
+const SESSIONS_RELATIVE_DIR = '.bento/sessoes';
 const CHECK_TEXT = z.string().min(1).max(300);
 const metaSchema = z.object({
   login_flow: z.string().regex(/^[a-z0-9][a-z0-9-]{0,47}$/).optional(),
@@ -53,7 +54,7 @@ export class SessionStore {
     if (!saved.ok) {
       throw new Error(`Sessão não salva: ${saved.error ?? 'a asserção falhou'}.`);
     }
-    return { profile: request.profile, file: path.join(SESSIONS_RELATIVE_DIR, `${request.profile}.json`), cookies: saved.cookies ?? 0, origins: saved.origins ?? 0 };
+    return { profile: request.profile, file: `${SESSIONS_RELATIVE_DIR}/${request.profile}.json`, cookies: saved.cookies ?? 0, origins: saved.origins ?? 0 };
   }
 
   public async use(tabId: string, workspaceDirectory: string, request: SessionRequest): Promise<SessionUseResult> {
@@ -101,7 +102,7 @@ export class SessionStore {
   }
 
   private async updateMeta(dir: string, request: SessionRequest): Promise<SessionMeta> {
-    const raw = await fs.readFile(path.join(dir, `${request.profile}.meta.json`), 'utf8').catch(() => '{}');
+    const raw = (await readIfExists(path.join(dir, `${request.profile}.meta.json`))) ?? '{}';
     const parsed = metaSchema.safeParse(parseJson(raw));
     const meta: SessionMeta = {
       ...(parsed.success ? parsed.data : {}),

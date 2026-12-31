@@ -4,10 +4,10 @@ import { BROWSER_PREVIEW_IPC_CHANNELS } from '../../shared/contracts/browser-pre
 import {
   BrowserPreviewIpcController,
   BrowserPreviewRegistry,
-  findChromiumBinary,
   findLiveMcpPorts,
   reapOrphanBrowsers
 } from '../features/browser-preview';
+import { findSystemChromium, systemProcessTrees, systemRunningProcesses } from './systemBrowser';
 
 /** Views do Theia por aba: a aba "Navegador" vive lá dentro. */
 export interface BrowserPreviewViews {
@@ -36,12 +36,13 @@ export interface BrowserPreviewWiring {
 export function buildBrowserPreview(deps: BrowserPreviewWiringDeps): BrowserPreviewWiring {
   const { views } = deps;
   // Sobras de um Bento que morreu à força: limpas antes do primeiro navegador desta sessão subir.
-  const reaped = reapOrphanBrowsers(deps.profileRoot).catch(() => 0);
+  const reaped = reapOrphanBrowsers(deps.profileRoot, systemProcessTrees).catch(() => 0);
   const registry = new BrowserPreviewRegistry({
     findBinary: async () => {
       await reaped;
-      return findChromiumBinary();
+      return findSystemChromium();
     },
+    processes: systemProcessTrees,
     profileRoot: deps.profileRoot,
     isEnabled: deps.isEnabled,
     resolvePortOffset: async (tabId) => (await deps.taskTabRepo.findById(tabId))?.portOffset ?? null,
@@ -58,13 +59,13 @@ export function buildBrowserPreview(deps: BrowserPreviewWiringDeps): BrowserPrev
 
 /**
  * Portas que os MCPs `bento-browser` vivos chamam: as da aba e as das outras (que ela nunca toma).
- * Uma leitura de `/proc` vale por alguns segundos: a abertura do Bento reserva várias abas seguidas.
+ * Uma leitura dos processos vale por alguns segundos: a abertura do Bento reserva várias abas seguidas.
  */
 function livePortsByTab() {
   let scan: { readonly at: number; readonly ports: Promise<Map<string, number[]>> } | null = null;
   const current = async (): Promise<Map<string, number[]>> => {
     if (!scan || Date.now() - scan.at > 5000) {
-      scan = { at: Date.now(), ports: findLiveMcpPorts() };
+      scan = { at: Date.now(), ports: findLiveMcpPorts(systemRunningProcesses) };
     }
     return scan.ports;
   };

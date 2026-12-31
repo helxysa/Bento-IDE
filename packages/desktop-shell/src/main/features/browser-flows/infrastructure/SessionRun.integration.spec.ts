@@ -6,14 +6,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { expectMode, findTestChromium, testProcessTrees } from '@bento/test-support';
 import { HeadlessBrowserProcess } from '../../browser-preview/infrastructure/HeadlessBrowserProcess';
-import { findChromiumBinary } from '../../browser-preview/infrastructure/ChromiumLocator';
 import { FlowRecorder } from './FlowRecorder';
 import { FlowRunner } from './FlowRunner';
 import { FlowStore } from './FlowStore';
 import { SessionStore } from './SessionStore';
 
-const binary = await findChromiumBinary();
+const binary = await findTestChromium();
 const pwTest = require.resolve('playwright/test', { paths: [path.dirname(require.resolve('@playwright/mcp/package.json'))] });
 const SENHA = 'S3nha-QA!';
 const LOGIN_PAGE =
@@ -83,7 +83,7 @@ describe.skipIf(!binary)('perfis de sessão e fluxos com parâmetros e segredos'
     server = http.createServer(handle);
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
-    browser = new HeadlessBrowserProcess({ binary: binary ?? '', port: 0, profileDir: path.join(root, 'profile') });
+    browser = new HeadlessBrowserProcess({ processes: testProcessTrees, binary: binary ?? '', port: 0, profileDir: path.join(root, 'profile') });
     endpoint = (await browser.start(() => undefined)).httpUrl;
   }, 30_000);
 
@@ -126,10 +126,10 @@ describe.skipIf(!binary)('perfis de sessão e fluxos com parâmetros e segredos'
     expect(await flows.save('t', { workspaceDirectory: workspace, name: 'login-qa', drop: [], checks: [] })).toMatchObject({ params: [], secrets: ['EMAIL_QA', 'SENHA_QA'] });
     expect(await flows.run('t', workspace, 'login-qa')).toMatchObject({ ok: true });
     const request = { profile: 'qa.autora', check: { text_visible: 'Painel autora' }, loginFlow: 'login-qa' };
-    expect(await sessions.save('t', workspace, request)).toEqual({ profile: 'qa.autora', file: path.join('.bento', 'sessoes', 'qa.autora.json'), cookies: 1, origins: 1 });
+    expect(await sessions.save('t', workspace, request)).toEqual({ profile: 'qa.autora', file: '.bento/sessoes/qa.autora.json', cookies: 1, origins: 1 });
     const file = path.join(workspace, '.bento', 'sessoes', 'qa.autora.json');
-    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
-    expect(fs.statSync(path.dirname(file)).mode & 0o777).toBe(0o700);
+    expectMode(file, 0o600);
+    expectMode(path.dirname(file), 0o700);
     expect(fs.readFileSync(`${file.slice(0, -5)}.meta.json`, 'utf8')).toContain('"login_flow":"login-qa"');
 
     expect(await inspect({ clear: true, goto: `${url}painel` })).toBe('Entrar');

@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { expectMode } from '@bento/test-support';
 import { JsonFileRestartPlaceRepository } from './JsonFileRestartPlaceRepository';
 
 describe('Lugar da volta depois de "Reiniciar agora"', () => {
@@ -12,7 +13,7 @@ describe('Lugar da volta depois de "Reiniciar agora"', () => {
     expect(await repo.take()).toBeNull();
     const saved = { place: { workspaceId: 'w1', projectId: 'p1', tabId: 't1' }, savedAt: 42 };
     await repo.save(saved);
-    expect((await fs.stat(file)).mode & 0o777).toBe(0o600);
+    expectMode(file, 0o600);
     expect(await repo.take()).toEqual(saved);
     expect(await repo.take()).toBeNull();
     await repo.save(saved);

@@ -8,7 +8,7 @@ import {
   type ClaudeToolsInventoryReader,
   type ClaudeToolsTarget
 } from '@bento/core-domain';
-import { type JsonObject, MARKETPLACES_FILE, objectOf, readJsonObject, readManifest, REGISTRY_FILE } from './claudeConfigFiles';
+import { type JsonObject, MARKETPLACES_FILE, objectOf, readJsonObject, readManifest, REGISTRY_FILE, samePlace } from './claudeConfigFiles';
 
 export interface ClaudeToolsInventoryOptions {
   /** `~/.claude` e `~/.claude.json` da pessoa: só leitura. */
@@ -37,8 +37,12 @@ const newer = (a: JsonObject, b: JsonObject): boolean => version(a).localeCompar
 /** Entrada de usuário vale em todo projeto; a de projeto, só no projeto dela. */
 function entriesFor(value: unknown, places: ReadonlySet<string>): JsonObject[] {
   const entries = Array.isArray(value) ? value.map(objectOf) : [];
-  return entries.filter((entry) => entry['scope'] === 'user' || places.has(String(entry['projectPath'])));
+  return entries.filter((entry) => entry['scope'] === 'user' || [...places].some((place) => samePlace(place, String(entry['projectPath']))));
 }
+
+/** O que o `.claude.json` guarda sobre uma pasta. */
+const projectEntry = (projects: unknown, place: string): JsonObject =>
+  Object.assign({}, ...Object.entries(objectOf(projects)).filter(([key]) => samePlace(key, place)).map(([, value]) => objectOf(value))) as JsonObject;
 
 const withProjectFile = (configured: ClaudeMcpTool[], fromFile: ClaudeMcpTool[]): ClaudeMcpTool[] => [
   ...configured,
@@ -125,9 +129,8 @@ export class ClaudeToolsInventoryAdapter implements ClaudeToolsInventoryReader {
     const found = new Map<string, JsonObject>();
     for (const origin of origins) {
       const json = (await readJsonObject(origin.json, warnings)) ?? {};
-      const projects = objectOf(json['projects']);
       // O do projeto (escopo local) vence o do usuário.
-      const scopes = [...[...places].map((place) => objectOf(objectOf(projects[place])['mcpServers'])), objectOf(json['mcpServers'])];
+      const scopes = [...[...places].map((place) => objectOf(projectEntry(json['projects'], place)['mcpServers'])), objectOf(json['mcpServers'])];
       for (const [name, config] of scopes.flatMap((scope) => Object.entries(scope))) {
         if (!found.has(name) && !BENTO_SERVERS.has(name) && SAFE_NAME.test(name)) {
           found.set(name, objectOf(config));
@@ -144,7 +147,7 @@ export class ClaudeToolsInventoryAdapter implements ClaudeToolsInventoryReader {
   private async approvedFileMcps(origins: Origin[], root: string, warnings: string[]): Promise<ClaudeMcpTool[]> {
     const servers = objectOf((await readJsonObject(path.join(root, '.mcp.json'), warnings))?.['mcpServers']);
     const sources = await Promise.all([
-      ...origins.map(async (origin) => objectOf(objectOf((await readJsonObject(origin.json))?.['projects'])[root])),
+      ...origins.map(async (origin) => projectEntry((await readJsonObject(origin.json))?.['projects'], root)),
       readJsonObject(path.join(root, '.claude', 'settings.local.json')).then((settings) => settings ?? {})
     ]);
     const approved = new Set(sources.flatMap((source) => (Array.isArray(source['enabledMcpjsonServers']) ? source['enabledMcpjsonServers'] : [])));

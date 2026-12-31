@@ -15,6 +15,8 @@ import { appUpdateBridge } from './appUpdateBridge';
 import { claudeToolsBridge } from './claudeToolsBridge';
 import { projectSkillsBridge } from './projectSkillsBridge';
 import { RESOURCES_IPC_CHANNELS } from '../shared/contracts/resources-ipc';
+import { tabClosingBridge } from './tabClosingBridge';
+import { viewBridge } from './viewBridge';
 import { BROWSER_ACTIVITY_IPC_CHANNELS, type BrowserActivityDto } from '../shared/contracts/browser-activity-ipc';
 import { TOOLS_SETTINGS_IPC_CHANNELS } from '../shared/contracts/tools-settings-ipc';
 import { CODE_REVIEW_IPC_CHANNELS } from '../shared/contracts/code-review-ipc';
@@ -99,15 +101,10 @@ const bentoApi: BentoApi = {
       ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.LIST_AUTOMATIC_SHARES, { projectRootPath }),
     switch: (tabId: string) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SWITCH, { tabId }),
     preloadView: (projectId: string, preferredTabId?: string, exact?: boolean) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.PRELOAD_VIEW, { projectId, preferredTabId, exact }),
-    close: (tabId: string, force?: boolean) =>
-      ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.CLOSE, { tabId, force }),
+    ...tabClosingBridge,
     rename: (tabId: string, title: string, branches?: boolean) =>
       ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.RENAME, { tabId, title, branches }),
-    hideViews: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.HIDE_VIEWS),
-    captureView: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.CAPTURE_VIEW),
-    setViewCovered: (covered: boolean) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SET_VIEW_COVERED, { covered }),
-    setLeftInset: (widthPx: number) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SET_LEFT_INSET, { widthPx }),
-    setRightInset: (widthPx: number) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SET_RIGHT_INSET, { widthPx }),
+    ...viewBridge,
     toggleTerminal: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.TOGGLE_TERMINAL),
     openBrowser: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.OPEN_BROWSER),
     openFileInEditor: (workspaceDirectory: string, reference: string) =>

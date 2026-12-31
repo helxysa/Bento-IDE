@@ -1,57 +1,26 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
-import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test';
+import { expect, test, type ElectronApplication } from '@playwright/test';
+import { closeBento, initRepo, launchBento, testFolder } from './bento';
 
-const execFileAsync = promisify(execFile);
-const MAIN_ENTRY = path.resolve(__dirname, '../../packages/desktop-shell/out/main/index.js');
 
 async function initTempGitProject(rootDir: string): Promise<string> {
   const repoDir = path.join(rootDir, 'projeto-review');
   await fs.mkdir(repoDir, { recursive: true });
   await fs.writeFile(path.join(repoDir, 'a.ts'), 'const a = 1;\nconst b = 2;\n', 'utf-8');
   await fs.writeFile(path.join(repoDir, 'b.ts'), 'export const keep = true;\n', 'utf-8');
-  await execFileAsync('/usr/bin/git', ['-C', repoDir, 'init', '-b', 'main']);
-  await execFileAsync('/usr/bin/git', ['-C', repoDir, 'config', 'user.email', 'dev@bento.local']);
-  await execFileAsync('/usr/bin/git', ['-C', repoDir, 'config', 'user.name', 'Bento Dev']);
-  await execFileAsync('/usr/bin/git', ['-C', repoDir, 'add', '.']);
-  await execFileAsync('/usr/bin/git', ['-C', repoDir, 'commit', '-m', 'init']);
+  await initRepo(repoDir);
   return repoDir;
-}
-
-async function launchApp(envOverrides: Record<string, string>): Promise<ElectronApplication> {
-  const cleanEnv: Record<string, string> = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) {
-      cleanEnv[key] = value;
-    }
-  }
-  Object.assign(cleanEnv, envOverrides);
-
-  return electron.launch({
-    args: ['--no-sandbox', '--ozone-platform-hint=auto', MAIN_ENTRY],
-    env: cleanEnv
-  });
 }
 
 test.describe('E4 E2E — Card Review (N files changed +X -Y) & Diff Accept/Reject', () => {
   test('exibe contagem exata +X -Y, expande arquivos, aceita 1 e rejeita 1 no disco', async () => {
-    const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-e4-e2e-'));
+    const tempRoot = await testFolder();
     const repoDir = await initTempGitProject(tempRoot);
-    const registryPath = path.join(tempRoot, 'registry.json');
-    const tabsPath = path.join(tempRoot, 'tabs.json');
-    const tmuxSocketPath = path.join(tempRoot, 'tmux', 'bento.sock');
-
     let app: ElectronApplication | null = null;
 
     try {
-      app = await launchApp({
-        BENTO_REGISTRY_PATH: registryPath,
-        BENTO_TABS_PATH: tabsPath,
-        BENTO_TMUX_SOCKET: tmuxSocketPath
-      });
+      app = await launchBento(tempRoot);
       const page = await app.firstWindow();
       await page.waitForLoadState('domcontentloaded');
 
@@ -77,7 +46,7 @@ test.describe('E4 E2E — Card Review (N files changed +X -Y) & Diff Accept/Reje
 
       await expect(page.getByTestId('files-changed-review-card')).toBeVisible({ timeout: 10_000 });
       await expect(page.getByTestId('review-total-additions')).toHaveText('+4');
-      await expect(page.getByTestId('review-total-deletions')).toHaveText('-1');
+      await expect(page.getByTestId('review-total-deletions')).toHaveText('−1');
 
       await page.getByTestId('review-card-expand-button').click();
       await expect(page.getByTestId('review-file-item-a.ts')).toBeVisible();
@@ -96,15 +65,7 @@ test.describe('E4 E2E — Card Review (N files changed +X -Y) & Diff Accept/Reje
       expect(await fs.readFile(path.join(repoDir, 'a.ts'), 'utf-8')).toContain('const c = 30;');
       await expect(fs.access(path.join(repoDir, 'novo.ts'))).rejects.toThrow();
     } finally {
-      if (app) {
-        await app
-          .evaluate(({ app: electronApp }) => setImmediate(() => electronApp.quit()))
-          .catch(() => undefined);
-      }
-      await execFileAsync('/usr/bin/tmux', ['-S', tmuxSocketPath, 'kill-server']).catch(
-        () => undefined
-      );
-      await fs.rm(tempRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      await closeBento(app, tempRoot);
     }
   });
 });

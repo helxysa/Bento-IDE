@@ -15,7 +15,7 @@ describe('FF-77: list_tabs só lê, do registro, com uma chamada do tmux e sem t
   it('só leitura: marcada assim no MCP e sem gravar registro, workspaces nem sessões', () => {
     expect(TOOL_HINT_GROUPS.READ_ONLY.has('list_tabs')).toBe(true);
     for (const rel of [USE_CASE, STATES, TOOL]) {
-      expect(read(rel), rel).not.toMatch(/\.(save|saveMany|delete|saveOrder|ensureSession|killSessions?|createWorktree|openTab)\(/);
+      expect(read(rel), rel).not.toMatch(/\.(save|update|delete|saveOrder|ensureSession|killSessions?|createWorktree|openTab)\(/);
     }
     expect(read(ADAPTER)).not.toMatch(/kill-|new-session|send-keys|set-option|rename-session/);
   });

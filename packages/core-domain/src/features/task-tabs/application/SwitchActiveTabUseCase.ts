@@ -4,7 +4,7 @@ import { TaskTabNotFoundError } from '../domain/TaskTabErrors';
 import { type TaskTabRepository } from '../domain/TaskTabRepository';
 import { type TerminalSessionGateway } from '../domain/TerminalSessionGateway';
 import {
-  applyLruStatuses,
+  bringToFront,
   type TabActivationResult,
   toTaskTabDto
 } from './TaskTabDto';
@@ -35,18 +35,13 @@ export class SwitchActiveTabUseCase {
       portOffset: targetTab.portOffset
     });
 
-    const projectTabs = await this.repository.findByProject(targetTab.projectId);
-    const lruDecision = this.lruPolicy.touch(targetTab.id, targetTab.workspaceId);
-    applyLruStatuses(projectTabs, lruDecision);
-    await this.repository.saveMany(projectTabs);
-
-    const updatedTarget =
-      projectTabs.find((tab) => tab.id === targetTab.id) ?? targetTab;
+    const { tabs, lru } = await bringToFront(this.repository, this.lruPolicy, targetTab);
+    const updatedTarget = tabs.find((tab) => tab.id === targetTab.id) ?? targetTab;
 
     return ok({
       activeTab: toTaskTabDto(updatedTarget),
-      tabs: projectTabs.map(toTaskTabDto),
-      lru: lruDecision
+      tabs: tabs.map(toTaskTabDto),
+      lru
     });
   }
 }

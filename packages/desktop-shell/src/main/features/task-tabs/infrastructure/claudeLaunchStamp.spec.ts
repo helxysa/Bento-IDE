@@ -2,12 +2,13 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { expectMode, holdFile, windowsOnly } from '@bento/test-support';
 import { ClaudeTerminalLauncher } from './ClaudeTerminalLauncher';
 import { type ClaudeLaunchStamps, trackClaudeLaunch } from './claudeLaunchStamp';
 import { type ClaudeLaunchStamp, JsonFileClaudeLaunchRepository } from './JsonFileClaudeLaunchRepository';
 
 const CURRENT: ClaudeLaunchStamp = { appVersion: '0.1.45', tools: 'novo' };
-const TAB = { tabId: 'tab-1', tmuxSessionName: 'bento_proj_1_ab12', workspaceDirectory: '/tmp', index: 1, portOffset: 0 };
+const TAB = { tabId: 'tab-1', tmuxSessionName: 'bento_proj_1_ab12', workspaceDirectory: os.tmpdir(), index: 1, portOffset: 0 };
 
 function memoryStamps(initial: Record<string, ClaudeLaunchStamp> = {}): ClaudeLaunchStamps & { readonly saved: Record<string, ClaudeLaunchStamp> } {
   const saved = { ...initial };
@@ -65,7 +66,7 @@ describe('Com que Bento o Claude da aba abriu (R75)', () => {
     const repo = new JsonFileClaudeLaunchRepository(file);
     expect(await repo.read('t1')).toBeNull();
     await Promise.all([repo.write('t1', CURRENT), repo.write('t2', { appVersion: '0.1.44', tools: 'antigo' })]);
-    expect((await fs.stat(file)).mode & 0o777).toBe(0o600);
+    expectMode(file, 0o600);
     expect(await new JsonFileClaudeLaunchRepository(file).read('t2')).toEqual({ appVersion: '0.1.44', tools: 'antigo' });
     await repo.forgetExcept(new Set(['t1']));
     expect(JSON.parse(await fs.readFile(file, 'utf-8'))).toEqual({ version: 1, tabs: { t1: CURRENT } });
@@ -74,3 +75,13 @@ describe('Com que Bento o Claude da aba abriu (R75)', () => {
     await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 });
+
+windowsOnly('arquivo aberto por outro programa').it('marcas presas por um instante: gravar a de uma aba não apaga a das outras', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-launches-'));
+  const file = path.join(dir, 'claude-launches.json');
+  await new JsonFileClaudeLaunchRepository(file).write('tab-1', CURRENT);
+  await holdFile(file, 250, 'everything');
+  await new JsonFileClaudeLaunchRepository(file).write('tab-2', CURRENT);
+  expect(await new JsonFileClaudeLaunchRepository(file).read('tab-1')).toEqual(CURRENT);
+  await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+}, 30_000);

@@ -5,7 +5,7 @@ export const REOPEN_IDLE_SEC = 2 * 60;
 const WORKING_TITLE = /^[⠀-⣿]/u;
 const ESC = String.fromCharCode(27);
 /** Texto apagado (sugestão do CLI no campo de digitação) não é rascunho da pessoa. */
-const DIM_RUN = new RegExp(`${ESC}\\[(?:0;)?2m[^${ESC}]*`, 'g');
+const DIM_RUN = new RegExp(`${ESC}\\[(?:0;)?2(?:;[0-9;]*)?m[^${ESC}]*`, 'g');
 const ANSI = new RegExp(`${ESC}\\[[0-9;:]*[A-Za-z]`, 'g');
 const EMPTY_PROMPT = /^[\s│|]*[❯>][\s │|]*$/;
 const PROMPT = /^[\s│|]*[❯>]/;
@@ -26,15 +26,12 @@ export interface ClaudeSessionSnapshot {
   readonly paneTitle: string;
   readonly lastActivityEpochSec: number;
   readonly screen: string;
-  /** Há comando do Claude ainda rodando (inclusive em segundo plano). */
-  readonly hasRunningCommand: boolean;
 }
 
 export function canReopenClaude(session: ClaudeSessionSnapshot, nowSec: number): boolean {
   return (
     !WORKING_TITLE.test(session.paneTitle) &&
     !session.screen.includes(WORKING_HINT) &&
-    !session.hasRunningCommand &&
     session.lastActivityEpochSec > 0 &&
     nowSec - session.lastActivityEpochSec >= REOPEN_IDLE_SEC &&
     promptIsEmpty(session.screen)

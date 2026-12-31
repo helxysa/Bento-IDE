@@ -52,8 +52,7 @@ function setup(initial: Record<string, InstalledSkillState> = {}): { world: Worl
       findAll: async () => tabs,
       findByProject: async () => tabs,
       findById: async (id) => tabs.find((item) => item.id === id) ?? null,
-      save: async () => undefined,
-      saveMany: async () => undefined,
+      update: async (change) => change([]),
       delete: async () => undefined
     },
     workspaces: { findAll: async () => [ws], findById: async (id) => (id === 'w1' ? ws : null), save: async () => undefined, delete: async () => undefined, saveOrder: async () => undefined },

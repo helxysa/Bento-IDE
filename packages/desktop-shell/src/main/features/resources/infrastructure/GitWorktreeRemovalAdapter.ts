@@ -1,10 +1,12 @@
-import { execFile } from 'node:child_process';
 import path from 'node:path';
-import { promisify } from 'node:util';
-import { type WorktreeRemovalGateway } from '@bento/core-domain';
+import { sameDirectory, type WorktreeRemovalGateway } from '@bento/core-domain';
 import { listEnvironmentCheckouts, removeEnvironmentIfEmpty } from '../../../shared/environmentDirectory';
+import { type GitRunner } from '../../../shared/gitRunner';
+import { realDirectory } from '../../../shared/realDirectory';
+import { type SharedFiles } from '../../../shared/sharedFiles';
+import { type WorktreeRemover } from '../../../shared/worktreeRemover';
 
-const execFileAsync = promisify(execFile);
+const TIMEOUT_MS = 30_000;
 
 /**
  * Apaga worktree pela tela Recursos só com `git worktree remove` (nunca `rm` na pasta): o git recusa
@@ -12,7 +14,11 @@ const execFileAsync = promisify(execFile);
  * Pasta de ambiente com vários repositórios: cada worktree sai e a pasta some se só sobrar a marca.
  */
 export class GitWorktreeRemovalAdapter implements WorktreeRemovalGateway {
-  public constructor(private readonly gitBinary: string = '/usr/bin/git') {}
+  public constructor(
+    private readonly runGit: GitRunner,
+    private readonly remover: WorktreeRemover,
+    private readonly files: SharedFiles
+  ) {}
 
   public async remove(directory: string, options: { readonly force: boolean }): Promise<void> {
     const checkouts = await listEnvironmentCheckouts(directory);
@@ -21,26 +27,21 @@ export class GitWorktreeRemovalAdapter implements WorktreeRemovalGateway {
       await this.removeCheckout(repo, options.force);
     }
     if (checkouts.length > 0) {
-      await removeEnvironmentIfEmpty(directory);
+      await removeEnvironmentIfEmpty(this.files, directory);
     }
   }
 
   private async removeCheckout(repo: string, force: boolean): Promise<void> {
-    const commonDir = await this.git(repo, ['rev-parse', '--path-format=absolute', '--git-common-dir']).catch(() => null);
+    const commonDir = await this.runGit(repo, ['rev-parse', '--path-format=absolute', '--git-common-dir'], { timeout: TIMEOUT_MS }).catch(() => null);
     if (commonDir === null) {
       throw new Error(`Não é uma worktree do git: ${repo}`);
     }
     const mainRepo = path.dirname(commonDir.trim());
-    if (path.resolve(mainRepo) === path.resolve(repo)) {
+    if (sameDirectory(await realDirectory(mainRepo), await realDirectory(repo))) {
       throw new Error('Esse é o repositório principal, não uma worktree.');
     }
-    await this.git(mainRepo, ['worktree', 'remove', ...(force ? ['--force'] : []), path.resolve(repo)]);
-  }
-
-  private async git(cwd: string, args: ReadonlyArray<string>): Promise<string> {
     try {
-      const { stdout } = await execFileAsync(this.gitBinary, ['-C', cwd, ...args], { timeout: 30_000 });
-      return stdout;
+      await this.remover.removeWorktree(mainRepo, repo, { force, timeout: TIMEOUT_MS });
     } catch (error: unknown) {
       const stderr = (error as { stderr?: unknown }).stderr;
       throw new Error(typeof stderr === 'string' && stderr.trim() ? `git: ${stderr.trim().split('\n')[0] ?? ''}` : 'O git falhou.');

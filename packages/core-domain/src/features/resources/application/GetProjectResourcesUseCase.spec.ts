@@ -29,8 +29,7 @@ const repo = {
   findAll: async () => tabs,
   findByProject: async () => tabs,
   findById: async (id: string) => tabs.find((item) => item.id === id) ?? null,
-  save: async () => undefined,
-  saveMany: async () => undefined,
+  update: async <T>(change: (items: TaskTab[]) => T) => change([]),
   delete: async () => undefined
 };
 
@@ -65,7 +64,7 @@ function useCase(diskCalls: DiskUsageRequest[][], memoryCalls: TabProcesses[][],
     memory: {
       memoryOfTabs: async (items) => {
         memoryCalls.push([...items]);
-        const parts = (total: number) => ({ claude: total - 50, browser: 0, commandTerminals: 50, commandTerminalCount: 3, terminal: 0, total });
+        const parts = (total: number) => ({ claude: total - 50, browser: 0, commandTerminals: 50, detached: 0, commandTerminalCount: 3, terminal: 0, total });
         return new Map([['t1', parts(300)], ['t2', parts(200)]]);
       }
     },
@@ -96,7 +95,7 @@ describe('GetProjectResourcesUseCase', () => {
     expect(result.docker.available).toBe(false);
     expect(diskCalls[0]?.[0]?.exclude).toEqual(['/p/worktrees/fl-1', '/p/worktrees/fl-2']);
     expect(memoryCalls[0]?.[0]?.tabSessionName).toBe('bento_p_1');
-    expect(result.worktrees[0]?.memoryParts).toEqual({ claude: 250, browser: 0, commandTerminals: 50, commandTerminalCount: 3, terminal: 0 });
+    expect(result.worktrees[0]?.memoryParts).toEqual({ claude: 250, browser: 0, commandTerminals: 50, commandTerminalCount: 3, terminal: 0, detached: 0 });
     expect(result.worktrees[2]?.memoryParts?.commandTerminalCount).toBe(0);
   });
 
@@ -111,6 +110,26 @@ describe('GetProjectResourcesUseCase', () => {
       ['worktrees/fl-1', ['Aba 2'], 200],
       ['worktrees/fl-2', ['Aba 1'], 0]
     ]);
+  });
+
+  it('no Windows a worktree tem dona mesmo com a pasta escrita de outro jeito', async () => {
+    const root = tab('t1', 1, 'C:\\p');
+    root.addCheckouts([{ repositoryPath: 'api', directory: 'c:/P/worktrees/fl-2/api', branchName: 'feat/fl-2', baseBranch: 'main' }]);
+    const environments = [
+      { directory: 'C:\\p', branchName: 'main', dirty: false, isRoot: true },
+      { directory: 'C:\\p\\worktrees\\FL-2', branchName: 'bento/fl-2', dirty: false, isRoot: false }
+    ];
+    const reader = new GetProjectResourcesUseCase({
+      tabs: { ...repo, findByProject: async () => [root], findById: async () => root },
+      inventory: { inventory: async () => ({ projectRoot: 'C:\\p', environments }) },
+      disk: { sizesOf: async () => new Map() },
+      memory: { memoryOfTabs: async () => new Map() },
+      docker: { snapshot: async () => ({ available: false }) },
+      directoryExists: async () => true,
+      now: () => new Date('2026-12-14T00:00:00Z')
+    });
+    const result = await reader.execute('t1');
+    expect(result.worktrees.map((item) => [item.label, item.tabTitles])).toEqual([['.', ['Aba 1']], ['worktrees/FL-2', ['Aba 1']]]);
   });
 
   it('disco ainda sendo medido deixa o total em aberto', async () => {

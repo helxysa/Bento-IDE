@@ -82,7 +82,8 @@ export class AccountToolsProjectionAdapter implements AccountToolsProjection {
       if (await fs.lstat(link).then(() => true, () => false)) {
         continue;
       }
-      await fs.symlink(directory, link, 'dir').then(
+      // Junction não exige administrador no Windows; fora dele o Node ignora o tipo.
+      await fs.symlink(directory, link, 'junction').then(
         () => linked.push(name),
         () => warnings.push(`Não foi possível ligar a skill "${name}".`)
       );

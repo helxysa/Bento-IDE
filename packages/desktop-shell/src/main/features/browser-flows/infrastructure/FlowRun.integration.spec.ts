@@ -4,13 +4,13 @@ import { type AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { expectMode, findTestChromium, testProcessTrees } from '@bento/test-support';
 import { HeadlessBrowserProcess } from '../../browser-preview/infrastructure/HeadlessBrowserProcess';
-import { findChromiumBinary } from '../../browser-preview/infrastructure/ChromiumLocator';
 import { FlowRecorder } from './FlowRecorder';
 import { FlowRunner } from './FlowRunner';
 import { FlowStore } from './FlowStore';
 
-const binary = await findChromiumBinary();
+const binary = await findTestChromium();
 const pwTest = require.resolve('playwright/test', { paths: [path.dirname(require.resolve('@playwright/mcp/package.json'))] });
 const PAGE = `<!doctype html><title>login</title><input aria-label="Email"><button onclick="document.title='ok:'+document.querySelector('input').value">Entrar</button>`;
 
@@ -34,7 +34,7 @@ describe.skipIf(!binary)('fluxo salvo repetido no navegador da aba', () => {
     server = http.createServer((_req, res) => res.end(PAGE));
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
-    browser = new HeadlessBrowserProcess({ binary: binary ?? '', port: 0, profileDir: path.join(root, 'profile') });
+    browser = new HeadlessBrowserProcess({ processes: testProcessTrees, binary: binary ?? '', port: 0, profileDir: path.join(root, 'profile') });
     endpoint = (await browser.start(() => undefined)).httpUrl;
   }, 30_000);
 
@@ -52,13 +52,13 @@ describe.skipIf(!binary)('fluxo salvo repetido no navegador da aba', () => {
     // O passo 2 foi uma tentativa errada durante a exploração: sai do fluxo.
     const checks = [{ text_visible: 'Entrar' }, { text_hidden: 'Erro' }, { url_contains: '127.0.0.1' }];
     expect(await store.save('t', { workspaceDirectory: workspace, name: 'login', drop: [2], checks })).toEqual({
-      file: path.join('.bento', 'fluxos', 'login.flow.js'),
+      file: '.bento/fluxos/login.flow.js',
       steps: 6,
       verified: true,
       params: [],
       secrets: []
     });
-    expect(fs.statSync(path.join(workspace, '.bento', 'fluxos', 'login.flow.js')).mode & 0o777).toBe(0o600);
+    expectMode(path.join(workspace, '.bento', 'fluxos', 'login.flow.js'), 0o600);
     expect(fs.readFileSync(path.join(workspace, '.bento', '.gitignore'), 'utf8')).toBe('*\n');
     expect(recorder.recorded('t')).toEqual([]);
     expect(await store.list(workspace)).toEqual(['login']);
@@ -83,11 +83,17 @@ describe.skipIf(!binary)('fluxo salvo repetido no navegador da aba', () => {
     expect(await store.run('t', workspace, 'gravado')).toEqual(expect.objectContaining({ ok: true, steps: 2 }));
   }, 60_000);
 
+  it('fluxo editado num programa que salva com CRLF roda os mesmos passos', async () => {
+    const file = path.join(workspace, '.bento', 'fluxos', 'crlf.flow.js');
+    fs.writeFileSync(file, `// passo 1 · browser_navigate\r\nawait page.goto('${url}');\r\n// passo 2 · verificação\r\nawait expect(page.getByText('Entrar')).toBeVisible();\r\n`);
+    expect(await store.run('t', workspace, 'crlf')).toMatchObject({ ok: true, steps: 2 });
+  }, 60_000);
+
   it('passo quebrado: diz qual, com o erro e um print na pasta da aba', async () => {
     const file = path.join(workspace, '.bento', 'fluxos', 'quebrado.flow.js');
     fs.writeFileSync(file, `// passo 1 · browser_navigate\nawait page.goto('${url}');\n// passo 2 · browser_click\nawait page.getByRole('button', { name: 'Sumiu' }).click({ timeout: 800 });\n`);
     const result = await store.run('t', workspace, 'quebrado');
-    expect(result).toMatchObject({ ok: false, failedStep: 2, tool: 'browser_click', screenshot: path.join('.bento', 'gravacoes', 'quebrado-falha.png') });
+    expect(result).toMatchObject({ ok: false, failedStep: 2, tool: 'browser_click', screenshot: '.bento/gravacoes/quebrado-falha.png' });
     expect(result.error).toMatch(/Timeout|Sumiu/);
     expect(fs.existsSync(path.join(workspace, '.bento', 'gravacoes', 'quebrado-falha.png'))).toBe(true);
     await expect(store.run('t', workspace, 'nao-existe')).rejects.toThrow('não existe');

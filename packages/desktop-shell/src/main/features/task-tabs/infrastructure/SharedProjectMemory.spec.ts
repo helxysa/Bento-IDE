@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { expectMode, holdFile, windowsOnly } from '@bento/test-support';
 import { encodeClaudeProjectDir, projectRootOf, SharedProjectMemory } from './SharedProjectMemory';
 
 let tmp: string;
@@ -64,7 +65,7 @@ describe('memória do Claude compartilhada por projeto', () => {
     expect(await memory.prepare(outro.worktree)).not.toBe(fromRoot);
     await write(path.join(fromWorktree, 'redmine-acesso-api.md'), 'token fica no cofre');
     expect(await fs.readdir(await memory.prepare(outro.root))).not.toContain('redmine-acesso-api.md');
-    expect((await fs.stat(fromRoot)).mode & 0o777).toBe(0o700);
+    expectMode(fromRoot, 0o700);
   });
 
   it('junta as memórias das contas sem sobrescrever, só lendo as origens, e é idempotente', async () => {
@@ -90,7 +91,7 @@ describe('memória do Claude compartilhada por projeto', () => {
     };
     const first = await snapshot();
     expect(first.names).toEqual(
-      ['.bento-memory-migrations.json', 'MEMORY.md', 'backup', 'backup/skill.md', 'estilo.md', 'redmine-acesso-api.claude-padrao.md', 'redmine-acesso-api.md'].sort()
+      ['.bento-memory-migrations.json', 'MEMORY.md', 'backup', path.join('backup', 'skill.md'), 'estilo.md', 'redmine-acesso-api.claude-padrao.md', 'redmine-acesso-api.md'].sort()
     );
     expect(await fs.readFile(path.join(target, 'redmine-acesso-api.md'), 'utf-8')).toBe('versão msb');
     expect(await fs.readFile(path.join(target, 'redmine-acesso-api.claude-padrao.md'), 'utf-8')).toBe('versão padrão');
@@ -116,6 +117,18 @@ describe('memória do Claude compartilhada por projeto', () => {
     expect(await fs.readdir(target)).not.toContain('velho.md');
     expect(await fs.readFile(path.join(target, 'MEMORY.md'), 'utf-8')).toBe('');
   });
+
+  windowsOnly('arquivo aberto por outro programa').it('índice preso por um instante: a memória que já estava nele fica', async () => {
+    const { root } = await repoWithWorktree('boss2.0');
+    const msb = path.join(tmp, 'contas', 'msb');
+    await write(path.join(memoryOf(msb, root), 'MEMORY.md'), '- [Nova](nova.md)\n');
+    const memory = new SharedProjectMemory({ baseDir: path.join(tmp, 'bento-memory'), sources: async () => [{ label: 'msb', configDir: msb }] });
+    const index = path.join(tmp, 'bento-memory', encodeClaudeProjectDir(root), 'MEMORY.md');
+    await write(index, '- [Antiga](antiga.md)\n');
+    await holdFile(index, 250, 'everything');
+    await memory.prepare(root);
+    expect(await fs.readFile(index, 'utf-8')).toBe('- [Antiga](antiga.md)\n- [Nova](nova.md)\n');
+  }, 30_000);
 
   it('duas abas abrindo ao mesmo tempo não duplicam nada', async () => {
     const { root, worktree } = await repoWithWorktree('boss2.0');

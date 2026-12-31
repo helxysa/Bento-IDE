@@ -1,10 +1,16 @@
+import { type WorkspaceColor } from '@bento/core-domain';
 import { type TabShortcut } from '../keyboard/tabShortcuts';
 import {
   type OpenTaskTabInput,
   type CloseTaskTabOutput,
   type TabActivationResult,
   type TaskTabDto,
-  type UnlinkSharedPathsOutput
+  type UnlinkSharedPathsOutput,
+  type LeftoverChoice,
+  type ServersDto,
+  type ServersRequest,
+  type StopResult,
+  type TabLeftoversDto
 } from '@bento/core-domain';
 import { type IpcResponse } from './ipc-response';
 
@@ -19,6 +25,7 @@ export const TASK_TAB_IPC_CHANNELS = {
   CAPTURE_VIEW: 'bento:task-tabs:capture-view',
   SET_RIGHT_INSET: 'bento:task-tabs:set-right-inset',
   SET_LEFT_INSET: 'bento:task-tabs:set-left-inset',
+  TAB_ACCENT: 'bento:task-tabs:tab-accent',
   SET_VIEW_COVERED: 'bento:task-tabs:set-view-covered',
   ACTIVE_FILE_CHANGED: 'bento:task-tabs:active-file-changed',
   TAB_SHORTCUT: 'bento:task-tabs:tab-shortcut',
@@ -67,6 +74,8 @@ export interface SetClaudeTerminalRequest {
   readonly restart?: boolean;
   /** Com `restart`: o Claude novo volta à mesma conversa (`--continue`). */
   readonly resume?: boolean;
+  /** Comentário da Revisão: o Claude fechado abre com ele; no aberto entra como colagem, e a pessoa envia. */
+  readonly prompt?: string;
 }
 
 export interface SetClaudeTerminalResult {
@@ -95,13 +104,24 @@ export interface ClaudePanelStateEvent {
   readonly message?: string | undefined;
 }
 
+/** Painel de servidores à direita. */
+export interface ServersBridgeApi {
+  list(request: ServersRequest): Promise<IpcResponse<ServersDto>>;
+  stop(choice: LeftoverChoice): Promise<IpcResponse<StopResult>>;
+  start(id: string): Promise<IpcResponse<void>>;
+  restart(id: string, choice: LeftoverChoice): Promise<IpcResponse<void>>;
+  forget(id: string): Promise<IpcResponse<void>>;
+}
+
 export interface TaskTabsBridgeApi {
   list(projectId: string): Promise<IpcResponse<ReadonlyArray<TaskTabDto>>>;
   open(input: OpenTabRequest): Promise<IpcResponse<TabActivationResult>>;
   switch(tabId: string): Promise<IpcResponse<TabActivationResult>>;
   /** Carrega antes do clique a view da aba que abriria (`exact`: só a apontada); true se começou. */
   preloadView(projectId: string, preferredTabId?: string, exact?: boolean): Promise<IpcResponse<boolean>>;
-  close(tabId: string, force?: boolean): Promise<IpcResponse<CloseTaskTabOutput>>;
+  close(tabId: string, force?: boolean, leftovers?: LeftoverChoice): Promise<IpcResponse<CloseTaskTabOutput>>;
+  listLeftovers(tabId: string): Promise<IpcResponse<TabLeftoversDto>>;
+  readonly servers: ServersBridgeApi;
   /** `branches`: "Renomear tarefa", troca também a branch da aba em todos os repositórios (`git branch -m`). */
   rename(tabId: string, title: string, branches?: boolean): Promise<IpcResponse<TaskTabDto>>;
   hideViews(): Promise<IpcResponse<void>>;
@@ -109,6 +129,8 @@ export interface TaskTabsBridgeApi {
   captureView(): Promise<IpcResponse<string | null>>;
   setRightInset(widthPx: number): Promise<IpcResponse<void>>;
   setLeftInset(widthPx: number): Promise<IpcResponse<void>>;
+  /** Cor do workspace na view da aba (borda em foco e aba ativa). */
+  setAccent(tabId: string, color: WorkspaceColor | null): Promise<IpcResponse<void>>;
   /** Menu, modal ou Quadro por cima: a view da aba ativa fica escondida até liberar. */
   setViewCovered(covered: boolean): Promise<IpcResponse<void>>;
   toggleTerminal(): Promise<IpcResponse<void>>;

@@ -10,19 +10,21 @@ import {
 } from '@bento/core-domain';
 import {
   DockerCliResourcesAdapter,
-  DuDiskUsageAdapter,
+  FolderDiskUsageAdapter,
   GitWorktreeInventoryAdapter,
   GitWorktreeRemovalAdapter,
   JsonFileResourcesReadingRepository,
-  ProcTabMemoryAdapter,
-  ResourcesIpcController
+  ResourcesIpcController,
+  TabMemoryAdapter
 } from '../features/resources';
 import { DockerComposeCliAdapter, WorktreeComposeEnvAdapter } from '../features/worktree-compose';
+import { locateDocker } from '../platform/dockerBinary';
 import { resolveEnvOrConfigFile } from './bentoPaths';
+import { systemGit, systemSharedFiles, systemWorktreeRemover } from './systemGit';
+import { systemFolderMeasure, systemProcessMemory, systemSessions } from './systemSessions';
 
 export interface ResourcesWiringDeps {
   readonly taskTabRepo: TaskTabRepository;
-  readonly tmuxSocketPath: string;
   readonly browserProfileRoot: string;
 }
 
@@ -32,17 +34,18 @@ export function buildResources(deps: ResourcesWiringDeps): {
   readonly ipc: ResourcesIpcController;
   readonly worktreeCompose: WorktreeComposeEnvAdapter;
 } {
-  const docker = new DockerCliResourcesAdapter();
+  const dockerBinary = locateDocker(process.platform, process.env);
+  const docker = new DockerCliResourcesAdapter(dockerBinary);
   const useCase = new GetProjectResourcesUseCase({
     tabs: deps.taskTabRepo,
-    inventory: new GitWorktreeInventoryAdapter(),
-    disk: new DuDiskUsageAdapter(),
-    memory: new ProcTabMemoryAdapter(deps.tmuxSocketPath, deps.browserProfileRoot),
+    inventory: new GitWorktreeInventoryAdapter(systemGit),
+    disk: new FolderDiskUsageAdapter(systemFolderMeasure),
+    memory: new TabMemoryAdapter({ processes: systemProcessMemory, sessionPids: systemSessions.processIds, tabMarks: systemSessions.tabMarks, browserProfileRoot: deps.browserProfileRoot }),
     docker,
     readings: new JsonFileResourcesReadingRepository(resolveEnvOrConfigFile('BENTO_RESOURCES_READINGS_DIR', 'resources-readings')),
     directoryExists: async (directory) => (await fs.stat(directory).catch(() => null))?.isDirectory() ?? false
   });
-  const removal = new GitWorktreeRemovalAdapter();
+  const removal = new GitWorktreeRemovalAdapter(systemGit, systemWorktreeRemover, systemSharedFiles);
   const ipc = new ResourcesIpcController({
     get: useCase,
     toggleContainer: new ToggleContainerUseCase(useCase, docker),
@@ -51,6 +54,6 @@ export function buildResources(deps: ResourcesWiringDeps): {
     reclaim: new ReclaimSpaceUseCase(useCase, docker, removal),
     watchChanges: new WatchDockerChangesUseCase(docker)
   });
-  const worktreeCompose = new WorktreeComposeEnvAdapter(new DockerComposeCliAdapter(), resolveEnvOrConfigFile('BENTO_COMPOSE_OVERRIDES_DIR', 'compose-overrides'));
+  const worktreeCompose = new WorktreeComposeEnvAdapter(new DockerComposeCliAdapter(dockerBinary), resolveEnvOrConfigFile('BENTO_COMPOSE_OVERRIDES_DIR', 'compose-overrides'));
   return { useCase, ipc, worktreeCompose };
 }

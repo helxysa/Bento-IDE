@@ -16,8 +16,9 @@ O Claude CLI de cada aba testa páginas num Chromium do próprio Bento, **sem ja
 - Ociosidade: 15 min sem tráfego no proxy e sem a aba Navegador assistindo, o Chromium para (perfil apagado). A porta continua reservada: a próxima chamada do MCP sobe o navegador de novo e o Playwright reconecta sozinho.
 - Abre sozinha: a aba Navegador abre (sem roubar o foco) quando o MCP conecta e a cada comando que ele manda pelo proxy, no máximo um aviso a cada 3 s. Fechar a aba não impede: o próximo comando do Claude abre de novo, na aba do Bento cujo Claude pediu (o navegador é da aba, qualquer worktree que o Claude dela use).
 - Transmissão que não começa (página carregando, Chromium reiniciando) solta a página e tenta de novo a cada 1 s; um novo pedido do painel também a reanima. O painel, rodando e sem nenhuma imagem, pede de novo a cada 4 s. Antes uma única falha deixava o painel com a bolinha verde e sem imagem até a página mudar.
+- Página fechada com um pedido em aberto: o Chromium não responde, só avisa que a sessão acabou; o `CdpConnection` derruba na hora os pedidos dela, senão a fila da transmissão ficaria presa. A diferença entre janela e página é medida uma vez por janela: medir no meio de um redimensionamento daria janela inválida e página sem imagem.
 - Abertura do Bento: Chromium com perfil na pasta `browser` que sobrou de um Bento morto à força é encerrado e o perfil apagado (`OrphanBrowserReaper`), antes do primeiro navegador da sessão subir.
-- Chromium: o que o Playwright já baixou em `~/.cache/ms-playwright/chromium-*` (o mais novo). `BENTO_BROWSER_PATH` sobrescreve; `PLAYWRIGHT_BROWSERS_PATH` também é respeitado.
+- Chromium: o que o Playwright já baixou em `~/.cache/ms-playwright/chromium-*` (o mais novo). No Windows: `%LOCALAPPDATA%\ms-playwright` e, sem ele, o Chrome ou o Edge instalado. `BENTO_BROWSER_PATH` sobrescreve; `PLAYWRIGHT_BROWSERS_PATH` também é respeitado.
 - Perfis: pasta `browser` da config do Bento (`BENTO_BROWSER_DIR` sobrescreve), 0700, apagada ao parar.
 - Código: `core-domain/features/browser-preview` (regras), `main/features/browser-preview` (processo, CDP, screencast, registro, IPC), `renderer/features/browser-preview` (botão do globo), `bento-theia-extension/src/browser/BentoBrowserWidget.ts` e `BentoBrowserContribution.ts` (aba do editor), `main/bootstrap/buildBrowserPreview.ts`.
 
@@ -37,15 +38,15 @@ O Claude CLI de cada aba testa páginas num Chromium do próprio Bento, **sem ja
 - Claude rodando fora do Bento continua com o `playwright` do `~/.claude.json` (com janela).
 - Sessões do Claude abertas antes desta versão não têm o `bento-browser`: use o botão ↺ (reiniciar Claude CLI) ao lado do CLI, ou dê `/exit` e abra o CLI de novo (o Bento reabre o Claude quando a sessão ficou só no shell). A conversa antiga continua acessível com `/resume`.
 - Com o bloqueio desligado, o Claude pode ainda escolher o `playwright` ou o Claude in Chrome; a orientação do `--append-system-prompt` pede para usar o `bento-browser`.
-- Se o Bento for morto à força, o Chromium fica vivo até a próxima abertura do Bento, que o encerra. Se a porta da aba estiver ocupada por outro programa, o Claude abre sem o `bento-browser` e a aba mostra "A porta N já está em uso".
+- Se o Bento for morto à força, o Chromium fica vivo até a próxima abertura do Bento, que o encerra. Se a porta da aba estiver ocupada por outro programa, a aba usa a próxima livre e o Claude já abre com ela. Só não troca a porta que o Claude ainda aberto naquela aba chama: a aba mostra "A porta N já está em uso" até ela liberar, ou até reabrir o Claude (↺).
 - Sem Chromium no cache: o Claude abre normalmente, sem o `bento-browser`; a aba mostra como instalar (`npx playwright install chromium`).
 
 ## Testes (sem janela)
-- `BrowserPreview.integration.spec.ts`: Chromium real, transmissão de página aberta por outro cliente, porta ocupada, fechamento do app, viewport acompanhando o tamanho da aba. Todo navegador criado no arquivo é morto no `afterAll`, mesmo se um `expect` falhar.
-- `LazyCdpProxy.integration.spec.ts` (offset 1920): reservar não sobe o Chromium, a 1ª conexão sobe, o CDP passa pelo proxy, ocioso ele para e volta na próxima conexão.
-- `OrphanBrowserReaper.spec.ts` (offset 1930): Chromium que sobrou é encerrado e o perfil apagado.
-- `BrowserPreviewRegistry.spec.ts` (offset 2010-2012, sem Chromium): porta gravada reaberta no `restore`, reserva simultânea sem 2º proxy, aviso de conexão da IA. `BrowserTabEntries.spec.ts`: escolha da porta.
-- `ScreencastRecovery.integration.spec.ts` (offset 2020): uma falha ao começar a transmissão não deixa o painel sem imagem; cada comando do Claude avisa a aba, no máximo 1 vez a cada 3 s.
+- `BrowserPreview.integration.spec.ts`: Chromium real, transmissão de página aberta por outro cliente, porta ocupada (abre na seguinte), fechamento do app, viewport acompanhando o tamanho da aba. Todo navegador criado no arquivo é morto no `afterAll`, mesmo se um `expect` falhar.
+- `LazyCdpProxy.integration.spec.ts`: reservar não sobe o Chromium, a 1ª conexão sobe, o CDP passa pelo proxy, ocioso ele para e volta na próxima conexão.
+- `OrphanBrowserReaper.spec.ts`: Chromium que sobrou é encerrado e o perfil apagado.
+- `BrowserPreviewRegistry.spec.ts` (sem Chromium): porta gravada reaberta no `restore`, porta ocupada, reserva simultânea sem 2º proxy, aviso de conexão da IA. `BrowserTabEntries.spec.ts`: escolha da porta.
+- `ScreencastRecovery.integration.spec.ts`: uma falha ao começar a transmissão não deixa o painel sem imagem; cada comando do Claude avisa a aba, no máximo 1 vez a cada 3 s.
 - `BrowserMcpFlow.integration.spec.ts`: caminho completo (config da aba → proxy da aba → MCP do Playwright → clique → quadros na aba Navegador). Fica fora do `check:all`; rode com `BENTO_MCP_FLOW=1 npx vitest run packages/desktop-shell/src/main/features/browser-preview`.
 
 ## Gravar fluxos (v0.1.10)
@@ -57,7 +58,7 @@ O bento-browser sobe com `--caps devtools`, que liga as ferramentas de vídeo do
    - `browser_video_show_actions`, que marca cada ação com um círculo no ponto do clique, um contorno no elemento e um balão com o nome da ação;
    - `browser_video_chapter`, que mostra um cartão de título para cada etapa;
    - `browser_stop_video`, que salva o `.webm`.
-2. GIF, no bento-ide: `convert_video_to_gif` com o caminho do vídeo. Usa o ffmpeg que o Playwright baixa (`~/.cache/ms-playwright/ffmpeg-*`), que só gera PNG; o `gifenc` monta o GIF.
+2. GIF, no bento-ide: `convert_video_to_gif` com o caminho do vídeo. Usa o ffmpeg que o Playwright baixa (`~/.cache/ms-playwright/ffmpeg-*`; no Windows, `%LOCALAPPDATA%\ms-playwright`), que só gera PNG; o `gifenc` monta o GIF.
 3. Quadro, no bento-ide: `draw_flow_on_board` com título, passos (id, nome, descrição e print opcional) e ligações. O fluxo entra no Quadro do workspace da aba, abaixo do que já existe. Se o Quadro estiver aberto, os elementos aparecem na hora, sem recarregar. Para ideias e listas sem print, `write_on_board` recebe só o texto (e o `format`): texto e checklist vão soltos, sem caixa; lista e notas viram cartões; `A -> B` vira caixas e setas.
 
 O Claude da aba recebe essas orientações no prompt do sistema. Elas valem para um Claude aberto depois da atualização: use ↺ na aba.

@@ -5,6 +5,7 @@ import {
   type ClaudeSessionReader,
   type ClaudeToolChoicesRepository,
   type ClaudeToolsInventoryReader,
+  type OpenClaudeSession,
   type ClaudeToolsStampRepository,
   type ClaudeToolsTarget
 } from '../domain/ClaudeToolsPorts';
@@ -54,7 +55,10 @@ export class GetClaudeToolsUseCase {
     private readonly deps: ClaudeToolsDeps & {
       readonly sessions: ClaudeSessionReader;
       readonly findTab: (tabId: string) => Promise<ClaudeToolsTab | null>;
-      readonly activeConfigDir: () => Promise<string | null>;
+      readonly activeConfigDir: (tabId: string) => Promise<string | null>;
+      readonly blocksCompetingBrowsers?: (() => Promise<boolean>) | undefined;
+      /** O Claude não respeitou a negação na subida (CLI antigo ou política da organização). */
+      readonly onDenialIgnored?: (tabId: string) => void;
     }
   ) {}
 
@@ -64,7 +68,7 @@ export class GetClaudeToolsUseCase {
       throw new Error('Aba não encontrada.');
     }
     const session = await this.deps.sessions.read(tab.tmuxSessionName);
-    const configDir = session ? session.configDir : await this.deps.activeConfigDir();
+    const configDir = session ? session.configDir : await this.deps.activeConfigDir(tabId);
     const target = { workspaceDirectory: tab.workspaceDirectory, configDir };
     const inventory = await this.deps.inventory.read(target);
     const off = await this.deps.choices.readOff(await this.deps.inventory.projectOf(tab.workspaceDirectory));
@@ -75,9 +79,21 @@ export class GetClaudeToolsUseCase {
         ...inventory.skills.map((skill) => item('skill', skill.name)),
         ...inventory.mcps.map((mcp) => item('mcp', mcp.name))
       ],
-      warnings: inventory.warnings,
+      warnings: [...inventory.warnings, ...(await this.denialWarnings(tabId, session))],
       claudeOutdated: session !== null && (await isOutdated(this.deps, tabId, target))
     };
+  }
+
+  private async denialWarnings(tabId: string, session: OpenClaudeSession | null): Promise<ReadonlyArray<string>> {
+    if (!session?.projectBrowser || !(await this.deps.blocksCompetingBrowsers?.())) {
+      return [];
+    }
+    const running = 'O Playwright do projeto está rodando nesta aba e gastando memória.';
+    if (!session.denialPassed) {
+      return [`${running} Este Claude abriu antes do bloqueio: reabra com ↺.`];
+    }
+    this.deps.onDenialIgnored?.(tabId);
+    return [`${running} O bloqueio não pegou este servidor.`];
   }
 }
 
@@ -130,6 +146,9 @@ export class ReopenOutdatedClaudesUseCase {
       return false;
     }
     if (!(await isOutdated(this.deps, tab.id, { workspaceDirectory: tab.workspaceDirectory, configDir: session.configDir }))) {
+      return false;
+    }
+    if (await this.deps.sessions.isRunningCommand(tab.tmuxSessionName)) {
       return false;
     }
     await this.deps.reopen(tab, session.configDir);

@@ -8,16 +8,16 @@ import {
   type TaskTabRepository,
   type WorkspaceRepository
 } from '@bento/core-domain';
-import { AgentsIpcController, ElectronViewMemoryAdapter, JsonFileAgentBoardRepository, TmuxAgentProbe } from '../features/agents';
-import { ProcTabMemoryAdapter } from '../features/resources';
+import { AgentsIpcController, ElectronViewMemoryAdapter, JsonFileAgentBoardRepository } from '../features/agents';
+import { TabMemoryAdapter } from '../features/resources';
 import { type LruWebContentsViewPool } from '../features/task-tabs';
-import { resolveEnvOrConfigFile } from './bentoPaths';
+import { resolveBrowserProfileRoot, resolveEnvOrConfigFile } from './bentoPaths';
 import { buildReminders } from './buildReminders';
+import { systemProcessMemory, systemSessions } from './systemSessions';
 
 export interface AgentsWiringDeps {
   readonly workspaceRepo: WorkspaceRepository;
   readonly taskTabRepo: TaskTabRepository;
-  readonly tmuxSocketPath: string;
   readonly viewPool: Pick<LruWebContentsViewPool, 'tabIdForWebContents' | 'sendToHost'>;
 }
 
@@ -29,7 +29,7 @@ export function buildAgents(deps: AgentsWiringDeps): AgentsIpcController {
     new ListAgentsOverviewUseCase(
       deps.workspaceRepo,
       deps.taskTabRepo,
-      new TmuxAgentProbe(deps.tmuxSocketPath)
+      systemSessions.screenProbe
     ),
     {
       load: new LoadAgentBoardUseCase(deps.workspaceRepo, boards),
@@ -38,8 +38,8 @@ export function buildAgents(deps: AgentsWiringDeps): AgentsIpcController {
       reminders: buildReminders({ ...deps, sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload) })
     },
     new ReadTabsMemoryUseCase(deps.taskTabRepo, {
-      // O mesmo leitor da tela Recursos: um `ps` e um `list-panes -a` para todas as abas.
-      processes: new ProcTabMemoryAdapter(deps.tmuxSocketPath, resolveEnvOrConfigFile('BENTO_BROWSER_DIR', 'browser')),
+      // O mesmo leitor da tela Recursos: uma leitura de processos e uma de sessões para todas as abas.
+      processes: new TabMemoryAdapter({ processes: systemProcessMemory, sessionPids: systemSessions.processIds, tabMarks: systemSessions.tabMarks, browserProfileRoot: resolveBrowserProfileRoot() }),
       views: new ElectronViewMemoryAdapter({
         views: () => viewProcesses(deps.viewPool),
         metrics: () => app.getAppMetrics().map((metric) => ({ pid: metric.pid, workingSetKb: metric.memory.workingSetSize }))

@@ -45,7 +45,7 @@ function RenameTaskForm({ tab, onDone, onRenameTask }: { readonly tab: TaskTabDt
         disabled={saving}
         onChange={(event) => setDraft(event.target.value)}
         onFocus={(event) => event.currentTarget.select()}
-        className="rounded-md border border-white/[0.08] bg-[#181a1f] px-2 py-1 text-zinc-100 outline-none focus:border-violet-400/60"
+        className="rounded-md border border-white/[0.08] bg-cartao px-2 py-1 text-zinc-100 outline-none focus:border-violet-400/60"
       />
       <p className="text-zinc-400">
         Branch <span className="font-mono text-[10.5px] text-zinc-200">{taskBranchName(draft) || '—'}</span>
@@ -88,7 +88,7 @@ export function RenameTaskMenu({ tab, onRenameTask }: RenameTaskMenuProps) {
         <PenLine size={12} strokeWidth={1.6} />
       </button>
       {open ? (
-        <div data-testid="rename-task-menu" className="absolute right-0 top-full z-[100] mt-1 rounded-md border border-white/[0.14] bg-[#1b1d23] shadow-2xl">
+        <div data-testid="rename-task-menu" className="absolute right-0 top-full z-[100] mt-1 rounded-md border border-white/[0.14] bg-cartao shadow-2xl">
           <RenameTaskForm key={tab.id} tab={tab} onDone={close} onRenameTask={onRenameTask} />
         </div>
       ) : null}

@@ -1,20 +1,24 @@
 import path from 'node:path';
 import { type BrowserPreviewStateDto, chooseTabDebugPort, debugPortForTab, stoppedState } from '@bento/core-domain';
+import { type ProcessTrees } from '../../../shared/processTrees';
 import { type BrowserActivityObserver } from './BrowserActivityObserver';
 import { type CdpConnection } from './CdpConnection';
 import { type BrowserEndpoint, HeadlessBrowserProcess } from './HeadlessBrowserProcess';
 import { type LazyCdpProxy } from './LazyCdpProxy';
 import { type ScreencastSession } from './ScreencastSession';
+import { SharedStep } from './SharedStep';
 
 export interface BrowserTabEntry {
   readonly process: HeadlessBrowserProcess;
-  /** Porta fixa da aba; o Chromium escuta numa porta interna e o proxy liga as duas. */
-  readonly port: number;
+  /** Porta fixa da aba (só muda ao abrir, se negada ou ocupada); o Chromium escuta numa interna e o proxy liga as duas. */
+  port: number;
   proxy: LazyCdpProxy | null;
+  readonly opening: SharedStep<void>;
   /** Portas antigas que um Claude vivo ainda chama (de antes de a porta da aba mudar): mesmo navegador. */
   readonly aliases: LazyCdpProxy[];
-  /** Subida em andamento: chamadas simultâneas (proxy, ▶) esperam a mesma, sem 2º Chromium. */
-  starting: Promise<string> | null;
+  /** Chamadas simultâneas (proxy, ▶) sobem um Chromium só. */
+  readonly starting: SharedStep<string>;
+  readonly stopping: SharedStep<void>;
   endpoint: BrowserEndpoint | null;
   state: BrowserPreviewStateDto;
   watch: { readonly cdp: CdpConnection; readonly session: ScreencastSession } | null;
@@ -23,6 +27,7 @@ export interface BrowserTabEntry {
 
 export interface BrowserTabEntriesDeps {
   readonly findBinary: () => Promise<string | null>;
+  readonly processes: ProcessTrees;
   /** Pasta privada onde ficam os perfis temporários (um por aba). */
   readonly profileRoot: string;
   readonly resolvePortOffset: (tabId: string) => Promise<number | null>;
@@ -75,15 +80,17 @@ export class BrowserTabEntries extends Map<string, BrowserTabEntry> {
       throw new Error('Aba não encontrada.');
     }
     const profileDir = path.join(this.deps.profileRoot, tabId.replace(/[^A-Za-z0-9_-]/g, '_'));
-    const process = new HeadlessBrowserProcess({ binary, port: 0, profileDir });
+    const process = new HeadlessBrowserProcess({ binary, port: 0, profileDir, processes: this.deps.processes });
     const claims = { live, stored, base: debugPortForTab(portOffset) };
     const port = chooseTabDebugPort(claims, [...this.takenPorts(), ...othersLive]);
     const entry: BrowserTabEntry = {
       process,
       port,
       proxy: null,
+      opening: new SharedStep(),
       aliases: [],
-      starting: null,
+      starting: new SharedStep(),
+      stopping: new SharedStep(),
       endpoint: null,
       state: stoppedState(tabId),
       watch: null,

@@ -103,8 +103,8 @@ export function WorkspacesOverviewPage({
   const deletionCopy = getDeletionCopy(pendingDeletion);
 
   return (
-    <div className="min-h-screen bg-[#181a1f] bg-[radial-gradient(ellipse_at_top,_rgba(255,255,255,0.035),_transparent_55%)] text-zinc-200">
-      <nav className="bento-drag sticky top-0 z-30 flex h-9 items-center justify-between border-b border-white/[0.06] bg-[#1a1c22]/90 px-3 backdrop-blur-md">
+    <div className="min-h-screen bg-fundo bg-[radial-gradient(ellipse_at_top,_rgba(255,255,255,0.035),_transparent_55%)] text-zinc-200">
+      <nav className="bento-drag sticky top-0 z-30 flex h-9 items-center justify-between border-b border-white/[0.06] bg-controle/90 px-3 backdrop-blur-md">
         <span className="text-[11px] font-medium tracking-wider text-zinc-400">Bento IDE</span>
         <WindowNavbarControls
           onOpenSearch={palette.openPalette}

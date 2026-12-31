@@ -27,5 +27,5 @@ export function reopenCommand(execPath: string, args: ReadonlyArray<string>, par
  * privilégio e a montagem falha ("Cannot mount AppImage"). O `spawn` do Node não liga essa trava.
  */
 export function reopenAfterExit(execPath: string, args: ReadonlyArray<string>, parentPid: number): void {
-  spawn(REOPEN_SHELL, reopenCommand(execPath, args, parentPid), { detached: true, stdio: 'ignore' }).unref();
+  spawn(REOPEN_SHELL, reopenCommand(execPath, args, parentPid), { detached: true, stdio: 'ignore', windowsHide: true }).unref();
 }

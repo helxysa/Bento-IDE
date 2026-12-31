@@ -24,13 +24,3 @@ export function sessionEnvironment(account: ActiveClaudeAccount | null): {
 export function configDirOf(account: ActiveClaudeAccount | null): string | null {
   return account?.authKind === 'oauth_cli' ? account.configDir : null;
 }
-
-/** Ao sair do claude, a sessão continua num shell em vez de fechar o terminal. */
-export function keepShellAfter(claudeCommand: string): string {
-  return `${claudeCommand}; exec "\${SHELL:-sh}" -l`;
-}
-
-/** Pedido inicial só na conversa que nasce agora; retomada e sessão que já existia nunca o recebem. */
-export function freshPrompt(initialPrompt: string | undefined, resume: boolean, existed: boolean): { readonly initialPrompt?: string } {
-  return initialPrompt && !resume && !existed ? { initialPrompt } : {};
-}

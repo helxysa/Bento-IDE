@@ -6,7 +6,6 @@ export interface IdePaletteActionHandlers {
   readonly projectName: string;
   readonly onOpenAccounts: () => void;
   readonly onOpenNewTab: () => void;
-  readonly onOpenChat: () => void;
   readonly onOpenReview: () => void;
   readonly onOpenDiagnostics: () => void;
   readonly onBackToOverview: () => void;
@@ -43,14 +42,6 @@ export function buildIdePaletteActions(
       keywords: ['aba', 'tab', 'nova', 'tmux', 'worktree'],
       shortcut: 'Alt+T',
       onExecute: handlers.onOpenNewTab
-    },
-    {
-      id: 'open-bento-chat',
-      title: 'Abrir Bento Chat (Turn Dots & Multimodal)',
-      subtitle: 'Conversar com o Claude usando Turn Dots, Ctrl+V e @contexto',
-      category: 'Ações',
-      keywords: ['chat', 'claude', 'conversa', 'turn', 'compact', 'imagem'],
-      onExecute: handlers.onOpenChat
     },
     {
       id: 'open-code-review',

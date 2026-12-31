@@ -12,3 +12,4 @@ export * from './features/command-mirror';
 export * from './features/project-skills';
 export * from './features/app-release';
 export * from './features/claude-tools';
+export { displayBackend, type DisplayBackendName } from './features/diagnostics/domain/DisplayBackend';

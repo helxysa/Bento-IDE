@@ -57,7 +57,7 @@ export function SettingsMenuPopover({
       ref={menuRef}
       role="menu"
       data-testid="navbar-settings-menu"
-      className="bento-no-drag absolute right-0 top-8 z-50 w-60 overflow-hidden rounded-xl border border-white/[0.1] bg-[#22252d] p-1 shadow-2xl"
+      className="bento-no-drag absolute right-0 top-8 z-50 w-60 overflow-hidden rounded-xl border border-white/[0.1] bg-controle p-1 shadow-2xl"
     >
       <button
         type="button"

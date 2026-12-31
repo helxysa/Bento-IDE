@@ -13,13 +13,12 @@ interface DraftActionsInput {
   readonly appendTurn: Sender;
   readonly requestUsage: () => void;
   readonly setDraftText: (text: string) => void;
-  readonly openChatForPrompt: () => void;
 }
 
 /** O que o botão Enviar faz: comandos `/clear`, `/compact`, `/usage` ou um turno novo. */
 export function useChatDraftActions(input: DraftActionsInput) {
   const { sessionKey, isSending, draftText, attachments, mentions } = input;
-  const { appendTurn, requestUsage, setDraftText, openChatForPrompt } = input;
+  const { appendTurn, requestUsage, setDraftText } = input;
 
   const compactContext = useCallback(() => {
     updateChatSession(sessionKey, (s) => {
@@ -57,17 +56,5 @@ export function useChatDraftActions(input: DraftActionsInput) {
     updateChatSession(sessionKey, (s) => ({ ...s, draftText: '', attachments: [], mentions: [] }));
   }, [sessionKey, isSending, draftText, attachments, mentions, appendTurn, compactContext, requestUsage, setDraftText]);
 
-  const dispatchPrompt = useCallback(
-    (prompt: string) => {
-      const trimmed = prompt.trim();
-      if (trimmed.length === 0) {
-        return;
-      }
-      openChatForPrompt();
-      void appendTurn(trimmed, [], []);
-    },
-    [appendTurn, openChatForPrompt]
-  );
-
-  return { compactContext, sendCurrentDraft, dispatchPrompt };
+  return { compactContext, sendCurrentDraft };
 }

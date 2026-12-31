@@ -10,6 +10,7 @@ import { ToolsSettingsModal } from '../../tools-settings';
 import { type useShellOverlays } from '../hooks/useShellOverlays';
 import { type useTaskTabsController } from '../hooks/useTaskTabsController';
 import { DirtyWorktreeConfirmModal } from './DirtyWorktreeConfirmModal';
+import { LeftoversModal } from './LeftoversModal';
 
 export interface ShellModalsProps {
   readonly workspace: WorkspaceDto;
@@ -19,6 +20,7 @@ export interface ShellModalsProps {
   readonly palette: ReturnType<typeof useCommandPalette>;
   readonly codeReview: ReturnType<typeof useCodeReviewController>;
   readonly bentoChat: ReturnType<typeof useBentoChatController>;
+  readonly onSendToClaude: (prompt: string) => void;
 }
 
 /** Aba que já está na pasta ganha o foco; sem aba, abre uma nova na worktree que já existe. */
@@ -30,9 +32,19 @@ function enterWorktree(controller: ReturnType<typeof useTaskTabsController>, dir
 /** Todos os modais que ficam por cima da IDE. */
 export function ShellModals(props: ShellModalsProps) {
   const { workspace, controller, overlays, claudeAccounts, palette, codeReview, bentoChat } = props;
-  useCoverView(controller.dirtyTabPendingClose !== null);
+  const review = controller.leftoversReview;
+  useCoverView(controller.dirtyTabPendingClose !== null || review !== null);
   return (
     <>
+      {review ? (
+        <LeftoversModal
+          key={review.tab.id}
+          title={review.tab.title}
+          list={review.list}
+          onConfirm={(checked) => void controller.confirmLeftovers(checked)}
+          onCancel={controller.cancelLeftovers}
+        />
+      ) : null}
       <DirtyWorktreeConfirmModal
         tab={controller.dirtyTabPendingClose}
         onConfirm={() => void controller.confirmForceClose()}
@@ -46,10 +58,7 @@ export function ShellModals(props: ShellModalsProps) {
         onClose={overlays.closeAccounts}
       />
       <SearchEverywhereModal palette={palette} />
-      <DiffReviewModal
-        controller={codeReview}
-        onDispatchPromptToChat={(prompt) => bentoChat.dispatchPrompt(prompt)}
-      />
+      <DiffReviewModal controller={codeReview} onSendToClaude={props.onSendToClaude} />
       <ResourcesModal
         open={overlays.resourcesOpen}
         tabId={controller.activeTabId}

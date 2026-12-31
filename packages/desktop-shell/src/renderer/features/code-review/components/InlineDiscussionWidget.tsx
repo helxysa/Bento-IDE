@@ -101,7 +101,7 @@ export function InlineDiscussionThreadCard({
                 className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-sky-500 px-2.5 py-0.5 text-[11px] font-medium text-slate-950 hover:bg-sky-400"
               >
                 <Send size={11} />
-                <span>Send to Chat</span>
+                <span>Enviar ao Claude</span>
               </button>
               <button
                 type="button"

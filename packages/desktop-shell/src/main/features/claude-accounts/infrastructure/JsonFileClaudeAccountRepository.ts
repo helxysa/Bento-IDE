@@ -93,15 +93,21 @@ export class JsonFileClaudeAccountRepository
     await this.writeAtomically({ ...data, activeSession: selection });
   }
 
-  /** Conta atualmente ativa (rótulo, tipo e pasta de config). Nunca devolve segredo. */
-  public async getActiveAccountSummary(): Promise<{
+  /**
+   * Conta do workspace (rótulo, tipo e pasta de config): a escolhida agora, se ele está na tela; senão a padrão dele
+   * ou a primeira, como a tela faria ao abri-lo. Nunca devolve segredo.
+   */
+  public async getActiveAccountSummary(workspaceId: string): Promise<{
     readonly label: string;
     readonly authKind: 'oauth_cli' | 'api_token';
     readonly configDir: string | null;
   } | null> {
     const data = await this.readFile();
-    const activeId = data.activeSession?.accountId ?? null;
-    const account = data.accounts.find((item) => item.id === activeId);
+    const byId = (id: string | null | undefined) => data.accounts.find((item) => item.id === id);
+    const account =
+      data.activeSession?.workspaceId === workspaceId
+        ? byId(data.activeSession.accountId)
+        : (byId(data.workspaceDefaults[workspaceId]) ?? data.accounts[0]);
     return account
       ? { label: account.label, authKind: account.authKind, configDir: account.configDir }
       : null;

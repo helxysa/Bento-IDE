@@ -6,6 +6,8 @@ export interface ClaudePanelLayoutOptions {
   readonly activeTab: TaskTabDto | null | undefined;
   readonly chatOpen: boolean;
   readonly widthPx: number;
+  /** Largura que o painel de servidores ocupa à direita. */
+  readonly serversPx: number;
   readonly setRightInset: (widthPx: number) => Promise<void>;
   readonly accounts: ReadonlyArray<ClaudeAccountDto>;
   readonly activeAccountId: string | null;
@@ -21,19 +23,19 @@ export interface ClaudePanelState extends ClaudeTerminalModeState {
 }
 
 /** O Theia só abre espaço à direita para o chat quando ele está visível; o terminal tem o próprio painel. */
-export function resolveRightInset(chatOpen: boolean, terminalMode: boolean, widthPx: number): number {
-  return chatOpen && !terminalMode ? widthPx : 0;
+export function resolveRightInset(chatOpen: boolean, terminalMode: boolean, widthPx: number, serversPx: number): number {
+  return (chatOpen && !terminalMode ? widthPx : 0) + serversPx;
 }
 
 /** Modo do painel do Claude (chat ou terminal), espaço reservado à direita e conta ativa. */
 export function useClaudePanelLayout(options: ClaudePanelLayoutOptions): ClaudePanelState {
-  const { activeTab, chatOpen, widthPx, setRightInset, accounts, activeAccountId } = options;
+  const { activeTab, chatOpen, widthPx, serversPx, setRightInset, accounts, activeAccountId } = options;
   const claudeCli = useClaudeTerminalMode(activeTab);
   const { terminalMode, accountLabel } = claudeCli;
 
   useEffect(() => {
-    void setRightInset(resolveRightInset(chatOpen, terminalMode, widthPx));
-  }, [chatOpen, terminalMode, widthPx, setRightInset]);
+    void setRightInset(resolveRightInset(chatOpen, terminalMode, widthPx, serversPx));
+  }, [chatOpen, terminalMode, widthPx, serversPx, setRightInset]);
 
   const activeAccountLabel = accounts.find((account) => account.id === activeAccountId)?.label ?? null;
   const accountMismatch =

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { PillButton } from './PillButton';
 
 export interface ConfirmDialogProps {
@@ -9,6 +9,8 @@ export interface ConfirmDialogProps {
   readonly cancelLabel?: string;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
+  /** Conteúdo entre a descrição e os botões. */
+  readonly children?: ReactNode;
 }
 
 export function ConfirmDialog({
@@ -18,7 +20,8 @@ export function ConfirmDialog({
   confirmLabel = 'Remover',
   cancelLabel = 'Cancelar',
   onConfirm,
-  onCancel
+  onCancel,
+  children
 }: ConfirmDialogProps) {
   useEffect(() => {
     if (!open) {
@@ -46,13 +49,14 @@ export function ConfirmDialog({
       onClick={onCancel}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#1e2026] p-5 shadow-2xl"
+        className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-controle p-5 shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="confirm-dialog-title" className="text-sm font-semibold text-zinc-100">
           {title}
         </h2>
         <p className="mt-2 text-xs leading-relaxed text-zinc-400">{description}</p>
+        {children}
         <div className="mt-5 flex items-center justify-end gap-2">
           <PillButton variant="secondary" onClick={onCancel}>
             {cancelLabel}

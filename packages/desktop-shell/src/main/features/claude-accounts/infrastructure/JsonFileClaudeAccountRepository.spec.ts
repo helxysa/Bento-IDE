@@ -31,7 +31,7 @@ describe('JsonFileClaudeAccountRepository & Vault (Integração em Disco)', () =
     const vaultPath = path.join(dir, 'vault.json');
 
     const repo = new JsonFileClaudeAccountRepository(accountsPath);
-    const vault = new ElectronSafeStorageVaultAdapter(vaultPath);
+    const vault = new ElectronSafeStorageVaultAdapter(vaultPath, async () => undefined);
 
     const labelRes = ClaudeAccountLabel.create('Token Pessoal');
     if (!labelRes.ok) {
@@ -64,5 +64,26 @@ describe('JsonFileClaudeAccountRepository & Vault (Integração em Disco)', () =
 
     expect(await vault.readSecret('acc-1')).toBeNull();
     expect(await repo.findAll()).toHaveLength(0);
+  });
+
+  it('a conta é a do workspace da aba, não a do workspace que está na tela', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-claude-acc-test-'));
+    tempDirs.push(dir);
+    const repo = new JsonFileClaudeAccountRepository(path.join(dir, 'claude-accounts.json'));
+    expect(await repo.getActiveAccountSummary('ws-pessoal')).toBeNull();
+    for (const name of ['pessoal', 'empresa', 'reserva']) {
+      const label = ClaudeAccountLabel.create(name);
+      if (!label.ok) {
+        throw label.error;
+      }
+      await repo.save(ClaudeAccountProfile.create({ id: name, label: label.value, authKind: 'oauth_cli', configDir: `/cfg/${name}` }));
+    }
+    await repo.setDefaultAccountId('ws-empresa', 'empresa');
+    await repo.saveActiveSession({ workspaceId: 'ws-pessoal', accountId: 'reserva', model: 'claude-sonnet-5' });
+
+    expect(await repo.getActiveAccountSummary('ws-empresa')).toEqual({ label: 'empresa', authKind: 'oauth_cli', configDir: '/cfg/empresa' });
+    // Na tela vale a escolhida agora; sem conta padrão, a primeira (a mesma que a tela escolheria).
+    expect((await repo.getActiveAccountSummary('ws-pessoal'))?.label).toBe('reserva');
+    expect((await repo.getActiveAccountSummary('ws-sem-padrao'))?.label).toBe('pessoal');
   });
 });

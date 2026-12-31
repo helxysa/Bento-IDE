@@ -1,6 +1,6 @@
 import { type TaskTab, type TaskTabRepository } from '../../task-tabs';
-import { buildDockerResources, type LinkContext } from '../domain/ContainerLinking';
-import { isInsideDirectory, relativeLabel, sameDirectory } from '../domain/directoryPaths';
+import { buildDockerResources, type LinkContext, withHostPaths } from '../domain/ContainerLinking';
+import { isInsideDirectory, relativeLabel, sameDirectory } from '../../../shared';
 import { buildReclaimItems } from '../domain/ReclaimableSpace';
 import {
   type DirectoryExists,
@@ -74,11 +74,12 @@ export class GetProjectResourcesUseCase {
     const projectTabs = await this.deps.tabs.findByProject(tab.projectId);
     const tabDirectories = projectTabs.flatMap((item) => [item.workspaceDirectory, ...item.checkouts.map((checkout) => checkout.directory)]);
     const inventory = await this.deps.inventory.inventory(tab.workspaceDirectory, tabDirectories);
-    const [sizes, memory, snapshot] = await Promise.all([
+    const [sizes, memory, dockerSnapshot] = await Promise.all([
       options.measureDisk ? this.deps.disk.sizesOf(diskRequests(inventory.environments)) : new Map<string, number | null>(),
       this.deps.memory.memoryOfTabs(projectTabs.map((item) => ({ tabId: item.id, tabSessionName: item.tmuxSessionName }))),
       this.deps.docker.snapshot({ stats: options.measureDisk, fresh: options.fresh === true })
     ]);
+    const snapshot = withHostPaths(dockerSnapshot, inventory.projectRoot);
     const worktrees = inventory.environments.map((env) =>
       toWorktree(env, inventory.projectRoot, projectTabs, { disk: sizes.get(env.directory) ?? null, memory })
     );
@@ -121,11 +122,7 @@ export class GetProjectResourcesUseCase {
 
 function sumParts(memories: ReadonlyArray<TabMemory | undefined>): TabMemoryParts {
   const sum = (key: keyof TabMemoryParts) => memories.reduce((total, memory) => total + (memory?.[key] ?? 0), 0);
-  return { claude: sum('claude'), browser: sum('browser'), commandTerminals: sum('commandTerminals'), commandTerminalCount: sum('commandTerminalCount'), terminal: sum('terminal') };
-}
-
-function ownsCheckout(checkoutDirectory: string, environmentDirectory: string): boolean {
-  return sameDirectory(checkoutDirectory, environmentDirectory) || checkoutDirectory.startsWith(`${environmentDirectory.replace(/\/+$/, '')}/`);
+  return { claude: sum('claude'), browser: sum('browser'), commandTerminals: sum('commandTerminals'), commandTerminalCount: sum('commandTerminalCount'), terminal: sum('terminal'), detached: sum('detached') };
 }
 
 function toWorktree(
@@ -136,7 +133,7 @@ function toWorktree(
 ): WorktreeResourceDto {
   const tabs = projectTabs.filter((item) => sameDirectory(item.workspaceDirectory, env.directory));
   // Worktree gravada numa aba (`create_worktree`): tem dona, então a tela não a oferece para apagar.
-  const owners = projectTabs.filter((item) => tabs.includes(item) || (!env.isRoot && item.checkouts.some((checkout) => ownsCheckout(checkout.directory, env.directory))));
+  const owners = projectTabs.filter((item) => tabs.includes(item) || (!env.isRoot && item.checkouts.some((checkout) => isInsideDirectory(checkout.directory, env.directory))));
   return {
     directory: env.directory,
     label: relativeLabel(env.directory, projectRoot),

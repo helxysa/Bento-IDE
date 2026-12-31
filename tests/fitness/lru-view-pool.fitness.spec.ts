@@ -26,13 +26,11 @@ class MemoryTabRepo implements TaskTabRepository {
   public async findAll(): Promise<ReadonlyArray<TaskTab>> {
     return Array.from(this.store.values());
   }
-  public async save(tab: TaskTab): Promise<void> {
-    this.store.set(tab.id, tab);
-  }
-  public async saveMany(tabs: ReadonlyArray<TaskTab>): Promise<void> {
-    for (const tab of tabs) {
-      this.store.set(tab.id, tab);
-    }
+  public async update<T>(change: (tabs: TaskTab[]) => T): Promise<T> {
+    const all = Array.from(this.store.values());
+    const result = change(all);
+    all.forEach((tab) => this.store.set(tab.id, tab));
+    return result;
   }
   public async delete(tabId: string): Promise<void> {
     this.store.delete(tabId);

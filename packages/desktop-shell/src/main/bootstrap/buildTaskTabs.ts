@@ -1,6 +1,8 @@
+import { BrowserWindow, screen } from 'electron';
 import { EXPLORER_SCOPE_IPC_CHANNELS } from '../../shared/contracts/explorer-scope-ipc';
 import {
   CloseTaskTabUseCase,
+  displayBackend,
   type IdGenerator,
   ListProjectTabsUseCase,
   type LruViewSlotPolicy,
@@ -18,18 +20,20 @@ import {
   type WorkspaceRepository,
   type WorktreeGateway
 } from '@bento/core-domain';
+import { buildRunningLeftovers } from './buildRunningLeftovers';
 import { buildTabHandoff, workspaceProjectLocator, type LateTabsGateway } from './buildTabHandoff';
-import { TmuxTabSessionStateAdapter } from '../features/agents';
-import { type BentoDiagnosticsLogger } from '../features/diagnostics';
+import { type BentoDiagnosticsLogger, FluencyIpcController } from '../features/diagnostics';
 import { buildViewPreload } from './buildTheiaWarmup';
+import { systemGit, systemSharedFiles } from './systemGit';
+import { systemSessions } from './systemSessions';
 import {
   ClaudePanelWidthIpcController,
+  TabAccentIpcController,
   ExplorerScopeIpcController,
   GitCliBranchRenameAdapter,
   GitCliEnvironmentAdapter,
   GitExistingWorktreeFinder,
   GitTabWorktreeAdapter,
-  resolveDefaultTmuxSocketPath,
   type ClaudeTerminalLauncher,
   type LruWebContentsViewPool,
   TaskTabIpcController,
@@ -71,10 +75,10 @@ export interface TaskTabsWiring {
 export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
   const { taskTabRepo, worktreeGateway, terminalGateway, lruPolicy } = deps;
   reapOrphanSessions(deps);
-  const environment = new GitCliEnvironmentAdapter(worktreeGateway);
+  const environment = new GitCliEnvironmentAdapter(worktreeGateway, systemGit, systemSharedFiles);
   reapOrphanEnvironments(deps, environment);
-  const worktreeSetup = new GitTabWorktreeAdapter(worktreeGateway, environment);
-  const gateways = { worktree: worktreeGateway, terminal: terminalGateway, environment, existingWorktrees: new GitExistingWorktreeFinder(), worktreeSetup };
+  const worktreeSetup = new GitTabWorktreeAdapter(worktreeGateway, environment, systemGit, systemSharedFiles);
+  const gateways = { worktree: worktreeGateway, terminal: terminalGateway, environment, existingWorktrees: new GitExistingWorktreeFinder(systemGit), worktreeSetup };
   const openTaskTab = new OpenTaskTabUseCase(taskTabRepo, gateways, lruPolicy, deps.idGenerator);
   deps.tabsHandoff.bind(
     buildTabHandoff({
@@ -82,12 +86,13 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
       environment,
       openTaskTab,
       sendToHost: (channel, payload) => deps.viewPool.sendToHost(channel, payload),
-      tabSessions: new TmuxTabSessionStateAdapter(resolveDefaultTmuxSocketPath()),
+      tabSessions: systemSessions.tabStates,
       visibleTabId: () => deps.viewPool.activeTab,
       explorerChanged: (tabId) => deps.viewPool.sendToTab(tabId, EXPLORER_SCOPE_IPC_CHANNELS.CHANGED_EVENT, null)
     })
   );
-  const closeTaskTab = new CloseTaskTabUseCase(taskTabRepo, gateways, lruPolicy, teardownInBackground(deps));
+  const running = buildRunningLeftovers(deps);
+  const closeTaskTab = new CloseTaskTabUseCase(taskTabRepo, { ...gateways, leftovers: running.stopper }, lruPolicy, teardownInBackground(deps));
   const releaseUseCase = new ReleaseProjectTabsUseCase(taskTabRepo, worktreeGateway, closeTaskTab);
   const projectTabs: ProjectTabsReleaser = {
     release: async (projectIds) => {
@@ -105,7 +110,7 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
     switchActiveTab: new SwitchActiveTabUseCase(taskTabRepo, terminalGateway, lruPolicy),
     closeTaskTab,
     renameTaskTab: new RenameTaskTabUseCase(taskTabRepo),
-    renameTask: new RenameTaskUseCase(taskTabRepo, new GitCliBranchRenameAdapter()),
+    renameTask: new RenameTaskUseCase(taskTabRepo, new GitCliBranchRenameAdapter(systemGit)),
     unlinkSharedPaths: new UnlinkSharedPathsUseCase(taskTabRepo, worktreeGateway),
     theiaBackend: deps.theiaBackend,
     viewPool: deps.viewPool,
@@ -113,7 +118,7 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
     releaseTab: deps.releaseTab,
     logger: deps.logger
   });
-  const views = buildViewIpcs(deps);
+  const views = [...buildViewIpcs(deps), running.ipc];
   const ipc: TaskTabsIpc = {
     register: () => {
       tabsIpc.register();
@@ -137,7 +142,20 @@ function buildViewIpcs(deps: TaskTabsWiringDeps): ReadonlyArray<{ register(): vo
     tabs: deps.taskTabRepo,
     projects: workspaceProjectLocator(deps.workspaceRepo)
   });
-  return [panelWidth, buildViewPreload(deps), explorer];
+  return [panelWidth, buildViewPreload(deps), explorer, buildFluency(deps), new TabAccentIpcController(deps.viewPool)];
+}
+
+function buildFluency(deps: TaskTabsWiringDeps): FluencyIpcController {
+  return new FluencyIpcController({
+    tabIdForWebContents: (id) => deps.viewPool.tabIdForWebContents(id),
+    logger: deps.logger,
+    screen: () => {
+      const window = BrowserWindow.getAllWindows()[0];
+      const display = window ? screen.getDisplayMatching(window.getBounds()) : screen.getPrimaryDisplay();
+      return { hz: Math.round(display.displayFrequency), scale: display.scaleFactor };
+    },
+    backend: displayBackend(process.argv, process.env, process.platform)
+  });
 }
 
 /**

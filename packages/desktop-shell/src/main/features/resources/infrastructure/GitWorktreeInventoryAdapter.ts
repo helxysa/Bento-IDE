@@ -1,29 +1,30 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
-import { type EnvironmentInfo, type EnvironmentInventoryGateway, type ProjectInventory } from '@bento/core-domain';
+import { type EnvironmentInfo, type EnvironmentInventoryGateway, pathKey, type ProjectInventory } from '@bento/core-domain';
 import { ENVIRONMENT_MARKER, listEnvironmentCheckouts } from '../../../shared/environmentDirectory';
+import { type GitRunner } from '../../../shared/gitRunner';
+import { realDirectory } from '../../../shared/realDirectory';
+import { type ListedWorktree, listWorktrees } from '../../../shared/worktreeList';
 import { projectRootOf } from '../../task-tabs';
 
-const execFileAsync = promisify(execFile);
-
-export interface PorcelainWorktree {
-  readonly directory: string;
-  readonly branchName: string | null;
-}
-
-/** Saída de `git worktree list --porcelain`: pasta e branch (null se destacada). */
-export function parseWorktreePorcelain(output: string): PorcelainWorktree[] {
-  return output.split(/\n\s*\n/).flatMap((block) => {
-    const directory = /^worktree (.+)$/m.exec(block)?.[1];
-    const branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? null;
-    return directory ? [{ directory, branchName: branch }] : [];
-  });
-}
+const GIT_LIMITS = { timeout: 10_000, maxBuffer: 8 * 1024 * 1024 } as const;
 
 async function isDirectory(target: string): Promise<boolean> {
   return (await fs.stat(target).catch(() => null))?.isDirectory() ?? false;
+}
+
+const realKey = async (directory: string): Promise<string> => pathKey(await realDirectory(directory));
+
+/** Pastas que existem, cada uma uma vez (o git mostra o destino real; a aba pode estar por um link). Vale a primeira escrita. */
+async function existingByRealKey(directories: ReadonlyArray<string>): Promise<Map<string, string>> {
+  const found = new Map<string, string>();
+  const checked = await Promise.all(directories.map(async (directory) => ({ directory, key: (await isDirectory(directory)) ? await realKey(directory) : null })));
+  for (const { directory, key } of checked) {
+    if (key !== null && !found.has(key)) {
+      found.set(key, path.resolve(directory));
+    }
+  }
+  return found;
 }
 
 /**
@@ -31,41 +32,41 @@ async function isDirectory(target: string): Promise<boolean> {
  * (`<raiz>/worktrees/*` com a marca, para quem tem vários repositórios) e as pastas das abas.
  */
 export class GitWorktreeInventoryAdapter implements EnvironmentInventoryGateway {
-  public constructor(private readonly gitBinary: string = '/usr/bin/git') {}
+  public constructor(private readonly runGit: GitRunner) {}
 
   public async inventory(workspaceDirectory: string, tabDirectories: ReadonlyArray<string>): Promise<ProjectInventory> {
     const projectRoot = await projectRootOf(workspaceDirectory);
     const fromGit = await this.listGitWorktrees(projectRoot);
-    const branches = new Map(fromGit.map((item) => [item.directory, item.branchName]));
-    const candidates = [projectRoot, ...fromGit.map((item) => item.directory), ...(await this.environmentFolders(projectRoot)), ...tabDirectories];
-    const unique = [...new Set(candidates.map((dir) => path.resolve(dir)))];
-    const existing = (await Promise.all(unique.map(async (dir) => ((await isDirectory(dir)) ? dir : null)))).filter(
-      (dir): dir is string => dir !== null
+    const branches = new Map(await Promise.all(fromGit.map(async (item) => [await realKey(item.directory), item.branchName] as const)));
+    const existing = await existingByRealKey([...tabDirectories, projectRoot, ...fromGit.map((item) => item.directory), ...(await this.environmentFolders(projectRoot))]);
+    const rootKey = await realKey(projectRoot);
+    const environments = await Promise.all(
+      [...existing].map(([key, directory]) => this.describe(directory, { isRoot: key === rootKey, gitBranch: branches.get(key) }))
     );
-    const environments = await Promise.all(existing.map((dir) => this.describe(dir, projectRoot, branches)));
     return { projectRoot, environments: environments.sort((left, right) => Number(right.isRoot) - Number(left.isRoot) || left.directory.localeCompare(right.directory)) };
   }
 
-  private async describe(directory: string, projectRoot: string, branches: ReadonlyMap<string, string | null>): Promise<EnvironmentInfo> {
+  /** `gitBranch`: null se destacada; undefined se a pasta não está no `git worktree list`. */
+  private async describe(directory: string, known: { readonly isRoot: boolean; readonly gitBranch: string | null | undefined }): Promise<EnvironmentInfo> {
     const checkouts = await listEnvironmentCheckouts(directory);
     // Ambiente com vários repositórios: pendente se qualquer um deles tiver alteração.
     const repos = checkouts.length > 0 ? checkouts.map((relative) => path.join(directory, relative)) : [directory];
     const dirty = (await Promise.all(repos.map((repo) => this.isDirty(repo)))).some(Boolean);
-    const branchName = branches.has(directory) ? (branches.get(directory) ?? null) : await this.branchOf(repos[0] ?? directory);
-    return { directory, branchName, dirty, isRoot: directory === path.resolve(projectRoot) };
+    const branchName = known.gitBranch === undefined ? await this.branchOf(repos[0] ?? directory) : known.gitBranch;
+    return { directory, branchName, dirty, isRoot: known.isRoot };
   }
 
   private async git(cwd: string, args: ReadonlyArray<string>): Promise<string | null> {
     try {
-      const { stdout } = await execFileAsync(this.gitBinary, ['-C', cwd, ...args], { timeout: 10_000, maxBuffer: 8 * 1024 * 1024 });
-      return stdout;
+      return await this.runGit(cwd, args, GIT_LIMITS);
     } catch {
       return null;
     }
   }
 
-  private async listGitWorktrees(projectRoot: string): Promise<PorcelainWorktree[]> {
-    return parseWorktreePorcelain((await this.git(projectRoot, ['worktree', 'list', '--porcelain'])) ?? '');
+  private async listGitWorktrees(projectRoot: string): Promise<ListedWorktree[]> {
+    const listed = await listWorktrees(this.runGit, projectRoot, GIT_LIMITS).catch(() => []);
+    return listed.map((item) => ({ ...item, directory: path.resolve(item.directory) }));
   }
 
   private async environmentFolders(projectRoot: string): Promise<string[]> {

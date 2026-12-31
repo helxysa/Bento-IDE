@@ -39,7 +39,7 @@ function setup() {
   let next = 0;
   const useCase = new ManageWorkspaceRemindersUseCase({
     workspaces: workspaces(),
-    tabs: { findAll: async () => tabs, findByProject: async () => tabs, findById: async (id) => tabs.find((item) => item.id === id) ?? null, save: async () => undefined, saveMany: async () => undefined, delete: async () => undefined },
+    tabs: { findAll: async () => tabs, findByProject: async () => tabs, findById: async (id) => tabs.find((item) => item.id === id) ?? null, update: async (change) => change([]), delete: async () => undefined },
     boards: { load: async (id) => boards.get(id) ?? null, save: async (id, scene) => void boards.set(id, scene) },
     notifier: {
       flowAdded: (workspaceId, patch) => void patches.push({ workspaceId, ...(patch.replace ? { replace: true } : {}) }),

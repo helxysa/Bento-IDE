@@ -3,9 +3,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { type ClaudeToolsStampRepository } from '@bento/core-domain';
 import { writeJsonAtomically } from '../../../shared/jsonFile';
+import { pruneTabFiles, TAB_ID_PATTERN } from '../../../shared/tabFiles';
 import { objectOf, readJsonObject } from './claudeConfigFiles';
 
 const SAFE_TAB = /^[A-Za-z0-9_-]{1,128}$/;
+const MCP_FILE = new RegExp(`^mcp-(${TAB_ID_PATTERN})\\.json$`);
 /** A marca guardada é só o resumo: a configuração de um MCP pode ter token. */
 const digest = (fingerprint: string): string => (fingerprint === '' ? '' : crypto.createHash('sha256').update(fingerprint).digest('hex'));
 
@@ -40,6 +42,17 @@ export class JsonFileToolStampsRepository implements ClaudeToolsStampRepository 
     }
     await writeJsonAtomically(file, { mcpServers: servers });
     return file;
+  }
+
+  public removeTab(tabId: string): Promise<void> {
+    return pruneTabFiles(this.directory, MCP_FILE, (id) => id !== tabId);
+  }
+
+  /** Na abertura; lista vazia pode ser registro ausente, e aí nada sai. */
+  public async pruneExcept(openTabIds: ReadonlySet<string>): Promise<void> {
+    if (openTabIds.size > 0) {
+      await pruneTabFiles(this.directory, MCP_FILE, (id) => openTabIds.has(id));
+    }
   }
 
   private stampFile(): string {

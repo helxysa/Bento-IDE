@@ -16,13 +16,15 @@ function memoryRepo(failSave: { on: boolean }): TaskTabRepository {
     findAll: async () => [...items.values()],
     findByProject: async (projectId) => [...items.values()].filter((tab) => tab.projectId === projectId),
     findById: async (tabId) => items.get(tabId) ?? null,
-    save: async (tab) => {
+    update: async (change) => {
       if (failSave.on) {
         throw new Error('disco cheio');
       }
-      items.set(tab.id, tab);
+      const all = [...items.values()];
+      const result = change(all);
+      all.forEach((tab) => items.set(tab.id, tab));
+      return result;
     },
-    saveMany: async (tabs) => tabs.forEach((tab) => items.set(tab.id, tab)),
     delete: async (tabId) => void items.delete(tabId)
   };
 }

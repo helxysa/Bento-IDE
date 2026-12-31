@@ -3,11 +3,12 @@ import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { linuxOnly } from '@bento/test-support';
 import { REOPEN_SHELL, reopenAfterExit, reopenCommand } from './reopenAfterExit';
 
 /** Integração real e sem janela: `/bin/sh` de verdade no lugar do AppImage. */
-describe('reopenAfterExit', () => {
+linuxOnly('reabertura do AppImage').describe('reopenAfterExit', () => {
   let dir: string;
   let target: string;
   let report: string;

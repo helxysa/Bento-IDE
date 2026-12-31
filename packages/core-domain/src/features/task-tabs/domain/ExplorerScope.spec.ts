@@ -13,6 +13,11 @@ describe('explorerScope', () => {
     expect(explorerScope(tab, ['docs'])).toEqual(['api', 'docs', 'worktrees/x/api', '.claude']);
   });
 
+  it('no Windows, a barra e a caixa das letras não escondem a worktree', () => {
+    const windows = { ...tab, workspaceDirectory: 'C:\\p\\mae', checkouts: [{ repositoryPath: 'api', directory: 'c:\\P\\mae\\worktrees\\x\\api', branchName: 'feat/x', baseBranch: null }] };
+    expect(explorerScope(windows, [])).toEqual(['api', 'worktrees/x/api', '.claude']);
+  });
+
   it('mostra tudo sem repositórios marcados ou fora da pasta do projeto', () => {
     expect(explorerScope({ ...tab, repositories: [] }, ['docs'])).toBeNull();
     expect(explorerScope({ ...tab, isRootTab: false }, ['docs'])).toBeNull();

@@ -2,6 +2,7 @@ import { MessageService } from '@theia/core/lib/common/message-service';
 import { FileNavigatorFilter } from '@theia/navigator/lib/browser/navigator-filter';
 import { showInExplorer } from './files/showInExplorer.js';
 import { EnvVariablesServer } from '@theia/core/lib/common/env-variables';
+import { OS } from '@theia/core/lib/common/os';
 import URI from '@theia/core/lib/common/uri';
 import { inject, injectable } from '@theia/core/shared/inversify';
 import { FileNavigatorContribution } from '@theia/navigator/lib/browser/navigator-contribution';
@@ -9,6 +10,7 @@ import { LocalFileLinkProvider } from '@theia/terminal/lib/browser/terminal-file
 import type { TerminalLink } from '@theia/terminal/lib/browser/terminal-link-provider';
 import type { TerminalWidget } from '@theia/terminal/lib/browser/base/terminal-widget';
 
+import { fileUri } from './nativePaths.js';
 import { type LinkTarget, parseTerminalLink, resolveTerminalFile, type TerminalFileSystem } from './terminalFileResolution.js';
 import { findRescueSources, looksLikeFile } from './terminalFileRescue.js';
 import { bareFileNames, directoryEndingWith, normalizeRelativeTerm } from './terminalLinkPaths.js';
@@ -17,10 +19,6 @@ const MAX_CANDIDATES = 200;
 /** Quanto tempo vale a resposta "esse nome existe?" de um nome sem pasta (a busca roda no hover). */
 const BARE_NAME_CACHE_MS = 30_000;
 const BARE_NAME_CACHE_SIZE = 500;
-
-function fileUri(path: string): URI {
-  return new URI().withScheme('file').withPath(path);
-}
 
 /**
  * Ctrl+click em caminhos do terminal: abre arquivos (inclusive `arquivo:linha:coluna`) e, quando o
@@ -88,7 +86,7 @@ export class BentoTerminalLinkProvider extends LocalFileLinkProvider {
 
   private async openTarget(match: string, searchTerm: string, terminal: TerminalWidget): Promise<void> {
     const target = parseTerminalLink(match);
-    const outcome = target && !searchTerm.endsWith('/') ? await this.openFile(target, terminal) : 'missing';
+    const outcome = target && !/[\\/]$/.test(searchTerm) ? await this.openFile(target, terminal) : 'missing';
     if (outcome !== 'missing') {
       return;
     }
@@ -118,7 +116,7 @@ export class BentoTerminalLinkProvider extends LocalFileLinkProvider {
       this.diskPort()
     );
     if (sources.length === 0) {
-      void this.messages.info(`Não achei "${path.split('/').pop()}" em nenhuma worktree ou na raiz do projeto, ou ele já existe na aba.`);
+      void this.messages.info(`Não achei "${path.split(/[\\/]/).pop()}" em nenhuma worktree ou na raiz do projeto, ou ele já existe na aba.`);
       return;
     }
     const chosen =
@@ -192,7 +190,7 @@ export class BentoTerminalLinkProvider extends LocalFileLinkProvider {
   }
 
   private async findDirectory(searchTerm: string, terminal: TerminalWidget): Promise<URI | undefined> {
-    const term = normalizeRelativeTerm(searchTerm);
+    const term = normalizeRelativeTerm(OS.backend.isWindows ? searchTerm.replaceAll('\\', '/') : searchTerm);
     if (!term) {
       return undefined;
     }

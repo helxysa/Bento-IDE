@@ -15,8 +15,12 @@ function memoryRepo(): TaskTabRepository {
     findAll: async () => [...items.values()],
     findByProject: async (projectId) => [...items.values()].filter((tab) => tab.projectId === projectId),
     findById: async (tabId) => items.get(tabId) ?? null,
-    save: async (tab) => void items.set(tab.id, tab),
-    saveMany: async (tabs) => tabs.forEach((tab) => items.set(tab.id, tab)),
+    update: async (change) => {
+      const all = [...items.values()];
+      const result = change(all);
+      all.forEach((tab) => items.set(tab.id, tab));
+      return result;
+    },
     delete: async (tabId) => void items.delete(tabId)
   };
 }
@@ -50,9 +54,9 @@ describe('FF-42: worktree só pelo MCP do IDE, aba nova em segundo plano (R66)',
   });
 
   it('git worktree add pelo Bash só é negado quando o MCP do IDE sobe junto', () => {
-    const withMcp = buildClaudeCommand('claude', '/cfg/tab.json', DEFAULT_TOOLS_SETTINGS);
-    const withoutMcp = buildClaudeCommand('claude', null, DEFAULT_TOOLS_SETTINGS);
-    expect(withMcp).toContain(`'Bash(git worktree add:*)'`);
+    const withMcp = JSON.stringify(buildClaudeCommand('claude', '/cfg/tab.json', DEFAULT_TOOLS_SETTINGS));
+    const withoutMcp = JSON.stringify(buildClaudeCommand('claude', null, DEFAULT_TOOLS_SETTINGS));
+    expect(withMcp).toContain('"Bash(git worktree add:*)"');
     expect(withoutMcp).not.toContain('worktree');
   });
 

@@ -1,3 +1,4 @@
+import { isInsideDirectory, relativeLabel } from '../../../shared/paths';
 import { type TaskTab } from './TaskTab';
 
 /** As skills e os comandos do projeto continuam à vista (vão para toda aba). */
@@ -15,10 +16,9 @@ export function explorerScope(
   if (!tab.isRootTab || tab.repositories.length === 0) {
     return null;
   }
-  const prefix = `${tab.workspaceDirectory.replace(/\/+$/, '')}/`;
   const worktrees = tab.checkouts
-    .filter((checkout) => checkout.directory.startsWith(prefix))
-    .map((checkout) => checkout.directory.slice(prefix.length));
+    .filter((checkout) => isInsideDirectory(checkout.directory, tab.workspaceDirectory))
+    .map((checkout) => relativeLabel(checkout.directory, tab.workspaceDirectory));
   const folders = [...tab.repositories.map((item) => item.repositoryPath), ...sharedPaths, ...worktrees, ALWAYS_VISIBLE];
   return Array.from(new Set(folders));
 }

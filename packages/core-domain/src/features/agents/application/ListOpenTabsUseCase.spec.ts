@@ -37,9 +37,9 @@ function tab(spec: TabSpec): TaskTab {
   });
 }
 
-function workspace(id: string, name: string): Workspace {
+function workspace(id: string, name: string, directory = `/w/${id}`): Workspace {
   const parsedName = WorkspaceName.create(name);
-  const folder = ProjectPath.create(`/w/${id}`);
+  const folder = ProjectPath.create(directory);
   if (!parsedName.ok || !folder.ok) {
     throw new Error('dados inválidos no teste');
   }
@@ -48,18 +48,20 @@ function workspace(id: string, name: string): Workspace {
 
 const pane = (session: string, alive = true, shellInFront = false): SessionPaneState => ({ session, alive, shellInFront });
 
-function harness(tabs: ReadonlyArray<TaskTab>, panes: ReadonlyArray<SessionPaneState>, limit?: number) {
+function harness(tabs: ReadonlyArray<TaskTab>, panes: ReadonlyArray<SessionPaneState>, limit?: number, registered = [workspace('a', 'Loja'), workspace('b', 'Bento')]) {
   const writes: string[] = [];
   const repository: TaskTabRepository = {
     findAll: async () => tabs,
     findByProject: async () => tabs,
     findById: async (id) => tabs.find((item) => item.id === id) ?? null,
-    save: async () => void writes.push('save'),
-    saveMany: async () => void writes.push('saveMany'),
+    update: async (change) => {
+      writes.push('update');
+      return change([]);
+    },
     delete: async () => void writes.push('delete')
   };
   const workspaces: WorkspaceRepository = {
-    findAll: async () => [workspace('a', 'Loja'), workspace('b', 'Bento')],
+    findAll: async () => registered,
     findById: async () => null,
     save: async () => void writes.push('ws.save'),
     delete: async () => void writes.push('ws.delete'),
@@ -127,5 +129,13 @@ describe('ListOpenTabsUseCase', () => {
 
   it('aba que pergunta fora do registro: erro, nada listado', async () => {
     await expect(harness(TABS, []).useCase.execute({ callerTabId: 'x', all: true, visibleTabId: null })).rejects.toThrow(/não encontrada/);
+  });
+
+  it('projeto do Windows: a pasta da aba é relativa e com /, escrita em qualquer caixa', async () => {
+    const root = 'C:\\Projetos\\Loja São José';
+    const tabs = [tab({ id: 'raiz', workspace: 'a', index: 1, dir: 'c:\\projetos\\loja são josé' }), tab({ id: 'pix', workspace: 'a', index: 2, dir: `${root}\\worktrees\\pix` })];
+    const { useCase } = harness(tabs, [], undefined, [workspace('a', 'Loja', root)]);
+    const listed = await useCase.execute({ callerTabId: 'raiz', all: false, visibleTabId: null });
+    expect(listed.workspaces[0]?.tabs.map((item) => [item.dir, item.worktree])).toEqual([['.', false], ['worktrees/pix', true]]);
   });
 });

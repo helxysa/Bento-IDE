@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { GIT_BINARY, testGit } from '@bento/test-support';
 import { GitFileOriginAdapter } from './GitFileOriginAdapter';
 
 const LINKED = '/p/FLAKE-IA';
@@ -55,16 +56,20 @@ describe('GitFileOriginAdapter', () => {
   });
 
   it('com git de verdade: branch da worktree', async () => {
-    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-origin-')));
+    const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-origin-')));
     try {
       const repo = path.join(dir, 'repo');
       fs.mkdirSync(repo);
-      const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { stdio: 'pipe' });
+      const git = (...args: string[]) => execFileSync(GIT_BINARY, ['-C', repo, ...args], { stdio: 'pipe' });
       git('init', '-q', '-b', 'main');
       git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'i');
       git('worktree', 'add', '-q', '-b', 'fix/x', path.join(dir, 'worktrees', 'FL-1'));
       fs.writeFileSync(path.join(dir, 'worktrees', 'FL-1', 'a.py'), '');
-      expect(await new GitFileOriginAdapter().describe(path.join(dir, 'worktrees', 'FL-1', 'a.py'), dir)).toBe('worktrees/FL-1 · branch fix/x');
+      expect(await new GitFileOriginAdapter(testGit).describe(path.join(dir, 'worktrees', 'FL-1', 'a.py'), dir)).toBe('worktrees/FL-1 · branch fix/x');
+      // Pasta vinculada aberta por um link: o git responde com o caminho real.
+      const linked = path.join(dir, 'atalho');
+      fs.symlinkSync(repo, linked, 'junction');
+      expect(await new GitFileOriginAdapter(testGit).describe(path.join(linked, 'b.py'), linked)).toBe('raiz do projeto · branch main');
     } finally {
       await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }

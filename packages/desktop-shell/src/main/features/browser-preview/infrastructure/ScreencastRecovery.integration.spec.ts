@@ -2,12 +2,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { findTestChromium, tabPort, testProcessTrees } from '@bento/test-support';
 import { BrowserPreviewRegistry } from './BrowserPreviewRegistry';
 import { CdpConnection } from './CdpConnection';
-import { findChromiumBinary } from './ChromiumLocator';
 import { ACTIVITY_NOTICE_MS } from './LazyCdpProxy';
 
-const binary = await findChromiumBinary();
+const binary = await findTestChromium();
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-recovery-'));
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -24,14 +24,15 @@ async function agentWithSinglePage(endpoint: string, html: string): Promise<{ cd
   return { cdp, targetId };
 }
 
-// Chromium headless de verdade (sem janela), porta fixa 39300+2020.
+// Chromium headless de verdade (sem janela).
 describe.skipIf(!binary)('navegador da aba: o painel volta a mostrar a página', () => {
   const frames: string[] = [];
   const agentCalls: string[] = [];
   const registry = new BrowserPreviewRegistry({
+    processes: testProcessTrees,
     findBinary: async () => binary,
     profileRoot: root,
-    resolvePortOffset: async () => 2020,
+    ...tabPort(29_400),
     emitState: () => undefined,
     emitFrame: (_tabId, frame) => frames.push(frame.url ?? ''),
     onAgentConnect: (tabId) => agentCalls.push(tabId)
@@ -66,6 +67,21 @@ describe.skipIf(!binary)('navegador da aba: o painel volta a mostrar a página',
     expect(frames.some((url) => url.includes('pagina-unica'))).toBe(true);
     agent.cdp.close();
     await registry.unwatch('tab1');
+  }, 30_000);
+
+  it('página fechada antes de responder: o pedido falha na hora, em vez de esperar para sempre', async () => {
+    const agent = await agentWithSinglePage(await registry.reserve('tab1'), 'vai-fechar');
+    const { targetId } = (await agent.cdp.send('Target.createTarget', { url: 'about:blank' })) as { targetId: string };
+    const { sessionId } = (await agent.cdp.send('Target.attachToTarget', { targetId, flatten: true })) as { sessionId: string };
+    const answer = agent.cdp.send('Runtime.evaluate', { expression: 'new Promise(() => {})', awaitPromise: true }, sessionId).then(
+      () => 'respondeu',
+      (error: Error) => error.message
+    );
+    await agent.cdp.send('Target.closeTarget', { targetId });
+    expect(await Promise.race([answer, sleep(3000).then(() => 'sem resposta')])).toBe('A página foi fechada.');
+    // Os pedidos das outras páginas e do navegador seguem normais.
+    await expect(agent.cdp.send('Target.getTargets')).resolves.toHaveProperty('targetInfos');
+    agent.cdp.close();
   }, 30_000);
 
   it('cada comando do Claude avisa a aba (abre o Navegador mesmo depois de fechado), no máximo 1 vez a cada 3 s', async () => {

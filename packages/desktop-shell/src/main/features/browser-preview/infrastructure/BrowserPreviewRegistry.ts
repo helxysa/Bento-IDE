@@ -4,6 +4,7 @@ import { type BrowserTabEntry as Entry, BrowserTabEntries, type BrowserTabEntrie
 import { CdpConnection } from './CdpConnection';
 import { navigateNewestPage } from './navigateNewestPage';
 import { DEFAULT_IDLE_MS, LazyCdpProxy } from './LazyCdpProxy';
+import { listenOnAllowedPort } from './reserveTabPort';
 import { type ScreencastFrame, ScreencastSession, type ScreencastSize } from './ScreencastSession';
 
 /** Processo, porta e portas vivas vêm de `BrowserTabEntriesDeps`. */
@@ -39,17 +40,23 @@ export class BrowserPreviewRegistry {
   public async reserve(tabId: string): Promise<string> {
     await this.assertEnabled();
     const entry = await this.entries.getOrCreate(tabId);
-    if (!entry.proxy) {
-      const proxy = this.proxyFor(tabId, entry.port);
-      entry.proxy = proxy;
-      await proxy.listen().catch((error: unknown) => {
-        entry.proxy = null;
-        this.update(tabId, { status: 'error', error: error instanceof Error ? error.message : 'Porta indisponível.' });
-        throw error;
-      });
-      await this.openAliases(tabId, entry);
+    if (!entry.proxy || entry.opening.running) {
+      await entry.opening.run(() => this.openPort(tabId, entry));
     }
     return `http://127.0.0.1:${entry.port}`;
+  }
+
+  private async openPort(tabId: string, entry: Entry): Promise<void> {
+    const callers = {
+      ofOtherTabs: async () => [...this.entries.takenPorts(), ...((await this.deps.livePortsOfOtherTabs?.(tabId).catch(() => [])) ?? [])],
+      // Sem conseguir ler quem a chama, a porta não muda.
+      ofLiveClaude: async () => (await this.deps.livePorts?.(tabId).catch(() => [entry.port])) ?? []
+    };
+    await listenOnAllowedPort(entry, (port) => this.proxyFor(tabId, port), callers).catch((error: unknown) => {
+      this.update(tabId, { status: 'error', error: error instanceof Error ? error.message : 'Porta indisponível.' });
+      throw error;
+    });
+    await this.openAliases(tabId, entry);
   }
 
   /**
@@ -95,13 +102,12 @@ export class BrowserPreviewRegistry {
   public async ensure(tabId: string): Promise<string> {
     await this.assertEnabled();
     const entry = await this.entries.getOrCreate(tabId);
+    // O perfil é um só por aba: abrir no meio da parada daria a pasta a quem ainda a apaga.
+    await entry.stopping.running;
     if (entry.endpoint && entry.process.isRunning()) {
       return entry.endpoint.httpUrl;
     }
-    entry.starting ??= this.start(tabId, entry).finally(() => {
-      entry.starting = null;
-    });
-    return entry.starting;
+    return entry.starting.run(() => this.start(tabId, entry));
   }
 
   private async start(tabId: string, entry: Entry): Promise<string> {
@@ -120,9 +126,10 @@ export class BrowserPreviewRegistry {
 
   public async stop(tabId: string): Promise<void> {
     const entry = this.entries.get(tabId);
-    if (!entry) {
-      return;
-    }
+    await entry?.stopping.run(() => this.halt(tabId, entry));
+  }
+
+  private async halt(tabId: string, entry: Entry): Promise<void> {
     await this.unwatch(tabId);
     this.closeObserver(entry);
     await entry.process.stop();
@@ -214,9 +221,13 @@ export class BrowserPreviewRegistry {
    */
   private async stopIfIdle(tabId: string): Promise<void> {
     const entry = this.entries.get(tabId);
+    // Abrindo ainda não passa tráfego: parar aqui derrubaria quem o pediu.
+    if (!entry || entry.starting.running || entry.watch || !entry.process.isRunning()) {
+      return;
+    }
     const idleMs = this.deps.idle?.idleMs ?? DEFAULT_IDLE_MS;
-    const busy = [entry?.proxy, ...(entry?.aliases ?? [])].some((proxy) => proxy && proxy.idleForMs < idleMs);
-    if (entry && !busy && !entry.watch && entry.process.isRunning()) {
+    const busy = [entry.proxy, ...entry.aliases].some((proxy) => proxy && proxy.idleForMs < idleMs);
+    if (!busy) {
       await this.stop(tabId);
     }
   }

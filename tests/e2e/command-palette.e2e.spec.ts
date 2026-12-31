@@ -1,35 +1,13 @@
-import fs from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
-import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test';
-
-const MAIN_ENTRY = path.resolve(__dirname, '../../packages/desktop-shell/out/main/index.js');
-
-async function launchApp(registryPath: string, accountsPath: string): Promise<ElectronApplication> {
-  const cleanEnv: Record<string, string> = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) {
-      cleanEnv[key] = value;
-    }
-  }
-  cleanEnv['BENTO_REGISTRY_PATH'] = registryPath;
-  cleanEnv['BENTO_CLAUDE_ACCOUNTS_PATH'] = accountsPath;
-
-  return electron.launch({
-    args: ['--no-sandbox', '--ozone-platform-hint=auto', MAIN_ENTRY],
-    env: cleanEnv
-  });
-}
+import { expect, test, type ElectronApplication } from '@playwright/test';
+import { closeBento, launchBento, testFolder } from './bento';
 
 test.describe('Navbar Config & Search Everywhere (estilo JetBrains)', () => {
   test('abre Contas Claude pelo menu de engrenagem e encontra opções via Ctrl+K e Shift+Shift', async () => {
-    const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'bento-palette-e2e-'));
-    const registryPath = path.join(tempRoot, 'registry.json');
-    const accountsPath = path.join(tempRoot, 'claude-accounts.json');
+    const tempRoot = await testFolder();
     let app: ElectronApplication | null = null;
 
     try {
-      app = await launchApp(registryPath, accountsPath);
+      app = await launchBento(tempRoot);
       const page = await app.firstWindow();
       await page.waitForLoadState('domcontentloaded');
 
@@ -59,8 +37,7 @@ test.describe('Navbar Config & Search Everywhere (estilo JetBrains)', () => {
       await page.keyboard.press('Enter');
       await expect(page.getByTestId('workspace-name-input')).toBeVisible();
     } finally {
-      await app?.close();
-      await fs.rm(tempRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      await closeBento(app, tempRoot);
     }
   });
 });

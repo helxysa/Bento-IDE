@@ -1,4 +1,4 @@
-import { err, type IdGenerator, ok, type Result } from '../../../shared';
+import { baseName, err, type IdGenerator, ok, type Result } from '../../../shared';
 import { type LruViewSlotPolicy } from '../domain/LruViewSlotPolicy';
 import { type EnvironmentRepositoryChoice } from '../domain/EnvironmentGateway';
 import { type PreparedTabFolder } from '../domain/TabHandoff';
@@ -10,7 +10,7 @@ import { TaskTabTitle } from '../domain/TaskTabTitle';
 import { type TerminalSessionGateway } from '../domain/TerminalSessionGateway';
 import { type ExistingWorktreeFinder } from '../domain/WorktreeGateway';
 import {
-  applyLruStatuses,
+  bringToFront,
   slugifyIdentifier,
   type TabActivationResult,
   type TaskTabDto,
@@ -31,6 +31,8 @@ export interface OpenTaskTabInput {
   /** Abre a aba numa worktree que já existe (sem criar outra); fechar a aba não a apaga. */
   readonly existingWorktreeDirectory?: string;
 }
+
+type NewTabInput = Omit<OpenTaskTabInput, 'title'> & { readonly title?: string | undefined };
 
 export interface OpenTaskTabGateways {
   readonly terminal: TerminalSessionGateway;
@@ -54,41 +56,51 @@ export class OpenTaskTabUseCase {
   public async execute(
     input: OpenTaskTabInput
   ): Promise<Result<TabActivationResult, InvalidTaskTabTitleError>> {
-    const existingTabs = await this.repository.findByProject(input.projectId);
     const adopted = await this.adoptedWorktree(input);
-    const created = this.createTab({ ...input, title: input.title ?? adopted?.title }, existingTabs, adopted?.folder ?? projectFolder(input));
+    const created = await this.register({ ...input, title: input.title ?? adopted?.title }, adopted?.folder ?? projectFolder(input));
     if (!created.ok) {
       return err(created.error);
     }
-    const newTab = created.value;
-    await this.startTerminal(newTab);
-    const allTabs = [...existingTabs, newTab];
-    const lruDecision = this.lruPolicy.touch(newTab.id, newTab.workspaceId);
-    applyLruStatuses(allTabs, lruDecision);
-    await this.repository.saveMany(allTabs);
+    const { tabs, lru } = await bringToFront(this.repository, this.lruPolicy, created.value);
+    const activeTab = tabs.find((tab) => tab.id === created.value.id) ?? created.value;
 
     return ok({
-      activeTab: toTaskTabDto(newTab),
-      tabs: allTabs.map(toTaskTabDto),
-      lru: lruDecision
+      activeTab: toTaskTabDto(activeTab),
+      tabs: tabs.map(toTaskTabDto),
+      lru
     });
   }
 
   /** Aba em segundo plano (`open_tab`): a ativa continua a mesma e a nova fica hibernada até a pessoa entrar. */
   public async openInBackground(input: OpenTaskTabInput, folder: PreparedTabFolder): Promise<TaskTabDto> {
-    const existingTabs = await this.repository.findByProject(input.projectId);
-    const created = this.createTab(input, existingTabs, folder);
+    const created = await this.register(input, folder);
     if (!created.ok) {
       throw created.error;
     }
-    created.value.markHibernated();
-    await this.startTerminal(created.value);
-    await this.repository.save(created.value);
     return toTaskTabDto(created.value);
   }
 
+  /** Entra na lista (hibernada) antes de o terminal subir: abas abertas juntas nunca dividem número nem portas. */
+  private async register(input: NewTabInput, folder: PreparedTabFolder): Promise<Result<TaskTab, InvalidTaskTabTitleError>> {
+    const created = await this.repository.update((tabs) => {
+      const result = this.createTab(input, tabs.filter((tab) => tab.projectId === input.projectId), folder);
+      if (result.ok) {
+        result.value.markHibernated();
+        tabs.push(result.value);
+      }
+      return result;
+    });
+    if (created.ok) {
+      await this.startTerminal(created.value).catch(async (error: unknown) => {
+        await this.repository.delete(created.value.id);
+        throw error;
+      });
+    }
+    return created;
+  }
+
   private createTab(
-    input: Omit<OpenTaskTabInput, 'title'> & { readonly title?: string | undefined },
+    input: NewTabInput,
     existingTabs: ReadonlyArray<TaskTab>,
     folder: PreparedTabFolder
   ): Result<TaskTab, InvalidTaskTabTitleError> {
@@ -133,7 +145,7 @@ export class OpenTaskTabUseCase {
     }
     await this.gateways.worktreeSetup?.setup(input.projectRootPath, found.directory, input.sharedPaths ?? []).catch(() => undefined);
     const folder = { workspaceDirectory: found.directory, branchName: found.branchName, baseBranch: null, isRootTab: false, keepsWorktree: true, checkouts: [], repositories: [] };
-    return { title: (found.branchName ?? found.directory.split('/').pop() ?? 'Worktree').slice(0, 40), folder };
+    return { title: (found.branchName ?? baseName(found.directory)).slice(0, 40), folder };
   }
 }
 

@@ -2,7 +2,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { findTestBash, testFileWriters } from '@bento/test-support';
 import { DEFAULT_TOOLS_SETTINGS, type EnsureTerminalSessionRequest, type ToolsSettingsDto } from '@bento/core-domain';
 import { ClaudeTaskOutputs } from './ClaudeTaskOutputs';
 import { CommandHistory } from './CommandHistory';
@@ -18,13 +19,15 @@ const SESSION = '5f0c3c1e-0000-4000-8000-000000000001';
 const TAB = { tmuxSessionName: 'bento_proj_1_ab12', index: 1, portOffset: 0 };
 
 let root: string;
+let bash: string;
 let tasks: string;
 let tabDir: string;
 let mirrorDir: string;
 let counter = 0;
 
-beforeAll(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-mirror-'));
+beforeAll(async () => {
+  bash = (await findTestBash()) ?? '';
+  root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-mirror-')));
   tasks = path.join(root, 'tmp', 'claude-test', '-proj', SESSION, 'tasks');
   tabDir = path.join(root, 'aba');
   fs.mkdirSync(tasks, { recursive: true });
@@ -45,14 +48,13 @@ function harness(settings: Partial<ToolsSettingsDto> = { mirrorReadOnlyCommands:
   const mirror = new CommandMirror({
     settings: async () => ({ ...DEFAULT_TOOLS_SETTINGS, ...settings }),
     tabOf: async () => ({ ...TAB, workspaceDirectory: tabDir }),
-    outputs: new ClaudeTaskOutputs(() => [path.join(root, 'tmp', 'claude-test')]),
+    outputs: new ClaudeTaskOutputs(testFileWriters, () => [path.join(root, 'tmp', 'claude-test')]),
     terminals: {
       ensureSession: async (request) => void sessions.push(request),
       killSession: async (name) => void killed.push(name),
       listSessions: async () => sessions.map((session) => session.sessionName).filter((name) => !killed.includes(name))
     },
     directory: mirrorDir,
-    scriptPath: '/nao/usado.sh',
     opened: () => undefined,
     closed: (_tabId, name) => void closed.push(name),
     // A matriz abre 100 terminais de uma vez; o limite por aba tem teste próprio.
@@ -62,26 +64,29 @@ function harness(settings: Partial<ToolsSettingsDto> = { mirrorReadOnlyCommands:
   return { mirror, sessions, killed, closed };
 }
 
-interface Ran {
-  readonly toolUseId: string;
-  readonly code: number;
-}
-
 /** Como o Claude: bash com stdout e stderr no arquivo de saída; apaga o arquivo no fim. */
 function runLikeClaude(command: string, cwd: string, holdMs = 400): Promise<{ readonly code: number; readonly output: string }> {
   counter += 1;
   const file = path.join(tasks, `t${counter}x.output`);
   const fd = fs.openSync(file, 'w');
   // A pausa no começo é o tempo de o Bento achar o arquivo (comandos longos), como num npm install.
-  const child = spawn('/bin/bash', ['-c', `sleep ${holdMs / 1000}; eval ${quote(command)}`], { cwd, stdio: ['ignore', fd, fd] });
+  const child = spawn(bash, ['-c', `sleep ${holdMs / 1000}; eval ${quote(command)}`], { cwd, stdio: ['ignore', fd, fd], windowsHide: true });
   return new Promise((resolve) => {
     child.on('exit', (code) => {
       fs.closeSync(fd);
       const output = fs.readFileSync(file, 'utf8');
-      fs.rmSync(file);
+      fs.unlinkSync(file);
       resolve({ code: code ?? -1, output });
     });
   });
+}
+
+/** Só termina quando o teste manda: a leitura ao vivo não depende da velocidade da máquina. */
+function heldCommand(first: string, last: string): { readonly command: string; readonly release: () => void } {
+  counter += 1;
+  const gate = `solta-${counter}`;
+  const command = `echo ${first}; for i in {1..300}; do [ -e ${gate} ] && break; sleep 0.1; done; echo ${last}_$((40+2))`;
+  return { command, release: () => fs.writeFileSync(path.join(tabDir, gate), '') };
 }
 
 function quote(value: string): string {
@@ -103,7 +108,7 @@ async function until(check: () => boolean, timeoutMs = 8000): Promise<void> {
 }
 
 /** Roda o comando com os hooks em volta, como o Claude Code faria. */
-async function simulate(mirror: CommandMirror, command: string, cwd: string, holdMs = 400): Promise<Ran & { readonly output: string }> {
+async function simulate(mirror: CommandMirror, command: string, cwd: string, holdMs = 400): Promise<{ readonly code: number; readonly output: string }> {
   counter += 1;
   const toolUseId = `toolu_${counter}`;
   mirror.handle('tab-1', hookBody('PreToolUse', toolUseId, command, cwd));
@@ -114,7 +119,7 @@ async function simulate(mirror: CommandMirror, command: string, cwd: string, hol
       ? hookBody('PostToolUse', toolUseId, command, cwd, { tool_response: { stdout: result.output, stderr: '', interrupted: false } })
       : hookBody('PostToolUseFailure', toolUseId, command, cwd, { error: `Exit code ${result.code}\n${result.output}`, is_interrupt: false });
   mirror.handle('tab-1', end);
-  return { toolUseId, code: result.code, output: result.output };
+  return result;
 }
 
 function mirrored(sessions: ReadonlyArray<EnsureTerminalSessionRequest>, index: number): { readonly text: string; readonly done: string } {
@@ -146,7 +151,8 @@ describe('espelho de comandos: matriz pasta × forma × saída, tudo em paralelo
     ).map((entry) => ({ ...entry, command: `${entry.out(entry.marker)}; ${entry.form(entry.marker)}`, cwd: path.join(root, entry.folder) }));
 
     const results = await Promise.all(cases.map((entry) => simulate(mirror, entry.command, entry.cwd)));
-    await until(() => sessions.length === cases.length && sessions.every((_, i) => mirrored(sessions, i).done !== ''));
+    // São 100 terminais de uma vez: com a máquina cheia, passa dos 8 s dos outros casos. Se estourar, diz quais faltam.
+    await vi.waitFor(() => expect([sessions.length, ...sessions.filter((_, i) => mirrored(sessions, i).done === '')]).toEqual([cases.length]), { timeout: 30_000 });
 
     for (const [i, entry] of cases.entries()) {
       const index = sessions.findIndex((session) => mirrored(sessions, sessions.indexOf(session)).text.includes(`❯\x1b[0m ${entry.command}\n`));
@@ -159,6 +165,8 @@ describe('espelho de comandos: matriz pasta × forma × saída, tudo em paralelo
       expect(text.endsWith(results[i]?.output ?? '<sem saída>')).toBe(true);
       expect(done).toContain(results[i]?.code === 0 ? '✓ terminou' : '✗ terminou com erro');
     }
+    // No Windows as perguntas de quem escreve vão em fila: a dos 100 arquivos ainda pode segurar a do próximo teste.
+    await testFileWriters.shellsOf([root]);
   }, 60_000);
 });
 
@@ -172,12 +180,14 @@ describe('espelho de comandos: casos de borda', () => {
 
   it('saída ao vivo: aparece no terminal antes de o comando terminar', async () => {
     const { mirror, sessions } = harness();
-    mirror.handle('tab-1', hookBody('PreToolUse', 'toolu_live', 'echo começo; sleep 1.2; echo FIM_$((40+2))', tabDir));
-    const running = runLikeClaude('echo começo; sleep 1.2; echo FIM_$((40+2))', tabDir, 300);
-    await until(() => sessions.length === 1 && mirrored(sessions, 0).text.includes('começo'));
-    expect(mirrored(sessions, 0).text).not.toContain('FIM_42');
+    const { command, release } = heldCommand('começo', 'FIM');
+    mirror.handle('tab-1', hookBody('PreToolUse', 'toolu_live', command, tabDir));
+    const running = runLikeClaude(command, tabDir, 300);
+    // No fim do texto: o cabeçalho também tem "começo".
+    await until(() => sessions.length === 1 && mirrored(sessions, 0).text.endsWith('começo\n'));
+    release();
     await running;
-    mirror.handle('tab-1', hookBody('PostToolUse', 'toolu_live', 'echo começo; sleep 1.2; echo FIM_$((40+2))', tabDir));
+    mirror.handle('tab-1', hookBody('PostToolUse', 'toolu_live', command, tabDir));
     await until(() => mirrored(sessions, 0).done !== '');
     expect(mirrored(sessions, 0).text).toContain('FIM_42');
   });
@@ -192,12 +202,13 @@ describe('espelho de comandos: casos de borda', () => {
 
   it('fim com saída vazia enquanto o comando segue rodando (hook sem saída): continua lendo até o fim real', async () => {
     const { mirror, sessions } = harness();
-    const command = 'echo antes; sleep 1.5; echo DEPOIS_$((40+2))';
+    const { command, release } = heldCommand('antes', 'DEPOIS');
     mirror.handle('tab-1', hookBody('PreToolUse', 'toolu_vazio', command, tabDir));
     const running = runLikeClaude(command, tabDir, 300);
-    await until(() => sessions.length === 1 && mirrored(sessions, 0).text.includes('antes'));
+    await until(() => sessions.length === 1 && mirrored(sessions, 0).text.endsWith('antes\n'));
     // Caso raro do Claude Code: PostToolUse chega com stdout/stderr vazios e sem backgroundTaskId.
     mirror.handle('tab-1', hookBody('PostToolUse', 'toolu_vazio', command, tabDir, { tool_response: { stdout: '', stderr: '', interrupted: false } }));
+    release();
     await running;
     await until(() => mirrored(sessions, 0).text.includes('DEPOIS_42'));
     // Fecha com o rodapé do fim que chegou vazio (status ok), quando a saída acaba de verdade.

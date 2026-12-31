@@ -28,6 +28,23 @@ export function parsePorcelainZ(stdout: string): PorcelainEntry[] {
   return entries;
 }
 
+/** Lê `git cat-file --batch` em latin1: o conteúdo de cada pedido, na ordem; null = o git não tem. */
+export function parseCatFileBatch(output: string, requests: number): Array<string | null> {
+  let at = 0;
+  return Array.from({ length: requests }, () => {
+    const end = output.indexOf('\n', at);
+    const [, type, size] = (end < 0 ? null : /^[0-9a-f]+ (\w+) (\d+)$/.exec(output.slice(at, end))) ?? [];
+    if (size === undefined) {
+      at = end < 0 ? at : end + 1;
+      return null;
+    }
+    const start = end + 1;
+    at = start + Number(size) + 1;
+    // Submódulo responde com um commit.
+    return type === 'blob' ? Buffer.from(output.slice(start, at - 1), 'latin1').toString('utf-8') : null;
+  });
+}
+
 /**
  * Pendente de revisão = mudou no worktree (ou não é rastreado). Só no índice = já aceito (✓ é
  * `git add`), então sai da lista até mudar de novo.

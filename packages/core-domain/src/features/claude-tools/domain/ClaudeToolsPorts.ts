@@ -33,10 +33,16 @@ export interface ClaudeToolsStampRepository {
 }
 
 export interface OpenClaudeSession extends ClaudeSessionSnapshot {
+  /** Há um Playwright que não é o nosso embaixo do Claude. */
+  readonly projectBrowser?: boolean;
+  /** O Claude foi aberto já com a negação do Playwright no `--settings`. */
+  readonly denialPassed?: boolean;
   readonly configDir: string | null;
 }
 
 export interface ClaudeSessionReader {
   /** null quando a aba não tem Claude rodando. */
   read(tmuxSessionName: string): Promise<OpenClaudeSession | null>;
+  /** Há comando do Claude ainda rodando (inclusive em segundo plano)? Olha todos os processos: só na hora de reabrir. */
+  isRunningCommand(tmuxSessionName: string): Promise<boolean>;
 }

@@ -63,7 +63,7 @@ export function CreateWorkspaceModal({
       <form
         onSubmit={(event) => void handleSubmit(event)}
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#1e2026] p-5 shadow-2xl"
+        className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-controle p-5 shadow-2xl"
       >
         <h2 id="create-workspace-title" className="text-sm font-semibold text-zinc-100">
           Nova Workspace

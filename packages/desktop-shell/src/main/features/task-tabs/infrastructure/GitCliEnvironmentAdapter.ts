@@ -5,6 +5,7 @@ import {
   type EnvironmentRepositoryChoice,
   type ProvisionEnvironmentRequest,
   type ProvisionEnvironmentResult,
+  sameDirectory,
   type SkippedFolder,
   type TaskTabCheckout,
   type WorktreeGateway
@@ -17,8 +18,9 @@ import {
   listEnvironmentCheckouts,
   removeEnvironmentIfEmpty
 } from '../../../shared/environmentDirectory';
-import { AUTOMATIC_CLAUDE_PATHS, linkProjectSharedPaths } from './SharedPathsLinker';
-import { runGit } from './gitRepoQueries';
+import { type GitRunner } from '../../../shared/gitRunner';
+import { type SharedFiles } from '../../../shared/sharedFiles';
+import { AUTOMATIC_CLAUDE_PATHS, copiedNotices, linkProjectSharedPaths } from './SharedPathsLinker';
 
 /**
  * Ambiente da pasta mãe: `<pasta>/worktrees/<ambiente>/<repo>`, uma worktree por repositório escolhido,
@@ -27,7 +29,8 @@ import { runGit } from './gitRepoQueries';
 export class GitCliEnvironmentAdapter implements EnvironmentGateway {
   public constructor(
     private readonly worktrees: WorktreeGateway,
-    private readonly gitBinary: string = '/usr/bin/git'
+    private readonly git: GitRunner,
+    private readonly files: SharedFiles
   ) {}
 
   public async provision(request: ProvisionEnvironmentRequest): Promise<ProvisionEnvironmentResult> {
@@ -50,7 +53,7 @@ export class GitCliEnvironmentAdapter implements EnvironmentGateway {
         throw failed.reason;
       }
       const shared = [...AUTOMATIC_CLAUDE_PATHS, ...(request.sharedPaths ?? [])];
-      await linkProjectSharedPaths(root, environmentDirectory, shared);
+      notices.push(...copiedNotices((await linkProjectSharedPaths(this.files, root, environmentDirectory, shared)).copied));
     } catch (error) {
       await this.undo(checkouts, environmentDirectory);
       throw error;
@@ -58,14 +61,13 @@ export class GitCliEnvironmentAdapter implements EnvironmentGateway {
     return { environmentDirectory, checkouts, ...(skipped.length > 0 ? { skipped } : {}), ...(notices.length > 0 ? { notices } : {}) };
   }
 
+  /** Git que falha conta como "tem commits": na dúvida, pergunta. Worktree que já saiu do disco não apaga a branch. */
   public async unsharedCommits(checkouts: ReadonlyArray<TaskTabCheckout>): Promise<ReadonlyArray<string>> {
     const flagged: string[] = [];
     for (const checkout of checkouts) {
       const args = ['rev-list', '--count', checkout.branchName, '--not', `--exclude=${checkout.branchName}`, '--branches', '--remotes'];
-      const count = await runGit(this.gitBinary, checkout.directory, args)
-        .then((stdout) => Number(stdout.trim()))
-        .catch(() => 0);
-      if (count > 0) {
+      const shared = await this.git(checkout.directory, args).then((stdout) => stdout.trim() === '0', () => false);
+      if (!shared && (await fs.lstat(checkout.directory).catch(() => null))) {
         flagged.push(checkout.repositoryPath);
       }
     }
@@ -95,14 +97,14 @@ export class GitCliEnvironmentAdapter implements EnvironmentGateway {
     for (const checkout of await listEnvironmentCheckouts(environmentDirectory)) {
       const directory = path.join(environmentDirectory, checkout);
       if (!(await this.worktrees.hasUncommittedChanges(directory))) {
-        const branch = await runGit(this.gitBinary, directory, ['branch', '--show-current']).then((out) => out.trim(), () => '');
+        const branch = await this.git(directory, ['branch', '--show-current']).then((out) => out.trim(), () => '');
         // Só a branch interna do Bento sai junto; qualquer outra fica.
         await this.worktrees.remove(directory, branch.startsWith('bento/') ? branch : null);
       }
     }
     // A remoção da última worktree já apaga a pasta do ambiente quando ela fica vazia.
     const stillThere = await fs.lstat(environmentDirectory).then(() => true, () => false);
-    return !stillThere || removeEnvironmentIfEmpty(environmentDirectory);
+    return !stillThere || removeEnvironmentIfEmpty(this.files, environmentDirectory);
   }
 
   private async provisionCheckout(
@@ -139,9 +141,9 @@ export class GitCliEnvironmentAdapter implements EnvironmentGateway {
     const inside =
       relative.length > 0 && !relative.startsWith('..') && !path.isAbsolute(relative) && !isInsideEnvironmentsFolder(relative);
     const topLevel = inside && real
-      ? await runGit(this.gitBinary, real, ['rev-parse', '--show-toplevel']).then((out) => out.trim()).catch(() => null)
+      ? await this.git(real, ['rev-parse', '--show-toplevel']).then((out) => out.trim()).catch(() => null)
       : null;
-    if (!real || topLevel !== real) {
+    if (!real || !topLevel || !sameDirectory(topLevel, real)) {
       throw new Error(`"${repositoryPath}" não é um repositório da pasta vinculada.`);
     }
     return real;
@@ -152,6 +154,6 @@ export class GitCliEnvironmentAdapter implements EnvironmentGateway {
     for (const checkout of checkouts) {
       await this.worktrees.remove(checkout.directory, checkout.branchName).catch(() => undefined);
     }
-    await removeEnvironmentIfEmpty(environmentDirectory);
+    await removeEnvironmentIfEmpty(this.files, environmentDirectory);
   }
 }

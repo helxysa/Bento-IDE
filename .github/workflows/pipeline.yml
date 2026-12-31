@@ -1,18 +1,20 @@
 # Pipeline único do CI (cada push e PR) e da Release (tag vX.Y.Z). Cada etapa é um script do
 # package.json que roda igual na máquina (`yarn ci:local` roda todas, na mesma ordem). Só a Release
-# publica, sem nenhuma etapa vermelha; 1 a 3 só são puladas com o CI do mesmo commit já verde. Ver docs/distribuicao.md.
+# publica, sem nenhuma etapa vermelha; 1 a 3c só são puladas com o CI do mesmo commit já verde. Ver docs/distribuicao.md.
 #
 #   workflows ─┐
 #   qualidade ─┼─────────────► publicar (só Release)
 #   testes ────┤
-#   pacote ────┘  (build, AppImage e conferência do pacote)
+#   windows ───┤
+#   telas ─────┤
+#   pacotes ───┘  (um por sistema: build, executáveis e conferência)
 name: Pipeline
 
 on:
   workflow_call:
     inputs:
       version:
-        description: Versão gravada no app e no latest-linux.yml.
+        description: Versão gravada no app, no latest-linux.yml e no latest.yml.
         type: string
         required: true
       publish:
@@ -75,13 +77,74 @@ jobs:
       # Mostra as versões no log: ajuda a achar erro que só acontece numa versão (ex.: tmux 3.2).
       - name: Versões usadas pelos testes reais
         run: tmux -V && git --version && node --version
+      # Os mesmos que o app usa no Linux, e a imagem do teste do compose: sem eles, esses testes seriam pulados.
+      - name: Navegador, ffmpeg e imagem dos testes reais
+        run: yarn playwright install --no-shell chromium ffmpeg && docker pull alpine:3
       - name: Testes
+        env:
+          BENTO_MCP_FLOW: '1'
         # github-actions: cada teste que falha vira anotação no commit, com arquivo e linha.
         run: yarn test:unit --reporter=default --reporter=github-actions
 
+  # Etapa 3b: as mesmas checagens e o build no Windows, sem WSL. O que ainda falta lá está escrito em cada teste (FF-103).
+  windows:
+    name: 3b. Windows (checagens e build)
+    if: ${{ !inputs.tested }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Tipos (typecheck)
+        run: yarn typecheck
+      - name: Lint
+        run: yarn lint
+      - name: Regras de arquitetura (fitness)
+        run: yarn test:fitness --reporter=default --reporter=github-actions
+      # O navegador é o Chrome que já vem na máquina, como na de quem usa o Bento.
+      - name: ffmpeg dos testes reais
+        run: yarn playwright install ffmpeg
+      # Máquina nova: a primeira abertura leva uns 15 s a mais e, com os testes disputando a CPU, passava do prazo.
+      - name: Primeira abertura do Chrome
+        timeout-minutes: 3
+        run: '& "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" --headless --no-first-run "--user-data-dir=$env:RUNNER_TEMP\chrome" --dump-dom about:blank | Out-Host'
+      - name: Testes
+        env:
+          BENTO_MCP_FLOW: '1'
+        run: yarn test:unit --reporter=default --reporter=github-actions
+      - name: Build do app
+        run: yarn build
+
+  # Etapa 3c: o app de verdade, clicado do começo ao fim, em cada sistema (no Linux, numa tela virtual).
+  screens:
+    name: 3c. Testes de tela (${{ matrix.system }})
+    if: ${{ !inputs.tested }}
+    strategy:
+      # A falha de um sistema não esconde o resultado do outro.
+      fail-fast: false
+      matrix:
+        include:
+          - system: Linux
+            runner: ubuntu-22.04
+            screen: xvfb-run -a -s '-screen 0 1600x1000x24'
+          - system: Windows
+            runner: windows-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Build do Theia
+        run: yarn build:ide
+      - name: Build do app
+        run: yarn build
+      - name: Testes de tela
+        # Com aspas: sem elas o PowerShell separa na vírgula.
+        run: ${{ matrix.screen }} yarn test:e2e "--reporter=list,github"
+
   # Etapa 4: gera o executável igual ao da Release e confere se ele está completo e abre.
   package:
-    name: 4. Pacote (build, AppImage, conferência)
+    name: 4. Pacote do Linux (build, AppImage, conferência)
     runs-on: ubuntu-22.04
     timeout-minutes: 40
     env:
@@ -93,6 +156,11 @@ jobs:
       # Editor (Theia) e extensões do VS Code embutidas.
       - name: Build do Theia
         run: yarn build:ide
+      # Os cartões do editor num Chromium sem janela: sobreposição ou largura errada barra a Release (R94).
+      - name: Chromium da conferência
+        run: yarn playwright install --with-deps --only-shell chromium
+      - name: Geometria dos cartões
+        run: yarn ci:check-cards
       # App Electron (main, preload e telas).
       - name: Build do app
         run: yarn build
@@ -113,24 +181,58 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  # Etapa 5: só na Release, com a etapa 4 verde e nenhuma etapa com falha ou cancelada. O !cancelled()
-  # é o que deixa publicar com as etapas 1 a 3 puladas.
+  # Etapa 4b: o mesmo no Windows, com o instalador e o Portable.
+  package_windows:
+    name: 4b. Pacote do Windows (build, instalador, Portable, conferência)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      BENTO_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Build do Theia
+        run: yarn build:ide
+      - name: Build do app
+        run: yarn build
+      - name: Instalador e Portable (sem publicar)
+        run: yarn ci:package
+      - name: Conferir o pacote
+        run: yarn ci:verify-package
+      # Instala, atualiza, abre pelo Portable e desinstala com terminais abertos: nenhum pode fechar (sem janela).
+      - name: Conferir o instalador
+        run: yarn ci:verify-installer
+      - name: Guardar o pacote conferido
+        uses: actions/upload-artifact@v4
+        with:
+          name: bento-windows
+          path: |
+            packages/desktop-shell/dist/Bento-IDE-Setup.exe
+            packages/desktop-shell/dist/Bento-IDE-Setup.exe.blockmap
+            packages/desktop-shell/dist/latest.yml
+            packages/desktop-shell/dist/Bento-IDE-Portable.exe
+          retention-days: 7
+          if-no-files-found: error
+
+  # Etapa 5: só na Release, com as etapas 4 e 4b verdes e nenhuma etapa com falha ou cancelada. O !cancelled()
+  # é o que deixa publicar com as etapas 1 a 3c puladas.
   publish:
     name: 5. Publicar a Release
     if: >-
-      ${{ !cancelled() && inputs.publish && needs.package.result == 'success'
+      ${{ !cancelled() && inputs.publish && needs.package.result == 'success' && needs.package_windows.result == 'success'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
-    needs: [workflows, quality, tests, package]
+    needs: [workflows, quality, tests, windows, screens, package, package_windows]
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      # Publica exatamente os arquivos conferidos na etapa 4, sem gerar de novo.
+      # Publica exatamente os arquivos conferidos nas etapas 4 e 4b, sem gerar de novo.
       - uses: actions/download-artifact@v4
         with:
-          name: bento-appimage
+          pattern: bento-*
+          merge-multiple: true
           path: release
-      # Cria a Release (e, vinda da main, a tag neste commit) com o AppImage e o latest-linux.yml; o app instalado se atualiza por ela.
+      # Cria a Release (e, vinda da main, a tag neste commit) com os arquivos dos dois sistemas; o app instalado se atualiza por ela.
       - name: Publicar
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -138,4 +240,4 @@ jobs:
           CREATE_TAG: ${{ inputs.create_tag }}
         run: |
           if [ "$CREATE_TAG" = true ]; then where=(--target "$GITHUB_SHA"); else where=(--verify-tag); fi
-          gh release create "$TAG" release/Bento-IDE.AppImage release/latest-linux.yml --title "$TAG" --generate-notes "${where[@]}"
+          gh release create "$TAG" release/* --title "$TAG" --generate-notes "${where[@]}"

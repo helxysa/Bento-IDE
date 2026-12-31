@@ -1,11 +1,12 @@
 import { cliCapabilities } from './claudeCliVersion';
 import crypto from 'node:crypto';
-import { claudeSessionName, DEFAULT_TOOLS_SETTINGS } from '@bento/core-domain';
+import { claudeSessionName, DEFAULT_TOOLS_SETTINGS, type EnsureTerminalSessionRequest, type SessionCommand } from '@bento/core-domain';
 import { buildClaudeCommand, type ClaudeCommandOptions, type ConversationFlags } from './claudeCommand';
 import { trackClaudeLaunch } from './claudeLaunchStamp';
+import { claudePrompt } from './claudePrompt';
 import { claudeBinFor } from './claudeTabCheck';
 import { type ClaudeTerminalLaunch, type ClaudeTerminalLauncherDeps, type ClaudeTerminalTab } from './claudeLauncherTypes';
-import { configDirOf, freshPrompt, keepShellAfter, sessionEnvironment } from './claudeSessionEnv';
+import { configDirOf, sessionEnvironment } from './claudeSessionEnv';
 import { type PreparedTabTools } from './claudeTabTools';
 import { SerialByKey } from '../SerialByKey';
 
@@ -18,6 +19,13 @@ export type { ActiveClaudeAccount, ClaudeTerminalLaunch, ClaudeTerminalLauncherD
  * apontamos CLAUDE_CONFIG_DIR para a pasta da conta ativa, sem ler nem repassar credenciais.
  */
 export { buildClaudeCommand } from './claudeCommand';
+
+const sessionOf = (tab: ClaudeTerminalTab): Pick<EnsureTerminalSessionRequest, 'sessionName' | 'workingDirectory' | 'tabIndex' | 'portOffset'> => ({
+  sessionName: claudeSessionName(tab.tmuxSessionName),
+  workingDirectory: tab.workspaceDirectory,
+  tabIndex: tab.index,
+  portOffset: tab.portOffset
+});
 
 export class ClaudeTerminalLauncher {
   private readonly sessionAccounts = new Map<string, string | null>();
@@ -36,7 +44,7 @@ export class ClaudeTerminalLauncher {
 
   /**
    * `resume` (só com `restart`): o Claude novo volta à mesma conversa (`--continue`). `initialPrompt`
-   * (aba do `open_tab`, sem view): só se a sessão nascer agora numa conversa nova; ↺ e retomada nunca o repetem.
+   * (aba do `open_tab`, comentário da Revisão): vale só nesta chamada; ↺ e retomada nunca o repetem.
    */
   public prepare(tab: ClaudeTerminalTab, restart = false, resume?: boolean, initialPrompt?: string): Promise<ClaudeTerminalLaunch> {
     return this.preparing.run(tab.tmuxSessionName, () => this.prepareSession(tab, restart, resume, initialPrompt));
@@ -44,10 +52,12 @@ export class ClaudeTerminalLauncher {
 
   private async prepareSession(tab: ClaudeTerminalTab, restart: boolean, resume?: boolean, initialPrompt?: string): Promise<ClaudeTerminalLaunch> {
     const claudeBin = await claudeBinFor(tab, this.deps.findClaudeBinary);
-    const account = await this.deps.getActiveAccount();
+    const account = await this.deps.getActiveAccount(tab.tabId);
     const sessionName = claudeSessionName(tab.tmuxSessionName);
     // Se o Claude já saiu (sobrou só o shell), reabre com a config atual em vez de reanexar no shell.
     const relaunch = restart || (await this.claudeExited(tab.tmuxSessionName, sessionName));
+    const born = await this.sessionBornNow(sessionName, relaunch);
+    const prompt = claudePrompt(initialPrompt, born);
     if (relaunch) {
       await this.beforeReplace(tab.tabId);
     }
@@ -55,17 +65,13 @@ export class ClaudeTerminalLauncher {
     const resumeNow = await this.shouldResume(tab.tmuxSessionName, sessionName, { relaunch, keepConversation: resume === true });
     const { command, tools, outdated } = await this.commandFor(tab, claudeBin, configDirOf(account), {
       resume: resumeNow,
-      ...freshPrompt(initialPrompt, resumeNow, existed),
+      ...prompt.launch,
       ...(await this.conversationFlags(tab.tabId, sessionName, resumeNow))
     });
 
-    const born = await this.sessionBornNow(sessionName);
     await this.deps.terminalGateway.ensureSession({
-      sessionName,
-      workingDirectory: tab.workspaceDirectory,
-      tabIndex: tab.index,
-      portOffset: tab.portOffset,
-      command: keepShellAfter(command),
+      ...sessionOf(tab),
+      command,
       ...sessionEnvironment(account)
     });
     await this.rememberLink(tab.tmuxSessionName);
@@ -78,7 +84,8 @@ export class ClaudeTerminalLauncher {
       accountLabel: this.rememberAccount(sessionName, existed ? null : (account?.label ?? null)),
       browserOutdated: await this.browserOutdated(tab.tabId, relaunch),
       claudeOutdated: outdated,
-      toolsOutdated: await trackClaudeLaunch(this.deps.launches, tab.tabId, born)
+      toolsOutdated: await trackClaudeLaunch(this.deps.launches, tab.tabId, born),
+      ...prompt.view
     };
   }
 
@@ -88,10 +95,14 @@ export class ClaudeTerminalLauncher {
    */
   public async reopenInPlace(tab: ClaudeTerminalTab, configDir: string | null): Promise<void> {
     const claudeBin = await claudeBinFor(tab, this.deps.findClaudeBinary);
-    const sessionName = claudeSessionName(tab.tmuxSessionName);
     const resumeId = (await this.deps.conversations?.get(tab.tabId).catch(() => null)) ?? null;
     const { command, tools } = await this.commandFor(tab, claudeBin, configDir, { resume: true, resumeId, sessionId: null });
-    await this.deps.respawn?.(sessionName, tab.workspaceDirectory, `${configDir === null ? '' : 'unset ANTHROPIC_API_KEY; '}${keepShellAfter(command)}`);
+    await this.deps.respawn?.({
+      ...sessionOf(tab),
+      command,
+      // O resto do ambiente é o de quando a sessão nasceu.
+      unsetEnvironment: configDir === null ? [] : ['ANTHROPIC_API_KEY']
+    });
     await this.deps.launches?.write(tab.tabId, this.deps.launches.current).catch(() => undefined);
     await this.rememberTools(tab.tabId, tools);
   }
@@ -102,7 +113,7 @@ export class ClaudeTerminalLauncher {
     claudeBin: string,
     configDir: string | null,
     conversation: ClaudeCommandOptions
-  ): Promise<{ readonly command: string; readonly tools: PreparedTabTools | null; readonly outdated: string | null }> {
+  ): Promise<{ readonly command: SessionCommand; readonly tools: PreparedTabTools | null; readonly outdated: string | null }> {
     const settings = (await this.deps.getToolsSettings?.()) ?? DEFAULT_TOOLS_SETTINGS;
     const mcpConfig = (await this.deps.prepareMcpConfig?.(tab.tabId, { browser: settings.browserEnabled, browserLean: settings.browserLean })) ?? null;
     const cli = await this.cliOf(claudeBin);
@@ -127,9 +138,9 @@ export class ClaudeTerminalLauncher {
     }
   }
 
-  /** A sessão ainda não existe: o Claude nasce neste `ensureSession`. */
-  private async sessionBornNow(sessionName: string): Promise<boolean> {
-    return (await this.deps.sessionExists?.(sessionName)) !== true;
+  /** A sessão ainda não existe, ou vai ser trocada: o Claude nasce neste `ensureSession`. */
+  private async sessionBornNow(sessionName: string, relaunch: boolean): Promise<boolean> {
+    return relaunch || (await this.deps.sessionExists?.(sessionName)) !== true;
   }
 
   private async cliOf(claudeBin: string): Promise<ReturnType<typeof cliCapabilities>> {
@@ -202,7 +213,7 @@ export class ClaudeTerminalLauncher {
     if (!this.deps.isClaudeRunning || (await this.deps.sessionExists?.(sessionName)) !== true) {
       return false;
     }
-    return !(await this.deps.isClaudeRunning(tabSessionName));
+    return !(await this.deps.isClaudeRunning(tabSessionName).catch(() => true)); // na dúvida, a sessão fica
   }
 
   /** Reinicia a sessão se pedido; devolve se ela já existia antes (conta de origem desconhecida). */

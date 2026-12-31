@@ -4,18 +4,11 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { askDocker, DOCKER_BINARY, GIT_BINARY } from '@bento/test-support';
 import { DockerComposeCliAdapter } from './DockerComposeCliAdapter';
 import { WorktreeComposeEnvAdapter } from './WorktreeComposeEnvAdapter';
 
-const hasCompose = (() => {
-  try {
-    execFileSync('docker', ['compose', 'version', '--short'], { stdio: 'ignore', timeout: 10_000 });
-    execFileSync('docker', ['image', 'inspect', 'alpine:3'], { stdio: 'ignore', timeout: 10_000 });
-    return true;
-  } catch {
-    return false;
-  }
-})();
+const hasCompose = (await askDocker('compose', 'version', '--short')) && (await askDocker('image', 'inspect', 'alpine:3'));
 
 const OFFSET = 20;
 const id = `${process.pid}`;
@@ -40,7 +33,7 @@ async function freePort(): Promise<number> {
 }
 
 const run = (cwd: string, args: string[], env: Record<string, string> = {}) =>
-  execFileSync('docker', args, { cwd, env: { ...process.env, ...env }, encoding: 'utf8', timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
+  execFileSync(DOCKER_BINARY, args, { cwd, env: { ...process.env, ...env }, encoding: 'utf8', timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
 
 async function fetchText(port: number): Promise<string> {
   for (let attempt = 0; attempt < 20; attempt += 1) {
@@ -76,19 +69,22 @@ function compose(port: number): string {
 /** Compose de verdade numa pasta temporária: duas pastas, um banco só, nenhuma recriação, app de cada uma na sua porta. */
 describe.skipIf(!hasCompose)('compose compartilhado entre worktrees (integração real)', () => {
   let port = 0;
-  const adapter = new WorktreeComposeEnvAdapter(new DockerComposeCliAdapter(), path.join(base, 'overrides'));
+  const adapter = new WorktreeComposeEnvAdapter(new DockerComposeCliAdapter(DOCKER_BINARY), path.join(base, 'overrides'));
 
   beforeAll(async () => {
     port = await freePort();
     fs.mkdirSync(path.join(original, 'backend'), { recursive: true });
     fs.writeFileSync(path.join(original, 'docker-compose.yml'), compose(port));
     fs.writeFileSync(path.join(original, 'backend/index.html'), 'ORIGINAL');
-    const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', '-C', cwd, ...args], { stdio: 'ignore' });
+    const git = (cwd: string, ...args: string[]) => execFileSync(GIT_BINARY, ['-c', 'user.email=t@t', '-c', 'user.name=t', '-C', cwd, ...args], { stdio: 'ignore' });
     git(original, 'init', '-q');
     git(original, 'add', '-A');
     git(original, 'commit', '-qm', 'init');
     git(original, 'worktree', 'add', '-q', worktree);
     fs.writeFileSync(path.join(worktree, 'backend/index.html'), 'WORKTREE');
+    run(original, ['compose', 'up', '-d']);
+    // O Docker Desktop dormindo responde sobre a imagem de um cache incompleto: o compose grava outro número no
+    // container e o recria no `up` seguinte. O segundo, já com ele acordado, acerta isso antes da medida.
     run(original, ['compose', 'up', '-d']);
   }, 180_000);
 
@@ -101,16 +97,17 @@ describe.skipIf(!hasCompose)('compose compartilhado entre worktrees (integraçã
   }, 120_000);
 
   it('a aba usa o banco da original sem recriar e roda o próprio app na porta da aba', async () => {
-    const dbBefore = run(original, ['inspect', '-f', '{{.Id}}', `${project}-db-1`]).trim();
+    const ids = () => run(original, ['inspect', '-f', '{{.Id}}', `${project}-db-1`, `${project}-backend-1`]);
+    const before = ids();
     const result = await adapter.envFor({ tabId: 'aba-2', directory: worktree, tabIndex: 2, portOffset: OFFSET });
     expect(result.environment.COMPOSE_PROJECT_NAME).toBe(project);
     expect(result.notice).toContain(`backend-bento-aba2 na porta ${port + OFFSET}`);
-    const output = run(worktree, ['compose', 'up', '-d'], { ...result.environment });
-    expect(run(original, ['inspect', '-f', '{{.Id}}', `${project}-db-1`]).trim()).toBe(dbBefore);
-    expect(output).not.toMatch(/Recreat/);
+    run(worktree, ['compose', 'up', '-d'], { ...result.environment });
+    expect(ids()).toBe(before);
     expect(await fetchText(port)).toBe('ORIGINAL');
     expect(await fetchText(port + OFFSET)).toBe('WORKTREE');
-    expect(run(original, ['compose', 'up', '-d'])).not.toMatch(/Recreat/);
+    run(original, ['compose', 'up', '-d']);
+    expect(ids()).toBe(before);
   }, 180_000);
 
   it('chamar o app original pelo nome na worktree falha alto e não pega o código dela', async () => {

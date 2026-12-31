@@ -1,6 +1,7 @@
 import { type ApplicationShell } from '@theia/core/lib/browser';
-import URI from '@theia/core/lib/common/uri';
+import type URI from '@theia/core/lib/common/uri';
 import { type FileNavigatorFilter } from '@theia/navigator/lib/browser/navigator-filter';
+import { fileUri } from '../nativePaths.js';
 import { BentoNavigatorFilter } from './BentoNavigatorFilter.js';
 
 /** Antes de revelar algo no explorador: libera a pasta escondida e espera a árvore reler (R80). */
@@ -21,7 +22,7 @@ interface ExplorerWidget {
 
 /** Ctrl+clique numa pasta vindo do Bento: abre o explorador e seleciona a pasta. */
 export async function revealFolderInExplorer(shell: ApplicationShell, filter: FileNavigatorFilter, absolutePath: string): Promise<void> {
-  const uri = new URI().withPath(absolutePath).withScheme('file');
+  const uri = fileUri(absolutePath);
   const widget = (await shell.revealWidget('files')) as unknown as ExplorerWidget | undefined;
   shell.expandPanel('left');
   const model = widget?.model;

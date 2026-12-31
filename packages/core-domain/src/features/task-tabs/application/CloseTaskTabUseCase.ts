@@ -1,6 +1,7 @@
 import { err, ok, type Result } from '../../../shared';
 import { type EnvironmentGateway } from '../domain/EnvironmentGateway';
 import { type LruViewSlotPolicy } from '../domain/LruViewSlotPolicy';
+import { removableDirectoriesOf } from '../domain/removableDirectories';
 import { isCommandSessionOf, sessionsOfTab } from '../domain/TabSessions';
 import { type TaskTab } from '../domain/TaskTab';
 import {
@@ -11,11 +12,18 @@ import {
 import { type TaskTabRepository } from '../domain/TaskTabRepository';
 import { type TerminalSessionGateway } from '../domain/TerminalSessionGateway';
 import { type WorktreeGateway } from '../domain/WorktreeGateway';
-import { applyLruStatuses, type TaskTabDto, toTaskTabDto } from './TaskTabDto';
+import { bringToFront, type TaskTabDto, toTaskTabDto } from './TaskTabDto';
+
+/** O que a pessoa escolheu desligar no aviso de fechar (R90): o ticket da lista e os processos marcados. */
+export interface LeftoverChoice {
+  readonly ticket: string;
+  readonly pids: ReadonlyArray<number>;
+}
 
 export interface CloseTaskTabInput {
   readonly tabId: string;
   readonly force?: boolean;
+  readonly leftovers?: LeftoverChoice;
 }
 
 export interface CloseTaskTabOutput {
@@ -35,6 +43,8 @@ export interface CloseTaskTabGateways {
   readonly terminal: TerminalSessionGateway;
   /** Ambientes da pasta mãe: aviso de commits só na `bento/...`. */
   readonly environment?: EnvironmentGateway;
+  /** Desliga os servidores soltos escolhidos; nunca lança (o fechamento segue). */
+  readonly leftovers?: { stop(choice: LeftoverChoice): Promise<void> };
 }
 
 /**
@@ -69,26 +79,26 @@ export class CloseTaskTabUseCase {
 
     if (this.runInBackground) {
       const output = await this.forget(targetTab);
-      this.runInBackground(() => this.teardown(targetTab, removable));
+      this.runInBackground(() => this.teardown(targetTab, removable, input.leftovers));
       return ok(output);
     }
-    await this.teardown(targetTab, removable);
+    await this.teardown(targetTab, removable, input.leftovers);
     return ok(await this.forget(targetTab));
   }
 
-  /** O que a aba apaga ao fechar, menos as pastas que outra aba do projeto usa (várias abas na mesma worktree). */
   private async removableOf(tab: TaskTab): Promise<ReadonlyArray<string>> {
-    const others = (await this.repository.findByProject(tab.projectId)).filter((other) => other.id !== tab.id);
-    const used = new Set(others.flatMap((other) => [other.workspaceDirectory, ...other.checkouts.map((checkout) => checkout.directory)]));
-    return tab.removableDirectories.filter((directory) => !used.has(directory));
+    return removableDirectoriesOf(tab, await this.repository.findByProject(tab.projectId));
   }
 
   /** Mata o tmux antes: processo com a pasta aberta atrapalharia apagar a worktree. */
-  private async teardown(tab: TaskTab, removable: ReadonlyArray<string>): Promise<void> {
+  private async teardown(tab: TaskTab, removable: ReadonlyArray<string>, choice: LeftoverChoice | undefined): Promise<void> {
     const listed = await this.gateways.terminal.listSessions().catch(() => []);
     const commands = listed.filter((name) => isCommandSessionOf(tab.tmuxSessionName, name));
     for (const session of [...sessionsOfTab(tab.tmuxSessionName), ...commands]) {
       await this.gateways.terminal.killSession(session);
+    }
+    if (choice) {
+      await this.gateways.leftovers?.stop(choice);
     }
     await this.removeWorktrees(tab, removable);
   }
@@ -131,14 +141,12 @@ export class CloseTaskTabUseCase {
     if (!nextTab) {
       return { closedTabId: targetTab.id, nextActiveTabId: null, remainingTabs: [], mountedTabIds: mountedAfterRemove };
     }
-    const decision = this.lruPolicy.touch(nextTab.id, nextTab.workspaceId);
-    applyLruStatuses(remainingTabs, decision);
-    await this.repository.saveMany(remainingTabs);
+    const { tabs, lru } = await bringToFront(this.repository, this.lruPolicy, nextTab);
     return {
       closedTabId: targetTab.id,
       nextActiveTabId: nextTab.id,
-      remainingTabs: remainingTabs.map(toTaskTabDto),
-      mountedTabIds: decision.mountedTabIds
+      remainingTabs: tabs.map(toTaskTabDto),
+      mountedTabIds: lru.mountedTabIds
     };
   }
 }

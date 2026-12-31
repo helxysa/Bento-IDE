@@ -1,3 +1,4 @@
+import { relativeLabel } from '../../../shared';
 import { type TaskTab, TaskTabNotFoundError, type TaskTabRepository } from '../../task-tabs';
 import { type Workspace, type WorkspaceRepository } from '../../workspaces';
 import { indexPanes, type SessionPaneState, summarizeTabSessions, type TabSessionStateGateway } from '../domain/TabSessionStates';
@@ -24,15 +25,6 @@ interface Group {
   readonly workspace: Workspace | undefined;
   readonly id: string;
   readonly tabs: ReadonlyArray<TaskTab>;
-}
-
-/** Caminho relativo à pasta do projeto, sem `path` (core-domain é puro). */
-function relativeDir(root: string | undefined, dir: string): string {
-  if (!root || dir === root) {
-    return root ? '.' : dir;
-  }
-  const prefix = root.endsWith('/') ? root : `${root}/`;
-  return dir.startsWith(prefix) ? dir.slice(prefix.length) : dir;
 }
 
 /**
@@ -96,7 +88,7 @@ interface TabDtoScope {
 function placeOf(tab: TaskTab, group: Group): { readonly dir: string; readonly project: string | null } {
   const projects = group.workspace?.projects ?? [];
   const project = projects.find((item) => item.id === tab.projectId);
-  return { dir: relativeDir(project?.path.value, tab.workspaceDirectory), project: projects.length > 1 ? (project?.name ?? null) : null };
+  return { dir: project ? relativeLabel(tab.workspaceDirectory, project.path.value) : tab.workspaceDirectory, project: projects.length > 1 ? (project?.name ?? null) : null };
 }
 
 function toTabDto(tab: TaskTab, scope: TabDtoScope): OpenTabDto {

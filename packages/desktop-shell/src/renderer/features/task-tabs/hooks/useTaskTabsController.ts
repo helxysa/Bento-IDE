@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type ProjectDto, type TaskTabDto, type WorkspaceDto } from '@bento/core-domain';
 import { type NewTabChoice } from '../../../../shared/contracts/task-tabs-ipc';
+import { closeNoticeLater } from '../model/closeNoticeLater';
 import { rememberProjectTabs } from '../model/projectTabsMemory';
 import { useExternalTabChanges } from './useExternalTabChanges';
 import { useProjectTabsBootstrap } from './useProjectTabsBootstrap';
 import { useRenameTask } from './useRenameTask';
+import { type LeftoversReview } from './useLeftoversReview';
 import { useTabClosing } from './useTabClosing';
 import { useTabShortcuts } from './useTabShortcuts';
 
@@ -21,6 +23,9 @@ export interface TaskTabsControllerState {
   readonly creatingTabs: number;
   readonly error: string | null;
   readonly clearError: () => void;
+  /** Motivo de a última aba pedida não ter aberto; some sozinho. */
+  readonly openError: string | null;
+  readonly clearOpenError: () => void;
   readonly openNewTab: (choice?: NewTabChoice) => Promise<void>;
   readonly switchTab: (tabId: string) => Promise<void>;
   readonly requestCloseTab: (tab: TaskTabDto) => Promise<void>;
@@ -30,6 +35,9 @@ export interface TaskTabsControllerState {
   readonly renameTask: (tabId: string, title: string) => Promise<string | null>;
   readonly confirmForceClose: () => Promise<void>;
   readonly cancelForceClose: () => void;
+  readonly leftoversReview: LeftoversReview | null;
+  readonly confirmLeftovers: (checked: ReadonlyArray<number>) => Promise<void>;
+  readonly cancelLeftovers: () => void;
   readonly hideViews: () => Promise<void>;
   readonly setRightInset: (widthPx: number) => Promise<void>;
   readonly toggleTerminal: () => Promise<void>;
@@ -46,6 +54,9 @@ export function useTaskTabsController(
   const [activeFileName, setActiveFileName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creatingTabs, setCreatingTabs] = useState(0);
+  const [openError, setOpenError] = useState<string | null>(null);
+  const clearOpenError = useCallback(() => setOpenError(null), []);
+  useEffect(() => closeNoticeLater(openError, clearOpenError), [openError, clearOpenError]);
 
   // A tela não remonta ao trocar de projeto: resposta do projeto que já saiu é descartada.
   const shownProject = useRef(project.id);
@@ -53,6 +64,7 @@ export function useTaskTabsController(
 
   const openNewTab = useCallback(async (choice?: NewTabChoice) => {
     setError(null);
+    setOpenError(null);
     setCreatingTabs((count) => count + 1);
     const response = await window.bentoApi.taskTabs
       .open({
@@ -65,7 +77,7 @@ export function useTaskTabsController(
       })
       .finally(() => setCreatingTabs((count) => count - 1));
     if (!response.ok) {
-      setError(response.error.message);
+      setOpenError(response.error.message);
       return;
     }
     if (response.data.activeTab.projectId !== shownProject.current) {
@@ -140,6 +152,8 @@ export function useTaskTabsController(
     creatingTabs,
     error,
     clearError,
+    openError,
+    clearOpenError,
     openNewTab,
     switchTab,
     requestCloseTab: closing.requestCloseTab,
@@ -147,6 +161,9 @@ export function useTaskTabsController(
     renameTask,
     confirmForceClose: closing.confirmForceClose,
     cancelForceClose: closing.cancelForceClose,
+    leftoversReview: closing.leftoversReview,
+    confirmLeftovers: closing.confirmLeftovers,
+    cancelLeftovers: closing.cancelLeftovers,
     hideViews,
     setRightInset,
     toggleTerminal,

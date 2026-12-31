@@ -43,7 +43,7 @@ async function tool(name: string, args: unknown, ctx = context()): Promise<{ jso
 }
 
 beforeAll(() => {
-  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-composite-')));
+  root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'bento-composite-')));
   fs.writeFileSync(path.join(root, 'a.ts'), 'const a = 1;\n');
 });
 afterAll(() => fs.promises.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
@@ -106,7 +106,7 @@ describe('finish_recording', () => {
     fs.utimesSync(path.join(dir, 'velho.webm'), new Date(2020, 1, 1), new Date(2020, 1, 1));
     fs.writeFileSync(path.join(dir, 'novo.webm'), 'n');
     const { json } = await tool('finish_recording', { title: 'Login', steps: ['Entrar', 'Painel'] });
-    expect(json).toMatchObject({ video: path.join('.bento', 'gravacoes', 'novo.webm'), gif: '.bento/gravacoes/novo.gif', elements: 9 });
+    expect(json).toMatchObject({ video: '.bento/gravacoes/novo.webm', gif: '.bento/gravacoes/novo.gif', elements: 9 });
     expect(gifs.at(-1)).toContain('novo.webm');
     expect(flows.at(-1)?.steps.map((step) => step.label)).toEqual(['Entrar', 'Painel']);
   });

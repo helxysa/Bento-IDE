@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { expectMode } from '@bento/test-support';
 import { JsonFileToolChoicesRepository } from './JsonFileToolChoicesRepository';
 import { JsonFileToolStampsRepository } from './JsonFileToolStampsRepository';
 
@@ -34,7 +35,7 @@ describe('JsonFileToolStampsRepository', () => {
     expect(await fs.readFile(path.join(base, 'launches.json'), 'utf-8')).not.toContain('secreto');
 
     const file = await stamps.writeMcpConfig('t', { a: { command: 'a' } });
-    expect((await fs.stat(file as string)).mode & 0o777).toBe(0o600);
+    expectMode(file as string, 0o600);
     expect(await stamps.writeMcpConfig('t', {})).toBeNull();
     expect(await stamps.writeMcpConfig('../x', { a: {} })).toBeNull();
   });

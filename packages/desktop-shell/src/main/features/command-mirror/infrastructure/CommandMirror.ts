@@ -9,7 +9,7 @@ import {
 } from '@bento/core-domain';
 import { type CommandMirrorSessionDto } from '../../../../shared/contracts/command-mirror-ipc';
 import { type CommandHookEvent, parseCommandHookEvent } from './CommandHookEvent';
-import { type ClaudeTaskOutputs, commandLineRuns } from './ClaudeTaskOutputs';
+import { type ClaudeTaskOutputs, ownersOf } from './ClaudeTaskOutputs';
 import { type CommandRecord, type CommandStart } from './CommandHistory';
 import { CommandNumbers } from './CommandNumbers';
 import { MirrorRun, type MirrorTab } from './MirrorRun';
@@ -25,8 +25,6 @@ export interface CommandMirrorDeps {
   readonly terminals: Pick<TerminalSessionGateway, 'ensureSession' | 'killSession' | 'listSessions'>;
   /** Pasta 0700 dos arquivos de espelho (some com o comando). */
   readonly directory: string;
-  /** Roteiro do terminal de comando (`MIRROR_TERMINAL_SCRIPT`). */
-  readonly scriptPath: string;
   /** Avisa a view da aba que um terminal novo abriu. */
   readonly opened: (tabId: string, session: CommandMirrorSessionDto) => void;
   /** Avisa a view da aba que um terminal fechou pelo main (limite por aba, hibernação). */
@@ -201,17 +199,18 @@ export class CommandMirror {
     }
     const since = Math.min(...group.map((waiting) => waiting.since)) - 1000;
     const remaining = [...group];
-    for (const file of await this.deps.outputs.newOutputs(dir, since, this.taken)) {
-      const line = await this.deps.outputs.writerCommandLine(file);
-      if (line === null) {
+    const files = await this.deps.outputs.newOutputs(dir, since, this.taken);
+    for (const [file, line] of await this.deps.outputs.writers(files)) {
+      const [match, ...others] = ownersOf(line, remaining);
+      if (others.length > 0) {
         continue;
       }
       this.taken.add(file);
-      const match = remaining.find((waiting) => commandLineRuns(line, waiting.event.command));
       if (match) {
         remaining.splice(remaining.indexOf(match), 1);
-        this.waiting.delete(match.event.toolUseId);
-        await (match.silent ? Promise.resolve() : this.openRun(match.tabId, match.event, file));
+        // Terminou enquanto os anteriores abriam: o fim dele já mostrou a saída.
+        const stillRunning = this.waiting.delete(match.event.toolUseId);
+        await (match.silent || !stillRunning ? Promise.resolve() : this.openRun(match.tabId, match.event, file));
       }
     }
   }
@@ -229,7 +228,6 @@ export class CommandMirror {
       sessionName,
       claudeFile,
       file: path.join(this.deps.directory, `${sessionName}.log`),
-      scriptPath: this.deps.scriptPath,
       terminals: this.deps.terminals,
       onFinished: () => this.runs.delete(sessionName),
       record: (record, output) =>

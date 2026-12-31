@@ -39,7 +39,7 @@ export const MentionPickerList = memo(function MentionPickerList({
       ref={listRef}
       role="listbox"
       data-testid="mention-picker-popover"
-      className="mb-2 max-h-44 overflow-y-auto rounded-lg border border-white/[0.08] bg-[#1f2229] py-1 shadow-lg"
+      className="mb-2 max-h-44 overflow-y-auto rounded-lg border border-white/[0.08] bg-controle py-1 shadow-lg"
     >
       {items.map((item, index) => {
         const isActive = index === activeIndex;
@@ -116,7 +116,7 @@ export const SlashPickerList = memo(function SlashPickerList({
       ref={listRef}
       role="listbox"
       data-testid="slash-picker-popover"
-      className="mb-2 max-h-44 overflow-y-auto rounded-lg border border-white/[0.08] bg-[#1f2229] py-1 shadow-lg"
+      className="mb-2 max-h-44 overflow-y-auto rounded-lg border border-white/[0.08] bg-controle py-1 shadow-lg"
     >
       {items.map((item, index) => {
         const isActive = index === activeIndex;

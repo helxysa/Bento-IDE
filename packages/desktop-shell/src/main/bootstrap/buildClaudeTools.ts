@@ -1,6 +1,7 @@
 import os from 'node:os';
 import path from 'node:path';
 import {
+  type ClaudeSessionReader,
   type ClaudeToolsDeps,
   type ClaudeToolsTab,
   GetClaudeToolsUseCase,
@@ -15,19 +16,20 @@ import {
   ClaudeToolsIpcController,
   ClaudeToolsSweeper,
   JsonFileToolChoicesRepository,
-  JsonFileToolStampsRepository,
-  TmuxClaudeSessionReader
+  JsonFileToolStampsRepository
 } from '../features/claude-tools';
 import { type BentoDiagnosticsLogger } from '../features/diagnostics';
-import { type ClaudeTerminalLauncher, type ClaudeTerminalLauncherDeps, type JsonFileTaskTabRepository, projectRootOf, type TmuxCliSessionAdapter } from '../features/task-tabs';
+import { type ClaudeTerminalLauncher, type ClaudeTerminalLauncherDeps, type JsonFileTaskTabRepository, projectRootOf, type SessionTerminals } from '../features/task-tabs';
 import { resolveEnvOrConfigFile } from './bentoPaths';
+import { accountOfTab } from './buildClaudeAccounts';
+import { systemSessions } from './systemSessions';
 
 export interface ClaudeToolsWiringDeps {
   readonly claudeRepo: JsonFileClaudeAccountRepository;
   readonly taskTabRepo: JsonFileTaskTabRepository;
-  readonly tmuxSocketPath: string;
-  readonly terminalGateway: Pick<TmuxCliSessionAdapter, 'respawn'>;
+  readonly terminalGateway: Pick<SessionTerminals, 'respawn'>;
   readonly logger?: Pick<BentoDiagnosticsLogger, 'info' | 'error'>;
+  readonly blocksCompetingBrowsers?: () => Promise<boolean>;
 }
 
 export interface ClaudeToolsLifecycle {
@@ -41,6 +43,8 @@ export interface ClaudeToolsWiring {
   readonly launcherDeps: Pick<ClaudeTerminalLauncherDeps, 'tools' | 'respawn'>;
   /** O reabrir sozinho precisa do launcher, que nasce depois. */
   lifecycle(launcher: ClaudeTerminalLauncher): ClaudeToolsLifecycle;
+  /** Os `--mcp-config` das abas, para sair com elas. */
+  readonly tabFiles: Pick<JsonFileToolStampsRepository, 'removeTab' | 'pruneExcept'>;
 }
 
 /** Plugins, skills e MCPs da pessoa e do projeto em todas as abas, contas e worktrees (R81). */
@@ -62,21 +66,29 @@ export function buildClaudeTools(deps: ClaudeToolsWiringDeps): ClaudeToolsWiring
     choices: new JsonFileToolChoicesRepository(resolveEnvOrConfigFile('BENTO_CLAUDE_TOOL_CHOICES_PATH', 'claude-tools.json')),
     stamps
   };
-  const sessions = new TmuxClaudeSessionReader(deps.tmuxSocketPath);
+  const sessions = systemSessions.claudeSessions;
   const findTab = async (tabId: string): Promise<ClaudeToolsTab | null> => (await deps.taskTabRepo.findById(tabId)) ?? null;
-  const activeConfigDir = async (): Promise<string | null> => (await deps.claudeRepo.getActiveAccountSummary())?.configDir ?? null;
+  const activeConfigDir = async (tabId: string): Promise<string | null> => (await accountOfTab(deps, tabId))?.configDir ?? null;
   const ipc = new ClaudeToolsIpcController({
-    get: new GetClaudeToolsUseCase({ ...useCaseDeps, sessions, findTab, activeConfigDir }),
+    get: new GetClaudeToolsUseCase({
+      ...useCaseDeps,
+      sessions,
+      findTab,
+      activeConfigDir,
+      blocksCompetingBrowsers: deps.blocksCompetingBrowsers,
+      onDenialIgnored: (tabId) => deps.logger?.info({ scope: 'claude-tools', event: 'claude.denial_ignored', message: 'O Playwright do projeto subiu mesmo com o bloqueio ligado.', details: { tabId } })
+    }),
     set: new SetClaudeToolUseCase({ ...useCaseDeps, findTab })
   });
   const prepare = new PrepareClaudeToolsUseCase(useCaseDeps);
   return {
+    tabFiles: stamps,
     launcherDeps: {
       tools: {
         prepare: (tab, configDir) => prepare.execute(tab.tabId, { workspaceDirectory: tab.workspaceDirectory, configDir }),
         launched: (tabId, fingerprint) => stamps.write(tabId, fingerprint)
       },
-      respawn: (name, directory, script) => deps.terminalGateway.respawn(name, directory, script)
+      respawn: (request) => deps.terminalGateway.respawn(request)
     },
     lifecycle: (launcher) => {
       const sweeper = reopenSweeper(deps, useCaseDeps, sessions, launcher);
@@ -85,7 +97,7 @@ export function buildClaudeTools(deps: ClaudeToolsWiringDeps): ClaudeToolsWiring
   };
 }
 
-function reopenSweeper(deps: ClaudeToolsWiringDeps, useCaseDeps: ClaudeToolsDeps, sessions: TmuxClaudeSessionReader, launcher: ClaudeTerminalLauncher): ClaudeToolsSweeper {
+function reopenSweeper(deps: ClaudeToolsWiringDeps, useCaseDeps: ClaudeToolsDeps, sessions: ClaudeSessionReader, launcher: ClaudeTerminalLauncher): ClaudeToolsSweeper {
   const reopen = new ReopenOutdatedClaudesUseCase({
     ...useCaseDeps,
     sessions,

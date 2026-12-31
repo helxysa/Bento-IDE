@@ -2,11 +2,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { findTestChromium, tabPort, testProcessTrees } from '@bento/test-support';
 import { BrowserPreviewRegistry } from './BrowserPreviewRegistry';
 import { CdpConnection } from './CdpConnection';
-import { findChromiumBinary } from './ChromiumLocator';
 
-const binary = await findChromiumBinary();
+const binary = await findTestChromium();
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-activity-'));
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -20,9 +20,10 @@ async function waitFor(check: () => boolean): Promise<void> {
 describe.skipIf(!binary)('atividade do navegador da aba (bolinha do globo)', () => {
   const events: Array<{ tabId: string; unseen: boolean }> = [];
   const registry = new BrowserPreviewRegistry({
+    processes: testProcessTrees,
     findBinary: async () => binary,
     profileRoot: root,
-    resolvePortOffset: async () => 1945,
+    ...tabPort(29_345),
     emitState: () => undefined,
     emitFrame: () => undefined,
     emitActivity: (tabId, unseen) => events.push({ tabId, unseen })
@@ -61,12 +62,13 @@ describe('navegador desligado na tela Ferramentas', () => {
   it('não sobe Chromium e explica onde ligar', async () => {
     let started = false;
     const registry = new BrowserPreviewRegistry({
+      processes: testProcessTrees,
       findBinary: async () => {
         started = true;
         return binary;
       },
       profileRoot: root,
-      resolvePortOffset: async () => 1945,
+      ...tabPort(29_345),
       emitState: () => undefined,
       emitFrame: () => undefined,
       isEnabled: async () => false

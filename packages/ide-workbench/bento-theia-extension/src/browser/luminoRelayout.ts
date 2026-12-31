@@ -8,9 +8,12 @@ export interface SidePanelLike {
   readonly state?: { readonly pendingUpdate?: Promise<void> };
 }
 
+/** Faz o widget se medir de novo; escondido, ele mede quando aparecer. */
+export const remeasure = (widget: unknown): void => MessageLoop.sendMessage(widget as Widget, Widget.ResizeMessage.UnknownSize);
+
 const LUMINO_MESSENGER: RelayoutMessenger = {
   fit: (widget) => MessageLoop.sendMessage(widget as Widget, Widget.Msg.FitRequest),
-  resize: (widget) => MessageLoop.sendMessage(widget as Widget, Widget.ResizeMessage.UnknownSize)
+  resize: remeasure
 };
 
 const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));

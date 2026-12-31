@@ -33,13 +33,12 @@ describe('o que o Claude da aba recebe', () => {
 });
 
 describe('quando reabrir sozinho', () => {
-  const idle: ClaudeSessionSnapshot = { paneTitle: '✳ Tarefa', lastActivityEpochSec: 100, screen: 'resposta\n│ > \n', hasRunningCommand: false };
+  const idle: ClaudeSessionSnapshot = { paneTitle: '✳ Tarefa', lastActivityEpochSec: 100, screen: 'resposta\n│ > \n' };
 
-  it('só parado, com o campo vazio e sem comando rodando', () => {
+  it('só parado e com o campo vazio', () => {
     expect(canReopenClaude(idle, 1000)).toBe(true);
     expect(canReopenClaude(idle, 150)).toBe(false);
     expect(canReopenClaude({ ...idle, paneTitle: '⠋ Tarefa' }, 1000)).toBe(false);
-    expect(canReopenClaude({ ...idle, hasRunningCommand: true }, 1000)).toBe(false);
     expect(canReopenClaude({ ...idle, screen: `${idle.screen}auto mode on · esc to interrupt` }, 1000)).toBe(false);
     expect(canReopenClaude({ ...idle, lastActivityEpochSec: 0 }, 1000)).toBe(false);
   });
@@ -47,6 +46,7 @@ describe('quando reabrir sozinho', () => {
   it('rascunho, menu de permissão e tela desconhecida contam como ocupado; sugestão apagada não', () => {
     expect(promptIsEmpty('❯ ')).toBe(true);
     expect(promptIsEmpty('❯ \u001b[2mrode os testes\u001b[0m')).toBe(true);
+    expect(promptIsEmpty('❯ \u001b[2;38;5;246mrode os testes\u001b[0m')).toBe(true);
     expect(promptIsEmpty('❯ meio escrito')).toBe(false);
     expect(promptIsEmpty('❯ \u001b[38;5;2mrascunho verde')).toBe(false);
     expect(promptIsEmpty('Do you want to proceed?\n❯ 1. Yes\n  2. No')).toBe(false);

@@ -3,8 +3,9 @@ import { type AppRestartGateway } from '@bento/core-domain';
 export interface ElectronAppRestartDeps {
   readonly runningVersion: () => string;
   readonly pendingVersion: () => string | null;
-  /** Troca o AppImage pelo baixado (síncrono). */
-  readonly installPending: () => void;
+  readonly ensureInstallable: () => Promise<void>;
+  /** Instala a versão baixada; devolve se o instalador vai reabrir o app sozinho. */
+  readonly installPending: () => boolean;
   /** Encerra o que é do Bento (views, Theia, navegadores) sem matar as sessões tmux. */
   readonly shutdown: () => void;
   /** `app.relaunch` do Electron; só fora do AppImage. */
@@ -16,11 +17,15 @@ export interface ElectronAppRestartDeps {
   readonly argv: ReadonlyArray<string>;
   /** Caminho do AppImage novo quando a instalação mudou o nome do arquivo; null = o mesmo `APPIMAGE`. */
   readonly installedPath: () => string | null;
+  /** O Portable não se troca sozinho, e o antivírus pode barrar o instalador. */
+  readonly updatesByHand: () => boolean;
+  readonly openDownloadPage: () => void;
 }
 
 /**
- * "Reiniciar agora" (R75): instala a versão baixada, encerra sem matar o tmux (Claude e terminais
- * seguem vivos e as abas voltam) e abre de novo pelo arquivo novo.
+ * "Reiniciar agora" (R75): encerra sem matar o tmux (Claude e terminais seguem vivos e as abas voltam),
+ * instala a versão baixada e abre de novo pelo arquivo novo. Encerra antes porque o instalador do
+ * Windows fecha à força o Bento que demora a sair.
  */
 export class ElectronAppRestartAdapter implements AppRestartGateway {
   public constructor(private readonly deps: ElectronAppRestartDeps) {}
@@ -33,11 +38,25 @@ export class ElectronAppRestartAdapter implements AppRestartGateway {
     return this.deps.pendingVersion();
   }
 
+  public ensureInstallable(): Promise<void> {
+    return this.deps.ensureInstallable();
+  }
+
   public restart(): void {
-    this.deps.installPending();
     this.deps.shutdown();
-    this.startAgain();
+    const reopens = this.deps.installPending();
+    if (!reopens) {
+      this.startAgain();
+    }
     this.deps.exit(0);
+  }
+
+  public updatesByHand(): boolean {
+    return this.deps.updatesByHand();
+  }
+
+  public openDownloadPage(): void {
+    this.deps.openDownloadPage();
   }
 
   /**
