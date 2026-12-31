@@ -21,7 +21,7 @@ Aprovado em 24/12/2026. Sem WSL, Cygwin, MSYS2 nem `tmux`. O Linux continua como
 - Caminho nativo para o disco; chave canônica (`/`, letra maiúscula, sem diferença de caixa) para comparar, diff, cache e MCP.
 - Junction ou symlink sai por `lstat` + `unlink`, nunca por remoção recursiva.
 - Todo processo de fundo com `windowsHide: true`. Sem `wmic`.
-- Teste que não roda no Windows diz o motivo (`linuxOnly` ou `windowsPending`); a lista de pendentes só diminui. → fitness
+- Teste que não roda no Windows diz o motivo (`linuxOnly`). → fitness
 
 ## 3. Terminal: serviço externo
 

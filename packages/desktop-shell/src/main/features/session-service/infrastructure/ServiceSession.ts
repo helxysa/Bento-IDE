@@ -248,6 +248,8 @@ export class ServiceSession {
     this.alive = false;
     this.console = null;
     if (!this.launch.keepOutputOnExit) {
+      // Quem ainda está se ligando também recebe o fim.
+      this.closed = true;
       this.farewell(code);
       this.deps.gone();
     }

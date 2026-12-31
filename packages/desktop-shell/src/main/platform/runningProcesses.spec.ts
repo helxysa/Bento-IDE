@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testProcessTrees, testRunningProcesses, windowsOnly } from '@bento/test-support';
-import { createRunningProcesses, splitCommandLine } from './runningProcesses';
+import { createRunningProcesses, forScreens, splitCommandLine } from './runningProcesses';
 
 describe('linha de comando do Windows em argumentos', () => {
   it('aspas juntam, barra invertida só escapa aspas, e argumento vazio conta', () => {
@@ -15,8 +15,25 @@ describe('linha de comando do Windows em argumentos', () => {
 });
 
 describe('processos em execução', () => {
-  it('sistema que não responde vale como lista vazia: quem pergunta segue sem o aviso', async () => {
-    expect(await createRunningProcesses('win32', { SystemRoot: 'C:\\nao-existe' }).list()).toEqual([]);
+  it('sistema que não responde é erro, nunca "nada rodando": quem encerra sessão não pode confundir os dois', async () => {
+    await expect(createRunningProcesses('win32', { SystemRoot: 'C:\\nao-existe' }).list()).rejects.toThrow('O Windows não disse');
+  });
+
+  it('para telas, a resposta serve por 10 s e falha vale como lista vazia', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const read = vi.fn(async (): Promise<never[]> => Promise.reject(new Error('ocupado')));
+      const screens = forScreens({ list: read });
+      expect(await screens.list()).toEqual([]);
+      vi.setSystemTime(Date.now() + 9000);
+      await screens.list();
+      expect(read).toHaveBeenCalledTimes(1);
+      vi.setSystemTime(Date.now() + 2000);
+      await screens.list();
+      expect(read).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   const opened: ChildProcess[] = [];
@@ -42,7 +59,8 @@ windowsOnly('os módulos do PowerShell instalados na máquina').it('módulo inst
   fs.writeFileSync(path.join(folder, 'Outro', 'Outro.psm1'), 'function Get-CimInstance { throw "de outro módulo" }\nfunction ConvertTo-Json { "[]" }\n');
   vi.stubEnv('PSModulePath', folder);
   try {
-    expect((await testRunningProcesses.list()).some((item) => item.pid === process.pid)).toBe(true);
+    // Leitor novo: o dos outros testes ainda responderia com a leitura anterior.
+    expect((await createRunningProcesses('win32', process.env).list()).some((item) => item.pid === process.pid)).toBe(true);
   } finally {
     vi.unstubAllEnvs();
     await fs.promises.rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

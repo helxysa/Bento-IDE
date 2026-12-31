@@ -74,7 +74,11 @@ export function buildBrowserFlows(deps: BrowserFlowsDeps) {
     scroll: async (tabId: string, request: Parameters<PageProbe['scroll']>[1]) => probe.scroll(await endpointFor(tabId), request),
     here: async (tabId: string) => {
       const endpoint = await endpointFor(tabId);
-      const [view, live, backgroundPorts] = await Promise.all([probe.viewport(endpoint), findLiveMcpPorts(systemRunningProcesses), findBackgroundBrowserMcpPorts(systemRunningProcesses)]);
+      const [view, live, backgroundPorts] = await Promise.all([
+        probe.viewport(endpoint),
+        findLiveMcpPorts(systemRunningProcesses).catch(() => new Map<string, number[]>()),
+        findBackgroundBrowserMcpPorts(systemRunningProcesses).catch(() => [])
+      ]);
       const mcpPorts = live.get(tabId.replace(/[^A-Za-z0-9_-]/g, '_')) ?? [];
       return { port: portOfEndpoint(endpoint), url: view.url, pages: view.pages, mcpPorts, backgroundPorts };
     },

@@ -50,11 +50,6 @@ export function linuxOnly(_reason: string): typeof outsideWindows {
   return outsideWindows;
 }
 
-/** Vai existir no Windows, num marco do PLANO-port-windows; a contagem por marco só diminui (FF-103). */
-export function windowsPending(_milestone: 'M2' | 'M3' | 'M4' | 'M5', _what: string): typeof outsideWindows {
-  return outsideWindows;
-}
-
 /** O bash com que o Claude Code roda comandos nesta máquina (no Windows, o do Git); null = o teste é pulado. */
 export const findTestBash = async (): Promise<string | null> => (onWindows ? (await findWindowsShells(process.env, testProgramLookup({ PATH: process.env['PATH'] ?? '' }, os.homedir()))).bash : '/bin/bash');
 
