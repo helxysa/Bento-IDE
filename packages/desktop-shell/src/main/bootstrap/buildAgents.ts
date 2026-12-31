@@ -29,7 +29,7 @@ export function buildAgents(deps: AgentsWiringDeps): AgentsIpcController {
     new ListAgentsOverviewUseCase(
       deps.workspaceRepo,
       deps.taskTabRepo,
-      systemSessions.agentProbe
+      systemSessions.screenProbe
     ),
     {
       load: new LoadAgentBoardUseCase(deps.workspaceRepo, boards),

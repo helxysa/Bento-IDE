@@ -213,7 +213,7 @@ export class ClaudeTerminalLauncher {
     if (!this.deps.isClaudeRunning || (await this.deps.sessionExists?.(sessionName)) !== true) {
       return false;
     }
-    return !(await this.deps.isClaudeRunning(tabSessionName));
+    return !(await this.deps.isClaudeRunning(tabSessionName).catch(() => true)); // na dúvida, a sessão fica
   }
 
   /** Reinicia a sessão se pedido; devolve se ela já existia antes (conta de origem desconhecida). */

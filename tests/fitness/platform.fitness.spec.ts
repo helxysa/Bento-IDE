@@ -157,11 +157,11 @@ describe('FF-103: teste que não roda no Windows diz o porquê', () => {
     content: fs.readFileSync(abs, 'utf-8')
   }));
 
-  it('spec não pergunta o sistema: usa linuxOnly, windowsOnly ou windowsPending, com motivo escrito', () => {
+  it('spec não pergunta o sistema: usa linuxOnly ou windowsOnly, com motivo escrito', () => {
     const raw = specs.filter((file) => PLATFORM_CHECK.test(file.content)).map((file) => file.rel);
     const withoutReason = specs.flatMap((file) =>
-      [...file.content.matchAll(/^\s*(linuxOnly|windowsOnly|windowsPending)\((.*)$/gm)]
-        .filter(([, helper, rest = '']) => !(helper === 'windowsPending' ? /^'M[2-5]', '[^']{8,}'\)/ : /^'[^']{4,}'\)/).test(rest))
+      [...file.content.matchAll(/^\s*(?:linuxOnly|windowsOnly)\((.*)$/gm)]
+        .filter(([, rest = '']) => !/^'[^']{4,}'\)/.test(rest))
         .map(([line]) => `${file.rel} ${line.trim()}`)
     );
     expect({ raw, withoutReason }).toEqual({ raw: [], withoutReason: [] });
@@ -172,15 +172,5 @@ describe('FF-103: teste que não roda no Windows diz o porquê', () => {
       .filter((file) => /process\.platform|os\.platform\(\)|\/usr\/bin\//.test(fs.readFileSync(file, 'utf-8')))
       .map(toRelativeRepoPath);
     expect(tied).toEqual(['tests/e2e/bento.ts']);
-  });
-
-  it('o que falta no Windows só diminui, marco a marco (docs/planos/PLANO-port-windows.md)', () => {
-    const pending = specs.flatMap((file) =>
-      [...file.content.matchAll(/windowsPending\('(M\d)', '([^']+)'\)\.(?:it|describe)\(\s*['"`](.+?)['"`],/g)].map(
-        ([, milestone, what, title]) => `${milestone} ${what}: ${file.rel.split('/').pop()} › ${title}`
-      )
-    );
-    expect(pending).toHaveLength(specs.reduce((total, file) => total + (file.content.match(/windowsPending\('/g) ?? []).length, 0));
-    expectWithinBaseline('windows-pending', pending);
   });
 });

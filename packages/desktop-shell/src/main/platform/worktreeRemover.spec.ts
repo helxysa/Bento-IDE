@@ -21,6 +21,21 @@ const link = (target: string, at: string) => {
 const sharedFiles = () => fs.readdirSync(shared, { recursive: true }).map((name) => String(name).replaceAll('\\', '/')).sort();
 const SHARED = ['fundo', 'fundo/dado.txt', 'raiz.txt'];
 
+/** Link comum pede administrador ou Modo de Desenvolvedor no Windows; no CI, não conseguir é falha. */
+function canLink(): boolean {
+  const at = path.join(base, 'ensaio');
+  try {
+    fs.symlinkSync('alvo', at, 'file');
+    fs.unlinkSync(at);
+    return true;
+  } catch (error: unknown) {
+    if (process.env['CI']) {
+      throw error;
+    }
+    return false;
+  }
+}
+
 /** Repositório, uma pasta de fora com arquivos de verdade e uma worktree limpa que ignora os links. */
 beforeEach(() => {
   round += 1;
@@ -53,6 +68,25 @@ describe('apagar worktree com junction (regra do Windows)', () => {
     expect(fs.existsSync(tree)).toBe(false);
     expect(sharedFiles()).toEqual(SHARED);
     expect(git(repo, 'status', '--porcelain')).toBe('');
+    expect(git(repo, 'worktree', 'list').trim().split('\n')).toHaveLength(1);
+  });
+
+  it.skipIf(!canLink())('link que faz parte do projeto não vira alteração: a worktree limpa sai sem force', async () => {
+    git(repo, 'config', 'core.symlinks', 'true');
+    for (const [at, target] of [['atalho.txt', '.gitignore'], ['docs/ação', shared.replaceAll('\\', '/')]] as const) {
+      fs.writeFileSync(path.join(base, 'alvo'), target);
+      git(tree, 'update-index', '--add', '--cacheinfo', `120000,${git(tree, 'hash-object', '-w', path.join(base, 'alvo')).trim()},${at}`);
+    }
+    git(tree, 'commit', '-qm', 'links');
+    git(tree, 'reset', '-q', '--hard');
+    expect(fs.lstatSync(path.join(tree, 'atalho.txt')).isSymbolicLink()).toBe(true);
+    expect(fs.readdirSync(path.join(tree, 'docs', 'ação'))).toContain('raiz.txt');
+    link(shared, path.join(tree, 'dados'));
+
+    await remover.removeWorktree(repo, tree, { force: false });
+
+    expect(fs.existsSync(tree)).toBe(false);
+    expect(sharedFiles()).toEqual(SHARED);
     expect(git(repo, 'worktree', 'list').trim().split('\n')).toHaveLength(1);
   });
 

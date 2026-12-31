@@ -67,17 +67,32 @@ function windowsSnapshot(processes: ReadonlyArray<WindowsProcess>): RunningProce
 /** A leitura custa cerca de 1 s: perguntas quase juntas (portas, avisos) dividem a mesma. */
 const SNAPSHOT_MS = 1000;
 
-function windowsProcesses(env: Env): RunningProcesses {
-  let last: { readonly at: number; readonly processes: Promise<RunningProcess[]> } | null = null;
+/** Tela que pergunta a cada poucos segundos: cada pergunta abriria um PowerShell. */
+const SCREEN_MS = 10_000;
+
+/** A mesma leitura vale por `ms` para quem pergunta. */
+function sharedFor(ms: number, read: RunningProcesses['list']): RunningProcesses {
+  let last: { readonly at: number; readonly processes: ReturnType<RunningProcesses['list']> } | null = null;
   return {
     list: () => {
-      if (!last || Date.now() - last.at > SNAPSHOT_MS) {
-        last = { at: Date.now(), processes: listWindowsProcesses(env).then(windowsSnapshot, () => []) };
+      if (!last || Date.now() - last.at > ms) {
+        last = { at: Date.now(), processes: read() };
       }
       return last.processes;
     }
   };
 }
+
+/** Falha é erro, nunca "nada rodando": com isso alguém encerraria um Claude que trabalha. */
+const windowsProcesses = (env: Env): RunningProcesses =>
+  sharedFor(SNAPSHOT_MS, () =>
+    listWindowsProcesses(env).then(windowsSnapshot, (cause: unknown) => {
+      throw new Error('O Windows não disse quais programas estão abertos.', { cause });
+    })
+  );
+
+/** Só para mostrar: até 10 s atrasado, e falha vale como lista vazia (a bolinha do Claude fica apagada). */
+export const forScreens = (processes: RunningProcesses): RunningProcesses => sharedFor(SCREEN_MS, () => processes.list().catch(() => []));
 
 export function createRunningProcesses(platform: NodeJS.Platform, env: Env): RunningProcesses {
   return platform === 'win32' ? windowsProcesses(env) : linuxProcesses;

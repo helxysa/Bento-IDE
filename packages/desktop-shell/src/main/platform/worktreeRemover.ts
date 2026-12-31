@@ -38,11 +38,17 @@ async function findLinks(directory: string, volume: number): Promise<string[]> {
   return found.flat();
 }
 
+/** Links que fazem parte do projeto. */
+async function trackedLinks(git: GitRunner, directory: string): Promise<ReadonlySet<string>> {
+  const entries = (await git(directory, ['ls-files', '-s', '-z'], { maxBuffer: 64 * 1024 * 1024 })).split('\0');
+  return new Set(entries.filter((entry) => entry.startsWith('120000 ')).map((entry) => path.join(directory, entry.slice(entry.indexOf('\t') + 1))));
+}
+
 /** Desfaz os links e só volta quando uma varredura não acha mais nenhum (um `npm install` pode estar criando). */
-async function detachLinks(directory: string): Promise<void> {
+async function detachLinks(directory: string, kept: ReadonlySet<string> = new Set()): Promise<void> {
   const { dev } = await fs.lstat(directory);
   for (let sweep = 0; sweep < MAX_LINK_SWEEPS; sweep += 1) {
-    const links = await findLinks(directory, dev);
+    const links = (await findLinks(directory, dev)).filter((link) => !kept.has(link));
     if (links.length === 0) {
       return;
     }
@@ -102,7 +108,8 @@ function windowsRemover(git: GitRunner): WorktreeRemover {
     removeWorktree: async (mainRepository, directory, options) => {
       const real = await realDirectory(directory);
       await assertRemovable(git, mainRepository, real, options.force);
-      await detachLinks(real);
+      // Sem force, link versionado desfeito viraria alteração e o git recusaria; numa worktree limpa ele mesmo o apaga certo.
+      await detachLinks(real, options.force ? undefined : await trackedLinks(git, real));
       await gitRemove(git, mainRepository, real, options).catch((error: unknown) => finishRemoval(git, mainRepository, real, error));
     },
     removeFolder: async (directory) => {
