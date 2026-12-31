@@ -27,7 +27,7 @@ export function ComposerChipsBar({
         <span
           key={att.id}
           data-testid={`composer-attachment-${att.name}`}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.09] bg-[#22252d] p-1 pr-2 text-[11px] text-zinc-300"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.09] bg-controle p-1 pr-2 text-[11px] text-zinc-300"
         >
           {att.kind === 'image' && att.previewUrl ? (
             <img src={att.previewUrl} alt={att.name} className="h-6 w-6 rounded object-cover" />

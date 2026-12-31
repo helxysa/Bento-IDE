@@ -12,7 +12,7 @@ export type BarSegmentTone = 'idle' | 'active' | 'success' | 'warning' | 'danger
 
 export const BAR_SEGMENT_TONES: Readonly<Record<BarSegmentTone, string>> = {
   idle: 'cursor-pointer text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100',
-  active: `cursor-pointer bg-violet-400/10 text-violet-200 hover:bg-violet-400/15 ${TOP_LINE} before:bg-violet-300/80`,
+  active: `cursor-pointer bg-white/[0.07] text-zinc-100 hover:bg-white/[0.09] ${TOP_LINE} before:bg-[var(--bento-accent,rgba(167,139,250,0.7))]`,
   success: `cursor-pointer bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15 ${TOP_LINE} before:bg-emerald-300/70`,
   warning: `cursor-pointer bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 ${TOP_LINE} before:bg-amber-300/70`,
   danger: `cursor-pointer bg-rose-500/10 text-rose-300 hover:bg-rose-500/15 ${TOP_LINE} before:bg-rose-300/70`

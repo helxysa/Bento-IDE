@@ -1,8 +1,8 @@
 import { FolderPlus, Layers, Shapes } from 'lucide-react';
 import { type ProjectDto, reminderElementId, type WorkspaceDto } from '@bento/core-domain';
 import { requestBoardFocus, useOpenAgentBoard } from '../../agents';
-import { IconCloseButton, WorkspaceColorEdge, WorkspaceReminders } from '../../../shared/ui';
-import { WorkspaceOrganizeMenu, type WorkspaceOrganizeMenuProps } from './WorkspaceOrganizeMenu';
+import { IconCloseButton, WorkspaceColorEdge, WorkspaceOrganizeMenu, type WorkspaceOrganizeMenuProps, WorkspaceReminders } from '../../../shared/ui';
+
 import { projectCountLabel } from '../model/workspaceCardModel';
 import { ProjectPillList } from './ProjectPillList';
 
@@ -73,7 +73,7 @@ export function WorkspaceCard({
       onDragEnd={drag.onDragEnd}
       onMouseEnter={hover?.onEnter}
       onMouseLeave={hover?.onLeave}
-      className={`group/ws relative flex min-w-0 flex-col gap-1.5 rounded-md border bg-[#1b1d23] p-2.5 focus-within:border-white/[0.14] hover:border-white/[0.14] ${drag.dragging ? 'border-dashed border-violet-300/50 opacity-40' : 'cursor-grab border-white/[0.08] active:cursor-grabbing'}`}
+      className={`group/ws relative flex min-w-0 flex-col gap-1.5 rounded-md border bg-cartao p-2.5 focus-within:border-white/[0.14] hover:border-white/[0.14] ${drag.dragging ? 'border-dashed border-violet-300/50 opacity-40' : 'cursor-grab border-white/[0.08] active:cursor-grabbing'}`}
     >
       <WorkspaceColorEdge color={workspace.color} side="left" />
       <header className="flex items-center gap-1.5">
@@ -86,7 +86,7 @@ export function WorkspaceCard({
         </button>
         <div className="relative flex shrink-0 items-center">
           {/* Fora do fluxo: escondidas não roubam espaço do nome; no hover/foco cobrem a contagem. */}
-          <span className="absolute right-full flex items-center gap-0.5 bg-[#1b1d23] pl-1 opacity-0 group-hover/ws:opacity-100 group-focus-within/ws:opacity-100">
+          <span className="absolute right-full flex items-center gap-0.5 bg-cartao pl-1 opacity-0 group-hover/ws:opacity-100 group-focus-within/ws:opacity-100">
             <button
               type="button"
               onClick={onAttachProject}

@@ -62,7 +62,7 @@ export function UsageModal({ state, onClose }: UsageModalProps) {
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#1e2026] shadow-2xl"
+        className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-controle shadow-2xl"
       >
         <header className="flex items-center justify-between px-5 pb-2 pt-4">
           <h2 className="text-sm font-semibold text-zinc-100">Uso da conta</h2>

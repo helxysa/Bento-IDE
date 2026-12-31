@@ -23,8 +23,8 @@ export function AgentBoardPage({ workspace, onBack, onSelect }: AgentBoardPagePr
   ];
 
   return (
-    <div data-testid="agent-board-page" className="flex h-screen flex-col bg-[#181a1f] text-[11px] text-zinc-200">
-      <header className="bento-drag flex h-9 shrink-0 items-center gap-1 border-b border-white/[0.08] bg-[#1b1d23] px-1.5">
+    <div data-testid="agent-board-page" className="flex h-screen flex-col bg-fundo text-[11px] text-zinc-200">
+      <header className="bento-drag flex h-9 shrink-0 items-center gap-1 border-b border-white/[0.08] bg-barra px-1.5">
         <button type="button" aria-label="Voltar" title="Voltar" onClick={onBack} className={`bento-no-drag ${ICON_BUTTON}`}>
           <ArrowLeft size={14} strokeWidth={1.6} />
         </button>

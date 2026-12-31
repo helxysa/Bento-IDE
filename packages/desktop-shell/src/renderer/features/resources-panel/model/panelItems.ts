@@ -24,6 +24,22 @@ export function needsConfirm(item: ServerDto, activeTabId: string | null): boole
   return item.orphan || item.tabs.some((tab) => tab.id !== activeTabId);
 }
 
+/** O que a lateral não mostra na linha: tipo, memória, abas e pasta. */
+export function itemHint(item: ServerDto, activeTabId: string | null, memory: string): string {
+  return `${[item.name, memory, tabsLabel(item, activeTabId)].filter(Boolean).join(' · ')}\n${item.folder}`;
+}
+
+/** O que a confirmação diz antes de mexer num servidor que outra aba usa (R90, R92). */
+export function confirmText(pending: { readonly kind: 'stop' | 'restart'; readonly item: ServerDto } | null) {
+  const tabs = pending?.item.tabs.map((tab) => tab.title).join(', ');
+  const verb = pending?.kind === 'restart' ? 'Reiniciar' : 'Desligar';
+  return {
+    title: `${verb} "${pending?.item.title ?? ''}"?`,
+    description: pending?.item.orphan || !tabs ? 'A aba que subiu este servidor já fechou ou não foi identificada.' : `Usado por ${tabs}.`,
+    confirmLabel: verb
+  };
+}
+
 export function usedBytes(items: ReadonlyArray<ServerDto>): number {
   return items.reduce((total, item) => total + item.memoryBytes, 0);
 }

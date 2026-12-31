@@ -1,55 +1,48 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { useCoverView } from '../../../shared/ui';
-import { isNarrow } from '../model/panelRoom';
+import { isNarrow, panelInset } from '../model/panelRoom';
 
-export const COLLAPSED_PX = 32;
-export const PANEL_LIMITS = { min: 260, max: 360 } as const;
-const DEFAULT_PX = 280;
 const STORAGE_KEY = 'bento.servers-panel';
 
-interface Saved {
-  readonly open: boolean;
-  readonly widthPx: number;
-}
-
-function readSaved(): Saved {
+export function readSaved(): boolean {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<Saved>;
-    return { open: saved.open === true, widthPx: Number(saved.widthPx) || DEFAULT_PX };
+    return (JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as { open?: unknown } | null)?.open === true;
   } catch {
-    return { open: false, widthPx: DEFAULT_PX };
+    return false;
   }
 }
 
-/** Largura da área onde o painel está: a janela menos a lateral. */
-function useParentWidth(ref: RefObject<HTMLElement | null>): number {
-  const [widthPx, setWidthPx] = useState(() => window.innerWidth);
+/** Largura da janela e da lateral, que divide a linha com o painel. */
+function useSideRoom(ref: RefObject<HTMLElement | null>) {
+  const [room, setRoom] = useState(() => ({ windowPx: window.innerWidth, leftPx: 0 }));
   useEffect(() => {
     const parent = ref.current?.parentElement;
     if (!parent) {
       return undefined;
     }
-    const observer = new ResizeObserver(() => setWidthPx(parent.clientWidth));
+    const sidebar = parent.querySelector<HTMLElement>('[data-testid="workspace-sidebar"]');
+    const observer = new ResizeObserver(() => setRoom({ windowPx: parent.clientWidth, leftPx: sidebar?.offsetWidth ?? 0 }));
     observer.observe(parent);
+    if (sidebar) {
+      observer.observe(sidebar);
+    }
     return () => observer.disconnect();
   }, [ref]);
-  return widthPx;
+  return room;
 }
 
-/** Aberto ou recolhido, largura lembrada e o quanto de espaço o painel pede à direita. */
+/** Aberto ou encolhido (lembrado) e o espaço que o painel pede à direita. */
 export function usePanelWidth(onInset: (widthPx: number) => void, takenPx: number) {
-  const [saved, setSaved] = useState(readSaved);
+  const [savedOpen, setSavedOpen] = useState(readSaved);
   const rootRef = useRef<HTMLDivElement>(null);
-  const roomPx = useParentWidth(rootRef);
-  const narrow = isNarrow(roomPx, takenPx, saved.widthPx);
-  // Em janela estreita começa sempre recolhido.
+  const narrow = isNarrow({ ...useSideRoom(rootRef), takenPx });
+  // Em janela estreita começa sempre encolhido.
   const [openOver, setOpenOver] = useState(false);
-  const open = narrow ? openOver : saved.open;
+  const open = narrow ? openOver : savedOpen;
 
-  useEffect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)), [saved]);
+  useEffect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify({ open: savedOpen })), [savedOpen]);
 
-  const setOpen = useCallback((value: boolean) => (narrow ? setOpenOver(value) : setSaved((current) => ({ ...current, open: value }))), [narrow]);
-  const setWidth = useCallback((widthPx: number) => setSaved((current) => ({ ...current, widthPx })), []);
+  const setOpen = useCallback((value: boolean) => (narrow ? setOpenOver(value) : setSavedOpen(value)), [narrow]);
 
   const overlay = narrow && open;
   useCoverView(overlay);
@@ -62,8 +55,8 @@ export function usePanelWidth(onInset: (widthPx: number) => void, takenPx: numbe
     return () => window.removeEventListener('keydown', onKey);
   }, [overlay]);
 
-  const insetPx = open && !narrow ? saved.widthPx : COLLAPSED_PX;
+  const insetPx = panelInset(open, narrow);
   useEffect(() => onInset(insetPx), [insetPx, onInset]);
 
-  return { rootRef, open, overlay, widthPx: saved.widthPx, setOpen, setWidth };
+  return { rootRef, open, overlay, setOpen };
 }

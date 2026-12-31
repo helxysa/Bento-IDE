@@ -6,7 +6,7 @@
 .bento-proposal-btn {
   pointer-events: auto; width: 20px; height: 18px; padding: 0; border: none; border-radius: 4px;
   cursor: pointer; font-size: 12px; font-weight: 700; line-height: 1;
-  background: #2b2d33; color: #c9ccd3;
+  background: #222327; color: #c9ccd3;
 }
 .bento-proposal-btn:hover { background: #3a3d45; color: #fff; }
 .bento-proposal-btn-primary { background: #e6e8ec; color: #15171c; }

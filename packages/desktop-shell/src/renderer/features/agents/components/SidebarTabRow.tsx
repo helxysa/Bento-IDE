@@ -29,9 +29,9 @@ export function SidebarTabRow({ agent, current, memory, onSelect, accent, folder
       data-testid={`sidebar-tab-${agent.tabId}`}
       title={tabRowHint(agent, memory, folder)}
       {...(current ? { 'aria-current': 'page' as const } : {})}
-      className={`relative flex h-8 w-full cursor-pointer items-center gap-1.5 rounded-md pl-[42px] pr-2 text-left ${current ? `${accent.tint} text-zinc-100` : 'text-zinc-400 hover:bg-white/[0.05]'} ${FOCUS_RING}`}
+      className={`relative flex h-8 w-full cursor-pointer items-center gap-1.5 rounded-md pl-[18px] pr-2 text-left ${current ? `${accent.tint} text-zinc-100` : 'text-zinc-400 hover:bg-white/[0.05]'} ${FOCUS_RING}`}
     >
-      {current ? <span aria-hidden="true" className={`absolute left-8 h-3.5 w-[3px] rounded-full ${accent.line}`} /> : null}
+      {current ? <span aria-hidden="true" className={`absolute left-2 h-3.5 w-[3px] rounded-full ${accent.line}`} /> : null}
       <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${agent.status === 'active' ? 'bg-emerald-400' : 'bg-zinc-600'}`} />
       <span className="truncate">{agent.title}</span>
     </button>

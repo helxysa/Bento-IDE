@@ -19,7 +19,7 @@ export function AgentNode({ agent, now, memory, onSelect }: AgentNodeProps) {
       onClick={onSelect}
       data-testid={`agent-node-${agent.tabId}`}
       title={agent.conversation ? `${agent.title} — conversa: ${agent.conversation}` : agent.title}
-      className="flex w-52 shrink-0 cursor-pointer flex-col gap-0.5 rounded-md border border-white/[0.08] bg-[#1b1d23] px-2.5 py-1.5 text-left hover:bg-white/[0.06]"
+      className="flex w-52 shrink-0 cursor-pointer flex-col gap-0.5 rounded-md border border-white/[0.08] bg-cartao px-2.5 py-1.5 text-left hover:bg-white/[0.06]"
     >
       <span className="flex items-center gap-1.5">
         <span className={agent.status === 'active' ? 'text-emerald-400' : 'text-zinc-500'}>●</span>

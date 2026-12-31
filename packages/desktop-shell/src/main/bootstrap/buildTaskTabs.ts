@@ -27,6 +27,7 @@ import { type BentoDiagnosticsLogger, FluencyIpcController } from '../features/d
 import { buildViewPreload } from './buildTheiaWarmup';
 import {
   ClaudePanelWidthIpcController,
+  TabAccentIpcController,
   ExplorerScopeIpcController,
   GitCliBranchRenameAdapter,
   GitCliEnvironmentAdapter,
@@ -141,7 +142,7 @@ function buildViewIpcs(deps: TaskTabsWiringDeps): ReadonlyArray<{ register(): vo
     tabs: deps.taskTabRepo,
     projects: workspaceProjectLocator(deps.workspaceRepo)
   });
-  return [panelWidth, buildViewPreload(deps), explorer, buildFluency(deps)];
+  return [panelWidth, buildViewPreload(deps), explorer, buildFluency(deps), new TabAccentIpcController(deps.viewPool)];
 }
 
 function buildFluency(deps: TaskTabsWiringDeps): FluencyIpcController {

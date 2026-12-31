@@ -61,7 +61,7 @@ export function FilesChangedReviewCard({
       {expanded ? (
         <div
           data-testid="review-card-file-list"
-          className="absolute right-0 top-full z-50 mt-1 w-80 overflow-hidden rounded-md border border-white/[0.14] bg-[#181a1f] p-1 shadow-2xl"
+          className="absolute right-0 top-full z-50 mt-1 w-80 overflow-hidden rounded-md border border-white/[0.14] bg-cartao p-1 shadow-2xl"
         >
           <ul className="max-h-64 space-y-0.5 overflow-y-auto">
             {summary.files.map((file) => (

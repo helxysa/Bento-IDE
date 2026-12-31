@@ -41,7 +41,7 @@ export function RoundedTmuxTabBar({
     <div
       role="tablist"
       aria-label="Abas da sessão"
-      className="flex h-9 items-stretch justify-between border-b border-white/[0.07] bg-[#16181d]"
+      className="flex h-9 items-stretch justify-between border-b border-white/[0.07] bg-barra"
     >
       {/* Mínimo de uma aba e o "+", para as branches à direita não sumirem com as abas. */}
       <div className="flex min-w-[14rem] items-stretch">

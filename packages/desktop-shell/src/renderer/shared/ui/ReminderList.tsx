@@ -55,7 +55,7 @@ export function ReminderList({ reminders, onSelect, onAdd, onRemove, initiallySh
         onKeyDown={(event) => event.key === 'Enter' && add()}
         placeholder="Novo lembrete"
         aria-label="Novo lembrete"
-        className="mt-1.5 h-7 w-full rounded border border-white/[0.08] bg-[#1b1d23] px-2 text-zinc-100 placeholder:text-zinc-500 focus:border-violet-300/50 focus:outline-none"
+        className="mt-1.5 h-7 w-full rounded border border-white/[0.08] bg-cartao px-2 text-zinc-100 placeholder:text-zinc-500 focus:border-violet-300/50 focus:outline-none"
       />
     </div>
   );

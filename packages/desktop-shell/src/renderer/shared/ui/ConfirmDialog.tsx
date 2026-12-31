@@ -49,7 +49,7 @@ export function ConfirmDialog({
       onClick={onCancel}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#1e2026] p-5 shadow-2xl"
+        className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-controle p-5 shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="confirm-dialog-title" className="text-sm font-semibold text-zinc-100">

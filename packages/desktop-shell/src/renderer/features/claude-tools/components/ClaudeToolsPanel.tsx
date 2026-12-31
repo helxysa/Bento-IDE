@@ -19,7 +19,7 @@ export interface ClaudeToolsPanelProps {
 
 function ToolRow({ item, onToggle }: { readonly item: ClaudeToolDto; readonly onToggle: () => void }) {
   return (
-    <li data-testid={`claude-tool-${item.kind}-${item.name}`} className="flex items-center gap-3 rounded-md border border-white/[0.08] bg-[#1b1d23] px-3 py-1.5">
+    <li data-testid={`claude-tool-${item.kind}-${item.name}`} className="flex items-center gap-3 rounded-md border border-white/[0.08] bg-cartao px-3 py-1.5">
       <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-zinc-100">{item.name}</span>
       <span className={item.enabled ? 'text-emerald-300/80' : 'text-zinc-500'}>{item.enabled ? 'Ligado' : 'Desligado'}</span>
       <SkillButton testId={`claude-tool-toggle-${item.name}`} onClick={onToggle}>
@@ -53,8 +53,8 @@ function ToolGroups({ tools, onToggle }: { readonly tools: ClaudeToolsDto; reado
 export function ClaudeToolsPanel({ tools, error, onToggle, onClose, onReopenClaude }: ClaudeToolsPanelProps) {
   return (
     <div role="dialog" aria-modal="true" aria-label="Extensões do Claude" data-testid="claude-tools-panel" onClick={onClose} className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div onClick={(event) => event.stopPropagation()} className="flex max-h-[80vh] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-white/[0.14] bg-[#181a1f] text-[11px] shadow-2xl">
-        <header className="flex h-7 shrink-0 items-center gap-1 border-b border-white/[0.08] bg-[#1b1d23] px-1">
+      <div onClick={(event) => event.stopPropagation()} className="flex max-h-[80vh] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-white/[0.14] bg-cartao text-[11px] shadow-2xl">
+        <header className="flex h-7 shrink-0 items-center gap-1 border-b border-white/[0.08] bg-cartao px-1">
           <span className="flex h-5 shrink-0 items-center rounded-md bg-violet-300 px-2 font-medium text-zinc-900">Extensões</span>
           <span className="min-w-0 flex-1 truncate px-2 text-zinc-300">Plugins, skills e MCPs deste projeto, em todas as abas, contas e worktrees</span>
           <button type="button" aria-label="Fechar Extensões" onClick={onClose} className={`h-5 w-5 shrink-0 cursor-pointer rounded-md text-zinc-500 hover:text-zinc-100 ${HIT_AREA_SMALL} ${FOCUS_RING}`}>

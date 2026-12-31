@@ -77,9 +77,9 @@ export function ResourcesModal({ open, tabId, onClose, onEnterWorktree }: Resour
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="flex h-[min(84vh,calc(100vh-2rem))] w-full max-w-5xl flex-col overflow-hidden rounded-md border border-white/[0.14] bg-[#181a1f] text-[11px] shadow-2xl"
+        className="flex h-[min(84vh,calc(100vh-2rem))] w-full max-w-5xl flex-col overflow-hidden rounded-md border border-white/[0.14] bg-cartao text-[11px] shadow-2xl"
       >
-        <header className="flex h-9 shrink-0 items-center gap-1 border-b border-white/[0.08] bg-[#1b1d23] px-1.5">
+        <header className="flex h-9 shrink-0 items-center gap-1 border-b border-white/[0.08] bg-cartao px-1.5">
           <span className="flex h-6 shrink-0 items-center rounded-md bg-violet-300 px-2.5 font-medium text-zinc-900">Recursos</span>
           <span className="flex h-6 flex-1 items-center truncate px-2.5 text-zinc-300" data-testid="resources-summary">
             {summaryOf(resources, fromCache)}

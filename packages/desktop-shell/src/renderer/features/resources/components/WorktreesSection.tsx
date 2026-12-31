@@ -73,7 +73,7 @@ export function WorktreesSection({ worktrees, pending, onRemove, onEnter }: Work
         title="Worktrees"
         description="Cópias do código, uma por aba. Ocupam disco; a RAM é dos processos da aba (terminal, Claude e navegador)."
       />
-      <section className="rounded-md border border-white/[0.08] bg-[#1b1d23]">
+      <section className="rounded-md border border-white/[0.08] bg-cartao">
         <div className="flex items-center gap-3 border-b border-white/[0.08] px-2.5 py-1.5 text-zinc-500">
           <span className="flex-1">Pasta e branch</span>
           <span className="w-40 shrink-0">Aba</span>

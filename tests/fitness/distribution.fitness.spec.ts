@@ -183,12 +183,12 @@ describe('FF-40: CI e Release rodam o mesmo pipeline; só a Release publica, dep
 
   it('pipeline: cada etapa é um script do package.json, e o ci:local roda as mesmas', () => {
     const scripts = (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf-8')) as { scripts: Record<string, string> }).scripts;
-    const stages = ['ci:workflows', 'typecheck', 'lint', 'test:fitness', 'test:unit', 'build:ide', 'build', 'ci:package', 'ci:verify-package'];
+    const stages = ['ci:workflows', 'typecheck', 'lint', 'test:fitness', 'test:unit', 'build:ide', 'ci:check-cards', 'build', 'ci:package', 'ci:verify-package'];
     for (const stage of stages) {
       expect(scripts[stage], stage).toBeDefined();
       expect(pipeline).toContain(`run: yarn ${stage}`);
     }
-    for (const stage of ['ci:workflows', 'check:all', 'build:ide', 'build', 'ci:package', 'ci:verify-package']) {
+    for (const stage of ['ci:workflows', 'check:all', 'build:ide', 'ci:check-cards', 'build', 'ci:package', 'ci:verify-package']) {
       expect(scripts['ci:local']).toContain(`yarn ${stage}`);
     }
   });

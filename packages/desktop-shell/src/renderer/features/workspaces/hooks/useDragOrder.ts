@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { movedOrder } from '../model/workspaceOrder';
+import { movedOrder } from '../../../shared/ui';
 
 /**
  * Arrastar estilo kanban: durante o arraste a ordem prévia muda ao passar sobre cada cartão (os outros

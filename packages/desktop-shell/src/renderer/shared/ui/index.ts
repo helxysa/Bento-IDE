@@ -19,3 +19,6 @@ export { WorkspaceReminders, type WorkspaceRemindersProps } from './WorkspaceRem
 export { createViewCover, type ViewCover, ViewCoverContext, useCoverView } from './viewCover';
 export { useTabHover } from './useTabHover';
 export { useResizeFromRight } from './useResizeFromRight';
+export { WorkspaceOrganizeMenu, type WorkspaceOrganizeMenuProps } from './WorkspaceOrganizeMenu';
+export { movedOrder } from './workspaceOrder';
+export { organizeMenuPosition } from './organizeMenuPosition';

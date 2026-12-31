@@ -10,6 +10,11 @@ export function openFileScript(detail: unknown): string {
     })()`;
 }
 
+/** Variável no `documentElement`: o `bento-cards.css` usa no foco e na aba ativa. */
+export function accentScript(css: string): string {
+  return `document.documentElement.style.setProperty('--bento-accent', ${JSON.stringify(css)})`;
+}
+
 export function claudeTerminalScript(request: unknown): string {
   return `(() => {
       const detail = ${JSON.stringify(request)};

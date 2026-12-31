@@ -13,7 +13,7 @@ export interface ReminderDetailProps {
   readonly onShowOnBoard: (() => void) | undefined;
 }
 
-const FIELD = 'w-full rounded border border-white/[0.08] bg-[#1b1d23] px-2 text-zinc-100 placeholder:text-zinc-500 focus:border-violet-300/50 focus:outline-none';
+const FIELD = 'w-full rounded border border-white/[0.08] bg-cartao px-2 text-zinc-100 placeholder:text-zinc-500 focus:border-violet-300/50 focus:outline-none';
 const ACTION = 'h-6 cursor-pointer rounded-md border border-white/[0.08] bg-white/[0.04] px-2 text-zinc-300 hover:bg-white/[0.09] hover:text-zinc-100 disabled:cursor-default disabled:opacity-50';
 
 function originLabel(reminder: WorkspaceReminder): string {

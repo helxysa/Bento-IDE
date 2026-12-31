@@ -31,7 +31,7 @@ export function createIdeWebContentsView(preload: string | null | undefined, she
       ...(preload ? { preload } : {})
     }
   });
-  view.setBackgroundColor('#181a1f');
+  view.setBackgroundColor('#0c0d0f');
   // Link http/https clicado no terminal do Claude abre no navegador do sistema; o resto como sempre.
   view.webContents.setWindowOpenHandler((details) => {
     const decision = decideWindowOpen(details);
