@@ -39,7 +39,7 @@ Regras visuais que a Heloysa aprovou. Vale para telas, modais e botões novos.
 
 ## Lateral de Workspaces
 - À esquerda, abaixo da barra da janela: aberta `w-56`, encolhida `w-7`, fundo `#1b1d23`, linha `white/[0.08]`. → `WorkspaceSidebar.tsx`
-- Disclosure, não árvore: seta e nome numa peça só: o nome entra no workspace (no que já está aberto, abre e fecha a lista); a seta só abre e fecha. Bolinha verde de 6px = Claude rodando.
+- Disclosure, não árvore: seta e nome numa peça só: o nome entra no workspace (no que já está aberto, abre e fecha a lista); a seta só abre e fecha. Cada workspace tem um "+" (nova aba, nome digitado na própria lista). A linha da aba é `[tag] nome`, sem bolinha de sessão; a tag é `font-medium text-zinc-100`, sem cor, igual na barra e no Quadro.
 - Cor do workspace: marca de 3px encostada antes do nome (não na borda). A aba atual leva a mesma marca e um fundo leve na cor (400/12); sem cor, violeta. Se a aba atual não está à vista (recolhido ou sem aba), o fundo vai na linha do workspace.
 - Sem linha com o nome da pasta (ele fica no alto). Com 2+ pastas, grupos separados por linha fina, pasta na dica; só a pasta sem aba mostra o nome.
 - Etiqueta de lembretes: à vista com lembrete aberto, no hover da linha ou no foco.

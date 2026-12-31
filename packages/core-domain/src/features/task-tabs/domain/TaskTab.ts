@@ -26,6 +26,8 @@ export interface TaskTabSnapshot {
   readonly workspaceId: string;
   readonly projectId: string;
   readonly title: string;
+  /** Tag curta (`feat`), mostrada antes do nome; não conta no limite do título. */
+  readonly tag?: string | undefined;
   readonly index: number;
   readonly status: TaskTabStatus;
   readonly workspaceDirectory: string;
@@ -49,6 +51,7 @@ export interface CreateTaskTabParams {
   readonly workspaceId: string;
   readonly projectId: string;
   readonly title: TaskTabTitle;
+  readonly tag?: string | undefined;
   readonly index: number;
   readonly status?: TaskTabStatus;
   readonly workspaceDirectory: string;
@@ -67,6 +70,7 @@ export class TaskTab extends Entity<string> {
   private readonly _workspaceId: string;
   private readonly _projectId: string;
   private _title: TaskTabTitle;
+  private _tag: string | undefined;
   private readonly _index: number;
   private _status: TaskTabStatus;
   private readonly _workspaceDirectory: string;
@@ -85,6 +89,7 @@ export class TaskTab extends Entity<string> {
     this._workspaceId = params.workspaceId;
     this._projectId = params.projectId;
     this._title = params.title;
+    this._tag = params.tag;
     this._index = params.index;
     this._status = params.status ?? 'active';
     this._workspaceDirectory = params.workspaceDirectory;
@@ -117,6 +122,7 @@ export class TaskTab extends Entity<string> {
         workspaceId: snapshot.workspaceId,
         projectId: snapshot.projectId,
         title: titleResult.value,
+        tag: snapshot.tag,
         index: snapshot.index,
         status: snapshot.status,
         workspaceDirectory: snapshot.workspaceDirectory,
@@ -143,6 +149,10 @@ export class TaskTab extends Entity<string> {
 
   public get title(): TaskTabTitle {
     return this._title;
+  }
+
+  public get tag(): string | undefined {
+    return this._tag;
   }
 
   public get index(): number {
@@ -216,6 +226,10 @@ export class TaskTab extends Entity<string> {
     this._title = newTitle;
   }
 
+  public applyTag(tag: string | null): void {
+    this._tag = tag ?? undefined;
+  }
+
   public markActive(): void {
     this._status = 'active';
   }
@@ -234,6 +248,7 @@ export class TaskTab extends Entity<string> {
       workspaceId: this._workspaceId,
       projectId: this._projectId,
       title: this._title.value,
+      ...(this._tag ? { tag: this._tag } : {}),
       index: this._index,
       status: this._status,
       workspaceDirectory: this._workspaceDirectory,

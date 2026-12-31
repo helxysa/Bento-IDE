@@ -6,6 +6,7 @@ import { type TabWorktreeGateway } from '../domain/TabWorktreeGateway';
 import { TaskTab } from '../domain/TaskTab';
 import { type InvalidTaskTabTitleError } from '../domain/TaskTabErrors';
 import { type TaskTabRepository } from '../domain/TaskTabRepository';
+import { cleanTabTag } from '../domain/TaskTabTag';
 import { TaskTabTitle } from '../domain/TaskTabTitle';
 import { type TerminalSessionGateway } from '../domain/TerminalSessionGateway';
 import { type ExistingWorktreeFinder } from '../domain/WorktreeGateway';
@@ -23,6 +24,7 @@ export interface OpenTaskTabInput {
   readonly projectName: string;
   readonly projectRootPath: string;
   readonly title?: string;
+  readonly tag?: string;
   /** Branch de origem das worktrees que a aba criar (`create_worktree`); a aba abre na pasta do projeto. */
   readonly baseBranch?: string;
   readonly sharedPaths?: ReadonlyArray<string>;
@@ -105,6 +107,7 @@ export class OpenTaskTabUseCase {
         workspaceId: input.workspaceId,
         projectId: input.projectId,
         title: titleResult.value,
+        tag: cleanTabTag(input.tag ?? '') ?? undefined,
         index: nextIndex,
         ...folder,
         tmuxSessionName: `bento_${projectSlug}_${nextIndex}_${tabId.slice(0, 4)}`,

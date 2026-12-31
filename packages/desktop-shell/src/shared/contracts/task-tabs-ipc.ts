@@ -20,6 +20,7 @@ export const TASK_TAB_IPC_CHANNELS = {
   PRELOAD_VIEW: 'bento:task-tabs:preload-view',
   CLOSE: 'bento:task-tabs:close',
   RENAME: 'bento:task-tabs:rename',
+  SET_TAG: 'bento:task-tabs:set-tag',
   HIDE_VIEWS: 'bento:task-tabs:hide-views',
   CAPTURE_VIEW: 'bento:task-tabs:capture-view',
   SET_RIGHT_INSET: 'bento:task-tabs:set-right-inset',
@@ -52,7 +53,7 @@ export interface AutomaticShare {
 export type OpenTabRequest = OpenTaskTabInput;
 
 /** Escolha do "+": branch de origem (repositório único) ou repositórios do ambiente (pasta mãe). */
-export type NewTabChoice = Pick<OpenTabRequest, 'baseBranch' | 'repositories' | 'existingWorktreeDirectory'>;
+export type NewTabChoice = Pick<OpenTabRequest, 'baseBranch' | 'repositories' | 'existingWorktreeDirectory' | 'title' | 'tag'>;
 
 /** Aba que hospeda o terminal do Claude Code (o main só aceita sessões `bento_*` existentes). */
 export interface ClaudeTerminalTabRef {
@@ -120,6 +121,8 @@ export interface TaskTabsBridgeApi {
   readonly servers: ServersBridgeApi;
   /** `branches`: "Renomear tarefa", troca também a branch da aba em todos os repositórios (`git branch -m`). */
   rename(tabId: string, title: string, branches?: boolean): Promise<IpcResponse<TaskTabDto>>;
+  /** `title`: nome novo na mesma gravação (o `feat:` que sai do título). */
+  setTag(tabId: string, tag: string | null, title?: string): Promise<IpcResponse<TaskTabDto>>;
   hideViews(): Promise<IpcResponse<void>>;
   /** Foto (data URL PNG) da view ativa do Theia, para servir de fundo enquanto ela está escondida. */
   captureView(): Promise<IpcResponse<string | null>>;

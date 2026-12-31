@@ -3,6 +3,7 @@ import { type BranchRenameGateway, ownTaskBranches, type TaskBranch, taskBranchN
 import { type TaskTab } from '../domain/TaskTab';
 import { type InvalidTaskTabTitleError, TaskTabNotFoundError } from '../domain/TaskTabErrors';
 import { type TaskTabRepository } from '../domain/TaskTabRepository';
+import { taggedName } from '../domain/TaskTabTag';
 import { TaskTabTitle } from '../domain/TaskTabTitle';
 import { isValidBranchName } from '../domain/TabWorktreeGateway';
 import { type TaskTabDto, toTaskTabDto } from './TaskTabDto';
@@ -41,7 +42,7 @@ export class RenameTaskUseCase {
     if (own.length === 0) {
       throw new Error('Esta aba não tem branch própria (worktree do create_worktree): use renomear a aba.');
     }
-    const to = taskBranchName(title.value.value);
+    const to = taskBranchName(taggedName(tab.tag, title.value.value));
     if (!isValidBranchName(to)) {
       throw new Error(`"${title.value.value}" não vira um nome de branch válido.`);
     }

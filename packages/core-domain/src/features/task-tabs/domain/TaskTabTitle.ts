@@ -5,7 +5,7 @@ interface TaskTabTitleProps {
   readonly value: string;
 }
 
-const MAX_TAB_TITLE_LENGTH = 40;
+export const MAX_TAB_TITLE_LENGTH = 40;
 
 export class TaskTabTitle extends ValueObject<TaskTabTitleProps> {
   private constructor(value: string) {

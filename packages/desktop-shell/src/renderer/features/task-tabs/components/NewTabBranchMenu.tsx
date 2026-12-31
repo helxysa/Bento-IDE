@@ -4,7 +4,8 @@ import { createPortal } from 'react-dom';
 import { GitBranch, Plus } from 'lucide-react';
 import { type NewTabChoice } from '../../../../shared/contracts/task-tabs-ipc';
 import { type NewTabSource, useEnvironmentRepositories } from '../hooks/useEnvironmentRepositories';
-import { FOCUS_RING } from '../../../shared/ui';
+import { FOCUS_RING, type NewTabName } from '../../../shared/ui';
+import { useRequestedTab } from '../hooks/useRequestedTab';
 import { NewEnvironmentPanel } from './NewEnvironmentPanel';
 
 /** Aviso do "+": a aba nova divide a pasta com as outras da raiz. */
@@ -23,7 +24,10 @@ export interface NewTabBranchMenuProps {
  */
 export function NewTabBranchMenu({ source, onOpenNewTab }: NewTabBranchMenuProps) {
   const mainBranches = source.project.mainBranches;
-  const repositories = useEnvironmentRepositories(source);
+  const found = useEnvironmentRepositories(source);
+  const repositories = found ?? [];
+  /** Nome e tag pedidos pela lateral, até a base ser escolhida. */
+  const pending = useRef<NewTabName | null>(null);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLUListElement>(null);
@@ -52,17 +56,38 @@ export function NewTabBranchMenu({ source, onOpenNewTab }: NewTabBranchMenuProps
     };
   }, [open]);
 
-  const handleClick = () => {
-    if (mainBranches.length === 0 && repositories.length === 0) {
+  const create = (choice?: NewTabChoice) => {
+    const name = pending.current;
+    pending.current = null;
+    setOpen(false);
+    if (name || choice) {
+      onOpenNewTab({ ...choice, ...name });
+    } else {
       onOpenNewTab();
+    }
+  };
+
+  /** Sem base para escolher, cria; senão abre o menu (`keep`: não fecha o que já está aberto). */
+  const start = (keep: boolean) => {
+    if (mainBranches.length === 0 && repositories.length === 0) {
+      create();
       return;
     }
     const rect = rootRef.current?.getBoundingClientRect();
     if (rect) {
       setPosition({ left: rect.left, top: rect.bottom + 4 });
     }
-    setOpen(!open);
+    setOpen(keep || !open);
   };
+  const handleClick = () => {
+    pending.current = null;
+    start(false);
+  };
+
+  useRequestedTab(source.project.id, source.ready === true && found !== null, (name) => {
+    pending.current = name;
+    start(true);
+  });
 
   return (
     <div ref={rootRef} className="relative flex h-full shrink-0">
@@ -90,10 +115,7 @@ export function NewTabBranchMenu({ source, onOpenNewTab }: NewTabBranchMenuProps
             <li>
               <NewEnvironmentPanel
                 repositories={repositories}
-                onCreate={(choices) => {
-                  setOpen(false);
-                  onOpenNewTab({ repositories: choices });
-                }}
+                onCreate={(choices) => create({ repositories: choices })}
               />
             </li>
           ) : (
@@ -105,10 +127,7 @@ export function NewTabBranchMenu({ source, onOpenNewTab }: NewTabBranchMenuProps
                 type="button"
                 role="menuitem"
                 data-testid={`new-tab-from-${branch}`}
-                onClick={() => {
-                  setOpen(false);
-                  onOpenNewTab({ baseBranch: branch });
-                }}
+                onClick={() => create({ baseBranch: branch })}
                 className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-zinc-200 hover:bg-white/[0.07]"
               >
                 <GitBranch size={12} strokeWidth={1.6} className="text-zinc-500" />

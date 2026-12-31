@@ -8,6 +8,7 @@ export const openSchema = z.object({
   projectName: z.string().min(1),
   projectRootPath: z.string().min(1),
   title: z.string().optional(),
+  tag: z.string().max(40).optional(),
   baseBranch: z.string().min(1).optional(),
   sharedPaths: z.array(z.string().min(1)).max(100).optional(),
   repositories: z
@@ -19,11 +20,12 @@ export const openSchema = z.object({
 
 /** Pedido validado → entrada do use case, sem campos `undefined` (exactOptionalPropertyTypes). */
 export function toOpenTaskTabInput(parsed: z.infer<typeof openSchema>): OpenTaskTabInput {
-  const { title, baseBranch, sharedPaths, repositories, existingWorktreeDirectory, ...required } = parsed;
+  const { title, tag, baseBranch, sharedPaths, repositories, existingWorktreeDirectory, ...required } = parsed;
   return {
     ...required,
     ...(existingWorktreeDirectory !== undefined ? { existingWorktreeDirectory } : {}),
     ...(title !== undefined ? { title } : {}),
+    ...(tag !== undefined ? { tag } : {}),
     ...(baseBranch !== undefined ? { baseBranch } : {}),
     ...(sharedPaths !== undefined ? { sharedPaths } : {}),
     ...(repositories !== undefined
@@ -50,6 +52,11 @@ export const renameSchema = z.object({
   tabId: z.string().min(1),
   title: z.string(),
   branches: z.boolean().optional()
+});
+export const setTagSchema = z.object({
+  tabId: z.string().min(1),
+  tag: z.string().max(40).nullable(),
+  title: z.string().optional()
 });
 export const rightInsetSchema = z.object({
   widthPx: z.number().min(0).max(2400)

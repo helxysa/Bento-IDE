@@ -68,6 +68,15 @@ function harness(failOn?: string) {
 }
 
 describe('RenameTaskUseCase: nome da aba e branches juntos', () => {
+  it('a tag continua no nome da branch', async () => {
+    const h = harness();
+    const tagged = tabWith('a', { checkouts: [API] });
+    tagged.applyTag('feat');
+    await h.repo.save(tagged);
+    await h.useCase.execute({ tabId: 'a', title: 'ajuste' });
+    expect(h.calls).toEqual([`${API.directory}: login -> feat-ajuste`]);
+  });
+
   it('troca a branch em todos os repositórios e o nome; a pasta nunca muda e a aba vizinha acompanha', async () => {
     const h = harness();
     await h.repo.save(tabWith('a', { checkouts: [API, WEB], workspaceDirectory: `${ROOT}/worktrees/login` }));

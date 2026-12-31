@@ -48,3 +48,12 @@ describe('view da aba com trocas rápidas (R89)', () => {
     expect(activated).toEqual([]);
   });
 });
+
+describe('tag da aba', () => {
+  it('o canal de tag valida o pedido e chama o use case', async () => {
+    const execute = vi.fn(async () => ({ ok: true, value: null }));
+    new TaskTabIpcController({ setTaskTabTag: { execute } } as never).register();
+    await handlers.get(TASK_TAB_IPC_CHANNELS.SET_TAG)!({ tabId: 't1', tag: null, title: 'x' });
+    expect(execute).toHaveBeenCalledWith({ tabId: 't1', tag: null, title: 'x' });
+  });
+});

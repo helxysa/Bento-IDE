@@ -1,6 +1,6 @@
 import { type AgentProjectDto, type TabMemoryDto } from '@bento/core-domain';
 import { FOCUS_RING } from '../../../shared/ui';
-import { SidebarTabRow, type SidebarAccent } from './SidebarTabRow';
+import { SidebarTabRow, type SidebarAccent, type SidebarTabActions } from './SidebarTabRow';
 
 export interface SidebarProjectProps {
   readonly project: AgentProjectDto;
@@ -11,10 +11,11 @@ export interface SidebarProjectProps {
   readonly accent: SidebarAccent;
   readonly memory: ReadonlyMap<string, TabMemoryDto>;
   readonly onSelect: (tabId: string | null) => void;
+  readonly actions: SidebarTabActions;
 }
 
 /** As abas de uma pasta. O nome da pasta fica no alto da tela; aqui só a pasta sem aba o mostra, para dar para entrar (R50). */
-export function SidebarProject({ project, grouped, currentProject, currentTabId, accent, memory, onSelect }: SidebarProjectProps) {
+export function SidebarProject({ project, grouped, currentProject, currentTabId, accent, memory, onSelect, actions }: SidebarProjectProps) {
   const folder = grouped ? project.projectName : undefined;
   return (
     <li aria-label={folder ? `Pasta ${folder}` : undefined} className="border-t border-white/[0.08] first:border-t-0">
@@ -24,7 +25,7 @@ export function SidebarProject({ project, grouped, currentProject, currentTabId,
         </button>
       ) : null}
       {project.agents.map((agent) => (
-        <SidebarTabRow key={agent.tabId} agent={agent} projectId={project.projectId} folder={folder} accent={accent} current={agent.tabId === currentTabId} memory={memory.get(agent.tabId)} onSelect={() => onSelect(agent.tabId)} />
+        <SidebarTabRow actions={actions} key={agent.tabId} agent={agent} projectId={project.projectId} folder={folder} accent={accent} current={agent.tabId === currentTabId} memory={memory.get(agent.tabId)} onSelect={() => onSelect(agent.tabId)} />
       ))}
     </li>
   );

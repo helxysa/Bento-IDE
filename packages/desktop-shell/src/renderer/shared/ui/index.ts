@@ -19,3 +19,9 @@ export { WorkspaceReminders, type WorkspaceRemindersProps } from './WorkspaceRem
 export { createViewCover, type ViewCover, ViewCoverContext, useCoverView } from './viewCover';
 export { useTabHover } from './useTabHover';
 export { useResizeFromRight } from './useResizeFromRight';
+export { namedTab, tagChange } from './tabTags';
+export { TabTagLabel } from './TabTagLabel';
+export { TabNameInput, type TabNameInputProps } from './TabNameInput';
+export { TabMenu, type TabMenuProps } from './TabMenu';
+export { useTabMenu } from './useTabMenu';
+export { hasNewTabRequest, type NewTabName, requestNewTab, takeNewTabRequest, useNewTabRequested } from './newTabRequest';

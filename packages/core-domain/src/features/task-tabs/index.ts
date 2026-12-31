@@ -23,7 +23,8 @@ export type {
   ProvisionEnvironmentRequest,
   ProvisionEnvironmentResult
 } from './domain/EnvironmentGateway';
-export { TaskTabTitle } from './domain/TaskTabTitle';
+export { MAX_TAB_TITLE_LENGTH, TaskTabTitle } from './domain/TaskTabTitle';
+export { cleanTabTag, MAX_TAB_TAG_LENGTH, splitTaggedTitle, taggedName } from './domain/TaskTabTag';
 export {
   LruViewSlotPolicy,
   DEFAULT_MAX_ACTIVE_VIEWS,
@@ -103,6 +104,7 @@ export {
   type RenameTaskTabError
 } from './application/RenameTaskTabUseCase';
 export { RenameTaskUseCase, type RenameTaskInput } from './application/RenameTaskUseCase';
+export { SetTaskTabTagUseCase, type SetTaskTabTagInput } from './application/SetTaskTabTagUseCase';
 export { type BranchRenameGateway, ownTaskBranches, taskBranchName } from './domain/TaskRename';
 export {
   toTaskTabDto,

@@ -91,5 +91,17 @@ describe('JsonFileTaskTabRepository', () => {
     await fs.rm(filePath);
     expect(await repo.findAll()).toEqual([]);
   });
-});
 
+  it('a tag persiste; registro sem tag ou com tag inválida carrega sem ela', async () => {
+    const repo = new JsonFileTaskTabRepository(filePath);
+    const tagged = tabOf('a');
+    tagged.applyTag('feat');
+    await repo.saveMany([tagged, tabOf('b')]);
+    expect((await repo.findById('a'))?.tag).toBe('feat');
+    expect((await repo.findById('b'))?.tag).toBeUndefined();
+    const raw = await fs.readFile(filePath, 'utf-8');
+    await fs.writeFile(`${filePath}.tmp`, raw.replace('"feat"', '"nome-grande-demais"'), 'utf-8');
+    await fs.rename(`${filePath}.tmp`, filePath);
+    expect((await repo.findById('a'))?.tag).toBeUndefined();
+  });
+});

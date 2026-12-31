@@ -1,10 +1,13 @@
 import { z } from 'zod';
+import { MAX_TAB_TAG_LENGTH } from '@bento/core-domain';
 
 export const taskTabSnapshotSchema = z.object({
   id: z.string().min(1),
   workspaceId: z.string().min(1),
   projectId: z.string().min(1),
   title: z.string().min(1),
+  // Tag inválida descarta só o campo: não pode derrubar o registro inteiro.
+  tag: z.string().min(1).max(MAX_TAB_TAG_LENGTH).optional().catch(undefined),
   index: z.number().int().positive(),
   status: z.enum(['active', 'background', 'hibernated']),
   workspaceDirectory: z.string().min(1),

@@ -1,11 +1,8 @@
 import { useCoverView } from '../../../shared/ui';
 import { useCallback, useState } from 'react';
 import { PenLine } from 'lucide-react';
-import { ownTaskBranches, taskBranchName, type TaskTabDto } from '@bento/core-domain';
-import { BAR_SEGMENT, BAR_SEGMENT_TONES, FOCUS_RING, useCloseOnOutside } from '../../../shared/ui';
-
-/** Mesmo limite do domínio (`TaskTabTitle`). */
-const MAX_TITLE_LENGTH = 40;
+import { MAX_TAB_TITLE_LENGTH, ownTaskBranches, taggedName, taskBranchName, type TaskTabDto } from '@bento/core-domain';
+import { BAR_SEGMENT, BAR_SEGMENT_TONES, FOCUS_RING, useCloseOnOutside, namedTab } from '../../../shared/ui';
 
 export interface RenameTaskMenuProps {
   readonly tab: TaskTabDto;
@@ -18,6 +15,9 @@ function RenameTaskForm({ tab, onDone, onRenameTask }: { readonly tab: TaskTabDt
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const repositories = ownTaskBranches(tab).length;
+  const named = namedTab(draft);
+  // Só `feat:` marca a aba: a branch fica a do nome atual.
+  const preview = draft.trim() ? taskBranchName(taggedName(named.tag ?? tab.tag, named.title ?? tab.title)) : '—';
   const submit = async () => {
     setSaving(true);
     const message = await onRenameTask(tab.id, draft);
@@ -41,14 +41,14 @@ function RenameTaskForm({ tab, onDone, onRenameTask }: { readonly tab: TaskTabDt
         aria-label="Nome da tarefa"
         data-testid="rename-task-input"
         value={draft}
-        maxLength={MAX_TITLE_LENGTH}
+        maxLength={MAX_TAB_TITLE_LENGTH}
         disabled={saving}
         onChange={(event) => setDraft(event.target.value)}
         onFocus={(event) => event.currentTarget.select()}
         className="rounded-md border border-white/[0.08] bg-[#181a1f] px-2 py-1 text-zinc-100 outline-none focus:border-violet-400/60"
       />
       <p className="text-zinc-400">
-        Branch <span className="font-mono text-[10.5px] text-zinc-200">{taskBranchName(draft) || '—'}</span>
+        Branch <span className="font-mono text-[10.5px] text-zinc-200">{preview}</span>
         {repositories > 1 ? ` em ${repositories} repositórios` : ''}
       </p>
       <p className="text-zinc-500">A pasta não muda com a aba aberta: o Claude retoma a conversa pelo caminho dela.</p>

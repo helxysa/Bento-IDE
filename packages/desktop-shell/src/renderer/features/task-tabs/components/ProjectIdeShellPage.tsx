@@ -125,6 +125,7 @@ export function ProjectIdeShellPage({
         <WorkspaceSidebar
           current={{ workspaceId: workspace.id, projectId: project.id, tabId: controller.activeTabId }}
           tabsKey={controller.tabsKey}
+          actions={{ rename: controller.renameTab, setTag: controller.setTabTag }}
           onSelect={selectAgent}
           onNewWorkspace={() => void handleBack({ create: true })}
           onShowAll={() => void handleBack()}
@@ -136,9 +137,10 @@ export function ProjectIdeShellPage({
             onSelectTab={(tabId) => void controller.switchTab(tabId)}
             onCloseTab={(tab) => void controller.requestCloseTab(tab)}
             onRenameTab={(tabId, title) => void controller.renameTab(tabId, title)}
+            onSetTabTag={(tab, tag) => void controller.setTabTag(tab, tag)}
             onRenameTask={controller.renameTask}
             onOpenNewTab={(choice) => void controller.openNewTab(choice)}
-            newTabSource={{ workspaceId: workspace.id, project }}
+            newTabSource={{ workspaceId: workspace.id, project, ready: controller.ready }}
             creatingTabs={controller.creatingTabs}
             reviewSlot={
               <div className="flex h-full shrink-0 items-stretch">

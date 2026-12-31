@@ -1,4 +1,5 @@
 import { type AgentNodeDto, type TabMemoryDto } from '@bento/core-domain';
+import { TabTagLabel } from '../../../shared/ui';
 import { agoLabel } from './agentTime';
 import { formatMemory, memoryHint } from './memoryLabel';
 
@@ -23,6 +24,7 @@ export function AgentNode({ agent, now, memory, onSelect }: AgentNodeProps) {
     >
       <span className="flex items-center gap-1.5">
         <span className={agent.status === 'active' ? 'text-emerald-400' : 'text-zinc-500'}>●</span>
+        <TabTagLabel tag={agent.tag} />
         <span className="truncate text-zinc-100">{agent.title}</span>
       </span>
       <span className="flex items-center gap-1.5 truncate text-zinc-500">

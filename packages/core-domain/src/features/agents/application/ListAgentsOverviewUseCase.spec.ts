@@ -27,6 +27,11 @@ function tab(id: string, index: number, session: string, title: string): TaskTab
   });
 }
 
+function tagged(item: TaskTab): TaskTab {
+  item.applyTag('feat');
+  return item;
+}
+
 function workspace(): Workspace {
   const name = WorkspaceName.create('Projeto A');
   const path = ProjectPath.create('/tmp/api');
@@ -50,7 +55,7 @@ describe('ListAgentsOverviewUseCase', () => {
     const useCase = new ListAgentsOverviewUseCase(
       { findAll: async () => [fakeWorkspace], findById: async () => null, save: async () => undefined, delete: async () => undefined },
       {
-        findByProject: async () => [tab('t2', 2, 's2', 'Aba 2'), tab('t1', 1, 's1', 'Aba 1'), tab('t3', 3, 's3', 'Aba 3')],
+        findByProject: async () => [tagged(tab('t2', 2, 's2', 'Aba 2')), tab('t1', 1, 's1', 'Aba 1'), tab('t3', 3, 's3', 'Aba 3')],
         findById: async () => null,
         save: async () => undefined,
         saveMany: async () => undefined,
@@ -67,6 +72,7 @@ describe('ListAgentsOverviewUseCase', () => {
     expect(agents.map((agent) => agent.tabId)).toEqual(['t1', 't2', 't3']);
     expect(agents.map((agent) => agent.status)).toEqual(['inactive', 'active', 'inactive']);
     expect(agents[0]?.title).toBe('Aba 1');
+    expect(agents.map((agent) => agent.tag)).toEqual([undefined, 'feat', undefined]);
     expect(agents[1]?.title).toBe('Aba 2');
     expect(agents.map((agent) => agent.conversation)).toEqual([null, 'Criar testes', null]);
     expect(agents[2]?.title).toBe('Aba 3');

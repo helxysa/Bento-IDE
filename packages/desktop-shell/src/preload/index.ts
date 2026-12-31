@@ -16,6 +16,7 @@ import { claudeToolsBridge } from './claudeToolsBridge';
 import { projectSkillsBridge } from './projectSkillsBridge';
 import { RESOURCES_IPC_CHANNELS } from '../shared/contracts/resources-ipc';
 import { tabClosingBridge } from './tabClosingBridge';
+import { tabTitleBridge } from './tabTitleBridge';
 import { BROWSER_ACTIVITY_IPC_CHANNELS, type BrowserActivityDto } from '../shared/contracts/browser-activity-ipc';
 import { TOOLS_SETTINGS_IPC_CHANNELS } from '../shared/contracts/tools-settings-ipc';
 import { CODE_REVIEW_IPC_CHANNELS } from '../shared/contracts/code-review-ipc';
@@ -101,8 +102,7 @@ const bentoApi: BentoApi = {
     switch: (tabId: string) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SWITCH, { tabId }),
     preloadView: (projectId: string, preferredTabId?: string, exact?: boolean) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.PRELOAD_VIEW, { projectId, preferredTabId, exact }),
     ...tabClosingBridge,
-    rename: (tabId: string, title: string, branches?: boolean) =>
-      ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.RENAME, { tabId, title, branches }),
+    ...tabTitleBridge,
     hideViews: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.HIDE_VIEWS),
     captureView: () => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.CAPTURE_VIEW),
     setViewCovered: (covered: boolean) => ipcRenderer.invoke(TASK_TAB_IPC_CHANNELS.SET_VIEW_COVERED, { covered }),

@@ -8,6 +8,7 @@ import {
   type OpenTaskTabUseCase,
   type RenameTaskTabUseCase,
   type RenameTaskUseCase,
+  type SetTaskTabTagUseCase,
   type SwitchActiveTabUseCase,
   type UnlinkSharedPathsUseCase
 } from '@bento/core-domain';
@@ -27,6 +28,7 @@ import {
   openSchema,
   toOpenTaskTabInput,
   renameSchema,
+  setTagSchema,
   rightInsetSchema,
   leftInsetSchema,
   viewCoveredSchema,
@@ -46,6 +48,7 @@ export interface TaskTabIpcControllerDeps {
   readonly renameTaskTab: RenameTaskTabUseCase;
   /** Com `branches`: a aba e a branch dela em todos os repositórios, juntos. */
   readonly renameTask: RenameTaskUseCase;
+  readonly setTaskTabTag: SetTaskTabTagUseCase;
   readonly unlinkSharedPaths: UnlinkSharedPathsUseCase;
   readonly theiaBackend: TheiaBackendProcessManager;
   readonly viewPool: LruWebContentsViewPool;
@@ -125,6 +128,7 @@ export class TaskTabIpcController {
       return fromDomainResult(await (branches === true ? this.deps.renameTask : this.deps.renameTaskTab).execute(parsed));
     });
 
+    this.registerHandler(TASK_TAB_IPC_CHANNELS.SET_TAG, async (payload) => fromDomainResult(await this.deps.setTaskTabTag.execute(setTagSchema.parse(payload))));
   }
 
   private registerViewHandlers(): void {

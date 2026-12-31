@@ -7,7 +7,7 @@ const noop = () => undefined;
 
 describe('barra de abas sem rolagem por cima', () => {
   const html = renderToStaticMarkup(
-    <RoundedTmuxTabBar tabs={[]} activeTab={null} onSelectTab={noop} onCloseTab={noop} onRenameTab={noop}
+    <RoundedTmuxTabBar tabs={[]} activeTab={null} onSelectTab={noop} onCloseTab={noop} onSetTabTag={() => undefined} onRenameTab={noop}
       onRenameTask={async () => null} onOpenNewTab={noop} newTabSource={{ workspaceId: 'w', project: { id: 'p', mainBranches: [], repositorySettings: {} } } as never} />
   );
 

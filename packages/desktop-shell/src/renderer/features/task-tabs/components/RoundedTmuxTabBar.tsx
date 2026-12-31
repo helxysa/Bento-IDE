@@ -15,6 +15,7 @@ export interface RoundedTmuxTabBarProps {
   readonly onSelectTab: (tabId: string) => void;
   readonly onCloseTab: (tab: TaskTabDto) => void;
   readonly onRenameTab: (tabId: string, title: string) => void;
+  readonly onSetTabTag: (tab: TaskTabDto, tag: string | null) => void;
   /** "Renomear tarefa": aba e branches juntos; devolve o erro ou null. */
   readonly onRenameTask: (tabId: string, title: string) => Promise<string | null>;
   readonly onOpenNewTab: (choice?: NewTabChoice) => void;
@@ -31,6 +32,7 @@ export function RoundedTmuxTabBar({
   onSelectTab,
   onCloseTab,
   onRenameTab,
+  onSetTabTag,
   onRenameTask,
   onOpenNewTab,
   newTabSource,
@@ -45,7 +47,7 @@ export function RoundedTmuxTabBar({
     >
       {/* Mínimo de uma aba e o "+", para as branches à direita não sumirem com as abas. */}
       <div className="flex min-w-[14rem] items-stretch">
-        <TabStrip creating={creatingTabs} revealKey={[activeTab?.id, ...tabs.map((tab) => `${tab.id}:${tab.title}`)].join('|')}>
+        <TabStrip creating={creatingTabs} revealKey={[activeTab?.id, ...tabs.map((tab) => `${tab.id}:${tab.tag}:${tab.title}`)].join('|')}>
           {tabs.map((tab) => (
             <PillTabItem
               key={tab.id}
@@ -55,6 +57,7 @@ export function RoundedTmuxTabBar({
               onSelect={() => onSelectTab(tab.id)}
               onClose={() => onCloseTab(tab)}
               onRename={(title) => onRenameTab(tab.id, title)}
+              onSetTag={(tag) => onSetTabTag(tab, tag)}
             />
           ))}
           {Array.from({ length: creatingTabs }, (_, index) => (

@@ -8,6 +8,7 @@ import { useRenameTask } from './useRenameTask';
 import { type LeftoversReview } from './useLeftoversReview';
 import { useTabClosing } from './useTabClosing';
 import { useTabShortcuts } from './useTabShortcuts';
+import { useTabTitles } from './useTabTitles';
 
 export interface TaskTabsControllerState {
   readonly tabs: ReadonlyArray<TaskTabDto>;
@@ -18,6 +19,8 @@ export interface TaskTabsControllerState {
   readonly activeFileName: string | null;
   readonly dirtyTabPendingClose: TaskTabDto | null;
   readonly loading: boolean;
+  /** O projeto terminou de abrir, troca de aba inclusa: já dá para criar a aba pedida pela lateral. */
+  readonly ready: boolean;
   /** Abas pedidas no "+" que o main ainda está criando (worktree, tmux): a barra mostra na hora. */
   readonly creatingTabs: number;
   readonly error: string | null;
@@ -27,6 +30,8 @@ export interface TaskTabsControllerState {
   readonly requestCloseTab: (tab: TaskTabDto) => Promise<void>;
   /** Só muda o nome mostrado: branch, pasta e sessão tmux continuam os mesmos. */
   readonly renameTab: (tabId: string, title: string) => Promise<void>;
+  /** Põe ou tira (null) a tag; o `feat:` escrito no nome sai junto. */
+  readonly setTabTag: (tab: { readonly id: string; readonly title: string }, tag: string | null) => Promise<void>;
   /** "Renomear tarefa": nome e branches juntos; devolve o erro (o form mostra) ou null. */
   readonly renameTask: (tabId: string, title: string) => Promise<string | null>;
   readonly confirmForceClose: () => Promise<void>;
@@ -93,7 +98,7 @@ export function useTaskTabsController(
     setActiveTabId(response.data.activeTab.id);
   }, []);
 
-  const loading = useProjectTabsBootstrap({ projectId: project.id, setTabs, setActiveTabId, setError, openNewTab, switchTab });
+  const { loading, ready } = useProjectTabsBootstrap({ projectId: project.id, setTabs, setActiveTabId, setError, openNewTab, switchTab });
   useExternalTabChanges(project.id, setTabs);
   useEffect(() => rememberProjectTabs(allTabs, activeTabId), [allTabs, activeTabId]);
 
@@ -117,14 +122,7 @@ export function useTaskTabsController(
   useTabShortcuts(tabs, switchTab, openNewTab, toggleTerminal);
 
   const clearError = useCallback(() => setError(null), []);
-  const renameTab = useCallback(async (tabId: string, title: string) => {
-    const response = await window.bentoApi.taskTabs.rename(tabId, title);
-    if (!response.ok) {
-      setError(response.error.message);
-      return;
-    }
-    setTabs((current) => current.map((tab) => (tab.id === tabId ? response.data : tab)));
-  }, []);
+  const { renameTab, setTabTag } = useTabTitles({ setTabs, setError });
   const renameTask = useRenameTask(project.id, setTabs);
   const hideViews = useCallback(async () => {
     await window.bentoApi.taskTabs.hideViews();
@@ -136,11 +134,12 @@ export function useTaskTabsController(
   return {
     tabs,
     activeTabId,
-    tabsKey: allTabs.map((tab) => `${tab.id}:${tab.title}`).join('|'),
+    tabsKey: allTabs.map((tab) => `${tab.id}:${tab.tag}:${tab.title}`).join('|'),
     activeTab: tabs.find((tab) => tab.id === activeTabId) ?? null,
     activeFileName,
     dirtyTabPendingClose: closing.dirtyTabPendingClose,
     loading,
+    ready,
     creatingTabs,
     error,
     clearError,
@@ -148,6 +147,7 @@ export function useTaskTabsController(
     switchTab,
     requestCloseTab: closing.requestCloseTab,
     renameTab,
+    setTabTag,
     renameTask,
     confirmForceClose: closing.confirmForceClose,
     cancelForceClose: closing.cancelForceClose,

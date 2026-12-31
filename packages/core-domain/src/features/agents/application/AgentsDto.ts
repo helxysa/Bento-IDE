@@ -10,6 +10,7 @@ export interface AgentNodeDto {
   readonly isRootTab: boolean;
   /** O nome da aba (o mesmo da barra de abas; renomear lá muda aqui). */
   readonly title: string;
+  readonly tag?: string | undefined;
   /** Título da conversa que o Claude deu, só com ele rodando (vai na dica do bloco). */
   readonly conversation: string | null;
   readonly status: AgentStatus;

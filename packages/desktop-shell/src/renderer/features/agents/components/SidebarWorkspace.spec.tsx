@@ -13,8 +13,11 @@ const workspace: AgentWorkspaceDto = {
 };
 const count = (html: string, part: string) => html.split(part).length - 1;
 
+const noop = () => undefined;
+const extra = { actions: { rename: async () => undefined, setTag: async () => undefined }, adding: false, onAdd: noop, onCreate: noop };
+
 const render = (expanded: boolean, value = workspace, here = 'w1') =>
-  renderToStaticMarkup(<SidebarWorkspace workspace={value} expanded={expanded} current={{ workspaceId: here, projectId: 'p1', tabId: 't1' }} memory={new Map()} onToggle={() => undefined} onSelect={() => undefined} />);
+  renderToStaticMarkup(<SidebarWorkspace {...extra} workspace={value} expanded={expanded} current={{ workspaceId: here, projectId: 'p1', tabId: 't1' }} memory={new Map()} onToggle={() => undefined} onSelect={() => undefined} />);
 
 type Props = { readonly 'data-testid'?: string; readonly onClick?: () => void; readonly children?: ReactNode };
 
@@ -77,7 +80,7 @@ describe('linha de workspace da lateral', () => {
   it('seta e nome numa peça só: o nome entra no outro workspace; no atual, abre e fecha a lista', () => {
     const calls: string[] = [];
     const clickName = (currentWorkspaceId: string) => {
-      const element = SidebarWorkspace({ workspace, expanded: false, current: { workspaceId: currentWorkspaceId, projectId: 'p1', tabId: 't1' }, memory: new Map(), onToggle: () => calls.push('lista'), onSelect: (target) => calls.push(`entra ${target.workspaceId}`) });
+      const element = SidebarWorkspace({ ...extra, workspace, expanded: false, current: { workspaceId: currentWorkspaceId, projectId: 'p1', tabId: 't1' }, memory: new Map(), onToggle: () => calls.push('lista'), onSelect: (target) => calls.push(`entra ${target.workspaceId}`) });
       find(element, 'sidebar-workspace-w1')?.onClick?.();
     };
     clickName('outro');
@@ -85,10 +88,24 @@ describe('linha de workspace da lateral', () => {
     expect(calls).toEqual(['entra w1', 'lista']);
   });
 
+  it('a linha mostra [tag] antes do nome, sem bolinha de sessão', () => {
+    const html = render(true, { ...workspace, projects: [{ ...alfa, agents: [{ ...agent, tag: 'feat' }] }] });
+    const row = html.match(/<button[^>]*sidebar-tab-t1[\s\S]*?<\/button>/)?.[0] ?? '';
+    expect(row.replaceAll('<!-- -->', '')).toContain('>[feat]</span><span class="truncate">api<');
+    expect(row).not.toContain('emerald');
+  });
+
+  it('o "+" do workspace abre o campo na pasta atual; sem projeto, fica desligado', () => {
+    expect(render(true)).toContain('data-testid="sidebar-new-tab-w1"');
+    const open = renderToStaticMarkup(<SidebarWorkspace {...extra} adding workspace={workspace} expanded current={{ workspaceId: 'w1', projectId: 'p2', tabId: null }} memory={new Map()} onToggle={noop} onSelect={noop} />);
+    expect(open).toContain('placeholder="Nome da aba em gama"');
+    expect(render(true, { ...workspace, projects: [] })).toMatch(/disabled=""[^>]*data-testid="sidebar-new-tab-w1"/);
+  });
+
   it('a dica traz conversa, branch e memória', () => {
     const MB = 1024 ** 2;
     const memory = { tabId: 't1', claude: 700 * MB, browser: 0, terminal: 0, commandTerminals: 0, commandTerminalCount: 0, detached: 0, total: 700 * MB, view: 300 * MB, all: 1000 * MB };
-    expect(tabRowHint(agent, memory, 'alfa')).toContain('aba 1 · raiz · pasta alfa');
-    expect(tabRowHint(agent, memory)).toBe('api — conversa: corrigir login\naba 1 · raiz\n1000 MB · Memória: Claude e MCPs 700 MB · Editor 300 MB');
+    expect(tabRowHint(agent, memory, 'alfa')).toContain('aba 1 · raiz · pasta alfa · Claude rodando');
+    expect(tabRowHint(agent, memory)).toBe('api — conversa: corrigir login\naba 1 · raiz · Claude rodando\n1000 MB · Memória: Claude e MCPs 700 MB · Editor 300 MB');
   });
 });

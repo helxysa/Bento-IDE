@@ -1,9 +1,11 @@
 import { type AgentWorkspaceDto, type TabMemoryDto } from '@bento/core-domain';
-import { ChevronDown, ChevronRight } from 'lucide-react';
-import { FOCUS_RING, WORKSPACE_COLOR_TONES, WorkspaceReminders, workspaceTone } from '../../../shared/ui';
+import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
+import { FOCUS_RING, TabNameInput, WORKSPACE_COLOR_TONES, WorkspaceReminders, workspaceTone } from '../../../shared/ui';
 import { lastProjectOf } from '../model/sidebarState';
 import { type AgentTarget } from '../types';
 import { SidebarProject } from './SidebarProject';
+import { type SidebarAccent, type SidebarTabActions } from './SidebarTabRow';
+import { SIDEBAR_INPUT } from './sidebarInput';
 
 export interface SidebarWorkspaceProps {
   readonly workspace: AgentWorkspaceDto;
@@ -12,12 +14,46 @@ export interface SidebarWorkspaceProps {
   readonly memory: ReadonlyMap<string, TabMemoryDto>;
   readonly onToggle: () => void;
   readonly onSelect: (target: AgentTarget) => void;
+  readonly actions: SidebarTabActions;
+  /** Campo "Nome da aba" aberto neste workspace. */
+  readonly adding: boolean;
+  readonly onAdd: () => void;
+  /** null = desistiu; `projectId` é onde a aba nasce. */
+  readonly onCreate: (projectId: string, name: string | null) => void;
 }
 
 /** Projeto que abre ao entrar pelo nome do workspace: o último usado nele, se ainda existe. */
 function projectToEnter(workspace: AgentWorkspaceDto): string | null {
   const last = lastProjectOf(workspace.workspaceId);
   return workspace.projects.some((project) => project.projectId === last) ? last : null;
+}
+
+/** Onde o "+" cria: a pasta atual; em outro workspace, a última usada ou a primeira. */
+function projectForNewTab(workspace: AgentWorkspaceDto, current: SidebarWorkspaceProps['current']) {
+  const wanted = workspace.workspaceId === current.workspaceId ? current.projectId : projectToEnter(workspace);
+  return workspace.projects.find((project) => project.projectId === wanted) ?? workspace.projects[0];
+}
+
+function AddTabButton({ workspace, onAdd }: Pick<SidebarWorkspaceProps, 'workspace' | 'onAdd'>) {
+  return (
+    <button type="button" disabled={workspace.projects.length === 0} onClick={onAdd} aria-label={`Nova aba em ${workspace.workspaceName}`} title="Nova aba" data-testid={`sidebar-new-tab-${workspace.workspaceId}`} className={`flex h-8 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-zinc-400 hover:bg-white/[0.09] hover:text-zinc-100 disabled:cursor-default disabled:opacity-40 ${FOCUS_RING}`}>
+      <Plus size={12} strokeWidth={1.6} />
+    </button>
+  );
+}
+
+function NewTabField({ workspace, current, onCreate }: Pick<SidebarWorkspaceProps, 'workspace' | 'current' | 'onCreate'>) {
+  const target = projectForNewTab(workspace, current);
+  if (!target) {
+    return null;
+  }
+  const where = workspace.projects.length > 1 ? ` em ${target.projectName}` : '';
+  return (
+    <li className="flex h-8 items-center pl-[42px] pr-2">
+      {/* Só Enter cria: a pré-carga por hover tira o foco por um instante. */}
+      <TabNameInput initial="" label={`Nome da aba nova${where}`} placeholder={`Nome da aba${where}`} testId={`sidebar-new-tab-name-${workspace.workspaceId}`} className={SIDEBAR_INPUT} confirmOnBlur={false} onDone={(name) => onCreate(target.projectId, name)} />
+    </li>
+  );
 }
 
 /** A aba atual está à vista: senão é a linha do workspace que diz onde a pessoa está. */
@@ -35,7 +71,22 @@ function ArrowButton({ workspaceId, workspaceName, expanded, onToggle }: { reado
   );
 }
 
-export function SidebarWorkspace({ workspace, expanded, current, memory, onToggle, onSelect }: SidebarWorkspaceProps) {
+type WorkspaceTabsProps = Pick<SidebarWorkspaceProps, 'workspace' | 'current' | 'memory' | 'actions' | 'adding' | 'onCreate' | 'onSelect'> & { readonly accent: SidebarAccent };
+
+function WorkspaceTabs({ workspace, current, memory, actions, accent, adding, onCreate, onSelect }: WorkspaceTabsProps) {
+  const { workspaceId } = workspace;
+  const here = workspaceId === current.workspaceId;
+  return (
+    <ul>
+      {workspace.projects.map((project) => (
+        <SidebarProject actions={actions} key={project.projectId} project={project} grouped={workspace.projects.length > 1} currentProject={here && project.projectId === current.projectId} currentTabId={current.tabId} accent={accent} memory={memory} onSelect={(tabId) => onSelect({ workspaceId, projectId: project.projectId, tabId })} />
+      ))}
+      {adding ? <NewTabField workspace={workspace} current={current} onCreate={onCreate} /> : null}
+    </ul>
+  );
+}
+
+export function SidebarWorkspace({ workspace, expanded, current, memory, onToggle, onSelect, actions, adding, onAdd, onCreate }: SidebarWorkspaceProps) {
   const { workspaceId, workspaceName } = workspace;
   const here = workspaceId === current.workspaceId;
   const enter = () => onSelect({ workspaceId, projectId: projectToEnter(workspace), tabId: null });
@@ -53,14 +104,9 @@ export function SidebarWorkspace({ workspace, expanded, current, memory, onToggl
           </button>
         </div>
         <WorkspaceReminders workspaceId={workspaceId} workspaceName={workspaceName} reminders={workspace.reminders} testIdPrefix="sidebar-" quiet />
+        <AddTabButton workspace={workspace} onAdd={onAdd} />
       </div>
-      {expanded ? (
-        <ul>
-          {workspace.projects.map((project) => (
-            <SidebarProject key={project.projectId} project={project} grouped={workspace.projects.length > 1} currentProject={here && project.projectId === current.projectId} currentTabId={current.tabId} accent={accent} memory={memory} onSelect={(tabId) => onSelect({ workspaceId, projectId: project.projectId, tabId })} />
-          ))}
-        </ul>
-      ) : null}
+      {expanded ? <WorkspaceTabs workspace={workspace} current={current} memory={memory} actions={actions} accent={accent} adding={adding} onCreate={onCreate} onSelect={onSelect} /> : null}
     </li>
   );
 }
