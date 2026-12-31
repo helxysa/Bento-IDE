@@ -1,9 +1,10 @@
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain, nativeTheme } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, type WebContents } from 'electron';
 import { WINDOW_CONTROLS_IPC_CHANNELS } from '../../shared/contracts/window-controls-ipc';
 import { buildAppRelease } from './buildAppRelease';
 import { buildAppUpdate } from './buildAppUpdate';
 import { MainContainer } from './MainContainer';
+import { childGone, watchViewCrash } from './viewCrashRecovery';
 
 let activeMainWindow: BrowserWindow | null = null;
 
@@ -28,6 +29,36 @@ function registerWindowControlsIpc(): void {
   ipcMain.handle(WINDOW_CONTROLS_IPC_CHANNELS.CLOSE, () => {
     const win = BrowserWindow.getFocusedWindow() ?? activeMainWindow;
     win?.close();
+  });
+}
+
+/** Aviso nativo: a tela que caiu pode ser a própria janela, que não desenharia mais nada. */
+function warnViewDown(): void {
+  const options = {
+    type: 'warning' as const,
+    message: 'Uma tela do Bento caiu várias vezes seguidas',
+    detail: 'Ela não será recarregada de novo. Feche e abra o Bento; os terminais e o Claude continuam rodando.',
+    buttons: ['Fechar o Bento', 'Agora não']
+  };
+  const owner = activeMainWindow && !activeMainWindow.isDestroyed() ? activeMainWindow : null;
+  // A janela não tem moldura: se foi ela que caiu, este botão é a saída.
+  void (owner ? dialog.showMessageBox(owner, options) : dialog.showMessageBox(options)).then(({ response }) => {
+    if (response === 0) {
+      app.quit();
+    }
+  });
+}
+
+function recoverCrashedView(contents: WebContents): void {
+  watchViewCrash(contents, {
+    log: (details) => {
+      const screen = contents.id === activeMainWindow?.webContents.id ? 'window' : 'view';
+      container.logger.error({ scope: 'main-process', event: 'view.gone', message: `Tela caiu: ${details.reason}`, details: { ...details, screen } });
+    },
+    // Fora do próprio evento de queda, e só se a tela ainda existir.
+    reload: () => setImmediate(() => !contents.isDestroyed() && contents.reload()),
+    warn: warnViewDown,
+    now: () => Date.now()
   });
 }
 
@@ -88,6 +119,14 @@ process.on('unhandledRejection', (reason) => {
     error: reason
   });
 });
+
+app.on('web-contents-created', (_event, contents) => recoverCrashedView(contents));
+
+app.on('child-process-gone', (_event, details) =>
+  childGone(details, (entry) =>
+    container.logger.error({ scope: 'main-process', event: 'child.gone', message: `Processo filho caiu: ${entry.type} (${entry.reason})`, details: { ...entry } })
+  )
+);
 
 void app.whenReady().then(() => {
   container.logger.timing('app.ready', process.uptime() * 1000);
