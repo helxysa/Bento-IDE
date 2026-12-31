@@ -156,6 +156,11 @@ jobs:
       # Editor (Theia) e extensões do VS Code embutidas.
       - name: Build do Theia
         run: yarn build:ide
+      # Os cartões do editor num Chromium sem janela: sobreposição ou largura errada barra a Release (R94).
+      - name: Chromium da conferência
+        run: yarn playwright install --with-deps --only-shell chromium
+      - name: Geometria dos cartões
+        run: yarn ci:check-cards
       # App Electron (main, preload e telas).
       - name: Build do app
         run: yarn build

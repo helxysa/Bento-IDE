@@ -1,3 +1,4 @@
+import { type WorkspaceColor } from '@bento/core-domain';
 import { type TabShortcut } from '../keyboard/tabShortcuts';
 import {
   type OpenTaskTabInput,
@@ -24,6 +25,7 @@ export const TASK_TAB_IPC_CHANNELS = {
   CAPTURE_VIEW: 'bento:task-tabs:capture-view',
   SET_RIGHT_INSET: 'bento:task-tabs:set-right-inset',
   SET_LEFT_INSET: 'bento:task-tabs:set-left-inset',
+  TAB_ACCENT: 'bento:task-tabs:tab-accent',
   SET_VIEW_COVERED: 'bento:task-tabs:set-view-covered',
   ACTIVE_FILE_CHANGED: 'bento:task-tabs:active-file-changed',
   TAB_SHORTCUT: 'bento:task-tabs:tab-shortcut',
@@ -127,6 +129,8 @@ export interface TaskTabsBridgeApi {
   captureView(): Promise<IpcResponse<string | null>>;
   setRightInset(widthPx: number): Promise<IpcResponse<void>>;
   setLeftInset(widthPx: number): Promise<IpcResponse<void>>;
+  /** Cor do workspace na view da aba (borda em foco e aba ativa). */
+  setAccent(tabId: string, color: WorkspaceColor | null): Promise<IpcResponse<void>>;
   /** Menu, modal ou Quadro por cima: a view da aba ativa fica escondida até liberar. */
   setViewCovered(covered: boolean): Promise<IpcResponse<void>>;
   toggleTerminal(): Promise<IpcResponse<void>>;

@@ -5,7 +5,7 @@ const scopes = DRACULA_THEME.tokenColors.flatMap((color) => color.scope.split(',
 
 describe('tema Dracula do editor', () => {
   it('fundo do editor é o fundo do app', () => {
-    expect(BENTO_EDITOR_BACKGROUND).toBe('#181a1f');
+    expect(BENTO_EDITOR_BACKGROUND).toBe('#151619');
     expect(DRACULA_THEME.colors['editor.background']).toBe(BENTO_EDITOR_BACKGROUND);
   });
 

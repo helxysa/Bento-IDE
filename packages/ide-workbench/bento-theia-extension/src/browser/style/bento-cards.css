@@ -1,0 +1,50 @@
+/*
+ * Cartões: cada área de trabalho (explorador, editor, painel de baixo, CLI) com borda e raio sobre o
+ * fundo. A folga entre elas vem do `BentoCardsContribution`; aqui só o respiro em volta. Sem sombra,
+ * desfoque ou transição (FF-90).
+ */
+html,
+body,
+#theia-app-shell,
+#theia-left-right-split-panel,
+#theia-bottom-split-panel {
+  background-color: #0c0d0f;
+}
+
+#theia-left-right-split-panel {
+  padding: 8px;
+}
+
+/* A barra de ícones fica fora do cartão. */
+#theia-left-content-panel > .lm-BoxPanel-child:not(.theia-app-sidebar-container),
+#theia-right-content-panel > .lm-BoxPanel-child:not(.theia-app-sidebar-container),
+#theia-main-content-panel,
+#theia-bottom-content-panel {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--bento-radius-md);
+  background-color: var(--bento-surface-base);
+  overflow: hidden;
+}
+
+/* Área principal sem abas: só o fundo, sem cartão vazio. */
+#theia-main-content-panel:not(:has(.lm-TabBar-tab)) {
+  border-width: 0;
+  background-color: transparent;
+}
+
+#theia-left-right-split-panel > .lm-SplitPanel-handle::after,
+#theia-bottom-split-panel > .lm-SplitPanel-handle::after {
+  background-color: transparent;
+}
+
+/* A cor do workspace (posta pelo app em `--bento-accent`) marca o cartão em foco e a aba ativa. */
+:root {
+  --theia-tab-activeBorderTop: var(--bento-accent, rgba(167, 139, 250, 0.7)) !important;
+}
+
+#theia-left-content-panel > .lm-BoxPanel-child:not(.theia-app-sidebar-container):focus-within,
+#theia-right-content-panel > .lm-BoxPanel-child:not(.theia-app-sidebar-container):focus-within,
+#theia-main-content-panel:focus-within,
+#theia-bottom-content-panel:focus-within {
+  border-color: var(--bento-accent, rgba(167, 139, 250, 0.7));
+}

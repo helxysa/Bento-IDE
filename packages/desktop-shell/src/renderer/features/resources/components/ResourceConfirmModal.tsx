@@ -44,8 +44,8 @@ export function ResourceConfirmModal({ confirmation, onCancel }: { readonly conf
       }}
       className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4"
     >
-      <div onClick={(event) => event.stopPropagation()} className="w-full max-w-md overflow-hidden rounded-md border border-white/[0.14] bg-[#181a1f] text-[11px] shadow-2xl">
-        <header className="flex h-7 items-center gap-1 border-b border-white/[0.08] bg-[#1b1d23] px-1">
+      <div onClick={(event) => event.stopPropagation()} className="w-full max-w-md overflow-hidden rounded-md border border-white/[0.14] bg-cartao text-[11px] shadow-2xl">
+        <header className="flex h-7 items-center gap-1 border-b border-white/[0.08] bg-cartao px-1">
           <span className="flex h-5 shrink-0 items-center rounded-md bg-violet-300 px-2 font-medium text-zinc-900">{confirmation.title}</span>
           <span className="min-w-0 flex-1 truncate px-2 font-mono text-[10.5px] text-zinc-300">{confirmation.target}</span>
           <button type="button" aria-label="Cancelar" onClick={onCancel} className={`h-5 w-5 shrink-0 cursor-pointer rounded-md text-zinc-500 hover:text-zinc-100 ${FOCUS_RING}`}>

@@ -53,9 +53,9 @@ export function ToolsSettingsModal({ open, onClose }: ToolsSettingsModalProps) {
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[min(84vh,calc(100vh-2rem))] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-white/[0.14] bg-[#181a1f] text-xs shadow-2xl"
+        className="flex max-h-[min(84vh,calc(100vh-2rem))] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-white/[0.14] bg-cartao text-xs shadow-2xl"
       >
-        <header className="flex h-7 shrink-0 items-stretch border-b border-white/[0.08] bg-[#1b1d23] text-[11px]">
+        <header className="flex h-7 shrink-0 items-stretch border-b border-white/[0.08] bg-cartao text-[11px]">
           <span className="flex shrink-0 items-center bg-violet-300 px-2.5 font-medium text-zinc-900">Ferramentas</span>
           <span className="flex flex-1 items-center px-2.5 text-zinc-400">Servidores MCP do Claude do Bento{versionLabel}</span>
           <button

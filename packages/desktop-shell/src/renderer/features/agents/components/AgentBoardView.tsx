@@ -33,7 +33,7 @@ export function AgentBoardView({ workspaceId, overview, onSelect }: AgentBoardVi
         onSceneChange={store.scheduleSave}
       />
       {store.saveError ? (
-        <p role="alert" className="absolute bottom-2 left-2 rounded-md border border-white/[0.08] bg-[#1b1d23] px-2 py-1 text-rose-300">
+        <p role="alert" className="absolute bottom-2 left-2 rounded-md border border-white/[0.08] bg-cartao px-2 py-1 text-rose-300">
           {store.saveError}
         </p>
       ) : null}

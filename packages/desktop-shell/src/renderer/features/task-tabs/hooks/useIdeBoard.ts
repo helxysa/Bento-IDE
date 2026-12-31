@@ -24,6 +24,7 @@ export function useIdeBoard({ activeTabId, switchTab }: IdeBoardController) {
 
   const toggle = useCallback(() => setOpen((value) => !value), []);
   const close = useCallback(() => setOpen(false), []);
+  const show = useCallback(() => setOpen(true), []);
 
-  return { open, toggle, close, switchTab: switchTabClosingBoard };
+  return { open, toggle, close, show, switchTab: switchTabClosingBoard };
 }

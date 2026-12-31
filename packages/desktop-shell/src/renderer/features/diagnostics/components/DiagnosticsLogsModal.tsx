@@ -43,7 +43,7 @@ function LogEntryCard({ entry }: { readonly entry: DiagnosticLogEntry }) {
       </div>
       <p className="mt-1.5 text-xs leading-relaxed text-zinc-200">{entry.message}</p>
       {entry.details ? (
-        <pre className="mt-2 overflow-x-auto rounded-lg border border-white/[0.06] bg-[#14161b] p-2 font-mono text-[10px] text-zinc-400">
+        <pre className="mt-2 overflow-x-auto rounded-lg border border-white/[0.06] bg-barra p-2 font-mono text-[10px] text-zinc-400">
           {JSON.stringify(entry.details, null, 2)}
         </pre>
       ) : null}
@@ -52,7 +52,7 @@ function LogEntryCard({ entry }: { readonly entry: DiagnosticLogEntry }) {
           <summary className="cursor-pointer text-[10px] text-zinc-500 hover:text-zinc-300">
             Ver stack trace
           </summary>
-          <pre className="mt-1 overflow-x-auto rounded-lg border border-white/[0.06] bg-[#14161b] p-2 font-mono text-[10px] text-rose-300/80">
+          <pre className="mt-1 overflow-x-auto rounded-lg border border-white/[0.06] bg-barra p-2 font-mono text-[10px] text-rose-300/80">
             {entry.stack}
           </pre>
         </details>
@@ -84,7 +84,7 @@ export function DiagnosticsLogsModal({ open, onClose }: DiagnosticsLogsModalProp
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-[#1e2026] shadow-2xl"
+        className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-controle shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3.5">
           <div className="min-w-0">
@@ -102,7 +102,7 @@ export function DiagnosticsLogsModal({ open, onClose }: DiagnosticsLogsModalProp
           <IconCloseButton label="Fechar logs" onClick={onClose} />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-[#1b1d23] px-5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-cartao px-5 py-2.5">
           <div className="flex items-center gap-1">
             {FILTER_OPTIONS.map((opt) => (
               <button

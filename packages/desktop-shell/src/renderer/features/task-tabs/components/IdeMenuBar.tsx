@@ -150,7 +150,7 @@ export function IdeMenuBar(actions: IdeMenuActions) {
             {isOpen ? (
               <div
                 role="menu"
-                className="absolute left-0 top-7 z-50 w-52 rounded-xl border border-white/[0.1] bg-[#22252d] p-1 shadow-2xl"
+                className="absolute left-0 top-7 z-50 w-52 rounded-xl border border-white/[0.1] bg-controle p-1 shadow-2xl"
               >
                 {group.items.map((item) => (
                   <button

@@ -44,16 +44,14 @@ describe('lembretes do workspace (R79)', () => {
   });
 });
 
-describe('etiqueta de lembretes discreta na lateral (R89)', () => {
-  const render = (quiet: boolean, reminders: WorkspaceReminder[]) =>
-    renderToStaticMarkup(<WorkspaceReminders workspaceId="w" workspaceName="Um" reminders={reminders} quiet={quiet} />);
+describe('etiqueta de lembretes na lateral (R89)', () => {
+  const render = (buttonSize?: string) =>
+    renderToStaticMarkup(<WorkspaceReminders workspaceId="w" workspaceName="Um" reminders={[]} {...(buttonSize ? { buttonSize } : {})} />);
 
-  it('sem lembrete aberto some por opacidade (o Tab continua chegando); com aberto fica à vista', () => {
-    for (const idle of [[], [reminder('velho', { done: true })]]) {
-      expect(render(true, idle)).toMatch(/opacity-0[^"]*focus-within:opacity-100/);
-    }
-    expect(render(true, [reminder('aberto')])).not.toContain('opacity-0');
-    expect(render(false, [])).not.toContain('opacity-0');
-    expect(render(true, [])).not.toMatch(/class="[^"]*\b(hidden|invisible)\b/);
+  it('sempre à vista; na linha usa o tamanho dela e não invade o vizinho', () => {
+    expect(render('h-8 w-6')).not.toContain('opacity-0');
+    expect(render('h-8 w-6')).toMatch(/h-8 w-6/);
+    expect(render('h-8 w-6')).not.toContain('before:-inset');
+    expect(render()).toContain('before:-inset-1');
   });
 });

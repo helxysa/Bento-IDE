@@ -25,7 +25,7 @@ function summaryOf(skills: ProjectSkillsDto | null): string {
 function SkillRow({ skill, busy, onInstall, onRemove }: { readonly skill: ProjectSkillDto; readonly busy: boolean; readonly onInstall: () => void; readonly onRemove: () => void }) {
   const action = primaryActionOf(skill);
   return (
-    <li data-testid={`skill-row-${skill.name}`} className="flex items-start gap-3 rounded-md border border-white/[0.08] bg-[#1b1d23] px-3 py-2">
+    <li data-testid={`skill-row-${skill.name}`} className="flex items-start gap-3 rounded-md border border-white/[0.08] bg-cartao px-3 py-2">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="font-mono text-[10.5px] text-zinc-100">{skill.name}</span>
@@ -57,8 +57,8 @@ export function SkillsPanel({ skills, error, pending, onClose, onInstall, onRemo
   const busy = pending !== null;
   return (
     <div role="dialog" aria-modal="true" aria-label="Skills do Bento" data-testid="skills-panel" onClick={onClose} className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div onClick={(event) => event.stopPropagation()} className="flex max-h-[80vh] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-white/[0.14] bg-[#181a1f] text-[11px] shadow-2xl">
-        <header className="flex h-7 shrink-0 items-center gap-1 border-b border-white/[0.08] bg-[#1b1d23] px-1">
+      <div onClick={(event) => event.stopPropagation()} className="flex max-h-[80vh] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-white/[0.14] bg-cartao text-[11px] shadow-2xl">
+        <header className="flex h-7 shrink-0 items-center gap-1 border-b border-white/[0.08] bg-cartao px-1">
           <span className="flex h-5 shrink-0 items-center rounded-md bg-violet-300 px-2 font-medium text-zinc-900">Skills</span>
           <span className="min-w-0 flex-1 truncate px-2 text-zinc-300" data-testid="skills-summary">
             {summaryOf(skills)}

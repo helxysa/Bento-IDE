@@ -80,7 +80,7 @@ function ContainersPart({ docker, now, ...actions }: { readonly docker: DockerRe
       ) : null}
       {docker.groups.length === 0 ? <p className="px-1 text-zinc-500">Nenhum container deste projeto</p> : null}
       {docker.groups.map((group) => (
-        <section key={`${group.kind}:${group.label ?? ''}`} className="rounded-md border border-white/[0.08] bg-[#1b1d23]">
+        <section key={`${group.kind}:${group.label ?? ''}`} className="rounded-md border border-white/[0.08] bg-cartao">
           <h4 className="border-b border-white/[0.08] px-2.5 py-1.5 font-medium text-zinc-300">{groupTitle(group)}</h4>
           <ul className="divide-y divide-white/[0.08]">
             {group.containers.map((container) => (

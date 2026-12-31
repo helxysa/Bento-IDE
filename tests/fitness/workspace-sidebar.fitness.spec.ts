@@ -18,7 +18,7 @@ describe('FF-85: lateral de Workspaces no lugar do modal (R89)', () => {
   });
 
   it('cada botão de linha tem 32px de altura, e a seta 32px de largura', () => {
-    const files = ['SidebarWorkspace.tsx', 'SidebarProject.tsx', 'SidebarTabRow.tsx', 'WorkspaceSidebar.tsx'];
+    const files = ['SidebarWorkspace.tsx', 'SidebarWorkspaceActions.tsx', 'SidebarProject.tsx', 'SidebarTabRow.tsx', 'WorkspaceSidebar.tsx'];
     const source = files.map((file) => read(`renderer/features/agents/components/${file}`)).join('\n');
     for (const testId of ['sidebar-expand-', 'sidebar-workspace-', 'sidebar-project-', 'sidebar-tab-', 'sidebar-show-all']) {
       // O `className` do mesmo <button> que leva o test id.

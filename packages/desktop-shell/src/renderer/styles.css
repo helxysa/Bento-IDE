@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+/* Cores de fundo do app (system design): na tela só pelo nome, ex. `bg-cartao` (FF-18). */
+@theme {
+  --color-fundo: #0c0d0f;
+  --color-barra: #101113;
+  --color-cartao: #151619;
+  --color-controle: #1a1b1f;
+  --color-linha: #222327;
+}
+
 @layer base {
   :root {
     color-scheme: dark;
@@ -7,7 +16,7 @@
 
   body {
     font-family: "Inter", "Ubuntu", system-ui, -apple-system, sans-serif;
-    background-color: #181a1f;
+    background-color: #0c0d0f;
     color: #e4e6eb;
   }
 

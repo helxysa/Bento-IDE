@@ -84,7 +84,7 @@ export function NewTabBranchMenu({ source, onOpenNewTab }: NewTabBranchMenuProps
           style={{ left: position.left, top: position.top }}
           role="menu"
           data-testid="new-tab-branch-menu"
-          className="fixed z-[100] min-w-[180px] rounded-xl border border-white/[0.1] bg-[#1e2026] p-1 shadow-2xl"
+          className="fixed z-[100] min-w-[180px] rounded-xl border border-white/[0.1] bg-controle p-1 shadow-2xl"
         >
           {repositories.length > 0 ? (
             <li>

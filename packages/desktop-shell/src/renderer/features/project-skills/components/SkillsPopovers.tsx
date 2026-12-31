@@ -1,6 +1,6 @@
 import { SkillButton } from './SkillButton';
 
-const POPOVER = 'absolute right-0 top-full z-50 mt-1 w-[22rem] rounded-md border border-white/[0.14] bg-[#181a1f] p-2.5 text-[11px] shadow-2xl';
+const POPOVER = 'absolute right-0 top-full z-50 mt-1 w-[22rem] rounded-md border border-white/[0.14] bg-cartao p-2.5 text-[11px] shadow-2xl';
 
 export interface SkillsOfferProps {
   /** Faltam só estas num projeto que já tem alguma; vazio = projeto sem nenhuma. */

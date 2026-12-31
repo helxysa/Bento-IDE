@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft } from 'lucide-react';
-import { type ServersDto } from '@bento/core-domain';
-import { ConfirmDialog, useCoverView, useResizeFromRight } from '../../../shared/ui';
-import { PANEL_LIMITS, usePanelWidth } from '../hooks/usePanelWidth';
+import { ConfirmDialog, useCoverView } from '../../../shared/ui';
+import { usePanelWidth } from '../hooks/usePanelWidth';
 import { type PendingAction, useServerActions } from '../hooks/useServerActions';
 import { useServersList } from '../hooks/useServersList';
-import { PANEL_BUTTON } from './ServerRow';
+import { confirmText } from '../model/panelItems';
+import { CollapsedStrip } from './CollapsedStrip';
 import { ServersList } from './ServersList';
 
 export interface ServersPanelProps {
@@ -13,6 +12,8 @@ export interface ServersPanelProps {
   readonly projectId: string;
   readonly activeTabId: string | null;
   readonly tabsKey: string;
+  /** Cor do workspace, para marcar a aba aberta. */
+  readonly color: string | undefined;
   /** Largura que o chat ocupa na mesma área. */
   readonly takenPx: number;
   /** Espaço que o painel pede à direita, para a view do editor encolher. */
@@ -22,12 +23,12 @@ export interface ServersPanelProps {
 }
 
 /** Faixa à direita com os servidores do projeto. */
-export function ServersPanel({ workspaceId, projectId, activeTabId, tabsKey, takenPx, onInset, onShowTab }: ServersPanelProps) {
-  const { rootRef, open, overlay, widthPx, setOpen, setWidth } = usePanelWidth(onInset, takenPx);
+export function ServersPanel({ workspaceId, projectId, activeTabId, tabsKey, color, takenPx, onInset, onShowTab }: ServersPanelProps) {
+  const { rootRef, open, overlay, setOpen } = usePanelWidth(onInset, takenPx);
+  const [collapsed, toggleExpanded] = useCollapsed();
   const [paused, setPaused] = useState(false);
   const { list, failed, refresh } = useServersList({ workspaceId, projectId, open, tabsKey, paused });
   const actions = useServerActions(list, { activeTabId, refresh, onShowTab });
-  const startResize = useResizeFromRight(PANEL_LIMITS, setWidth);
   const confirming = actions.pending !== null;
   useCoverView(confirming);
   useEffect(() => setPaused(confirming), [confirming]);
@@ -39,14 +40,16 @@ export function ServersPanel({ workspaceId, projectId, activeTabId, tabsKey, tak
       {open ? (
         <aside
           aria-label="Servidores"
-          style={{ width: `${widthPx}px` }}
-          className={`flex h-full flex-col border-l border-white/[0.08] bg-[#181a1f] ${overlay ? 'absolute inset-y-0 right-0 z-20' : 'relative'}`}
+          className={`flex h-full w-56 flex-col border-l border-white/[0.08] bg-barra text-[11px] ${overlay ? 'absolute inset-y-0 right-0 z-20' : 'relative'}`}
         >
-          <div role="separator" aria-orientation="vertical" aria-label="Redimensionar o painel de servidores" onMouseDown={startResize} className="absolute inset-y-0 -left-0.5 z-10 w-1.5 cursor-col-resize hover:bg-violet-400/40" />
           <ServersList
             list={list}
             failed={failed}
             activeTabId={activeTabId}
+            color={color ?? null}
+            collapsed={collapsed}
+            onToggleExpanded={toggleExpanded}
+            onShowTab={(tabId) => void onShowTab(tabId)}
             errors={actions.errors}
             onToggle={actions.toggle}
             onRestart={actions.restart}
@@ -61,39 +64,13 @@ export function ServersPanel({ workspaceId, projectId, activeTabId, tabsKey, tak
   );
 }
 
-function CollapsedStrip({ list, failed, onExpand }: { readonly list: ServersDto | null; readonly failed: boolean; readonly onExpand: () => void }) {
-  const count = list?.items.filter((item) => item.pid !== null).length ?? 0;
-  const unseen = list?.items.some((item) => item.unseen) ?? false;
-  return (
-    <div className="flex h-full w-8 flex-col items-center gap-1 border-l border-white/[0.08] bg-[#1b1d23] pt-1.5">
-      <button type="button" className={`relative ${PANEL_BUTTON}`} aria-label="Abrir o painel de servidores" title={stripHint(list, count, failed)} onClick={onExpand}>
-        <ChevronLeft size={12} strokeWidth={1.6} />
-        {unseen ? <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-violet-300" /> : null}
-      </button>
-      {count > 0 ? <span className="text-[11px] text-zinc-500">{count}</span> : null}
-    </div>
-  );
-}
-
-function stripHint(list: ServersDto | null, count: number, failed: boolean): string {
-  if (!list) {
-    return failed ? 'Servidores: não deu para conferir' : 'Servidores';
-  }
-  const time = new Date(list.readAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  return `Servidores: ${count} ligados às ${time}${failed ? ' (a última leitura falhou)' : ''}`;
+/** Quais servidores estão com as abas escondidas. */
+function useCollapsed() {
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (id: string) => setCollapsed((current) => new Set(current.has(id) ? [...current].filter((item) => item !== id) : [...current, id]));
+  return [collapsed, toggle] as const;
 }
 
 function ConfirmServerAction({ pending, onConfirm, onCancel }: { readonly pending: PendingAction | null; readonly onConfirm: () => void; readonly onCancel: () => void }) {
-  const tabs = pending?.item.tabs.map((tab) => tab.title).join(', ');
-  const verb = pending?.kind === 'restart' ? 'Reiniciar' : 'Desligar';
-  return (
-    <ConfirmDialog
-      open={pending !== null}
-      title={`${verb} "${pending?.item.title ?? ''}"?`}
-      description={pending?.item.orphan || !tabs ? 'A aba que subiu este servidor já fechou ou não foi identificada.' : `Usado por ${tabs}.`}
-      confirmLabel={verb}
-      onConfirm={onConfirm}
-      onCancel={onCancel}
-    />
-  );
+  return <ConfirmDialog open={pending !== null} {...confirmText(pending)} onConfirm={onConfirm} onCancel={onCancel} />;
 }

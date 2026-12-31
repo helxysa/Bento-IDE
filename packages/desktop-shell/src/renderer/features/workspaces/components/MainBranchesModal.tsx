@@ -84,7 +84,7 @@ export function MainBranchesModal({ target, onSaved, onClose }: MainBranchesModa
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className={`w-full ${repos.repositories.length > 0 ? 'max-w-xl' : 'max-w-md'} rounded-2xl border border-white/[0.1] bg-[#1e2026] shadow-2xl`}
+        className={`w-full ${repos.repositories.length > 0 ? 'max-w-xl' : 'max-w-md'} rounded-2xl border border-white/[0.1] bg-controle shadow-2xl`}
       >
         <div className="px-5 pb-2 pt-4">
           <h2 className="text-sm font-semibold text-zinc-100">Branches principais</h2>

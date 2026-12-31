@@ -19,7 +19,7 @@ export function IdeMainArea({ workspace, boardOpen, onSelectAgent, error, onClea
   useCoverView(!boardOpen && error !== null);
   if (boardOpen) {
     return (
-      <main className="relative min-w-0 flex-1 bg-[#181a1f]">
+      <main className="relative min-w-0 flex-1 bg-fundo">
         <AgentBoardPanel workspace={workspace} onSelect={onSelectAgent} />
       </main>
     );

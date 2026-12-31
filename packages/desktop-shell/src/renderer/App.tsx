@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useRef, useState } from 'react';
-import { type ProjectDto, type WorkspaceDto } from '@bento/core-domain';
+import { type ProjectDto, type WorkspaceColor, type WorkspaceDto } from '@bento/core-domain';
 import {
   AgentBoardPage,
   AgentBoardRouteContext,
@@ -21,6 +21,13 @@ interface FocusRequest {
   readonly tabId: string;
   readonly nonce: number;
   readonly showCli?: boolean;
+}
+
+/** Sem cor, o campo não existe no workspace. */
+function withColor(workspace: WorkspaceDto, color: WorkspaceColor | null): WorkspaceDto {
+  const copy: { -readonly [K in keyof WorkspaceDto]: WorkspaceDto[K] } = { ...workspace };
+  delete copy.color;
+  return color ? { ...copy, color } : copy;
 }
 
 export function App() {
@@ -56,6 +63,16 @@ export function App() {
     [agentNavigation]
   );
   const clearFocus = useCallback(() => setFocusRequest(null), []);
+  const [boardRequest, setBoardRequest] = useState<string | null>(null);
+  const openBoardIn = useCallback((workspaceId: string, projectId: string | null) => {
+    setBoardRequest(workspaceId);
+    void openAgent({ workspaceId, projectId, tabId: null, showCli: false });
+  }, [openAgent]);
+  const clearBoardRequest = useCallback(() => setBoardRequest(null), []);
+  // A cor trocada na lateral vale já na barra da tela, sem reabrir o projeto.
+  const recolor = useCallback((workspaceId: string, color: WorkspaceColor | null) => {
+    setActiveSession((current) => (current?.workspace.id === workspaceId ? { ...current, workspace: withColor(current.workspace, color) } : current));
+  }, []);
   // Depois do "Reiniciar agora" da versão nova, volta ao mesmo workspace, projeto e aba.
   useRestartPlace(useCallback((place) => void openAgent({ ...place, showCli: false }), [openAgent]));
 
@@ -87,6 +104,10 @@ export function App() {
           focusRequest={focusRequest}
           onFocusHandled={clearFocus}
           onOpenAgent={(target) => void openAgent(target)}
+          onOpenBoardIn={openBoardIn}
+          boardRequest={boardRequest}
+          onBoardShown={clearBoardRequest}
+          onColorChanged={recolor}
         />
       </IdeViewCover>
     );

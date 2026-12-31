@@ -2,7 +2,7 @@
 .bento-markdown {
   height: 100%;
   overflow: auto;
-  background: #181a1f;
+  background: #151619;
   outline: none;
 }
 
@@ -107,7 +107,7 @@
   overflow-x: auto;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 6px;
-  background: #1b1d23;
+  background: #101113;
 }
 
 .bento-markdown-body pre code {
@@ -148,7 +148,7 @@
 .bento-markdown-body th {
   font-weight: 500;
   color: #e4e4e7;
-  background: #1b1d23;
+  background: #101113;
 }
 
 .bento-markdown-body img {

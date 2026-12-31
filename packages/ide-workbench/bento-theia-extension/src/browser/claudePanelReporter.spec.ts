@@ -5,7 +5,7 @@ import { ClaudePanelReporter, type ClaudePanelView } from './claudePanelReporter
 describe('avisos do painel do CLI', () => {
   let resized: () => void = () => undefined;
   const sent: unknown[] = [];
-  const panel = { collapsed: false, width: 500, window: 1500 };
+  const panel = { collapsed: false, width: 500, window: 1500, empty: false };
   const listeners = new Map<string, (event?: unknown) => void>();
   const view: ClaudePanelView = {
     node: () => ({}) as HTMLElement,
@@ -15,6 +15,7 @@ describe('avisos do painel do CLI', () => {
     hide: () => undefined,
     windowWidth: () => panel.window,
     leftWidth: () => 0,
+    mainEmpty: () => panel.empty,
     resize: (width) => (panel.width = width)
   };
   const handle = { target: { closest: () => ({}) } };
@@ -24,7 +25,7 @@ describe('avisos do painel do CLI', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     sent.length = 0;
-    Object.assign(panel, { collapsed: false, width: 500, window: 1500 });
+    Object.assign(panel, { collapsed: false, width: 500, window: 1500, empty: false });
     vi.stubGlobal('window', { addEventListener: (name: string, listener: () => void) => listeners.set(name, listener), setTimeout, clearTimeout });
     vi.stubGlobal('ResizeObserver', class {
       public constructor(callback: () => void) {
@@ -142,5 +143,28 @@ describe('avisos do painel do CLI', () => {
     listeners.get('beforeunload')!();
     target.closed();
     expect(sent).toEqual([]);
+  });
+
+  it('área vazia: o CLI ocupa tudo, sem gravar; com um arquivo, volta à escolhida', async () => {
+    const target = await open(500);
+    panel.empty = true;
+    target.areasChanged();
+    expect(panel.width).toBe(1500);
+    resized();
+    await settle();
+    panel.empty = false;
+    target.areasChanged();
+    expect([panel.width, sent]).toEqual([500, []]);
+  });
+
+  it('área vazia: arrastar não grava e o CLI volta a ocupar tudo', async () => {
+    const target = await open(500);
+    panel.empty = true;
+    target.areasChanged();
+    listeners.get('pointerdown')!(handle);
+    panel.width = 700;
+    listeners.get('pointerup')!();
+    await settle();
+    expect([sent, panel.width]).toEqual([[], 1500]);
   });
 });

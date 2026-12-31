@@ -8,6 +8,8 @@ export interface AgentsOverviewState {
   readonly overview: AgentsOverviewDto | null;
   readonly error: string | null;
   readonly loading: boolean;
+  /** Relê a lista agora. */
+  readonly refresh: () => Promise<void>;
 }
 
 /**
@@ -59,5 +61,5 @@ export function useAgentsOverview(open: boolean, intervalMs = POLL_INTERVAL_MS, 
     };
   }, [open, refresh, intervalMs, refreshKey]);
 
-  return { overview, error, loading };
+  return { overview, error, loading, refresh };
 }

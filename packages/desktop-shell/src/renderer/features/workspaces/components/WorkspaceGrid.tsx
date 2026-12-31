@@ -2,7 +2,7 @@ import { type ProjectDto, type WorkspaceDto } from '@bento/core-domain';
 import { useViewPreload } from '../../task-tabs';
 import { useDragOrder } from '../hooks/useDragOrder';
 import { type WorkspacesControllerState } from '../hooks/useWorkspacesController';
-import { movedOrder } from '../model/workspaceOrder';
+import { movedOrder } from '../../../shared/ui';
 import { type MainBranchesTarget } from './MainBranchesModal';
 import { WorkspaceCard } from './WorkspaceCard';
 import { type PendingDeletion } from './WorkspacesOverviewParts';

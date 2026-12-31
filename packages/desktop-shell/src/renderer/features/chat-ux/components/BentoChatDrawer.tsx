@@ -82,7 +82,7 @@ export function BentoChatDrawer({
       aria-label="Bento Chat"
       data-testid="bento-chat-drawer"
       style={{ width: `${widthPx}px` }}
-      className="relative flex h-full shrink-0 flex-col border-l border-white/[0.08] bg-[#181a1f]"
+      className="relative flex h-full shrink-0 flex-col border-l border-white/[0.08] bg-cartao"
     >
       <div
         role="separator"
@@ -91,7 +91,7 @@ export function BentoChatDrawer({
         onMouseDown={handleResizeStart}
         className="absolute inset-y-0 -left-0.5 z-10 w-1.5 cursor-col-resize hover:bg-sky-500/40"
       />
-      <header className="flex h-9 shrink-0 items-center justify-between border-b border-white/[0.07] bg-[#1b1d23] px-3.5">
+      <header className="flex h-9 shrink-0 items-center justify-between border-b border-white/[0.07] bg-cartao px-3.5">
           <div className="flex items-center gap-2">
             <MessageSquare size={13} strokeWidth={1.6} className="text-zinc-400" />
             <h2 className="text-xs font-medium text-zinc-200">Bento Chat</h2>
@@ -111,7 +111,7 @@ export function BentoChatDrawer({
 
           <div
             ref={scrollContainerRef}
-            className="flex-1 space-y-5 overflow-y-auto bg-[#181a1f] py-4 pl-9 pr-4"
+            className="flex-1 space-y-5 overflow-y-auto bg-cartao py-4 pl-9 pr-4"
           >
             {controller.turns.length === 0 ? (
               <p className="py-12 text-center text-xs text-zinc-500">

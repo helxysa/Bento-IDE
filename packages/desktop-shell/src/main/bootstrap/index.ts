@@ -71,7 +71,7 @@ function createMainWindow(container: MainContainer): BrowserWindow {
     minHeight: 620,
     title: 'Bento IDE',
     frame: false,
-    backgroundColor: '#181a1f',
+    backgroundColor: '#0c0d0f',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),

@@ -46,7 +46,7 @@ export function WorkspaceTopChrome({
     : activeProject.name;
 
   return (
-    <header className="bento-drag relative flex h-9 items-center justify-between gap-2 border-b border-white/[0.07] bg-[#1b1d23] px-2">
+    <header className="bento-drag relative flex h-9 items-center justify-between gap-2 border-b border-white/[0.07] bg-barra px-2">
       <WorkspaceColorEdge color={workspaceColor} side="top" />
       <div className="bento-no-drag flex shrink-0 items-center gap-1">
         <button
