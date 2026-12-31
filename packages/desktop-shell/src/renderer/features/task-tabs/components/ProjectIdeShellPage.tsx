@@ -7,9 +7,9 @@ import {
 } from '../../chat-ux';
 import { useClaudeAccountsController } from '../../claude-accounts';
 import { FilesChangedReviewCard, useCodeReviewController } from '../../code-review';
-import { useCommandPalette } from '../../command-palette';
+import { ServersPanel } from '../../resources-panel';
 import { WorkspaceSidebar } from '../../agents';
-import { buildIdePaletteActions } from '../hooks/buildIdePaletteActions';
+import { useIdePalette } from '../hooks/useIdePalette';
 import { useAgentsCenter } from '../hooks/useAgentFocus';
 import { useShellOverlays } from '../hooks/useShellOverlays';
 import { useClaudePanelLayout } from '../hooks/useClaudePanelLayout';
@@ -39,6 +39,7 @@ export function ProjectIdeShellPage({
   const controller = useMemo(() => ({ ...tabsController, switchTab: board.switchTab }), [tabsController, board.switchTab]);
   const claudeAccounts = useClaudeAccountsController(workspace.id);
   const [chatWidthPx, setChatWidthPx] = useState(420);
+  const [serversPx, setServersPx] = useState(0);
   const overlays = useShellOverlays();
   const { openAccounts, openDiagnostics } = overlays;
   const handleBack = useCallback(async (options?: { readonly create: boolean }) => {
@@ -67,6 +68,7 @@ export function ProjectIdeShellPage({
     activeTab: controller.activeTab,
     chatOpen: bentoChat.open,
     widthPx: chatWidthPx,
+    serversPx,
     setRightInset,
     accounts: claudeAccounts.accounts,
     activeAccountId: claudeAccounts.activeAccountId
@@ -83,22 +85,7 @@ export function ProjectIdeShellPage({
 
   useEffect(() => () => void setRightInset(0), [setRightInset]);
 
-  const paletteActions = useMemo(
-    () =>
-      buildIdePaletteActions({
-        workspace,
-        projectName: project.name,
-        onOpenAccounts: () => void openAccounts(),
-        onOpenNewTab: () => void controller.openNewTab(),
-        onOpenReview: () => void codeReview.openReview(),
-        onOpenDiagnostics: () => void openDiagnostics(),
-        onBackToOverview: () => void handleBack(),
-        onSelectProject
-      }),
-    [workspace, project.name, controller, codeReview, handleBack, openAccounts, openDiagnostics, onSelectProject]
-  );
-
-  const palette = useCommandPalette(paletteActions);
+  const palette = useIdePalette({ workspace, projectName: project.name, controller, codeReview, handleBack, openAccounts, openDiagnostics, onSelectProject });
 
   return (
     <div className="flex h-screen flex-col bg-[#181a1f] text-zinc-200">
@@ -200,6 +187,15 @@ export function ProjectIdeShellPage({
               onResizeWidth={setChatWidthPx}
             />
           </ChatDrawerSlot>
+          <ServersPanel
+            workspaceId={workspace.id}
+            projectId={project.id}
+            activeTabId={controller.activeTabId}
+            tabsKey={controller.tabsKey}
+            takenPx={bentoChat.open && !claudeCli.chatSlotHidden ? chatWidthPx : 0}
+            onInset={setServersPx}
+            onShowTab={(tabId) => controller.switchTab(tabId)}
+          />
         </div>
         </div>
       </div>

@@ -96,6 +96,7 @@ export {
   type CloseTaskTabOutput,
   type CloseTaskTabError,
   type CloseTaskTabGateways,
+  type LeftoverChoice,
   type TeardownRunner
 } from './application/CloseTaskTabUseCase';
 export {
@@ -114,3 +115,4 @@ export {
   ReleaseProjectTabsUseCase,
   type ReleaseProjectTabsError
 } from './application/ReleaseProjectTabsUseCase';
+export { removableDirectoriesOf } from './domain/removableDirectories';

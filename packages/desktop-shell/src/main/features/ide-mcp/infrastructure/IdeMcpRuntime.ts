@@ -15,6 +15,7 @@ import { ensureRecordingsFolder } from '../../recordings';
 import { BROWSER_HOOK_PATH, COMMAND_HOOK_PATH, IdeMcpHttpServer } from './IdeMcpHttpServer';
 import { McpIdentity } from './McpIdentity';
 import { ToolUsageLog } from './ToolUsageLog';
+import { pruneTabFiles, TAB_ID_PATTERN } from '../../../shared/tabFiles';
 
 export interface IdeMcpRuntimeDeps extends BrowserGateways {
   /** Pasta (privada) onde ficam o segredo, a porta e os arquivos de config por aba. */
@@ -162,10 +163,23 @@ export class IdeMcpRuntime {
     return path.join(this.deps.directory, `${tabId.replace(/[^A-Za-z0-9_-]/g, '_')}.json`);
   }
 
+  public removeTab(tabId: string): Promise<void> {
+    return pruneTabFiles(this.deps.directory, TAB_FILE, (id) => id !== tabId);
+  }
+
+  /** Na abertura; lista vazia pode ser registro ausente, e aí nada sai. */
+  public async pruneExcept(openTabIds: ReadonlySet<string>): Promise<void> {
+    if (openTabIds.size > 0) {
+      await pruneTabFiles(this.deps.directory, TAB_FILE, (id) => openTabIds.has(id));
+    }
+  }
+
   public stop(): Promise<void> {
     return this.server.stop();
   }
 }
+
+const TAB_FILE = new RegExp(`^(${TAB_ID_PATTERN})\\.(?:json|hook-auth)$`);
 
 function browserPortOf(config: unknown): number | null {
   const servers = (config as { mcpServers?: Record<string, { args?: unknown }> } | null)?.mcpServers;

@@ -3,9 +3,10 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { baseSessionName } from '@bento/core-domain';
 import { singleQuote } from '../../../shared/posixShell';
+import { descendantsOf, terminateProcesses } from '../../../shared/processTree';
 import { posixScript, type PosixSessionRequest } from './posixSessionScript';
-import { descendantsOf, terminateProcesses } from './processTree';
 import { resolvePythonTerminalEnv } from './pythonTerminalEnv';
 import { type ShellHistoryLaunch, withShellHistory } from './regularShellHistory';
 import { type SessionTerminals } from './SessionTerminals';
@@ -117,7 +118,12 @@ export class TmuxCliSessionAdapter implements SessionTerminals {
     const environment = { ...(await this.projectEnvironment(request.workingDirectory)), ...extra, ...request.environment };
     // Por `-e`: o ambiente do processo `tmux` só vale para quem sobe o servidor, e as abas seguintes
     // herdariam o índice e o offset da primeira.
-    const tabEnvironment = { BENTO_TAB_INDEX: String(request.tabIndex), BENTO_PORT_OFFSET: String(request.portOffset) };
+    // `BENTO_TAB_SESSION` diz de que aba é o processo, mesmo depois de ele se soltar do painel.
+    const tabEnvironment = {
+      BENTO_TAB_INDEX: String(request.tabIndex),
+      BENTO_PORT_OFFSET: String(request.portOffset),
+      BENTO_TAB_SESSION: request.tabSession ?? baseSessionName(request.sessionName)
+    };
     await execFileAsync(this.tmuxBinary, buildNewSessionArgs(this.socketPath, { ...request, environment: { ...environment, ...tabEnvironment } }));
   }
 

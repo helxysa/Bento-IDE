@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildIdeGuidance } from './IdeGuidance';
-import { competingBrowserArgs, COSTLY_BROWSER_VARIANTS, DEFAULT_TOOLS_SETTINGS } from './ToolsSettings';
+import { competingBrowserArgs, competingBrowserDenials, COSTLY_BROWSER_VARIANTS, DEFAULT_TOOLS_SETTINGS } from './ToolsSettings';
 
 describe('competingBrowserArgs', () => {
   it('bloqueio ligado: nega os servidores inteiros e desliga o Claude in Chrome', () => {
@@ -21,6 +21,16 @@ describe('competingBrowserArgs', () => {
   it('nunca nega o bento-browser inteiro nem uma ferramenta inteira dele: só uma variante por parâmetro', () => {
     const own = competingBrowserArgs(DEFAULT_TOOLS_SETTINGS).filter((arg) => arg.includes('bento'));
     expect(own.every((rule) => /^mcp__bento-browser__browser_[a-z_]+\([a-zA-Z]+:[^)]+\)$/.test(rule))).toBe(true);
+  });
+});
+
+describe('competingBrowserDenials', () => {
+  it('bloqueio ligado: o Playwright do projeto nem sobe; o Chrome já sai pelo --no-chrome', () => {
+    expect(competingBrowserDenials(DEFAULT_TOOLS_SETTINGS)).toEqual([{ serverName: 'playwright' }]);
+  });
+
+  it('bloqueio desligado: nada é negado na subida', () => {
+    expect(competingBrowserDenials({ ...DEFAULT_TOOLS_SETTINGS, blockCompetingBrowsers: false })).toEqual([]);
   });
 });
 

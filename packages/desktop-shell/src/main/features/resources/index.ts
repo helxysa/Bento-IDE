@@ -6,3 +6,9 @@ export { JsonFileResourcesReadingRepository } from './infrastructure/JsonFileRes
 export { TabMemoryAdapter } from './infrastructure/TabMemoryAdapter';
 export { readTmuxPanePids } from './infrastructure/tmuxPanePids';
 export { ResourcesIpcController } from './ipc/ResourcesIpcController';
+export { ProcEnviron, resolveSocketPath } from './infrastructure/procReader';
+export { ProcProcessStopAdapter } from './infrastructure/ProcProcessStopAdapter';
+export { ProcTabProcessScanner } from './infrastructure/ProcTabProcessScanner';
+export { TabLeftoversIpcController } from './ipc/TabLeftoversIpcController';
+export { JsonFileRecipeStore, JsonFileSeenServerStore } from './infrastructure/ServerStores';
+export { TmuxServerLauncher } from './infrastructure/TmuxServerLauncher';

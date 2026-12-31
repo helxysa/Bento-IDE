@@ -21,12 +21,21 @@ function endProcess(pid: number): void {
   }
 }
 
-function isAlive(pid: number): boolean {
+export function isAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Encerra e espera sumirem. */
+export async function endPrograms(pids: ReadonlyArray<number>): Promise<void> {
+  pids.forEach(endProcess);
+  const deadline = Date.now() + GONE_LIMIT_MS;
+  while (pids.some(isAlive) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
   }
 }
 
@@ -57,13 +66,7 @@ export function createWindowsSessionProcesses(env: Env): SessionProcesses {
 
   return {
     familyOf: async (roots) => familyIn(await listWindowsProcesses(env), roots),
-    end: async (pids) => {
-      pids.forEach(endProcess);
-      const deadline = Date.now() + GONE_LIMIT_MS;
-      while (pids.some(isAlive) && Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      }
-    },
+    end: endPrograms,
     endConsoleHost: (from, to) =>
       new Promise((done) => {
         openings.push({ from, to, done });

@@ -33,6 +33,10 @@ export interface ClaudeToolsStampRepository {
 }
 
 export interface OpenClaudeSession extends ClaudeSessionSnapshot {
+  /** Há um Playwright que não é o nosso embaixo do Claude. */
+  readonly projectBrowser?: boolean;
+  /** O Claude foi aberto já com a negação do Playwright no `--settings`. */
+  readonly denialPassed?: boolean;
   readonly configDir: string | null;
 }
 

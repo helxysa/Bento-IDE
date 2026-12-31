@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
-import { type TaskTabDto } from '@bento/core-domain';
+import { type LeftoverChoice, type TaskTabDto } from '@bento/core-domain';
 import { forgetProjectTabs } from '../model/projectTabsMemory';
 import { CONFIRM_CLOSE_CODES } from '../model/tabShortcuts';
+import { type LeftoversReviewState, useLeftoversReview } from './useLeftoversReview';
 
 export interface TabClosingDeps {
   readonly setTabs: (tabs: ReadonlyArray<TaskTabDto>) => void;
@@ -11,18 +12,23 @@ export interface TabClosingDeps {
   readonly shownProject: { readonly current: string };
 }
 
-export interface TabClosingState {
+export interface TabClosingState extends LeftoversReviewState {
   /** Abas que somem da barra assim que se clica no X; voltam se o fechamento for barrado. */
   readonly closingTabIds: ReadonlySet<string>;
   readonly dirtyTabPendingClose: TaskTabDto | null;
-  readonly requestCloseTab: (tab: TaskTabDto) => Promise<void>;
   readonly confirmForceClose: () => Promise<void>;
   readonly cancelForceClose: () => void;
 }
 
+/** A escolha do que desligar atravessa a confirmação da worktree suja sem perguntar de novo. */
+interface DirtyClose {
+  readonly tab: TaskTabDto;
+  readonly choice: LeftoverChoice | undefined;
+}
+
 export function useTabClosing({ setTabs, setActiveTabId, setError, shownProject }: TabClosingDeps): TabClosingState {
   const [closingTabIds, setClosingTabIds] = useState<ReadonlySet<string>>(() => new Set());
-  const [dirtyTabPendingClose, setDirtyTabPendingClose] = useState<TaskTabDto | null>(null);
+  const [dirty, setDirty] = useState<DirtyClose | null>(null);
 
   const markClosing = useCallback((tabId: string, closing: boolean) => {
     setClosingTabIds((current) => {
@@ -36,14 +42,14 @@ export function useTabClosing({ setTabs, setActiveTabId, setError, shownProject 
     });
   }, []);
 
-  const executeClose = useCallback(async (tab: TaskTabDto, force: boolean) => {
+  const executeClose = useCallback(async (tab: TaskTabDto, force: boolean, choice?: LeftoverChoice) => {
     setError(null);
     markClosing(tab.id, true);
-    const response = await window.bentoApi.taskTabs.close(tab.id, force);
+    const response = await window.bentoApi.taskTabs.close(tab.id, force, choice);
     markClosing(tab.id, false);
     if (!response.ok) {
       if (CONFIRM_CLOSE_CODES.has(response.error.code)) {
-        setDirtyTabPendingClose(tab);
+        setDirty({ tab, choice });
         return;
       }
       setError(response.error.message);
@@ -61,18 +67,18 @@ export function useTabClosing({ setTabs, setActiveTabId, setError, shownProject 
     setActiveTabId(response.data.nextActiveTabId);
   }, [markClosing, setTabs, setActiveTabId, setError, shownProject]);
 
-  const requestCloseTab = useCallback((tab: TaskTabDto) => executeClose(tab, false), [executeClose]);
+  const close = useCallback((tab: TaskTabDto, choice?: LeftoverChoice) => executeClose(tab, false, choice), [executeClose]);
+  const review = useLeftoversReview({ close, markClosing });
 
   const confirmForceClose = useCallback(async () => {
-    if (!dirtyTabPendingClose) {
+    if (!dirty) {
       return;
     }
-    const target = dirtyTabPendingClose;
-    setDirtyTabPendingClose(null);
-    await executeClose(target, true);
-  }, [dirtyTabPendingClose, executeClose]);
+    setDirty(null);
+    await executeClose(dirty.tab, true, dirty.choice);
+  }, [dirty, executeClose]);
 
-  const cancelForceClose = useCallback(() => setDirtyTabPendingClose(null), []);
+  const cancelForceClose = useCallback(() => setDirty(null), []);
 
-  return { closingTabIds, dirtyTabPendingClose, requestCloseTab, confirmForceClose, cancelForceClose };
+  return { ...review, closingTabIds, dirtyTabPendingClose: dirty?.tab ?? null, confirmForceClose, cancelForceClose };
 }

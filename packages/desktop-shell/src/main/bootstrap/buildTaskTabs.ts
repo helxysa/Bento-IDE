@@ -1,6 +1,8 @@
+import { BrowserWindow, screen } from 'electron';
 import { EXPLORER_SCOPE_IPC_CHANNELS } from '../../shared/contracts/explorer-scope-ipc';
 import {
   CloseTaskTabUseCase,
+  displayBackend,
   type IdGenerator,
   ListProjectTabsUseCase,
   type LruViewSlotPolicy,
@@ -18,8 +20,9 @@ import {
   type WorkspaceRepository,
   type WorktreeGateway
 } from '@bento/core-domain';
+import { buildRunningLeftovers } from './buildRunningLeftovers';
 import { buildTabHandoff, workspaceProjectLocator, type LateTabsGateway } from './buildTabHandoff';
-import { type BentoDiagnosticsLogger } from '../features/diagnostics';
+import { type BentoDiagnosticsLogger, FluencyIpcController } from '../features/diagnostics';
 import { buildViewPreload } from './buildTheiaWarmup';
 import { systemGit, systemSharedFiles } from './systemGit';
 import { systemSessions } from './systemSessions';
@@ -87,7 +90,8 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
       explorerChanged: (tabId) => deps.viewPool.sendToTab(tabId, EXPLORER_SCOPE_IPC_CHANNELS.CHANGED_EVENT, null)
     })
   );
-  const closeTaskTab = new CloseTaskTabUseCase(taskTabRepo, gateways, lruPolicy, teardownInBackground(deps));
+  const running = buildRunningLeftovers(deps);
+  const closeTaskTab = new CloseTaskTabUseCase(taskTabRepo, { ...gateways, leftovers: running.stopper }, lruPolicy, teardownInBackground(deps));
   const releaseUseCase = new ReleaseProjectTabsUseCase(taskTabRepo, worktreeGateway, closeTaskTab);
   const projectTabs: ProjectTabsReleaser = {
     release: async (projectIds) => {
@@ -113,7 +117,7 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
     releaseTab: deps.releaseTab,
     logger: deps.logger
   });
-  const views = buildViewIpcs(deps);
+  const views = [...buildViewIpcs(deps), running.ipc];
   const ipc: TaskTabsIpc = {
     register: () => {
       tabsIpc.register();
@@ -137,7 +141,20 @@ function buildViewIpcs(deps: TaskTabsWiringDeps): ReadonlyArray<{ register(): vo
     tabs: deps.taskTabRepo,
     projects: workspaceProjectLocator(deps.workspaceRepo)
   });
-  return [panelWidth, buildViewPreload(deps), explorer];
+  return [panelWidth, buildViewPreload(deps), explorer, buildFluency(deps)];
+}
+
+function buildFluency(deps: TaskTabsWiringDeps): FluencyIpcController {
+  return new FluencyIpcController({
+    tabIdForWebContents: (id) => deps.viewPool.tabIdForWebContents(id),
+    logger: deps.logger,
+    screen: () => {
+      const window = BrowserWindow.getAllWindows()[0];
+      const display = window ? screen.getDisplayMatching(window.getBounds()) : screen.getPrimaryDisplay();
+      return { hz: Math.round(display.displayFrequency), scale: display.scaleFactor };
+    },
+    backend: displayBackend(process.argv, process.env, process.platform)
+  });
 }
 
 /**

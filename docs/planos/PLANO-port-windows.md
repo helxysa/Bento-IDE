@@ -117,3 +117,4 @@ Como ficou (cada item com teste que segura o arquivo de verdade, `holdFile` e `r
 
 - Os três do terminal (saída dos comandos sem `/proc`, `conhost` que sobra, limite da linha de comando) foram resolvidos no M4.
 - Docker ligado e Claude Code vistos com janela em 26/12/2026. O ↺ também: o Norton barrou um instalador vindo da rede, então a versão recusada segue o caminho do Portable (o ↺ abre a página de download) e fechar o Bento não a instala. Falta ver na janela o ↺ instalar e reabrir: só o CI provou.
+- Painel Servidores no Windows (veio do original em 30/12/2026): lista, porta, memória e desligar funcionam. Ligar de novo e reiniciar não, porque o Windows não diz a pasta de outro programa sem ler a memória dele, o que antivírus barra. Fechar a aba encerra o servidor junto; o que se soltou do terminal não aparece na lista.

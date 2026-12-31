@@ -1,8 +1,27 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('electron', () => ({ shell: {}, WebContentsView: class {} }));
+const created: Array<{ readonly webPreferences: Record<string, unknown> }> = [];
 
-const { ideViewBounds } = await import('./ideWebContentsView');
+vi.mock('electron', () => ({
+  shell: {},
+  WebContentsView: class {
+    webContents = { setWindowOpenHandler: vi.fn(), on: vi.fn() };
+    setBackgroundColor = vi.fn();
+    constructor(options: { readonly webPreferences: Record<string, unknown> }) {
+      created.push(options);
+    }
+  }
+}));
+
+const { createIdeWebContentsView, ideViewBounds } = await import('./ideWebContentsView');
+
+describe('createIdeWebContentsView: aba nova não recompila o Theia (R67)', () => {
+  it('guarda o código compilado do bundle já na primeira carga', () => {
+    createIdeWebContentsView(null, {} as never);
+
+    expect(created.at(-1)?.webPreferences['v8CacheOptions']).toBe('bypassHeatCheck');
+  });
+});
 
 describe('ideViewBounds: a view nativa não passa por cima da lateral nem do chat (R89)', () => {
   it('recua dos dois lados e nunca fica com largura negativa', () => {

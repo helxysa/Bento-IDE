@@ -1,6 +1,7 @@
 export {
   COMPETING_BROWSER_MCP_SERVERS,
   competingBrowserArgs,
+  competingBrowserDenials,
   DEFAULT_TOOLS_SETTINGS,
   type ToolsSettingsDto,
   worktreeDenyRules

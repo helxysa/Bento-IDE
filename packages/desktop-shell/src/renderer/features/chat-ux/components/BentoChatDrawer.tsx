@@ -1,7 +1,7 @@
-import { type MouseEvent as ReactMouseEvent, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { MessageSquare } from 'lucide-react';
 import { type ClaudeModelId, type ClaudeModelOption } from '@bento/core-domain';
-import { IconCloseButton, LanguageFileIcon } from '../../../shared/ui';
+import { IconCloseButton, LanguageFileIcon, useResizeFromRight } from '../../../shared/ui';
 import { type BentoChatControllerState } from '../hooks/useBentoChatController';
 import { ChatActivityFeed } from './ChatActivityFeed';
 import { ChatMarkdownRenderer } from './ChatMarkdownRenderer';
@@ -34,6 +34,7 @@ export function BentoChatDrawer({
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const ignoreObserverUntilRef = useRef<number>(0);
   const { open, turns, setActiveTurnId } = controller;
+  const handleResizeStart = useResizeFromRight({ min: MIN_CHAT_WIDTH_PX, max: MAX_CHAT_WIDTH_PX }, onResizeWidth);
 
   useEffect(() => {
     if (!open || turns.length === 0) {
@@ -74,24 +75,6 @@ export function BentoChatDrawer({
     setActiveTurnId(turnId);
     const element = turnRefs.current.get(turnId);
     element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  };
-
-  const handleResizeStart = (event: ReactMouseEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    const handleMouseMove = (moveEvent: MouseEvent) => {
-      const maxAllowed = Math.min(MAX_CHAT_WIDTH_PX, Math.round(window.innerWidth * 0.6));
-      const clamped = Math.max(
-        MIN_CHAT_WIDTH_PX,
-        Math.min(maxAllowed, window.innerWidth - moveEvent.clientX)
-      );
-      onResizeWidth(clamped);
-    };
-    const handleMouseUp = () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
   };
 
   return (

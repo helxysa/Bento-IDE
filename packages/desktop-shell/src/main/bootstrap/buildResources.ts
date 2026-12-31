@@ -40,7 +40,7 @@ export function buildResources(deps: ResourcesWiringDeps): {
     tabs: deps.taskTabRepo,
     inventory: new GitWorktreeInventoryAdapter(systemGit),
     disk: new FolderDiskUsageAdapter(systemFolderMeasure),
-    memory: new TabMemoryAdapter({ processes: systemProcessMemory, sessionPids: systemSessions.processIds, browserProfileRoot: deps.browserProfileRoot }),
+    memory: new TabMemoryAdapter({ processes: systemProcessMemory, sessionPids: systemSessions.processIds, tabMarks: systemSessions.tabMarks, browserProfileRoot: deps.browserProfileRoot }),
     docker,
     readings: new JsonFileResourcesReadingRepository(resolveEnvOrConfigFile('BENTO_RESOURCES_READINGS_DIR', 'resources-readings')),
     directoryExists: async (directory) => (await fs.stat(directory).catch(() => null))?.isDirectory() ?? false

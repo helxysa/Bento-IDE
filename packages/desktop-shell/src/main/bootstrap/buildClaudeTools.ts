@@ -29,6 +29,7 @@ export interface ClaudeToolsWiringDeps {
   readonly taskTabRepo: JsonFileTaskTabRepository;
   readonly terminalGateway: Pick<SessionTerminals, 'respawn'>;
   readonly logger?: Pick<BentoDiagnosticsLogger, 'info' | 'error'>;
+  readonly blocksCompetingBrowsers?: () => Promise<boolean>;
 }
 
 export interface ClaudeToolsLifecycle {
@@ -42,6 +43,8 @@ export interface ClaudeToolsWiring {
   readonly launcherDeps: Pick<ClaudeTerminalLauncherDeps, 'tools' | 'respawn'>;
   /** O reabrir sozinho precisa do launcher, que nasce depois. */
   lifecycle(launcher: ClaudeTerminalLauncher): ClaudeToolsLifecycle;
+  /** Os `--mcp-config` das abas, para sair com elas. */
+  readonly tabFiles: Pick<JsonFileToolStampsRepository, 'removeTab' | 'pruneExcept'>;
 }
 
 /** Plugins, skills e MCPs da pessoa e do projeto em todas as abas, contas e worktrees (R81). */
@@ -67,11 +70,19 @@ export function buildClaudeTools(deps: ClaudeToolsWiringDeps): ClaudeToolsWiring
   const findTab = async (tabId: string): Promise<ClaudeToolsTab | null> => (await deps.taskTabRepo.findById(tabId)) ?? null;
   const activeConfigDir = async (tabId: string): Promise<string | null> => (await accountOfTab(deps, tabId))?.configDir ?? null;
   const ipc = new ClaudeToolsIpcController({
-    get: new GetClaudeToolsUseCase({ ...useCaseDeps, sessions, findTab, activeConfigDir }),
+    get: new GetClaudeToolsUseCase({
+      ...useCaseDeps,
+      sessions,
+      findTab,
+      activeConfigDir,
+      blocksCompetingBrowsers: deps.blocksCompetingBrowsers,
+      onDenialIgnored: (tabId) => deps.logger?.info({ scope: 'claude-tools', event: 'claude.denial_ignored', message: 'O Playwright do projeto subiu mesmo com o bloqueio ligado.', details: { tabId } })
+    }),
     set: new SetClaudeToolUseCase({ ...useCaseDeps, findTab })
   });
   const prepare = new PrepareClaudeToolsUseCase(useCaseDeps);
   return {
+    tabFiles: stamps,
     launcherDeps: {
       tools: {
         prepare: (tab, configDir) => prepare.execute(tab.tabId, { workspaceDirectory: tab.workspaceDirectory, configDir }),

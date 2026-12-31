@@ -39,7 +39,7 @@ export function buildAgents(deps: AgentsWiringDeps): AgentsIpcController {
     },
     new ReadTabsMemoryUseCase(deps.taskTabRepo, {
       // O mesmo leitor da tela Recursos: uma leitura de processos e uma de sessões para todas as abas.
-      processes: new TabMemoryAdapter({ processes: systemProcessMemory, sessionPids: systemSessions.processIds, browserProfileRoot: resolveBrowserProfileRoot() }),
+      processes: new TabMemoryAdapter({ processes: systemProcessMemory, sessionPids: systemSessions.processIds, tabMarks: systemSessions.tabMarks, browserProfileRoot: resolveBrowserProfileRoot() }),
       views: new ElectronViewMemoryAdapter({
         views: () => viewProcesses(deps.viewPool),
         metrics: () => app.getAppMetrics().map((metric) => ({ pid: metric.pid, workingSetKb: metric.memory.workingSetSize }))

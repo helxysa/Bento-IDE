@@ -10,6 +10,7 @@ import { ToolsSettingsModal } from '../../tools-settings';
 import { type useShellOverlays } from '../hooks/useShellOverlays';
 import { type useTaskTabsController } from '../hooks/useTaskTabsController';
 import { DirtyWorktreeConfirmModal } from './DirtyWorktreeConfirmModal';
+import { LeftoversModal } from './LeftoversModal';
 
 export interface ShellModalsProps {
   readonly workspace: WorkspaceDto;
@@ -31,9 +32,19 @@ function enterWorktree(controller: ReturnType<typeof useTaskTabsController>, dir
 /** Todos os modais que ficam por cima da IDE. */
 export function ShellModals(props: ShellModalsProps) {
   const { workspace, controller, overlays, claudeAccounts, palette, codeReview, bentoChat } = props;
-  useCoverView(controller.dirtyTabPendingClose !== null);
+  const review = controller.leftoversReview;
+  useCoverView(controller.dirtyTabPendingClose !== null || review !== null);
   return (
     <>
+      {review ? (
+        <LeftoversModal
+          key={review.tab.id}
+          title={review.tab.title}
+          list={review.list}
+          onConfirm={(checked) => void controller.confirmLeftovers(checked)}
+          onCancel={controller.cancelLeftovers}
+        />
+      ) : null}
       <DirtyWorktreeConfirmModal
         tab={controller.dirtyTabPendingClose}
         onConfirm={() => void controller.confirmForceClose()}

@@ -19,12 +19,13 @@ describe('resourceFormat', () => {
 
   it('dica da RAM por parte, com quantos terminais de comando', () => {
     const mb = 1024 ** 2;
-    expect(memoryPartsTitle({ claude: 800 * mb, browser: 0, commandTerminals: 12 * mb, commandTerminalCount: 7, terminal: 3 * mb }).split('\n')).toEqual([
+    expect(memoryPartsTitle({ claude: 800 * mb, browser: 0, commandTerminals: 12 * mb, commandTerminalCount: 7, terminal: 3 * mb, detached: 0 }).split('\n')).toEqual([
       'Claude e MCPs: 800 MB',
       'Navegador: 0 B',
       '7 terminais de comando: 12 MB',
       'Terminal: 3,0 MB'
     ]);
+    expect(memoryPartsTitle({ claude: 0, browser: 0, commandTerminals: 0, commandTerminalCount: 0, terminal: 0, detached: 5 * mb })).toContain('Soltos: 5,0 MB');
     expect(memoryPartsTitle(undefined)).toContain('RAM dos processos');
   });
 });
