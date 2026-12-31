@@ -2,6 +2,7 @@ import { LatestByKey } from '../LatestByKey';
 import { TabViewActivator } from '../TabViewActivator';
 import { detectAutomaticShares } from '../infrastructure/SharedPathsLinker';
 import {
+  type CloseTaskTabInput,
   type CloseTaskTabUseCase,
   type ListProjectTabsUseCase,
   type OpenTaskTabUseCase,
@@ -195,13 +196,9 @@ export class TaskTabIpcController {
     });
   }
 
-  private async closeTab(parsed: { tabId: string; force?: boolean | undefined }) {
-    const closeInput = {
-      tabId: parsed.tabId,
-      ...(parsed.force !== undefined ? { force: parsed.force } : {})
-    };
+  private async closeTab(parsed: CloseTaskTabInput) {
     const isLatest = this.views.begin();
-    const result = await this.deps.closeTaskTab.execute(closeInput);
+    const result = await this.deps.closeTaskTab.execute(parsed);
     if (result.ok) {
       this.deps.viewPool.remove(parsed.tabId);
       void this.deps.releaseTab?.(parsed.tabId);

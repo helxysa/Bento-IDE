@@ -87,7 +87,7 @@ describe('linha de workspace da lateral', () => {
 
   it('a dica traz conversa, branch e memória', () => {
     const MB = 1024 ** 2;
-    const memory = { tabId: 't1', claude: 700 * MB, browser: 0, terminal: 0, commandTerminals: 0, commandTerminalCount: 0, total: 700 * MB, view: 300 * MB, all: 1000 * MB };
+    const memory = { tabId: 't1', claude: 700 * MB, browser: 0, terminal: 0, commandTerminals: 0, commandTerminalCount: 0, detached: 0, total: 700 * MB, view: 300 * MB, all: 1000 * MB };
     expect(tabRowHint(agent, memory, 'alfa')).toContain('aba 1 · raiz · pasta alfa');
     expect(tabRowHint(agent, memory)).toBe('api — conversa: corrigir login\naba 1 · raiz\n1000 MB · Memória: Claude e MCPs 700 MB · Editor 300 MB');
   });

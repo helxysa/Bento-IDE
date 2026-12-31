@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterAll, describe, expect, it } from 'vitest';
-import { parsePanePids, parseProcessRows, ProcTabMemoryAdapter, sumTreeRss } from './ProcTabMemoryAdapter';
+import { looseProcesses, parsePanePids, parseProcessRows, ProcTabMemoryAdapter, sumTreeRss, tabMemoryOf } from './ProcTabMemoryAdapter';
 
 const execFileAsync = promisify(execFile);
 const TMUX = '/usr/bin/tmux';
@@ -28,10 +28,40 @@ describe('parsers de processos', () => {
   });
 });
 
+describe('memória dos processos soltos da aba', () => {
+  const row = (pid: number, ppid: number) => ({ pid, ppid, rssBytes: 1, comm: 'node' });
+  const tab = (index: number) => ({ tabId: `t${index}`, tabSessionName: `bento_${index}` });
+
+  it('solto marcado entra uma vez só, com os filhos; filho de pane não repete', () => {
+    const rows = [row(10, 1), row(11, 10), row(20, 1), row(21, 20)];
+    const panes = new Map([['bento_0', [10]]]);
+    expect(looseProcesses(rows, panes, new Map()).map((item) => item.pid)).toEqual([20, 21]);
+    const marks = new Map([[20, 'bento_0'], [21, 'bento_0']]);
+    const memory = tabMemoryOf(tab(0), rows, { panes, browsers: [], marks });
+    expect(memory).toMatchObject({ terminal: 2, detached: 2, total: 4 });
+  });
+
+  it('um Bento aberto pelo terminal da aba não conta como solto', () => {
+    const rows = [row(20, 1), row(30, 1), row(31, 30), row(32, 31)];
+    expect(looseProcesses(rows, new Map(), new Map(), 31).map((item) => item.pid)).toEqual([20, 30]);
+  });
+
+  it('20 abas e 600 processos em menos de 50 ms (R70)', () => {
+    const rows = Array.from({ length: 600 }, (_, index) => row(index + 2, index < 40 ? 1 : (index % 40) + 2));
+    const panes = new Map<string, number[]>(Array.from({ length: 20 }, (_, index) => [`bento_${index}`, [index + 2]]));
+    const started = performance.now();
+    const marks = new Map(looseProcesses(rows, panes, new Map()).map((item) => [item.pid, `bento_${item.pid % 20}`]));
+    for (let index = 0; index < 20; index += 1) {
+      tabMemoryOf(tab(index), rows, { panes, browsers: [], marks });
+    }
+    expect(performance.now() - started).toBeLessThan(50);
+  });
+});
+
 // Fluxo real, sem janela: sessão tmux num socket temporário rodando um `sleep`.
 describe.skipIf(!fs.existsSync(TMUX))('ProcTabMemoryAdapter com tmux real', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bento-mem-'));
-  const socket = path.join(dir, 'tmux.sock');
+  const socket = path.join(fs.realpathSync(dir), 'tmux.sock');
   afterAll(async () => {
     await execFileAsync(TMUX, ['-S', socket, 'kill-server']).catch(() => undefined);
     await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
@@ -39,19 +69,23 @@ describe.skipIf(!fs.existsSync(TMUX))('ProcTabMemoryAdapter com tmux real', () =
 
   it('soma a RAM por parte (terminal, Claude, terminais de comando) e dá zero para aba sem sessão', async () => {
     const tmux = (name: string, command: string) => execFileAsync(TMUX, ['-S', socket, 'new-session', '-d', '-s', name, command]);
-    await tmux('bento_t_1', 'sleep 30');
+    await execFileAsync(TMUX, ['-S', socket, 'new-session', '-d', '-s', 'bento_t_1', '-e', 'BENTO_TAB_SESSION=bento_t_1', 'setsid -f sleep 20; sleep 30']);
     await tmux('bento_t_1_claude', 'sleep 31');
     await tmux('bento_t_1_cmd1', 'sleep 32');
     await tmux('bento_t_1_cmd2', 'sleep 33');
-    const adapter = new ProcTabMemoryAdapter(socket, path.join(dir, 'browser'));
+    // Caminho com link simbólico: o `TMUX` do processo traz o caminho resolvido.
+    const linked = path.join(dir, 'link');
+    fs.symlinkSync(fs.realpathSync(dir), linked);
+    const adapter = new ProcTabMemoryAdapter(path.join(linked, 'tmux.sock'), path.join(dir, 'browser'));
     const memory = await adapter.memoryOfTabs([
       { tabId: 't1', tabSessionName: 'bento_t_1' },
       { tabId: 't2', tabSessionName: 'bento_t_2' }
     ]);
-    const t1 = memory.get('t1') ?? { terminal: 0, claude: 0, commandTerminals: 0, commandTerminalCount: 0, browser: 0, total: -1 };
+    const t1 = memory.get('t1') ?? { terminal: 0, claude: 0, commandTerminals: 0, commandTerminalCount: 0, browser: 0, detached: 0, total: -1 };
     expect([t1.terminal, t1.claude, t1.commandTerminals].every((bytes) => bytes > 0)).toBe(true);
     expect(t1.commandTerminalCount).toBe(2);
-    expect(t1.total).toBe(t1.terminal + t1.claude + t1.commandTerminals + t1.browser);
+    expect(t1.detached).toBeGreaterThan(0);
+    expect(t1.total).toBe(t1.terminal + t1.claude + t1.commandTerminals + t1.browser + t1.detached);
     expect(memory.get('t2')?.total).toBe(0);
   });
 });

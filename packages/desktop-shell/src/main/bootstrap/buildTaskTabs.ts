@@ -20,6 +20,7 @@ import {
   type WorkspaceRepository,
   type WorktreeGateway
 } from '@bento/core-domain';
+import { buildRunningLeftovers } from './buildRunningLeftovers';
 import { buildTabHandoff, workspaceProjectLocator, type LateTabsGateway } from './buildTabHandoff';
 import { TmuxTabSessionStateAdapter } from '../features/agents';
 import { type BentoDiagnosticsLogger, FluencyIpcController } from '../features/diagnostics';
@@ -89,7 +90,8 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
       explorerChanged: (tabId) => deps.viewPool.sendToTab(tabId, EXPLORER_SCOPE_IPC_CHANNELS.CHANGED_EVENT, null)
     })
   );
-  const closeTaskTab = new CloseTaskTabUseCase(taskTabRepo, gateways, lruPolicy, teardownInBackground(deps));
+  const running = buildRunningLeftovers(deps);
+  const closeTaskTab = new CloseTaskTabUseCase(taskTabRepo, { ...gateways, leftovers: running.stopper }, lruPolicy, teardownInBackground(deps));
   const releaseUseCase = new ReleaseProjectTabsUseCase(taskTabRepo, worktreeGateway, closeTaskTab);
   const projectTabs: ProjectTabsReleaser = {
     release: async (projectIds) => {
@@ -115,7 +117,7 @@ export function buildTaskTabs(deps: TaskTabsWiringDeps): TaskTabsWiring {
     releaseTab: deps.releaseTab,
     logger: deps.logger
   });
-  const views = buildViewIpcs(deps);
+  const views = [...buildViewIpcs(deps), running.ipc];
   const ipc: TaskTabsIpc = {
     register: () => {
       tabsIpc.register();

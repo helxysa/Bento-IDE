@@ -121,7 +121,7 @@ export class GetProjectResourcesUseCase {
 
 function sumParts(memories: ReadonlyArray<TabMemory | undefined>): TabMemoryParts {
   const sum = (key: keyof TabMemoryParts) => memories.reduce((total, memory) => total + (memory?.[key] ?? 0), 0);
-  return { claude: sum('claude'), browser: sum('browser'), commandTerminals: sum('commandTerminals'), commandTerminalCount: sum('commandTerminalCount'), terminal: sum('terminal') };
+  return { claude: sum('claude'), browser: sum('browser'), commandTerminals: sum('commandTerminals'), commandTerminalCount: sum('commandTerminalCount'), terminal: sum('terminal'), detached: sum('detached') };
 }
 
 function ownsCheckout(checkoutDirectory: string, environmentDirectory: string): boolean {

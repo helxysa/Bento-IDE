@@ -39,3 +39,20 @@ export { RemoveVolumeUseCase } from './application/RemoveVolumeUseCase';
 export { RemoveWorktreeUseCase } from './application/RemoveWorktreeUseCase';
 export { ToggleContainerUseCase } from './application/ToggleContainerUseCase';
 export { WatchDockerChangesUseCase } from './application/WatchDockerChangesUseCase';
+export {
+  findTabProcesses,
+  type FindContext,
+  type ProcessSnapshot,
+  type TabProcess,
+  type TabProcessFindings
+} from './domain/TabProcessItems';
+export { type LiveTmux, ownerOf, type ProcessMark, type ProcessOwner, type TmuxPane } from './domain/TabProcessOwnership';
+export { LeftoverTickets, type StoppableProcess } from './domain/LeftoverTickets';
+export {
+  ListTabLeftoversUseCase,
+  StopTabLeftoversUseCase,
+  type ProcessStopGateway,
+  type TabLeftoverDto,
+  type TabLeftoversDto,
+  type TabProcessScanGateway
+} from './application/TabLeftoversUseCases';

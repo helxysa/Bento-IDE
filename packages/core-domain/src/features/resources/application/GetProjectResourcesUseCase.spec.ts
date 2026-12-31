@@ -65,7 +65,7 @@ function useCase(diskCalls: DiskUsageRequest[][], memoryCalls: TabProcesses[][],
     memory: {
       memoryOfTabs: async (items) => {
         memoryCalls.push([...items]);
-        const parts = (total: number) => ({ claude: total - 50, browser: 0, commandTerminals: 50, commandTerminalCount: 3, terminal: 0, total });
+        const parts = (total: number) => ({ claude: total - 50, browser: 0, commandTerminals: 50, detached: 0, commandTerminalCount: 3, terminal: 0, total });
         return new Map([['t1', parts(300)], ['t2', parts(200)]]);
       }
     },
@@ -96,7 +96,7 @@ describe('GetProjectResourcesUseCase', () => {
     expect(result.docker.available).toBe(false);
     expect(diskCalls[0]?.[0]?.exclude).toEqual(['/p/worktrees/fl-1', '/p/worktrees/fl-2']);
     expect(memoryCalls[0]?.[0]?.tabSessionName).toBe('bento_p_1');
-    expect(result.worktrees[0]?.memoryParts).toEqual({ claude: 250, browser: 0, commandTerminals: 50, commandTerminalCount: 3, terminal: 0 });
+    expect(result.worktrees[0]?.memoryParts).toEqual({ claude: 250, browser: 0, commandTerminals: 50, commandTerminalCount: 3, terminal: 0, detached: 0 });
     expect(result.worktrees[2]?.memoryParts?.commandTerminalCount).toBe(0);
   });
 

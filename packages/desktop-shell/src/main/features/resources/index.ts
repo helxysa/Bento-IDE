@@ -5,3 +5,6 @@ export { GitWorktreeRemovalAdapter } from './infrastructure/GitWorktreeRemovalAd
 export { JsonFileResourcesReadingRepository } from './infrastructure/JsonFileResourcesReadingRepository';
 export { ProcTabMemoryAdapter } from './infrastructure/ProcTabMemoryAdapter';
 export { ResourcesIpcController } from './ipc/ResourcesIpcController';
+export { ProcProcessStopAdapter } from './infrastructure/ProcProcessStopAdapter';
+export { ProcTabProcessScanner } from './infrastructure/ProcTabProcessScanner';
+export { TabLeftoversIpcController } from './ipc/TabLeftoversIpcController';

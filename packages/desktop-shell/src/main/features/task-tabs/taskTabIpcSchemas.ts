@@ -39,10 +39,13 @@ export const unlinkSchema = z.object({
 });
 export const automaticSharesSchema = z.object({ projectRootPath: z.string().min(1) });
 
-export const closeSchema = z.object({
-  tabId: z.string().min(1),
-  force: z.boolean().optional()
-});
+export const closeSchema = z
+  .object({
+    tabId: z.string().min(1),
+    force: z.boolean().optional(),
+    leftovers: z.object({ ticket: z.string().max(32), pids: z.array(z.number().int().positive()).max(200) }).optional()
+  })
+  .transform(({ tabId, force, leftovers }) => ({ tabId, ...(force === undefined ? {} : { force }), ...(leftovers ? { leftovers } : {}) }));
 export const renameSchema = z.object({
   tabId: z.string().min(1),
   title: z.string(),

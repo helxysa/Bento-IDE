@@ -36,7 +36,7 @@ function repo(tabs: ReadonlyArray<TaskTab>): TaskTabRepository {
 }
 
 const MB = 1024 * 1024;
-const part = (claude: number, terminal: number) => ({ claude, browser: 0, commandTerminals: 0, commandTerminalCount: 0, terminal, total: claude + terminal });
+const part = (claude: number, terminal: number) => ({ claude, browser: 0, commandTerminals: 0, detached: 0, commandTerminalCount: 0, terminal, total: claude + terminal });
 
 function sources(counter: { reads: number } = { reads: 0 }) {
   return {

@@ -8,7 +8,7 @@ import {
   type EnsureTerminalSessionRequest,
   type TerminalSessionGateway
 } from '@bento/core-domain';
-import { descendantsOf, terminateProcesses } from './processTree';
+import { descendantsOf, terminateProcesses } from '../../../shared/processTree';
 import { resolvePythonTerminalEnv } from './pythonTerminalEnv';
 import { type ShellHistoryLaunch, withShellHistory } from './regularShellHistory';
 

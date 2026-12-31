@@ -4,7 +4,9 @@ import {
   type CloseTaskTabOutput,
   type TabActivationResult,
   type TaskTabDto,
-  type UnlinkSharedPathsOutput
+  type UnlinkSharedPathsOutput,
+  type LeftoverChoice,
+  type TabLeftoversDto
 } from '@bento/core-domain';
 import { type IpcResponse } from './ipc-response';
 
@@ -101,7 +103,8 @@ export interface TaskTabsBridgeApi {
   switch(tabId: string): Promise<IpcResponse<TabActivationResult>>;
   /** Carrega antes do clique a view da aba que abriria (`exact`: só a apontada); true se começou. */
   preloadView(projectId: string, preferredTabId?: string, exact?: boolean): Promise<IpcResponse<boolean>>;
-  close(tabId: string, force?: boolean): Promise<IpcResponse<CloseTaskTabOutput>>;
+  close(tabId: string, force?: boolean, leftovers?: LeftoverChoice): Promise<IpcResponse<CloseTaskTabOutput>>;
+  listLeftovers(tabId: string): Promise<IpcResponse<TabLeftoversDto>>;
   /** `branches`: "Renomear tarefa", troca também a branch da aba em todos os repositórios (`git branch -m`). */
   rename(tabId: string, title: string, branches?: boolean): Promise<IpcResponse<TaskTabDto>>;
   hideViews(): Promise<IpcResponse<void>>;
